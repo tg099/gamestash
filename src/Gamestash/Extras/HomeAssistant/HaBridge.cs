@@ -9,15 +9,6 @@ using MQTTnet.Exceptions;
 
 namespace Gamestash.Extras.HomeAssistant;
 
-/// <summary>
-/// Whether game mode is on right now, as the engine that pauses downloads sees it. Nobody implements it
-/// yet: until the prefill engine registers one, the switch shows what Home Assistant last asked for.
-/// </summary>
-public interface IGameModeState
-{
-    bool Active { get; }
-}
-
 public interface IHaReadings
 {
     HaReadings Read(bool commandedGameMode);

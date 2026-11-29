@@ -63,6 +63,7 @@ public static class PrefillFeature
         services.AddSingleton<PrefillSettingsStore>();
         services.AddSingleton<GameMode>();
         services.AddSingleton<IGameModeSignals>(sp => sp.GetRequiredService<GameMode>());
+        services.AddSingleton<IGameModeState>(sp => sp.GetRequiredService<GameMode>());
         services.AddSingleton<ApiKeys>();
         services.AddSingleton<LatencyController>();
         services.AddSingleton<IRttProbe, DnsRttProbe>();

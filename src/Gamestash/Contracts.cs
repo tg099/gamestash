@@ -78,6 +78,12 @@ namespace Gamestash.Prefill
         void Report(string source, bool active, string? reason);
     }
 
+    /// <summary>Whether game mode is on right now, as the engine that pauses downloads sees it (Home Assistant shows it).</summary>
+    public interface IGameModeState
+    {
+        bool Active { get; }
+    }
+
     public sealed class NoGameModeSignals : IGameModeSignals
     {
         public void Report(string source, bool active, string? reason) { }

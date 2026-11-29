@@ -5,6 +5,7 @@
 	import Page from '../Page.svelte';
 	import { t } from '../i18n.svelte.ts';
 	import Queue from '../prefill/Queue.svelte';
+	import { manage } from '../manage/index.ts';
 	import { prefill } from '../prefill/prefill.svelte.ts';
 	import { ago } from '../ui.svelte.ts';
 
@@ -18,7 +19,7 @@
 
 	const PREFILL = 'prefill';
 	const what = (s: Session) => (s.service === 'steam' && /^\d+$/.test(s.group) ? t('downloads.depot', { id: s.group }) : s.host);
-	const who = (s: Session) => (s.client === PREFILL ? t('prefill.live.who') : t('downloads.from', { client: s.client }));
+	const who = (s: Session) => (s.client === PREFILL ? t('prefill.live.who') : (manage.deviceName(s.client) !== s.client ? manage.deviceName(s.client) : t('downloads.from', { client: s.client })));
 </script>
 
 {#snippet row(s: Session, now: boolean)}

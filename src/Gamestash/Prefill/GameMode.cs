@@ -9,7 +9,7 @@ namespace Gamestash.Prefill;
 /// (Steam's "is playing"). Each source switches only its own report off; the switch in the app can also
 /// end all of them at once ("load anyway"). Kept across restarts.
 /// </summary>
-public sealed class GameMode : IGameModeSignals
+public sealed class GameMode : IGameModeSignals, IGameModeState
 {
     private const string Key = "prefill.game_mode";
     private readonly Settings _settings;
