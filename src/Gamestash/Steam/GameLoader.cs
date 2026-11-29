@@ -1,0 +1,133 @@
+using Gamestash.Prefill;
+using Gamestash.Proxy;
+using Gamestash.Web;
+
+namespace Gamestash.Steam;
+
+/// <summary>What loading a game would mean right now.</summary>
+public sealed record LoadPreview(long Download, long Total, long Cached, int MissingChunks, long? Finish, long FreeAfter, bool Exact);
+
+/// <summary>
+/// Everything about one game's current version: which depots, how much is cached, and handing the
+/// missing chunks to the prefill engine as the URLs a Steam client would request.
+/// </summary>
+public sealed class GameLoader(
+    SteamLibrary library,
+    SteamStore store,
+    SteamAccounts accounts,
+    ManifestStore manifests,
+    CacheCheck check,
+    CdnRanking cdn,
+    CacheStore cache,
+    IPrefillQueue queue,
+    TimeProvider time,
+    ILogger<GameLoader> log)
+{
+    public static readonly KeyValuePair<string, string>[] Headers = [new("User-Agent", "Valve/Steam HTTP Client 1.0")];
+    private long Now => time.GetUtcNow().ToUnixTimeSeconds();
+
+    public GameSettings SettingsOf(uint appId) => GameSettings.Of(store.Defaults(), SteamStore.OverrideOf(store.Game(appId)));
+
+    public IReadOnlyList<SelectedDepot> Selection(AppInfo app, GameSettings? s = null)
+    {
+        var snap = library.Current;
+        return DepotSelector.Select(app, s ?? SettingsOf(app.AppId), snap.App, snap.OwnedDlcs(app));
+    }
+
+    public static Dictionary<uint, ulong> VersionMap(IEnumerable<SelectedDepot> sel) => sel.ToDictionary(d => d.DepotId, d => d.Manifest.Gid);
+
+    /// <summary>Fast: the last exact check if it is for the current version, else an estimate from bytes per depot.</summary>
+    public CacheState StateOf(AppInfo app, GameRow? row, IReadOnlyList<SelectedDepot>? sel = null)
+    {
+        sel ??= Selection(app);
+        var version = CacheCheck.VersionOf(sel);
+        if (SteamStore.CheckedOf(row) is { } c && c.Version == version && Now - c.CheckedAt < 600) return c;
+        var estimate = CacheCheck.Estimate(version, sel, check.DepotBytes(), Now);
+        // an older exact check is still the better number while nothing changed in between
+        return SteamStore.CheckedOf(row) is { } old && old.Version == version && old.Cached >= estimate.Cached ? old : estimate;
+    }
+
+    private AppInfo App(uint appId) => library.Current.App(appId) ?? throw ApiException.NotFound();
+
+    /// <summary>Exact check: downloads missing manifests (once), compares with the cache index.</summary>
+    public async Task<(CacheState State, List<MissingChunk> Missing, IReadOnlyList<SelectedDepot> Selection)> CheckAsync(uint appId, CancellationToken ct)
+    {
+        var app = App(appId);
+        var sel = Selection(app);
+        var lists = new List<ManifestChunks>();
+        foreach (var d in sel) lists.Add(await ManifestAsync(appId, d, ct));
+        var cached = new Dictionary<uint, IReadOnlySet<string>>();
+        var (state, missing) = CacheCheck.Diff(CacheCheck.VersionOf(sel), lists, depot => cached.TryGetValue(depot, out var s) ? s : cached[depot] = check.CachedChunks(depot), Now);
+        store.SetChecked(appId, state);
+        return (state, missing, sel);
+    }
+
+    private Task<ManifestChunks> ManifestAsync(uint gameId, SelectedDepot d, CancellationToken ct) =>
+        manifests.GetAsync(d.DepotId, d.Manifest.Gid, async inner =>
+        {
+            var session = accounts.SessionFor(d.Shared ? gameId : d.AppId) ?? throw ApiException.Conflict("steam_offline");
+            var host = cdn.Best ?? (await session.CdnHostsAsync(inner)).FirstOrDefault()?.Host ?? throw ApiException.Conflict("steam_offline");
+            log.LogInformation("Fetching manifest {Manifest} of depot {Depot}", d.Manifest.Gid, d.DepotId);
+            return await session.ManifestAsync(d.AppId, d.DepotId, d.Manifest.Gid, d.Branch, host, inner);
+        }, ct);
+
+    public async Task<LoadPreview> PreviewAsync(uint appId, CancellationToken ct)
+    {
+        var app = App(appId);
+        try
+        {
+            var (state, missing, _) = await CheckAsync(appId, ct);
+            var bytes = missing.Sum(m => (long)m.Chunk.Compressed);
+            return new LoadPreview(bytes, state.Total, state.Cached, missing.Count, Finish(bytes), cache.LimitBytes - cache.UsedBytes - bytes, true);
+        }
+        catch (ApiException e) when (e.Code == "steam_offline")
+        {
+            // no connection for the manifests: the numbers from PICS are still a good guess
+            var est = StateOf(app, store.Game(appId));
+            return new LoadPreview(est.Missing, est.Total, est.Cached, 0, Finish(est.Missing), cache.LimitBytes - cache.UsedBytes - est.Missing, false);
+        }
+    }
+
+    private long? Finish(long bytes) => bytes <= 0 ? Now : queue.EstimateFinish(bytes)?.ToUnixTimeSeconds();
+
+    /// <summary>Queues what is missing of the current version. Returns the job id, or null if everything is cached.</summary>
+    public async Task<long?> LoadAsync(uint appId, PrefillReason reason, long? requestedBy, CancellationToken ct)
+    {
+        var app = App(appId);
+        var (state, missing, sel) = await CheckAsync(appId, ct);
+        var version = VersionMap(sel);
+        if (missing.Count == 0)
+        {
+            store.SetLoaded(appId, version);
+            return null;
+        }
+        var host = cdn.Best ?? (accounts.SessionFor(appId) is { } s ? (await s.CdnHostsAsync(ct)).FirstOrDefault()?.Host : null)
+            ?? throw ApiException.Conflict("steam_offline");
+        var lastPlayed = store.LastPlayed().TryGetValue(appId, out var lp) ? DateTimeOffset.FromUnixTimeSeconds(lp) : (DateTimeOffset?)null;
+        var job = BuildJob(app, reason, Rules.Priority(reason, lastPlayed, time.GetUtcNow()), requestedBy, host, missing);
+        long id;
+        try
+        {
+            id = await queue.EnqueueAsync(job, ct);
+        }
+        catch (NotSupportedException)
+        {
+            throw ApiException.Conflict("steam_no_engine");
+        }
+        store.SetLoaded(appId, version);
+        store.SetJob(appId, id);
+        log.LogInformation("Queued {Name}: {Chunks} chunks, {Gb:F2} GB ({Reason})", app.Name, missing.Count, job.Items.Sum(i => i.Size) / 1e9, reason);
+        return id;
+    }
+
+    public static PrefillJob BuildJob(AppInfo app, PrefillReason reason, int priority, long? requestedBy, string host, IEnumerable<MissingChunk> missing) => new(
+        "steam",
+        "steam",
+        app.AppId.ToString(),
+        app.Name,
+        reason,
+        priority,
+        requestedBy,
+        Headers,
+        missing.Select(m => new PrefillItem(host, m.Path, m.Chunk.Compressed)).ToList());
+}

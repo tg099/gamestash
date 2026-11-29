@@ -1,0 +1,299 @@
+using Gamestash.Auth;
+using Gamestash.Prefill;
+using Gamestash.Users;
+using Gamestash.Web;
+
+namespace Gamestash.Steam;
+
+/// <summary>/api/steam: linked accounts, sign-in, the library, per-game settings, requests.</summary>
+public static class SteamEndpoints
+{
+    public sealed record PasswordLogin(string? Username, string? Password);
+    public sealed record CodeInput(string? Code);
+    public sealed record FollowInput(bool Follow);
+    public sealed record LoadInput(bool Follow);
+    public sealed record QuotaInput(long? MaxBytes);
+
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/steam").RequireAccount();
+        var admin = app.MapGroup("/api/steam").RequireAccount(admin: true);
+
+        // ------------------------------------------------------------ accounts
+        g.MapGet("/accounts", (HttpContext ctx, SteamStore store, SteamAccounts accounts, SteamLibrary library, UserStore users) =>
+        {
+            var me = ctx.Account()!;
+            var snap = library.Current;
+            var counts = snap.Owners.Where(o => snap.App(o.Key)?.IsGame == true)
+                .SelectMany(o => o.Value.Select(x => x.AccountId)).GroupBy(x => x).ToDictionary(x => x.Key, x => x.Count());
+            return store.Accounts().Where(a => me.IsAdmin || a.UserId == me.Id).Select(a =>
+            {
+                var st = a.TokenInvalid ? new ConnectionState(Connection.SignInAgain, null, 0, null, 0) : accounts.StateOf(a.Id);
+                return new
+                {
+                    a.Id,
+                    a.UserId,
+                    UserName = users.Get(a.UserId)?.DisplayName,
+                    Mine = a.UserId == me.Id,
+                    SteamId = a.SteamId.ToString(),
+                    a.AccountName,
+                    a.PersonaName,
+                    State = st.State.ToString().ToLowerInvariant() switch { "signinagain" => "signin", var s => s },
+                    st.Error,
+                    st.RetryAt,
+                    Playing = st.PlayingApp == 0 ? null : new { AppId = st.PlayingApp, Name = snap.App(st.PlayingApp)?.Name },
+                    a.SyncedAt,
+                    Games = counts.GetValueOrDefault(a.Id),
+                };
+            });
+        });
+
+        g.MapDelete("/accounts/{id:long}", async (long id, HttpContext ctx, SteamStore store, SteamAccounts accounts, SteamLibrary library) =>
+        {
+            var a = Mine(ctx, store, id);
+            await accounts.Stop(a.Id);
+            store.Unlink(a.Id);
+            library.Rebuild();
+            return Results.NoContent();
+        });
+
+        g.MapPost("/accounts/{id:long}/reconnect", (long id, HttpContext ctx, SteamStore store, SteamAccounts accounts) =>
+        {
+            accounts.Start(Mine(ctx, store, id));
+            return Results.NoContent();
+        });
+
+        // ------------------------------------------------------------ sign-in
+        g.MapGet("/login", (HttpContext ctx, SteamLogins logins) => logins.Get(ctx.Account()!.Id) is { } v ? Results.Ok(v) : Results.NoContent());
+        g.MapPost("/login/qr", (HttpContext ctx, SteamLogins logins, CancellationToken ct) => logins.StartQrAsync(ctx.Account()!.Id, ct));
+        g.MapPost("/login/password", (PasswordLogin req, HttpContext ctx, SteamLogins logins, CancellationToken ct) =>
+            logins.StartPasswordAsync(ctx.Account()!.Id, req.Username, req.Password, ct));
+        g.MapPost("/login/code", (CodeInput req, HttpContext ctx, SteamLogins logins, CancellationToken ct) => logins.SendCodeAsync(ctx.Account()!.Id, req.Code, ct));
+        g.MapDelete("/login", async (HttpContext ctx, SteamLogins logins) =>
+        {
+            await logins.CancelAsync(ctx.Account()!.Id);
+            return Results.NoContent();
+        });
+
+        // ------------------------------------------------------------ library
+        g.MapGet("/games", (HttpContext ctx, SteamStore store, SteamLibrary library, SteamAccounts accounts, GameLoader loader, SteamRequests requests) =>
+        {
+            var me = ctx.Account()!;
+            var snap = library.Current;
+            var rows = store.Games().ToDictionary(r => (uint)r.AppId);
+            var played = store.LastPlayed();
+            var reqs = store.Requests().Where(r => r.Status is "pending" or "approved").GroupBy(r => (uint)r.AppId).ToDictionary(x => x.Key, x => x.ToList());
+            var playing = store.Accounts().Select(a => accounts.StateOf(a.Id).PlayingApp).Where(x => x != 0).ToHashSet();
+            return new
+            {
+                Connected = accounts.Sessions().Count,
+                Accounts = store.Accounts().Count,
+                Quota = requests.QuotaOf(me.Id),
+                QuotaUsed = requests.UsedBy(me.Id),
+                Games = snap.Games.Select(id => Summary(snap, snap.Apps[id], rows.GetValueOrDefault(id), loader, played, reqs.GetValueOrDefault(id), me, playing.Contains(id))),
+            };
+        });
+
+        g.MapGet("/games/{id:long}", (long id, HttpContext ctx, SteamStore store, SteamLibrary library, SteamAccounts accounts, GameLoader loader, SteamRequests requests) =>
+        {
+            var me = ctx.Account()!;
+            var snap = library.Current;
+            var appId = (uint)id;
+            var app = snap.App(appId) ?? throw ApiException.NotFound();
+            var row = store.Game(appId);
+            var settings = loader.SettingsOf(appId);
+            var sel = loader.Selection(app, settings);
+            var reqs = store.Requests().Where(r => r.AppId == appId).ToList();
+            var ownedDlcs = snap.OwnedDlcs(app);
+            var dlcIds = app.Dlcs.Concat(app.Depots.Select(d => d.DlcAppId).OfType<uint>()).Concat(ownedDlcs).Distinct();
+            var playing = store.Accounts().Select(a => accounts.StateOf(a.Id).PlayingApp).Contains(appId);
+            var branch = app.Branches.FirstOrDefault(b => b.Name == settings.Branch);
+            return new
+            {
+                Game = Summary(snap, app, row, loader, store.LastPlayed(), reqs.Where(r => r.Status is "pending" or "approved").ToList(), me, playing),
+                Depots = sel.Select(d => new
+                {
+                    d.DepotId,
+                    Name = snap.App(d.AppId)?.Depots.FirstOrDefault(x => x.DepotId == d.DepotId)?.Name,
+                    d.Language,
+                    d.DlcAppId,
+                    DlcName = d.DlcAppId is { } dl ? snap.App(dl)?.Name : null,
+                    d.Shared,
+                    d.Manifest.Download,
+                    d.Manifest.Size,
+                    Manifest = d.Manifest.Gid.ToString(),
+                    d.Branch,
+                }),
+                Languages = DepotSelector.DepotLanguages(app),
+                Branches = app.Branches.Select(b => new { b.Name, b.Description, b.PasswordRequired, b.BuildId, b.TimeUpdated }),
+                BuildId = branch?.BuildId,
+                Updated = branch?.TimeUpdated,
+                Dlcs = dlcIds.Select(d => new
+                {
+                    AppId = d,
+                    Name = snap.App(d)?.Name ?? $"DLC {d}",
+                    Owned = ownedDlcs.Contains(d),
+                    Selected = ownedDlcs.Contains(d) && (settings.Dlcs is null || settings.Dlcs.Contains(d)),
+                    HasContent = app.Depots.Any(x => x.DlcAppId == d) || snap.App(d)?.Depots.Any(x => x.Manifests.Count > 0) == true,
+                }).OrderByDescending(d => d.Owned).ThenBy(d => d.Name),
+                Settings = settings,
+                Override = SteamStore.OverrideOf(row),
+                Requests = reqs.Select(requests.View),
+            };
+        });
+
+        admin.MapPut("/games/{id:long}/settings", async (long id, GameOverride body, SteamStore store, SteamLibrary library, SteamWatcher watcher, CancellationToken ct) =>
+        {
+            var appId = (uint)id;
+            if (library.Current.App(appId) is null) throw ApiException.NotFound();
+            if (body.UpdateMode is { } m && !UpdateModes.Valid(m)) throw ApiException.BadRequest("input_invalid");
+            if (body.PlayedDays is < 1 or > 3650) throw ApiException.BadRequest("input_invalid");
+            if (body.Os is { Count: 0 }) throw ApiException.BadRequest("steam_os_empty");
+            var empty = body == new GameOverride();
+            store.SetOverride(appId, empty ? null : body);
+            // other languages or DLC count as a new version: the rule of the game decides about loading
+            await watcher.ReconcileAsync(appId, ct);
+            return Results.NoContent();
+        });
+
+        g.MapPost("/games/{id:long}/check", async (long id, GameLoader loader, CancellationToken ct) => (await loader.CheckAsync((uint)id, ct)).State);
+        g.MapGet("/games/{id:long}/preview", (long id, GameLoader loader, CancellationToken ct) => loader.PreviewAsync((uint)id, ct));
+
+        admin.MapPost("/games/{id:long}/load", async (long id, LoadInput req, HttpContext ctx, SteamStore store, GameLoader loader, CancellationToken ct) =>
+        {
+            var appId = (uint)id;
+            if (req.Follow) store.SetFollow(appId, true);
+            var job = await loader.LoadAsync(appId, req.Follow ? PrefillReason.Install : PrefillReason.Manual, ctx.Account()!.Id, ct);
+            return new { Job = job };
+        });
+
+        admin.MapPut("/games/{id:long}/follow", async (long id, FollowInput req, SteamStore store, SteamWatcher watcher, CancellationToken ct) =>
+        {
+            var appId = (uint)id;
+            store.SetFollow(appId, req.Follow);
+            if (req.Follow) await watcher.ReconcileAsync(appId, ct);
+            else store.SetPending(appId, null);
+            return Results.NoContent();
+        });
+
+        admin.MapPost("/games/{id:long}/dismiss", (long id, SteamStore store) =>
+        {
+            store.SetMark((uint)id, "dismissed");
+            return Results.NoContent();
+        });
+
+        // an update waiting in "ask" mode: load it, or skip this version
+        admin.MapPost("/games/{id:long}/pending", async (long id, SteamStore store, GameLoader loader, CancellationToken ct) =>
+        {
+            var job = await loader.LoadAsync((uint)id, PrefillReason.Update, null, ct);
+            return new { Job = job };
+        });
+        admin.MapDelete("/games/{id:long}/pending", (long id, SteamStore store) =>
+        {
+            var row = store.Game((uint)id);
+            if (SteamStore.PendingOf(row) is { } p) store.SetLoaded((uint)id, p.Manifests);
+            return Results.NoContent();
+        });
+
+        // ------------------------------------------------------------ requests
+        g.MapPost("/games/{id:long}/request", async (long id, HttpContext ctx, SteamRequests requests, CancellationToken ct) =>
+            requests.View(await requests.RequestAsync(ctx.Account()!, (uint)id, ct)));
+
+        g.MapGet("/requests", (HttpContext ctx, SteamStore store, SteamRequests requests) =>
+        {
+            var me = ctx.Account()!;
+            return store.Requests().Where(r => me.IsAdmin || r.UserId == me.Id).Select(requests.View);
+        });
+
+        g.MapDelete("/requests/{id:long}", (long id, HttpContext ctx, SteamStore store) =>
+        {
+            var me = ctx.Account()!;
+            var r = store.Request(id) ?? throw ApiException.NotFound();
+            if (r.UserId != me.Id && !me.IsAdmin) throw ApiException.Forbidden();
+            store.DeleteRequest(id);
+            return Results.NoContent();
+        });
+
+        admin.MapPost("/requests/{id:long}/approve", async (long id, HttpContext ctx, SteamRequests requests, CancellationToken ct) =>
+        {
+            await requests.ApproveAsync(id, ctx.Account()!.Id, ct);
+            return Results.NoContent();
+        });
+        admin.MapPost("/requests/{id:long}/deny", (long id, HttpContext ctx, SteamRequests requests) =>
+        {
+            requests.Deny(id, ctx.Account()!.Id);
+            return Results.NoContent();
+        });
+
+        // ------------------------------------------------------------ settings
+        admin.MapGet("/settings", (SteamStore store, SteamRequests requests, UserStore users, CdnRanking cdn) =>
+        {
+            var quotas = store.Quotas();
+            return new
+            {
+                Defaults = store.Defaults(),
+                Users = users.List().Select(u => new { u.Id, u.DisplayName, u.IsAdmin, Quota = quotas.TryGetValue(u.Id, out var q) ? q : (long?)null, Used = requests.UsedBy(u.Id) }),
+                Cdn = cdn.Current,
+            };
+        });
+
+        admin.MapPut("/settings", async (SteamDefaults body, SteamStore store, SteamWatcher watcher, CancellationToken ct) =>
+        {
+            if (!UpdateModes.Valid(body.UpdateMode) || body.PlayedDays is < 1 or > 3650 || body.DefaultQuota < 0) throw ApiException.BadRequest("input_invalid");
+            if (body.Os.Count == 0) throw ApiException.BadRequest("steam_os_empty");
+            store.SetDefaults(body with
+            {
+                Languages = body.Languages.Select(l => l.Trim().ToLowerInvariant()).Where(l => l.Length > 0).Distinct().ToList(),
+                Os = body.Os.Select(o => o.Trim().ToLowerInvariant()).Distinct().ToList(),
+            });
+            await watcher.SweepAsync(ct);
+            return store.Defaults();
+        });
+
+        admin.MapPut("/quotas/{userId:long}", (long userId, QuotaInput req, SteamStore store, UserStore users) =>
+        {
+            if (users.Get(userId) is null) throw ApiException.NotFound();
+            if (req.MaxBytes is < 0) throw ApiException.BadRequest("input_invalid");
+            store.SetQuota(userId, req.MaxBytes);
+            return Results.NoContent();
+        });
+
+        admin.MapPost("/cdn/measure", async (SteamAccounts accounts, CdnRanking cdn, CancellationToken ct) =>
+            await cdn.MeasureAsync(accounts.SessionFor() ?? throw ApiException.Conflict("steam_offline"), ct));
+    }
+
+    private static SteamAccount Mine(HttpContext ctx, SteamStore store, long id)
+    {
+        var me = ctx.Account()!;
+        var a = store.Account(id) ?? throw ApiException.NotFound();
+        if (a.UserId != me.Id && !me.IsAdmin) throw ApiException.Forbidden();
+        return a;
+    }
+
+    private static object Summary(SteamLibrary.Snapshot snap, AppInfo app, GameRow? row, GameLoader loader, IReadOnlyDictionary<uint, long> played,
+        List<RequestRow>? reqs, User me, bool playing)
+    {
+        var state = loader.StateOf(app, row);
+        var pending = SteamStore.PendingOf(row);
+        return new
+        {
+            app.AppId,
+            app.Name,
+            app.HeaderImage,
+            app.Capsule,
+            Owners = snap.OwnersOf(app.AppId).Select(o => new { o.UserId, o.Name, o.Family }),
+            Follow = row?.Follow ?? false,
+            Mark = row?.Mark is { Length: > 0 } m && !(row?.Follow ?? false) ? m : null,
+            Size = state.Total,
+            Cached = state.Cached,
+            state.Exact,
+            state.Complete,
+            Pending = pending is null ? null : new { pending.Bytes, pending.DetectedAt, pending.Reason },
+            LastPlayed = played.TryGetValue(app.AppId, out var lp) ? lp : (long?)null,
+            Playing = playing,
+            Preload = app.Preloadable,
+            Requested = reqs is { Count: > 0 } ? new { Mine = reqs.Any(r => r.UserId == me.Id), Pending = reqs.Count(r => r.Status == "pending"), Approved = reqs.Any(r => r.Status == "approved") } : null,
+            app.ReleaseDate,
+        };
+    }
+}

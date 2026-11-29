@@ -1,0 +1,221 @@
+using Dapper;
+using Gamestash.Data;
+using Gamestash.Prefill;
+using Gamestash.Web;
+
+namespace Gamestash.Steam;
+
+/// <summary>
+/// The background work: new versions via PICS changes (every minute), the per-game update rules,
+/// purchases, preloads, games PCs loaded that nobody follows yet, play times and the CDN speed test.
+/// </summary>
+public sealed class SteamWatcher : BackgroundService
+{
+    private readonly SteamStore _store;
+    private readonly SteamLibrary _library;
+    private readonly SteamAccounts _accounts;
+    private readonly LibrarySync _sync;
+    private readonly GameLoader _loader;
+    private readonly CdnRanking _cdn;
+    private readonly Db _db;
+    private readonly TimeProvider _time;
+    private readonly ILogger<SteamWatcher> _log;
+    private readonly SemaphoreSlim _reconcile = new(1, 1);
+    private DateTimeOffset _lastSweep = DateTimeOffset.MinValue, _lastPlayed = DateTimeOffset.MinValue;
+
+    public SteamWatcher(SteamStore store, SteamLibrary library, SteamAccounts accounts, LibrarySync sync, GameLoader loader, CdnRanking cdn, Db db, TimeProvider time, ILogger<SteamWatcher> log)
+    {
+        _store = store;
+        _library = library;
+        _accounts = accounts;
+        _sync = sync;
+        _loader = loader;
+        _cdn = cdn;
+        _db = db;
+        _time = time;
+        _log = log;
+        accounts.SessionReady += OnSession;
+        sync.Purchased += (account, apps) => _ = Task.Run(() => OnPurchasedAsync(apps, CancellationToken.None));
+    }
+
+    private async Task OnSession(SteamAccount account, ISteamSession session)
+    {
+        await _sync.OnSessionAsync(account, session);
+        await SweepAsync(CancellationToken.None);
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), _time);
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            try
+            {
+                if (_accounts.SessionFor() is not { } session) continue;
+                await ChangesAsync(session, stoppingToken);
+                var now = _time.GetUtcNow();
+                if (now - _lastSweep > TimeSpan.FromMinutes(10)) await SweepAsync(stoppingToken);
+                if (now - _lastPlayed > TimeSpan.FromHours(6))
+                {
+                    _lastPlayed = now;
+                    foreach (var (a, s) in _accounts.Sessions()) await _sync.PlayedAsync(a, s, stoppingToken);
+                }
+                if (_cdn.Due) await _cdn.MeasureAsync(session, stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning(e, "Steam watch round failed");
+            }
+        }
+    }
+
+    /// <summary>PICS: which apps changed since the last change number; refetch the ones we know.</summary>
+    internal async Task ChangesAsync(ISteamSession session, CancellationToken ct)
+    {
+        var since = _store.ChangeNumber();
+        var changes = await session.ChangesSinceAsync(since, ct);
+        if (since == 0 || changes.FullUpdateNeeded)
+        {
+            // too far behind for a list: the daily full sync and the sweep cover it
+            _store.SetChangeNumber(changes.Current);
+            return;
+        }
+        if (changes.Current == since) return;
+        var known = _library.Current.Apps;
+        var relevant = changes.Apps.Where(known.ContainsKey).ToList();
+        if (relevant.Count > 0)
+        {
+            _log.LogInformation("Steam: {Count} known apps changed", relevant.Count);
+            await _sync.RefreshAppsAsync(session, relevant, onlyChanged: false, ct);
+            _library.Rebuild();
+            // a changed redistributable or DLC concerns the games that use it
+            var games = _store.Games().Where(g => g.Follow).Select(g => (uint)g.AppId)
+                .Where(id => relevant.Contains(id) || _library.Current.App(id) is { } app && Touches(app, relevant))
+                .ToList();
+            foreach (var id in games) await ReconcileAsync(id, ct);
+        }
+        _store.SetChangeNumber(changes.Current);
+    }
+
+    private static bool Touches(AppInfo app, IReadOnlyList<uint> changed) =>
+        app.Depots.Any(d => d.FromApp is { } f && changed.Contains(f) || d.DlcAppId is { } dlc && changed.Contains(dlc)) || app.Dlcs.Any(changed.Contains);
+
+    /// <summary>All followed games against the rules, then the cache traffic for suggestions.</summary>
+    internal async Task SweepAsync(CancellationToken ct)
+    {
+        _lastSweep = _time.GetUtcNow();
+        foreach (var g in _store.Games().Where(g => g.Follow))
+            await ReconcileAsync((uint)g.AppId, ct);
+        if (_store.Defaults().SuggestFromCache) Suggest();
+    }
+
+    /// <summary>
+    /// Brings one followed game in line with its rule: a version that differs from what was last loaded
+    /// is loaded, offered, or left alone.
+    /// </summary>
+    public async Task ReconcileAsync(uint appId, CancellationToken ct)
+    {
+        await _reconcile.WaitAsync(ct);
+        try
+        {
+            var row = _store.Game(appId);
+            if (row is not { Follow: true } || _library.Current.App(appId) is not { } app) return;
+            var settings = _loader.SettingsOf(appId);
+            var sel = _loader.Selection(app, settings);
+            if (sel.Count == 0) return;
+            var version = GameLoader.VersionMap(sel);
+            var loaded = SteamStore.LoadedOf(row);
+            if (loaded is not null && Same(loaded, version)) return;
+
+            var defaults = _store.Defaults();
+            var reason = loaded is null ? PrefillReason.Install : app.Preloadable ? PrefillReason.Preload : PrefillReason.Update;
+            if (reason == PrefillReason.Preload && !defaults.Preload) return;
+            var lastPlayed = _store.LastPlayed().TryGetValue(appId, out var lp) ? DateTimeOffset.FromUnixTimeSeconds(lp) : (DateTimeOffset?)null;
+            // following a game means loading it once; the rule decides about its updates
+            var action = reason == PrefillReason.Install ? UpdateAction.Load : Rules.Decide(settings, true, lastPlayed, _time.GetUtcNow());
+            switch (action)
+            {
+                case UpdateAction.Load:
+                    await _loader.LoadAsync(appId, reason, null, ct);
+                    break;
+                case UpdateAction.Ask:
+                    if (SteamStore.PendingOf(row) is { } p && Same(p.Manifests, version)) return;
+                    var (state, missing, _) = await _loader.CheckAsync(appId, ct);
+                    if (missing.Count == 0)
+                    {
+                        _store.SetLoaded(appId, version);
+                        return;
+                    }
+                    _store.SetPending(appId, new PendingUpdate(version, missing.Sum(m => (long)m.Chunk.Compressed), _time.GetUtcNow().ToUnixTimeSeconds(), reason.ToString().ToLowerInvariant()));
+                    _log.LogInformation("Update of {Name} waits for a decision ({Mb:F0} MB)", app.Name, state.Missing / 1e6);
+                    break;
+            }
+        }
+        catch (ApiException e) when (e.Code is "steam_offline" or "steam_no_engine")
+        {
+            _log.LogInformation("Update of app {App} postponed: {Code}", appId, e.Code);
+        }
+        finally
+        {
+            _reconcile.Release();
+        }
+    }
+
+    internal static bool Same(IReadOnlyDictionary<uint, ulong> a, IReadOnlyDictionary<uint, ulong> b) =>
+        a.Count == b.Count && a.All(kv => b.TryGetValue(kv.Key, out var v) && v == kv.Value);
+
+    /// <summary>"gekauft heißt laden": a new game is loaded right away, or marked as new.</summary>
+    internal async Task OnPurchasedAsync(IReadOnlyList<uint> apps, CancellationToken ct)
+    {
+        var defaults = _store.Defaults();
+        foreach (var id in apps)
+        {
+            if (_library.Current.App(id) is not { IsGame: true } || _store.Game(id) is { Follow: true }) continue;
+            if (defaults.LoadPurchases)
+            {
+                _store.SetFollow(id, true);
+                try
+                {
+                    await _loader.LoadAsync(id, PrefillReason.Purchase, null, ct);
+                }
+                catch (ApiException e)
+                {
+                    _log.LogInformation("Purchased app {App} not queued yet: {Code}", id, e.Code);
+                }
+            }
+            else _store.SetMark(id, "new");
+        }
+    }
+
+    /// <summary>
+    /// "automatisch aufnehmen": a PC loaded (part of) a game nobody follows – ask whether to keep it
+    /// updated from now on. Only new cache entries are looked at, by their id.
+    /// </summary>
+    internal void Suggest()
+    {
+        var seen = _store.SeenObjectId();
+        List<string> groups;
+        long max;
+        using (var c = _db.Open())
+        {
+            max = c.ExecuteScalar<long?>("SELECT MAX(id) FROM cache_objects") ?? 0;
+            if (max <= seen) return;
+            groups = c.Query<string>("SELECT DISTINCT grp FROM cache_objects WHERE service = 'steam' AND id > @seen", new { seen }).AsList();
+        }
+        var snap = _library.Current;
+        var rows = _store.Games().ToDictionary(g => (uint)g.AppId);
+        foreach (var grp in groups)
+        {
+            if (!uint.TryParse(grp, out var depot) || !snap.DepotGame.TryGetValue(depot, out var game)) continue;
+            if (snap.App(game) is not { IsGame: true } || !snap.Owners.ContainsKey(game)) continue;
+            if (rows.TryGetValue(game, out var row) && (row.Follow || row.Mark != "")) continue;
+            _store.SetMark(game, "suggested");
+            rows[game] = new GameRow { AppId = game, Mark = "suggested" };
+        }
+        _store.SetSeenObjectId(max);
+    }
+}
