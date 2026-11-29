@@ -1,0 +1,195 @@
+using System.Collections.Concurrent;
+using Gamestash.Prefill;
+
+namespace Gamestash.Steam;
+
+public enum Connection { Connecting, Connected, Offline, SignInAgain }
+
+/// <summary>What the UI shows per linked account.</summary>
+public sealed record ConnectionState(Connection State, string? Error, long Since, long? RetryAt, uint PlayingApp);
+
+/// <summary>
+/// Keeps one signed-in Steam connection per linked account. A lost connection comes back with growing
+/// pauses (5 s up to 5 min); a token Steam no longer accepts stops the attempts until the person signs
+/// in again. While an account plays somewhere, the prefill engine is told (game mode).
+/// </summary>
+public sealed class SteamAccounts(
+    SteamStore store,
+    TokenVault vault,
+    ISteamConnector connector,
+    IGameModeSignals gameMode,
+    SteamLibrary library,
+    TimeProvider time,
+    ILogger<SteamAccounts> log) : BackgroundService
+{
+    private sealed class Runner
+    {
+        public required SteamAccount Account;
+        public required CancellationTokenSource Stop;
+        public volatile ConnectionState State = new(Connection.Connecting, null, 0, null, 0);
+        public volatile ISteamSession? Session;
+        public Task? Loop;
+    }
+
+    private readonly ConcurrentDictionary<long, Runner> _runners = new();
+    private CancellationToken _stopping = CancellationToken.None;
+
+    /// <summary>A connection is up: the library sync starts from here.</summary>
+    public event Func<SteamAccount, ISteamSession, Task>? SessionReady;
+
+    private long Now => time.GetUtcNow().ToUnixTimeSeconds();
+
+    public ConnectionState StateOf(long accountId) =>
+        _runners.TryGetValue(accountId, out var r) ? r.State : new ConnectionState(Connection.SignInAgain, null, 0, null, 0);
+
+    /// <summary>All connected sessions with their account.</summary>
+    public IReadOnlyList<(SteamAccount Account, ISteamSession Session)> Sessions() =>
+        _runners.Values.Where(r => r.Session is not null && r.State.State == Connection.Connected)
+            .Select(r => (r.Account, r.Session!)).ToList();
+
+    /// <summary>A connected session, preferably of an account that owns the app (manifest request codes need ownership).</summary>
+    public ISteamSession? SessionFor(uint? appId = null)
+    {
+        var sessions = Sessions();
+        if (sessions.Count == 0) return null;
+        if (appId is { } id)
+        {
+            var owners = library.Current.OwnersOf(id);
+            var own = sessions.FirstOrDefault(s => owners.Any(o => o.AccountId == s.Account.Id && !o.Family));
+            if (own.Session is not null) return own.Session;
+            var any = sessions.FirstOrDefault(s => owners.Any(o => o.AccountId == s.Account.Id));
+            if (any.Session is not null) return any.Session;
+        }
+        return sessions[0].Session;
+    }
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        _stopping = stoppingToken;
+        foreach (var a in store.Accounts().Where(a => !a.TokenInvalid)) Start(a);
+        return Task.Delay(Timeout.Infinite, stoppingToken).ContinueWith(_ => { }, TaskScheduler.Default);
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+        await Task.WhenAll(_runners.Keys.ToList().Select(Stop));
+    }
+
+    /// <summary>(Re)starts the connection of an account, e.g. right after linking it.</summary>
+    public void Start(SteamAccount account)
+    {
+        var r = new Runner { Account = account, Stop = CancellationTokenSource.CreateLinkedTokenSource(_stopping) };
+        if (_runners.TryRemove(account.Id, out var old)) _ = StopRunner(old);
+        _runners[account.Id] = r;
+        r.Loop = Task.Run(() => RunAsync(r, r.Stop.Token));
+    }
+
+    public async Task Stop(long accountId)
+    {
+        if (_runners.TryRemove(accountId, out var r)) await StopRunner(r);
+    }
+
+    private static async Task StopRunner(Runner r)
+    {
+        r.Stop.Cancel();
+        if (r.Loop is not null)
+            try { await r.Loop.WaitAsync(TimeSpan.FromSeconds(10)); }
+            catch (Exception e) when (e is OperationCanceledException or TimeoutException) { }
+    }
+
+    private async Task RunAsync(Runner r, CancellationToken ct)
+    {
+        var pause = TimeSpan.FromSeconds(5);
+        var source = $"steam:{r.Account.SteamId}";
+        while (!ct.IsCancellationRequested)
+        {
+            r.State = r.State with { State = Connection.Connecting, Since = Now, RetryAt = null };
+            var account = store.Account(r.Account.Id);
+            if (account is null) return;
+            r.Account = account;
+            if (vault.Unprotect(account.Token) is not { } token)
+            {
+                log.LogWarning("Steam token of {Account} can't be read (secret key changed?)", account.AccountName);
+                store.SetTokenInvalid(account.Id);
+                r.State = new ConnectionState(Connection.SignInAgain, "token_unreadable", Now, null, 0);
+                return;
+            }
+
+            ISteamSession session;
+            try
+            {
+                session = await connector.ConnectAsync(account.AccountName, token, ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (SteamLogonException e) when (e.TokenInvalid)
+            {
+                log.LogWarning("Steam no longer accepts the sign-in of {Account}: {Error}", account.AccountName, e.Message);
+                store.SetTokenInvalid(account.Id);
+                r.State = new ConnectionState(Connection.SignInAgain, e.Message, Now, null, 0);
+                return;
+            }
+            catch (Exception e)
+            {
+                var retry = pause + TimeSpan.FromMilliseconds(Random.Shared.Next(0, 2000));
+                log.LogInformation("Steam connection of {Account} failed ({Error}), next try in {Seconds:F0} s", account.AccountName, e.Message, retry.TotalSeconds);
+                r.State = new ConnectionState(Connection.Offline, e.Message, Now, Now + (long)retry.TotalSeconds, 0);
+                try { await Task.Delay(retry, time, ct); } catch (OperationCanceledException) { return; }
+                pause = TimeSpan.FromSeconds(Math.Min(300, pause.TotalSeconds * 2));
+                continue;
+            }
+
+            pause = TimeSpan.FromSeconds(5);
+            if (session.RenewedToken is { } renewed) store.SetToken(account.Id, vault.Protect(renewed));
+            store.SetPersona(account.Id, session.PersonaName);
+            r.Session = session;
+            r.State = new ConnectionState(Connection.Connected, null, Now, null, 0);
+            log.LogInformation("Steam account {Account} connected", account.AccountName);
+
+            void Playing(uint app)
+            {
+                r.State = r.State with { PlayingApp = app };
+                var name = app == 0 ? null : library.Current.App(app)?.Name ?? $"App {app}";
+                gameMode.Report(source, app != 0, name);
+                if (app != 0) store.SetPlayedNow(account.Id, app);
+            }
+            session.PlayingChanged += Playing;
+            try
+            {
+                if (SessionReady is { } ready)
+                    foreach (var h in ready.GetInvocationList().Cast<Func<SteamAccount, ISteamSession, Task>>())
+                        _ = RunHandler(h, account, session);
+                await session.Closed.WaitAsync(ct);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            finally
+            {
+                session.PlayingChanged -= Playing;
+                r.Session = null;
+                if (r.State.PlayingApp != 0) gameMode.Report(source, false, null);
+                await session.DisposeAsync();
+            }
+            if (ct.IsCancellationRequested) return;
+            r.State = new ConnectionState(Connection.Offline, "disconnected", Now, Now + 5, 0);
+            log.LogInformation("Steam account {Account} lost its connection", account.AccountName);
+            try { await Task.Delay(pause, time, ct); } catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private async Task RunHandler(Func<SteamAccount, ISteamSession, Task> h, SteamAccount a, ISteamSession s)
+    {
+        try
+        {
+            await h(a, s);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            log.LogWarning(e, "Steam sync of {Account} failed", a.AccountName);
+        }
+    }
+}

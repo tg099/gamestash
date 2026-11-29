@@ -11,6 +11,7 @@
 	import Segmented from './Segmented.svelte';
 	import Sheet from './Sheet.svelte';
 	import SheetBar from './SheetBar.svelte';
+	import SteamAccounts from './steam/SteamAccounts.svelte';
 	import ThemePicker from './ThemePicker.svelte';
 	import PrefillSettingsCell from './prefill/SettingsCell.svelte';
 	import { i18n, t, type LangPref } from './i18n.svelte.ts';
@@ -81,7 +82,7 @@
 				</div>
 			</div>
 
-			<!-- @feature:steam: section for the linked Steam account -->
+			<SteamAccounts />
 
 			<div class="section">
 				<div class="section-head"><span class="caps">{t('account.appearance')}</span></div>

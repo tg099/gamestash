@@ -35,7 +35,11 @@
 		pulse: 'M3.5 12.5h3.8l2.2-5.5 4 11 2.4-5.5h4.6',
 		more: 'M6 12h.01M12 12h.01M18 12h.01',
 		clock: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM12 7.5V12l3 2',
-		arrowUp: 'M12 19V5.5M6.5 11 12 5.5l5.5 5.5'
+		arrowUp: 'M12 19V5.5M6.5 11 12 5.5l5.5 5.5',
+		sliders: 'M5 7h9M18 7h1M5 17h1M10 17h9M16 5v4M8 15v4',
+		grid: 'M5 5h5.5v5.5H5zM13.5 5H19v5.5h-5.5zM5 13.5h5.5V19H5zM13.5 13.5H19V19h-5.5z',
+		list: 'M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01',
+		link: 'M10.5 13.5a4 4 0 0 0 5.7 0l2.6-2.6a4 4 0 0 0-5.7-5.7l-1 1M13.5 10.5a4 4 0 0 0-5.7 0l-2.6 2.6a4 4 0 0 0 5.7 5.7l1-1'
 	} as const;
 	export type GlyphName = keyof typeof P;
 	const FILLED = new Set<GlyphName>(['play', 'pause']);
