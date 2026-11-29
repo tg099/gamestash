@@ -80,6 +80,24 @@ within about 30 seconds the same query returns Valve's real addresses. Start it 
 
 ## 4. Switching over from LanCache
 
-Gamestash can't read LanCache's cache yet (that's the next step). Until then, keep LanCache running and test
-with one PC (step 2). When the import is ready: stop LanCache, give Gamestash the cache folder, import, then
-point the LanCache app at Gamestash (step 3).
+Gamestash takes over what LanCache has already downloaded, in place: every file of LanCache's cache is exactly
+one 1 MiB piece in Gamestash's cache, so Gamestash only records where each one lies. Nothing is copied (there's
+no room for a copy of 1.5 TB anyway) and nothing is downloaded again.
+
+1. **Stop the LanCache container** (Docker tab → LanCache → Stop). Otherwise nginx keeps writing and deleting
+   in the folder while Gamestash reads it. Don't remove it yet.
+2. In Gamestash's template, set **LanCache cache** to LanCache's cache folder, the one that holds the
+   two-character folders (`00` … `ff`) or a `cache` folder with them, for example `/mnt/cache/lancache/cache`.
+   Use the direct pool path (`/mnt/cache/…`), not `/mnt/user/…`. The mode is **read-write**: once the
+   takeover is done, Gamestash deletes old files there when the cache needs room. Apply; the container restarts.
+3. *Account → LanCache übernehmen → Prüfen*: Gamestash reads every file and shows what it can take over per
+   platform, and what it skips and why (unfinished downloads, damaged files). Nothing is changed. A warning
+   about recently changed files means LanCache is still running.
+4. *Übernehmen*: Gamestash indexes the files. It can be cancelled and continues where it stopped. PCs loading
+   from the cache meanwhile come first.
+5. Point the LanCache app at Gamestash (step 3) and remove the LanCache container.
+
+Afterwards the folder belongs to Gamestash: **there is no way back to LanCache**, and LanCache must never run
+on that folder again. Don't change the path in the template after the takeover either; Gamestash finds the
+files only there. If the files belong to another user (LanCache ran with a different PUID), the check says so;
+`chown -R nobody:users /mnt/cache/lancache/cache` in the Unraid terminal fixes it.

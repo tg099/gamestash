@@ -11,6 +11,7 @@
 	import SheetBar from './SheetBar.svelte';
 	import ThemePicker from './ThemePicker.svelte';
 	import { i18n, t, type LangPref } from './i18n.svelte.ts';
+	import ImportCell from './import/ImportCell.svelte';
 	import { ago, ui, userHue } from './ui.svelte.ts';
 
 	// Your account: profile, appearance, language, password. Admins also manage users and see updates.
@@ -131,7 +132,7 @@
 								{:else if upd.enabled}<span class="cell-pill">{t('update.check')}</span>{/if}
 							</button>
 						{/if}
-						<!-- @feature:import: one cell, "take over LanCache" -->
+						<ImportCell />
 						<!-- (keep these comment lines between the markers: parallel edits then merge cleanly) -->
 						<!-- @feature:prefill: one cell, "downloads from the internet" settings -->
 						<!-- (spacer) -->
