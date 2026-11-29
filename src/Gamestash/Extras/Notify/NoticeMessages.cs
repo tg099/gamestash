@@ -1,0 +1,104 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Gamestash.Notify;
+
+namespace Gamestash.Extras.Notify;
+
+public sealed record Notice(NoticeKind Kind, string Title, string Message);
+
+/// <summary>One notice as each service wants it on the wire.</summary>
+public static class NoticeMessages
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public static HttpRequestMessage Build(string channel, NotifySettings s, Notice n) => channel switch
+    {
+        Channels.Ntfy => Ntfy(s.Ntfy, n),
+        Channels.Discord => Discord(s.Discord, n),
+        Channels.Telegram => Telegram(s.Telegram, n),
+        _ => throw new ArgumentOutOfRangeException(nameof(channel), channel, null),
+    };
+
+    /// <summary>JSON publishing (POST to the server root): titles with umlauts don't fit into HTTP headers.</summary>
+    public static HttpRequestMessage Ntfy(NtfyChannel c, Notice n)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Post, c.Server.TrimEnd('/') + "/")
+        {
+            Content = JsonContent.Create(new
+            {
+                topic = c.Topic,
+                title = n.Title,
+                message = n.Message,
+                tags = new[] { NtfyTag(n.Kind) },
+                priority = n.Kind is NoticeKind.Problem or NoticeKind.CacheFull ? 4 : 3,
+            }, options: Json),
+        };
+        if (c.Token is { Length: > 0 } token) req.Headers.Authorization = new("Bearer", token);
+        return req;
+    }
+
+    public static HttpRequestMessage Discord(DiscordChannel c, Notice n) => new(HttpMethod.Post, c.Webhook)
+    {
+        Content = JsonContent.Create(new
+        {
+            username = "Gamestash",
+            embeds = new[] { new { title = Cut(n.Title, 256), description = Cut(n.Message, 4000), color = DiscordColor(n.Kind) } },
+            allowed_mentions = new { parse = Array.Empty<string>() },
+        }, options: Json),
+    };
+
+    public static HttpRequestMessage Telegram(TelegramChannel c, Notice n) => new(HttpMethod.Post, $"https://api.telegram.org/bot{c.Token}/sendMessage")
+    {
+        Content = JsonContent.Create(new
+        {
+            chat_id = c.ChatId,
+            text = Cut($"<b>{Html(n.Title)}</b>\n{Html(n.Message)}", 4000),
+            parse_mode = "HTML",
+            disable_web_page_preview = true,
+        }, options: Json),
+    };
+
+    // Telegram's HTML mode only needs these three escaped; umlauts stay as they are
+    private static string Html(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
+    /// <summary>ntfy turns known tags into emoji in front of the title.</summary>
+    private static string NtfyTag(NoticeKind k) => k switch
+    {
+        NoticeKind.UpdateCached => "floppy_disk",
+        NoticeKind.DownloadFinished => "white_check_mark",
+        NoticeKind.CacheFull => "warning",
+        NoticeKind.NewVersion => "sparkles",
+        NoticeKind.GameRequested => "video_game",
+        NoticeKind.ImportFinished => "package",
+        _ => "rotating_light",
+    };
+
+    private static int DiscordColor(NoticeKind k) => k switch
+    {
+        NoticeKind.Problem => 0xE5484D,
+        NoticeKind.CacheFull => 0xF29B26,
+        NoticeKind.UpdateCached or NoticeKind.DownloadFinished or NoticeKind.ImportFinished => 0x30A46C,
+        _ => 0x6A5AE0,
+    };
+
+    private static string Cut(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+
+    /// <summary>A short reason from an error response: Telegram says "description", Discord "message", ntfy "error".</summary>
+    public static string? Reason(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                foreach (var name in new[] { "description", "message", "error" })
+                    if (doc.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String)
+                        return Cut(v.GetString()!, 200);
+        }
+        catch (JsonException)
+        {
+            // not JSON: plain text below
+        }
+        return Cut(body.Trim(), 200);
+    }
+}

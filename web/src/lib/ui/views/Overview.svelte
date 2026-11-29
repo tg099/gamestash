@@ -4,6 +4,7 @@
 	import { bytes, mbit, percent, speed, waited } from '#lib/format.ts';
 	import { app } from '#lib/state.svelte.ts';
 	import { updates } from '#lib/updates.svelte.ts';
+	import ReviewCard from '../extras/ReviewCard.svelte';
 	import Glyph, { type GlyphName } from '../Glyph.svelte';
 	import Page from '../Page.svelte';
 	import PlatformBars from '../PlatformBars.svelte';
@@ -134,7 +135,7 @@
 
 	<ManageHome />
 
-	<!-- @feature:extras: year in review card -->
+	<ReviewCard />
 
 	{#if s && s.services.length}
 		<div class="section">

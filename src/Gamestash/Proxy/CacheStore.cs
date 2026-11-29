@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Dapper;
 using Gamestash.Data;
+using Gamestash.Notify;
 
 namespace Gamestash.Proxy;
 
@@ -52,13 +53,15 @@ public sealed class CacheStore : BackgroundService
     private readonly Db _db;
     private readonly TimeProvider _time;
     private readonly ILogger<CacheStore> _log;
+    private readonly INotifier _notifier;
     private readonly ConcurrentDictionary<long, long> _touched = new();
     private readonly Lock _commit = new();
     private readonly Settings _settings;
     private long _used;
     private long _limitOverride;
+    private long _fullNoticeAt;
 
-    public CacheStore(GamestashConfig config, Db db, Settings settings, TimeProvider time, ILogger<CacheStore> log)
+    public CacheStore(GamestashConfig config, Db db, Settings settings, TimeProvider time, INotifier notifier, ILogger<CacheStore> log)
     {
         _config = config;
         _db = db;
@@ -66,6 +69,7 @@ public sealed class CacheStore : BackgroundService
         _time = time;
         _log = log;
         _limitOverride = settings.Get<long>(LimitKey);
+        _notifier = notifier;
         Directory.CreateDirectory(TempDir);
         foreach (var stale in Directory.EnumerateFiles(TempDir)) TryDelete(stale);
         using var c = db.Open();
@@ -369,6 +373,15 @@ public sealed class CacheStore : BackgroundService
         catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException)
         {
             _log.LogWarning(e, "Recording what was removed failed");
+        }
+
+        // a full cache stays full: people hear about it once a day at most (the notifier also holds back repeats)
+        if (freed > 0 && Now - Interlocked.Read(ref _fullNoticeAt) >= 86400)
+        {
+            Interlocked.Exchange(ref _fullNoticeAt, Now);
+            static string Gb(double bytes) => (bytes / 1e9).ToString(bytes < 1e11 ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+            _notifier.Notify(NoticeKind.CacheFull, "Der Cache ist voll",
+                $"Gamestash hat {Gb(freed)} GB Spieldaten gelöscht, die am längsten nicht mehr gebraucht wurden, um Platz für Neues zu schaffen. Belegt sind {Gb(UsedBytes)} von {Gb(limit)} GB.");
         }
     }
 }
