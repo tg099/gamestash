@@ -27,6 +27,9 @@ public static partial class CacheGroups
 /// <summary>What is known about a cached URL as a whole.</summary>
 public sealed record ObjectMeta(long Id, long? Total, string? ContentType, string? ContentEncoding, string? LastModified);
 
+/// <summary>Objects removed because the cache was full, summed per platform and group.</summary>
+public sealed record Evicted(string Service, string Group, long Bytes, long Objects);
+
 /// <summary>Where the bytes of one slice are: a file and the position of the data inside it.</summary>
 public sealed record SliceLocation(string Path, long Offset, int Size);
 
@@ -42,20 +45,27 @@ public sealed class CacheStore : BackgroundService
 {
     public const int SliceSize = 1 << 20;
 
+    /// <summary>Settings key of the size limit an admin set in the UI (bytes, 0 = not set).</summary>
+    public const string LimitKey = "cache.max_bytes";
+
     private readonly GamestashConfig _config;
     private readonly Db _db;
     private readonly TimeProvider _time;
     private readonly ILogger<CacheStore> _log;
     private readonly ConcurrentDictionary<long, long> _touched = new();
     private readonly Lock _commit = new();
+    private readonly Settings _settings;
     private long _used;
+    private long _limitOverride;
 
-    public CacheStore(GamestashConfig config, Db db, TimeProvider time, ILogger<CacheStore> log)
+    public CacheStore(GamestashConfig config, Db db, Settings settings, TimeProvider time, ILogger<CacheStore> log)
     {
         _config = config;
         _db = db;
+        _settings = settings;
         _time = time;
         _log = log;
+        _limitOverride = settings.Get<long>(LimitKey);
         Directory.CreateDirectory(TempDir);
         foreach (var stale in Directory.EnumerateFiles(TempDir)) TryDelete(stale);
         using var c = db.Open();
@@ -63,22 +73,44 @@ public sealed class CacheStore : BackgroundService
     }
 
     public string Root => _config.CacheDir;
-    private string TempDir => Path.Combine(_config.CacheDir, ".tmp");
+    public string TempDir => Path.Combine(_config.CacheDir, ".tmp");
     private long Now => _time.GetUtcNow().ToUnixTimeSeconds();
 
     /// <summary>Bytes currently stored.</summary>
     public long UsedBytes => Interlocked.Read(ref _used);
 
-    /// <summary>How much the cache may hold: the configured size, or the disk minus 5 % headroom.</summary>
+    /// <summary>
+    /// How much the cache may hold: the size set in the UI, else the one from the environment, else the disk
+    /// minus 5 % headroom; never more than the disk allows.
+    /// </summary>
     public long LimitBytes
     {
         get
         {
             var drive = new DriveInfo(Root);
             var byDisk = UsedBytes + drive.AvailableFreeSpace - drive.TotalSize / 20;
-            return _config.CacheMaxBytes > 0 ? Math.Min(_config.CacheMaxBytes, Math.Max(byDisk, 0)) : Math.Max(byDisk, 0);
+            var max = MaxBytes;
+            return max > 0 ? Math.Min(max, Math.Max(byDisk, 0)) : Math.Max(byDisk, 0);
         }
     }
+
+    /// <summary>The size limit in effect before the disk is considered (0 = only the disk counts).</summary>
+    public long MaxBytes => Interlocked.Read(ref _limitOverride) is > 0 and var o ? o : _config.CacheMaxBytes;
+
+    /// <summary>The limit an admin set in the UI (0 = none, the environment's or the disk's applies).</summary>
+    public long LimitOverride
+    {
+        get => Interlocked.Read(ref _limitOverride);
+        set
+        {
+            var v = Math.Max(0, value);
+            _settings.Set(LimitKey, v);
+            Interlocked.Exchange(ref _limitOverride, v);
+        }
+    }
+
+    /// <summary>Raised after the cache made room by removing what was unused longest.</summary>
+    public event Action<IReadOnlyList<Evicted>>? MadeRoom;
 
     public (long Total, long Free) Disk()
     {
@@ -248,7 +280,8 @@ public sealed class CacheStore : BackgroundService
         Interlocked.Add(ref _used, -size);
     }
 
-    private string PathOf(string service, long id, long idx) =>
+    /// <summary>Where Gamestash keeps a slice of its own (imported slices name their file in the index).</summary>
+    public string PathOf(string service, long id, long idx) =>
         Path.Combine(Root, service, (id & 0xff).ToString("x2"), ((id >> 8) & 0xff).ToString("x2"), $"{id}.{idx}");
 
     private static void TryDelete(string path)
@@ -308,23 +341,34 @@ public sealed class CacheStore : BackgroundService
         FlushTouched();
         var target = (long)(limit * 0.97);
         long freed = 0;
+        var evicted = new Dictionary<(string, string), Evicted>();
         while (UsedBytes > target)
         {
-            List<(long Id, long Bytes)> batch;
+            List<(long Id, long Bytes, string Service, string Group)> batch;
             using (var c = _db.Open())
-                batch = c.Query<(long, long)>("SELECT id, stored_bytes FROM cache_objects WHERE stored_bytes > 0 ORDER BY last_access, id LIMIT 500").AsList();
+                batch = c.Query<(long, long, string, string)>("SELECT id, stored_bytes, service, grp FROM cache_objects WHERE stored_bytes > 0 ORDER BY last_access, id LIMIT 500").AsList();
             if (batch.Count == 0) break;
             // only as many as needed, oldest first
             var over = UsedBytes - target;
             var pick = new List<long>();
-            foreach (var (id, bytes) in batch)
+            foreach (var (id, bytes, service, group) in batch)
             {
                 pick.Add(id);
+                var e = evicted.GetValueOrDefault((service, group)) ?? new Evicted(service, group, 0, 0);
+                evicted[(service, group)] = e with { Bytes = e.Bytes + bytes, Objects = e.Objects + 1 };
                 over -= bytes;
                 if (over <= 0) break;
             }
             freed += Delete(pick);
         }
         _log.LogInformation("Cache full: freed {Gb:F1} GB of the least recently used downloads", freed / 1e9);
+        try
+        {
+            MadeRoom?.Invoke(evicted.Values.ToList());
+        }
+        catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            _log.LogWarning(e, "Recording what was removed failed");
+        }
     }
 }
