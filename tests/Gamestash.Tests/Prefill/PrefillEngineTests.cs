@@ -96,6 +96,20 @@ public sealed class PrefillEngineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_Steam_sized_job_of_100000_files_is_queued_in_seconds()
+    {
+        _app.Service<GameMode>().Set("test", "Test", true, null, null);
+        var items = Enumerable.Range(0, 100_000).Select(i => new PrefillItem(Host, $"/depot/1/chunk/{i:x40}", 900_000)).ToList();
+        var watch = Stopwatch.StartNew();
+        var id = await Enqueue(new PrefillJob("other", Host, "1", "Big", PrefillReason.Update, 0, null, [], items));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15), $"took {watch.Elapsed}");
+        var job = _app.Service<PrefillStore>().Get(id)!;
+        Assert.Equal(100_000, job.ItemsTotal);
+        Assert.Equal(90_000_000_000, job.BytesNeeded);
+        Assert.Equal(64, _app.Service<PrefillStore>().NextItems(id, 0, 64).Count);
+    }
+
+    [Fact]
     public async Task Higher_priority_runs_first_then_first_come_first_served()
     {
         var store = _app.Service<PrefillStore>();

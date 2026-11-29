@@ -31,7 +31,9 @@
 		shield: 'M12 3.8 5 6.5v5.3c0 4.2 3 7.2 7 8.4 4-1.2 7-4.2 7-8.4V6.5l-7-2.7Z',
 		bolt: 'M13 3 5 13.5h6l-1 7.5 8-10.5h-6l1-7.5Z',
 		pulse: 'M3.5 12.5h3.8l2.2-5.5 4 11 2.4-5.5h4.6',
-		more: 'M6 12h.01M12 12h.01M18 12h.01'
+		more: 'M6 12h.01M12 12h.01M18 12h.01',
+		clock: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM12 7.5V12l3 2',
+		arrowUp: 'M12 19V5.5M6.5 11 12 5.5l5.5 5.5'
 	} as const;
 	export type GlyphName = keyof typeof P;
 	const FILLED = new Set<GlyphName>(['play', 'pause']);

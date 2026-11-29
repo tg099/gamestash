@@ -39,7 +39,7 @@ public static class PrefillEndpoints
                 j.ItemsFailed,
                 j.BytesTotal,
                 BytesDone = Math.Min(j.BytesTotal, j.BytesDone + (JobStates.Open(j.State) ? engine.Partial(j.Id) : 0)),
-                j.BytesNeeded,
+                BytesNeeded = JobStates.Open(j.State) ? engine.Needed(j) : 0,
                 j.BytesFetched,
                 j.CreatedAt,
                 j.StartedAt,
@@ -56,7 +56,7 @@ public static class PrefillEndpoints
                 Finished = store.Finished(20).Select(j => View(j, null)),
                 Total = new
                 {
-                    BytesNeeded = open.Where(j => j.State != JobStates.Paused).Sum(j => j.BytesNeeded),
+                    BytesNeeded = open.Where(j => j.State != JobStates.Paused).Sum(engine.Needed),
                     Eta = finishes.Values.Where(v => v is not null).Max()?.ToUnixTimeSeconds(),
                 },
             };

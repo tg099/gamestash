@@ -46,6 +46,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private readonly Dictionary<long, int> _inflightPerJob = [];
     private readonly Dictionary<long, DateTimeOffset> _retryAt = [];
     private readonly ConcurrentDictionary<long, long> _partial = new();
+    private readonly ConcurrentDictionary<long, long> _partialFetched = new();
     private readonly ConcurrentDictionary<long, IReadOnlyList<KeyValuePair<string, string[]>>> _headers = new();
     private volatile HashSet<long> _runnable = [];
     private int _workers;
@@ -101,6 +102,9 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     /// <summary>What a job has loaded so far, including files that are half done.</summary>
     public long Partial(long jobId) => _partial.GetValueOrDefault(jobId);
 
+    /// <summary>What still has to come from the internet for a job, less what half-done files already got.</summary>
+    public long Needed(JobRow job) => Math.Max(0, job.BytesNeeded - _partialFetched.GetValueOrDefault(job.Id));
+
     // ------------------------------------------------------------------ IPrefillQueue
     public async Task<long> EnqueueAsync(PrefillJob job, CancellationToken ct)
     {
@@ -137,7 +141,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 result[j.Id] = null;
                 continue;
             }
-            sum += j.BytesNeeded;
+            sum += Needed(j);
             result[j.Id] = EstimateFinish(sum, now);
         }
         return result;
@@ -392,6 +396,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         var state = _store.Complete(job.Id);
         _cursor.Remove(job.Id);
         _partial.TryRemove(job.Id, out _);
+        _partialFetched.TryRemove(job.Id, out _);
         _headers.TryRemove(job.Id, out _);
         if (state is null) return;
         var done = _store.Get(job.Id) ?? job;
@@ -415,15 +420,13 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private async Task ProcessAsync(JobRow job, ItemRow item, CancellationToken ct)
     {
         var outcome = Outcome.Interrupted;
-        long partial = 0;
+        long partial = 0, fetched = 0;
         int? status = null;
         try
         {
             var key = new ObjectKey(job.Ident, item.Uri, job.Service, item.Host);
             var req = new UpstreamRequest(key, item.Path, _headers.GetOrAdd(job.Id, _ => job.HeaderList()));
             using var scope = _traffic.Begin(Client, job.Service, item.Host, item.Uri, daily: false);
-            long fetched = 0;
-
             var meta = _cache.Find(key.Ident, key.Uri);
             var have = meta is null ? new Dictionary<long, long>() : _store.CachedSlices(meta.Id);
             var total = meta?.Total;
@@ -435,6 +438,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 _partial.AddOrUpdate(job.Id, s.Location.Size, (_, v) => v + s.Location.Size);
                 if (s.FromCache) return;
                 fetched += s.Location.Size;
+                _partialFetched.AddOrUpdate(job.Id, s.Location.Size, (_, v) => v + s.Location.Size);
                 scope.Miss(s.Location.Size);
             }
 
@@ -497,6 +501,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         finally
         {
             _partial.AddOrUpdate(job.Id, 0, (_, v) => Math.Max(0, v - partial));
+            _partialFetched.AddOrUpdate(job.Id, 0, (_, v) => Math.Max(0, v - fetched));
             After(job, item, outcome, status);
         }
     }
