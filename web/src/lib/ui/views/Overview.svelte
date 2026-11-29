@@ -9,11 +9,15 @@
 	import PlatformBars from '../PlatformBars.svelte';
 	import Switch from '../Switch.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
+	import { importer } from '../import/importer.svelte.ts';
 	import { ago, nav, ui } from '../ui.svelte.ts';
 
 	// Home: how full the cache is, what it saved, what's on it. Admins also see what is left to set up
 	// and downloads Gamestash can't assign to a platform.
 	loadAbout();
+	$effect(() => {
+		if (app.user?.is_admin) importer.load().catch(() => {});
+	});
 	const s = $derived(cache.summary);
 	const live = $derived(cache.live);
 	const fill = $derived(s && s.limit_bytes > 0 ? s.used_bytes / s.limit_bytes : 0);
@@ -25,7 +29,7 @@
 		{ icon: 'user', title: 'setup.account', text: 'setup.accountText', done: true },
 		{ icon: 'disk', title: 'setup.storage', text: 'setup.storageText', done: !!s },
 		{ icon: 'globe', title: 'setup.dns', text: 'setup.dnsText', done: !!s?.traffic_seen },
-		{ icon: 'stash', title: 'setup.import', text: 'setup.importText', done: false }
+		{ icon: 'stash', title: 'setup.import', text: 'setup.importText', done: !!importer.status?.completed_at }
 	]);
 	const setupLeft = $derived(steps.filter((x) => !x.done).length);
 	const unknownOpen = $derived(cache.unknown.filter((u) => !u.cache || u.bytes > 0));
@@ -118,7 +122,7 @@
 								<span class="b strong">{t(st.title)}</span>
 								<span class="b t-foot t-2">{t(st.text)}</span>
 							</span>
-							<span class="tag" class:good={st.done}>{st.done ? t('setup.done') : i === 3 ? t('setup.soon') : t('setup.open')}</span>
+							<span class="tag" class:good={st.done}>{st.done ? t('setup.done') : t('setup.open')}</span>
 						</div>
 					</li>
 				{/each}

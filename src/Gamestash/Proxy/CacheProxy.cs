@@ -83,7 +83,11 @@ public sealed partial class CacheProxy(
         }
 
         var isRead = HttpMethods.IsGet(req.Method) || HttpMethods.IsHead(req.Method);
-        var ident = isSteam ? "steam" : host;
+        // first part of the cache key, as LanCache builds it: "steam" for Steam's user agent, the platform's
+        // name for a host on the cache-domains list (LanCache generates its maps from that list), else the
+        // host. One file from several CDN hosts of a platform is stored once, and LanCache's cache can be
+        // taken over as it is (Import/)
+        var ident = isSteam ? "steam" : service == "other" ? host : service;
         var key = new ObjectKey(ident, uri, service, host);
 
         using var scope = traffic.Begin(client, service, host, uri);

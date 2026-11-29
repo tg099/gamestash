@@ -185,6 +185,30 @@ public sealed class CacheStore : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Whether a slice file Gamestash didn't write itself (an imported LanCache file) may be deleted when its
+    /// slice goes. The LanCache import sets this once it has completed, for files inside its folder only;
+    /// until then such files are left where they are. Called under the commit lock: must be cheap.
+    /// </summary>
+    public Func<string, bool> OwnsForeignFile { get; set; } = _ => false;
+
+    /// <summary>
+    /// For the LanCache import: runs <paramref name="write"/> in one transaction under the same lock as
+    /// <see cref="Commit"/>, so imported rows never race live downloads. It returns the bytes it added to
+    /// cache_slices, which keeps <see cref="UsedBytes"/> right without recounting.
+    /// </summary>
+    public void Import(Func<Microsoft.Data.Sqlite.SqliteConnection, System.Data.IDbTransaction, long> write)
+    {
+        lock (_commit)
+        {
+            using var c = _db.Open();
+            using var tx = c.BeginTransaction();
+            var added = write(c, tx);
+            tx.Commit();
+            Interlocked.Add(ref _used, added);
+        }
+    }
+
     /// <summary>Deletes whole objects with their files. Returns the bytes freed.</summary>
     public long Delete(IEnumerable<long> objectIds)
     {
@@ -213,8 +237,11 @@ public sealed class CacheStore : BackgroundService
     private void DeleteSlices(Microsoft.Data.Sqlite.SqliteConnection c, System.Data.IDbTransaction tx, long id, string service)
     {
         foreach (var s in c.Query<(long Idx, string? File)>("SELECT idx, file FROM cache_slices WHERE object_id = @id", new { id }, tx))
-            // imported slices live in files Gamestash doesn't own exclusively; only its own files are removed here
+        {
             if (s.File is null) TryDelete(PathOf(service, id, s.Idx));
+            // imported slices: their files go too, once the import has made them Gamestash's (see OwnsForeignFile)
+            else if (OwnsForeignFile(s.File)) TryDelete(s.File);
+        }
         var size = c.ExecuteScalar<long>("SELECT COALESCE(SUM(size), 0) FROM cache_slices WHERE object_id = @id", new { id }, tx);
         c.Execute("DELETE FROM cache_slices WHERE object_id = @id", new { id }, tx);
         c.Execute("UPDATE cache_objects SET stored_bytes = 0, slice_count = 0, total = NULL WHERE id = @id", new { id }, tx);
