@@ -155,6 +155,7 @@ public static class PrefillEndpoints
             Limit = double.IsPositiveInfinity(gate.Rate) || !gate.Open ? (double?)null : gate.Rate,
             Speed = engine.Speed,
             engine.Connections,
+            Zone = engine.Zone.Id,
             Latency = new
             {
                 Phase = lat.State.ToString().ToLowerInvariant(),
@@ -190,8 +191,9 @@ public static class PrefillEndpoints
             var host = url.Host.ToLowerInvariant();
             var s = domains.ServiceOf(host) ?? (unknown.ShouldCache(host) ? "other" : null)
                 ?? throw ApiException.BadRequest("prefill_host_unknown");
-            // a job is one platform: Steam's cache key is the same for all of its hosts, others' is the host
-            var i = s == "steam" ? "steam" : host;
+            // the cache key as LanCache builds it: the platform name for listed hosts (all of a platform's
+            // hosts share it), the host itself only for hosts on no list; a job is one platform
+            var i = s == "other" ? host : s;
             if (service is not null && (s != service || i != ident)) throw ApiException.BadRequest("prefill_url_mixed");
             service = s;
             ident = i;

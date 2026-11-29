@@ -95,6 +95,9 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     public double Speed => _speed;
     public LatencyController Latency => _latency;
 
+    /// <summary>The time zone the windows are read in (TZ of the container).</summary>
+    public TimeZoneInfo Zone => _time.LocalTimeZone;
+
     /// <summary>What a job has loaded so far, including files that are half done.</summary>
     public long Partial(long jobId) => _partial.GetValueOrDefault(jobId);
 

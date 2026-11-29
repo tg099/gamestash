@@ -65,6 +65,18 @@ public sealed class PrefillApp : WebApplicationFactory<Program>
         return c;
     }
 
+    /// <summary>
+    /// A host on no platform list, switched to "cache it" as an admin would: its cache key is the host
+    /// itself, the same before and after the move to LanCache's platform-name keys.
+    /// </summary>
+    public async Task CacheUnknown(string host)
+    {
+        using (var c = Service<Gamestash.Data.Db>().Open())
+            Dapper.SqlMapper.Execute(c, "INSERT OR IGNORE INTO unknown_hosts (host, first_seen, last_seen) VALUES (@host, 0, 0)", new { host });
+        var admin = await Admin();
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.Put($"/api/admin/unknown-hosts/{host}", new { cache = true })).StatusCode);
+    }
+
     public async Task<JobRow> WaitFor(long id, Func<JobRow, bool> done, int seconds = 20)
     {
         var store = Service<PrefillStore>();

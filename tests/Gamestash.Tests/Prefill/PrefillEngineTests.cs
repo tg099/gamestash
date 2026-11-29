@@ -11,6 +11,8 @@ namespace Gamestash.Tests.Prefill;
 public sealed class PrefillEngineTests : IAsyncLifetime
 {
     private const string Blizzard = "level3.blizzard.com";
+    // a host on no list, cached by choice: its cache key is the host, whichever way the proxy keys listed platforms
+    private const string Host = "dl.example-cdn.test";
     private const string SteamHost = "cache1-fra1.steamcontent.com";
     private const string SteamAgent = "Valve/Steam HTTP Client 1.0";
     private FakeCdn _cdn = null!;
@@ -22,6 +24,7 @@ public sealed class PrefillEngineTests : IAsyncLifetime
         _cdn = await FakeCdn.StartAsync();
         _app = new PrefillApp(_cdn.Port);
         _app.Unleash();
+        await _app.CacheUnknown(Host);
     }
 
     public async Task DisposeAsync()
@@ -31,7 +34,7 @@ public sealed class PrefillEngineTests : IAsyncLifetime
     }
 
     private static PrefillJob Job(string title, int priority, params (string Path, long Size)[] files) =>
-        new("blizzard", Blizzard, "wow", title, PrefillReason.Update, priority, null, [], files.Select(f => new PrefillItem(Blizzard, f.Path, f.Size)).ToList());
+        new("other", Host, "wow", title, PrefillReason.Update, priority, null, [], files.Select(f => new PrefillItem(Host, f.Path, f.Size)).ToList());
 
     private Task<long> Enqueue(PrefillJob job) => _app.Service<IPrefillQueue>().EnqueueAsync(job, CancellationToken.None);
 
@@ -49,7 +52,7 @@ public sealed class PrefillEngineTests : IAsyncLifetime
         Assert.Equal((0L, 0L), _app.Service<Traffic>().Totals());
 
         // the PC's download now comes from the cache, byte for byte, without asking the CDN again
-        var pc = await _app.Get(Blizzard, $"/file/{big}");
+        var pc = await _app.Get(Host, $"/file/{big}");
         Assert.Equal(FakeCdn.Content(0, big), pc.Body);
         Assert.Equal(3, _cdn.Requests[$"/file/{big}"]);
         Assert.Equal((big, 0L), _app.Service<Traffic>().Totals());
@@ -61,7 +64,7 @@ public sealed class PrefillEngineTests : IAsyncLifetime
     [Fact]
     public async Task What_is_cached_already_is_skipped()
     {
-        await _app.Get(Blizzard, "/file/3000000");
+        await _app.Get(Host, "/file/3000000");
         Assert.Equal(3, _cdn.Requests["/file/3000000"]);
 
         _app.Service<GameMode>().Set("test", "Test", true, null, null); // hold the engine to look at the queued job
@@ -167,7 +170,7 @@ public sealed class PrefillEngineTests : IAsyncLifetime
         Assert.Equal(JobStates.Running, _app.Service<PrefillStore>().Get(id)!.State);
 
         var watch = Stopwatch.StartNew();
-        var pc = await _app.Get(Blizzard, "/file/1048576");
+        var pc = await _app.Get(Host, "/file/1048576");
         watch.Stop();
         Assert.Equal(FakeCdn.Content(0, 1_048_576), pc.Body);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(4), $"the PC waited {watch.Elapsed}");
@@ -214,6 +217,7 @@ public sealed class PrefillEngineTests : IAsyncLifetime
         _app.Dispose();
         _app = new PrefillApp(_cdn.Port, dir);
         _app.Unleash();
+        await _app.CacheUnknown(Host);
         _app.Service<GameMode>().Set("test", "Test", true, null, null);
         var id = await Enqueue(Job("Across restarts", 0, ("/file/4400", 4400), ("/file/4500", 4500)));
         _app.Dispose();
