@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Gamestash.Auth;
 using Gamestash.Data;
+using Gamestash.Notify;
 
 namespace Gamestash.Updates;
 
@@ -8,7 +9,7 @@ namespace Gamestash.Updates;
 /// Is there a newer Gamestash? Asks GitHub for the latest release twice a day and tells admins in the UI.
 /// Nothing is installed automatically: Unraid pulls the new image.
 /// </summary>
-public sealed class UpdateChecker(GamestashConfig config, Settings settings, IHttpClientFactory http, TimeProvider time, ILogger<UpdateChecker> log)
+public sealed class UpdateChecker(GamestashConfig config, Settings settings, IHttpClientFactory http, TimeProvider time, INotifier notifier, ILogger<UpdateChecker> log)
     : BackgroundService
 {
     private const string Key = "update.last";
@@ -46,7 +47,12 @@ public sealed class UpdateChecker(GamestashConfig config, Settings settings, IHt
                 var client = http.CreateClient(nameof(UpdateChecker));
                 var release = await client.GetFromJsonAsync<Release>($"https://api.github.com/repos/{config.UpdateRepo}/releases/latest", ct);
                 var tag = release?.TagName?.TrimStart('v', 'V');
+                var seen = settings.Get<Last>(Key)?.Latest;
                 settings.Set(Key, new Last(tag, release?.HtmlUrl, now, null));
+                // told once, when a newer release shows up for the first time
+                if (tag is not null && tag != seen && SemVer.TryParse(tag, out var l) && SemVer.TryParse(config.Version, out var c) && l > c)
+                    notifier.Notify(NoticeKind.NewVersion, $"Gamestash {tag} ist da",
+                        $"Installiert ist {config.Version}. Unraid holt die neue Version, wenn du den Container aktualisierst.");
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
             {

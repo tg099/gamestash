@@ -18,6 +18,9 @@ public sealed class CacheDomains(GamestashConfig config, IHttpClientFactory http
 
     public IReadOnlyCollection<string> Services => _matcher.Services;
 
+    /// <summary>Every platform with its domains as listed ("*.cdn.blizzard.com" for wildcards).</summary>
+    public IReadOnlyDictionary<string, string[]> Lists => _matcher.Lists;
+
     private string CachedFile => Path.Combine(config.DataDir, "cache-domains.json");
 
     private static Dictionary<string, string[]> LoadSnapshot(GamestashConfig config)
@@ -80,9 +83,10 @@ public sealed class CacheDomains(GamestashConfig config, IHttpClientFactory http
         }
     }
 
-    private sealed class Matcher(FrozenDictionary<string, string> exact, FrozenDictionary<string, string> wildcard, IReadOnlyCollection<string> services)
+    private sealed class Matcher(FrozenDictionary<string, string> exact, FrozenDictionary<string, string> wildcard, IReadOnlyCollection<string> services, IReadOnlyDictionary<string, string[]> lists)
     {
         public IReadOnlyCollection<string> Services => services;
+        public IReadOnlyDictionary<string, string[]> Lists => lists;
 
         public static Matcher From(Dictionary<string, string[]> map)
         {
@@ -94,7 +98,7 @@ public sealed class CacheDomains(GamestashConfig config, IHttpClientFactory http
                     if (d.StartsWith("*.")) wild.TryAdd(d[2..], service);
                     else exact.TryAdd(d, service);
                 }
-            return new Matcher(exact.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase), wild.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase), map.Keys.ToArray());
+            return new Matcher(exact.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase), wild.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase), map.Keys.ToArray(), map.ToFrozenDictionary());
         }
 
         public string? Find(string host)

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Dapper;
 using Gamestash.Data;
+using Gamestash.Notify;
 
 namespace Gamestash.Proxy;
 
@@ -46,16 +47,19 @@ public sealed class CacheStore : BackgroundService
     private readonly Db _db;
     private readonly TimeProvider _time;
     private readonly ILogger<CacheStore> _log;
+    private readonly INotifier _notifier;
     private readonly ConcurrentDictionary<long, long> _touched = new();
     private readonly Lock _commit = new();
     private long _used;
+    private long _fullNoticeAt;
 
-    public CacheStore(GamestashConfig config, Db db, TimeProvider time, ILogger<CacheStore> log)
+    public CacheStore(GamestashConfig config, Db db, TimeProvider time, INotifier notifier, ILogger<CacheStore> log)
     {
         _config = config;
         _db = db;
         _time = time;
         _log = log;
+        _notifier = notifier;
         Directory.CreateDirectory(TempDir);
         foreach (var stale in Directory.EnumerateFiles(TempDir)) TryDelete(stale);
         using var c = db.Open();
@@ -299,5 +303,13 @@ public sealed class CacheStore : BackgroundService
             freed += Delete(pick);
         }
         _log.LogInformation("Cache full: freed {Gb:F1} GB of the least recently used downloads", freed / 1e9);
+        // a full cache stays full: people hear about it once a day at most (the notifier also holds back repeats)
+        if (freed > 0 && Now - Interlocked.Read(ref _fullNoticeAt) >= 86400)
+        {
+            Interlocked.Exchange(ref _fullNoticeAt, Now);
+            static string Gb(double bytes) => (bytes / 1e9).ToString(bytes < 1e11 ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
+            _notifier.Notify(NoticeKind.CacheFull, "Der Cache ist voll",
+                $"Gamestash hat {Gb(freed)} GB Spieldaten gelöscht, die am längsten nicht mehr gebraucht wurden, um Platz für Neues zu schaffen. Belegt sind {Gb(UsedBytes)} von {Gb(limit)} GB.");
+        }
     }
 }
