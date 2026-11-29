@@ -12,6 +12,7 @@
 	import Sheet from './Sheet.svelte';
 	import SheetBar from './SheetBar.svelte';
 	import ThemePicker from './ThemePicker.svelte';
+	import PrefillSettingsCell from './prefill/SettingsCell.svelte';
 	import { i18n, t, type LangPref } from './i18n.svelte.ts';
 	import ImportCell from './import/ImportCell.svelte';
 	import { ago, ui, userHue } from './ui.svelte.ts';
@@ -136,7 +137,7 @@
 						{/if}
 						<ImportCell />
 						<!-- (keep these comment lines between the markers: parallel edits then merge cleanly) -->
-						<!-- @feature:prefill: one cell, "downloads from the internet" settings -->
+						<PrefillSettingsCell />
 						<!-- (spacer) -->
 						<ManageCell />
 						<!-- (spacer) -->

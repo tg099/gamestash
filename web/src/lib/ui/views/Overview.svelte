@@ -9,6 +9,7 @@
 	import Page from '../Page.svelte';
 	import PlatformBars from '../PlatformBars.svelte';
 	import Switch from '../Switch.svelte';
+	import GameModeCard from '../prefill/GameModeCard.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
 	import { importer } from '../import/importer.svelte.ts';
 	import { ago, nav, ui } from '../ui.svelte.ts';
@@ -97,7 +98,7 @@
 			</div>
 		</div>
 
-		<!-- @feature:prefill: game mode and what the queue is loading -->
+		<GameModeCard />
 
 		{#if live && busy}
 			<div class="section">

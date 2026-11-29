@@ -19,6 +19,18 @@ public sealed record FailedSlice(int Status, byte[] Body, string? ContentType) :
 public sealed record UncacheableSlice : SliceResult;
 
 /// <summary>
+/// Paces a background download (prefill) so it leaves the line to others. Bytes are paid after they are
+/// read: <see cref="WaitAsync"/> returns once the budget allows the next read.
+/// </summary>
+public interface IByteThrottle
+{
+    /// <summary>Currently holding downloads back (then they say nothing about the line's own speed).</summary>
+    bool Limiting { get; }
+
+    ValueTask WaitAsync(long bytes, CancellationToken ct);
+}
+
+/// <summary>
 /// Gets slices from the internet. Concurrent requests for the same slice share one download (several PCs
 /// installing the same game at once cost the line only once). A started slice is always finished and
 /// stored, even if the PC that asked has gone. A broken connection continues where it stopped.
@@ -31,50 +43,81 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
     /// <summary>How long a server may stay silent before the connection counts as broken (shorter in tests).</summary>
     internal static TimeSpan Stall { get; set; } = TimeSpan.FromSeconds(30);
 
-    private readonly ConcurrentDictionary<(string, string, long), Lazy<Task<SliceResult>>> _inflight = new();
+    private readonly ConcurrentDictionary<(string, string, long), Flight> _inflight = new();
     private readonly ConcurrentDictionary<(string, string), byte> _noRanges = new();
     // enough parallel connections to fill a slow line, few enough not to look like an attack to a CDN
     private readonly SemaphoreSlim _parallel = new(32);
 
     public bool KnownUncacheable(ObjectKey key) => _noRanges.ContainsKey((key.Ident, key.Uri));
 
-    /// <summary>The slice from the cache if it's there, else from the internet (shared with concurrent requests).</summary>
-    public Task<SliceResult> GetAsync(UpstreamRequest req, ObjectMeta? meta, long idx)
+    /// <summary>
+    /// One slice on its way from the internet, shared by everyone who asks for it meanwhile. A throttled
+    /// flight (prefill) loses its throttle the moment an unthrottled caller (a PC) joins: from then on it
+    /// runs at full speed, so a PC never waits at prefill pace for a slice the prefill happened to start.
+    /// </summary>
+    private sealed class Flight(IByteThrottle? throttle)
+    {
+        private readonly CancellationTokenSource _lifted = new();
+        public Lazy<Task<SliceResult>> Task = null!;
+        public volatile IByteThrottle? Throttle = throttle;
+        public CancellationToken Lifted => _lifted.Token;
+
+        public void Lift()
+        {
+            if (Throttle is null) return;
+            Throttle = null;
+            _lifted.Cancel();
+        }
+    }
+
+    /// <summary>
+    /// The slice from the cache if it's there, else from the internet (shared with concurrent requests).
+    /// <paramref name="throttle"/> paces a background fetch; client requests pass none and are never slowed.
+    /// </summary>
+    public Task<SliceResult> GetAsync(UpstreamRequest req, ObjectMeta? meta, long idx, IByteThrottle? throttle = null)
     {
         if (meta is not null && store.FindSlice(meta.Id, idx) is { } loc)
             return Task.FromResult<SliceResult>(new StoredSlice(meta.Id, loc, meta.Total, FromCache: true));
 
         var key = (req.Key.Ident, req.Key.Uri, idx);
-        var lazy = _inflight.GetOrAdd(key, _ => new Lazy<Task<SliceResult>>(() => Task.Run(() => FetchAsync(req, idx))));
-        var task = lazy.Value;
+        var flight = _inflight.GetOrAdd(key, _ =>
+        {
+            var f = new Flight(throttle);
+            f.Task = new Lazy<Task<SliceResult>>(() => Task.Run(() => FetchAsync(req, idx, f)));
+            return f;
+        });
+        if (throttle is null) flight.Lift();
+        var task = flight.Task.Value;
         if (!task.IsCompleted)
-            task.ContinueWith(_ => _inflight.TryRemove(new KeyValuePair<(string, string, long), Lazy<Task<SliceResult>>>(key, lazy)),
+            task.ContinueWith(_ => _inflight.TryRemove(new KeyValuePair<(string, string, long), Flight>(key, flight)),
                 CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         else
-            _inflight.TryRemove(new KeyValuePair<(string, string, long), Lazy<Task<SliceResult>>>(key, lazy));
+            _inflight.TryRemove(new KeyValuePair<(string, string, long), Flight>(key, flight));
         return task;
     }
 
-    private async Task<SliceResult> FetchAsync(UpstreamRequest req, long idx)
+    private async Task<SliceResult> FetchAsync(UpstreamRequest req, long idx, Flight flight)
     {
         // the app's lifetime, not the client's: a slice once started is finished and kept
         var ct = lifetime.ApplicationStopping;
         await _parallel.WaitAsync(ct);
-        traffic.UpstreamStarted();
+        // a held-back download says nothing about how fast the line is: it doesn't count for learning it
+        var counted = flight.Throttle is not { Limiting: true };
+        if (counted) traffic.UpstreamStarted();
         var temp = store.NewTempFile();
         try
         {
-            return await DownloadAsync(req, idx, temp, ct);
+            return await DownloadAsync(req, idx, temp, flight, ct);
         }
         finally
         {
-            traffic.UpstreamEnded();
+            if (counted) traffic.UpstreamEnded();
             _parallel.Release();
             if (File.Exists(temp)) File.Delete(temp);
         }
     }
 
-    private async Task<SliceResult> DownloadAsync(UpstreamRequest req, long idx, string temp, CancellationToken ct)
+    private async Task<SliceResult> DownloadAsync(UpstreamRequest req, long idx, string temp, Flight flight, CancellationToken ct)
     {
         var start = idx * CacheStore.SliceSize;
         var end = start + CacheStore.SliceSize - 1;
@@ -147,7 +190,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
                 try
                 {
                     await using var body = await res.Content.ReadAsStreamAsync(ct);
-                    await CopyAsync(body, file, expected.Value - got, progress, ct);
+                    await CopyAsync(body, file, expected.Value - got, progress, flight, ct);
                     got += progress.Bytes;
                 }
                 catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
@@ -196,7 +239,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         public long Bytes;
     }
 
-    private async Task CopyAsync(Stream from, Stream to, long max, Progress progress, CancellationToken ct)
+    private async Task CopyAsync(Stream from, Stream to, long max, Progress progress, Flight flight, CancellationToken ct)
     {
         var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(1 << 16);
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -210,6 +253,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
                 await to.WriteAsync(buffer.AsMemory(0, n), ct);
                 progress.Bytes += n;
                 traffic.Upstream(n);
+                if (flight.Throttle is { } throttle) await PaceAsync(throttle, n, flight, ct);
             }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -219,6 +263,20 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         finally
         {
             System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>Waits for the throttle, or not at all once a PC has joined the flight.</summary>
+    private static async Task PaceAsync(IByteThrottle throttle, int bytes, Flight flight, CancellationToken ct)
+    {
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(ct, flight.Lifted);
+        try
+        {
+            await throttle.WaitAsync(bytes, both.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // lifted: carry on at full speed
         }
     }
 

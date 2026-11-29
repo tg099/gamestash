@@ -1,0 +1,557 @@
+using System.Collections.Concurrent;
+using Gamestash.Notify;
+using Gamestash.Proxy;
+
+namespace Gamestash.Prefill;
+
+/// <summary>
+/// Loads queued files into the cache over the internet line, gently. Every file is fetched through the
+/// cache exactly like a PC would (same key, same slices, shared with PCs asking at the same moment), so
+/// a later download of the game comes from the cache at LAN speed. What is there already is skipped.
+///
+/// Once a second the engine decides whether it may load at all (game mode, time window, PCs loading
+/// from the internet right now) and how fast (the window's cap, and the latency controller that backs
+/// off as soon as the line fills up). One shared token bucket enforces the rate on all prefill
+/// downloads; a few connections in parallel, adapted to what the line takes, keep it full.
+/// </summary>
+public sealed class PrefillEngine : BackgroundService, IPrefillQueue
+{
+    /// <summary>The live view's "PC" for prefill sessions.</summary>
+    public const string Client = "prefill";
+    private const int MaxConnections = 8;
+    private const int MaxAttempts = 5;
+    /// <summary>While paused, slices already on their way finish at this trickle instead of stalling until the server gives up.</summary>
+    internal const double PausedRate = 64 * 1024;
+    /// <summary>A PC loading from the internet faster than this counts as "someone is downloading".</summary>
+    private const double LiveMissSpeed = 20_000;
+    private static readonly TimeSpan LiveHold = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Horizon = TimeSpan.FromDays(21);
+
+    private readonly PrefillStore _store;
+    private readonly CacheStore _cache;
+    private readonly SliceFetcher _fetcher;
+    private readonly Traffic _traffic;
+    private readonly GameMode _gameMode;
+    private readonly PrefillSettingsStore _settings;
+    private readonly LatencyController _latency;
+    private readonly IRttProbe _probe;
+    private readonly PrefillThrottle _throttle;
+    private readonly INotifier _notifier;
+    private readonly TimeProvider _time;
+    private readonly ILogger<PrefillEngine> _log;
+
+    private readonly Lock _lock = new();
+    private readonly Dictionary<long, long> _cursor = [];
+    private readonly HashSet<long> _inflight = [];
+    private readonly Dictionary<long, int> _inflightPerJob = [];
+    private readonly Dictionary<long, DateTimeOffset> _retryAt = [];
+    private readonly ConcurrentDictionary<long, long> _partial = new();
+    private readonly ConcurrentDictionary<long, long> _partialFetched = new();
+    private readonly ConcurrentDictionary<long, IReadOnlyList<KeyValuePair<string, string[]>>> _headers = new();
+    private volatile HashSet<long> _runnable = [];
+    private int _workers;
+    private int _desired = 3;
+    private double _speed;
+    private long _lastBytes;
+    private int _failStreak;
+    private DateTimeOffset _liveUntil = DateTimeOffset.MinValue;
+    private DateTimeOffset _offlineUntil = DateTimeOffset.MinValue;
+    private (DateTimeOffset At, List<Segment> List)? _segments;
+    private volatile Gate _gate = new(false, "idle", null, 0, null);
+
+    /// <param name="Open">new slices may start</param>
+    /// <param name="Reason">why not (game_mode, window, live, offline), or idle; null while loading</param>
+    /// <param name="Until">when that ends, if known</param>
+    /// <param name="Rate">bytes per second allowed now (infinity: no limit)</param>
+    /// <param name="Rule">the time window's rule now</param>
+    public sealed record Gate(bool Open, string? Reason, DateTimeOffset? Until, double Rate, Rule? Rule);
+
+    public PrefillEngine(PrefillStore store, CacheStore cache, SliceFetcher fetcher, Traffic traffic, GameMode gameMode,
+        PrefillSettingsStore settings, LatencyController latency, IRttProbe probe, PrefillThrottle throttle, INotifier notifier,
+        TimeProvider time, ILogger<PrefillEngine> log)
+    {
+        _store = store;
+        _cache = cache;
+        _fetcher = fetcher;
+        _traffic = traffic;
+        _gameMode = gameMode;
+        _settings = settings;
+        _latency = latency;
+        _probe = probe;
+        _throttle = throttle;
+        _notifier = notifier;
+        _time = time;
+        _log = log;
+        // game mode and new settings act at once, not with the next tick
+        gameMode.Changed += Wake;
+        settings.Changed += () =>
+        {
+            _segments = null;
+            Wake();
+        };
+    }
+
+    public Gate Current => _gate;
+    public int Connections => Volatile.Read(ref _workers);
+    public double Speed => _speed;
+    public LatencyController Latency => _latency;
+
+    /// <summary>The time zone the windows are read in (TZ of the container).</summary>
+    public TimeZoneInfo Zone => _time.LocalTimeZone;
+
+    /// <summary>What a job has loaded so far, including files that are half done.</summary>
+    public long Partial(long jobId) => _partial.GetValueOrDefault(jobId);
+
+    /// <summary>What still has to come from the internet for a job, less what half-done files already got.</summary>
+    public long Needed(JobRow job) => Math.Max(0, job.BytesNeeded - _partialFetched.GetValueOrDefault(job.Id));
+
+    // ------------------------------------------------------------------ IPrefillQueue
+    public async Task<long> EnqueueAsync(PrefillJob job, CancellationToken ct)
+    {
+        if (_store.FindOpenDuplicate(job) is { } existing) return existing;
+        var id = await Task.Run(() => _store.Insert(job), ct);
+        _log.LogInformation("Queued {Title}: {Count} files, {Gb:F2} GB", job.Title, job.Items.Count, job.Items.Sum(i => i.Size) / 1e9);
+        Wake();
+        return id;
+    }
+
+    public DateTimeOffset? EstimateFinish(long bytes) => EstimateFinish(bytes, _time.GetUtcNow());
+
+    private DateTimeOffset? EstimateFinish(long bytes, DateTimeOffset now)
+    {
+        if (bytes <= 0) return now;
+        var line = LineSpeed();
+        var latency = _settings.Current.LatencyControl;
+        return WeekSchedule.Finish(bytes, Segments(now), r => RateOf(r, line, latency));
+    }
+
+    /// <summary>
+    /// When each open job is done: they run one after the other in queue order, so a job's finish is when
+    /// all bytes before it and its own are loaded. Paused jobs have none.
+    /// </summary>
+    public Dictionary<long, DateTimeOffset?> Finishes(IReadOnlyList<JobRow> open)
+    {
+        var now = _time.GetUtcNow();
+        var result = new Dictionary<long, DateTimeOffset?>();
+        long sum = 0;
+        foreach (var j in open)
+        {
+            if (j.State == JobStates.Paused)
+            {
+                result[j.Id] = null;
+                continue;
+            }
+            sum += Needed(j);
+            result[j.Id] = EstimateFinish(sum, now);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// How fast prefill loads during a stretch with this rule. With latency control it leaves a share of the
+    /// line free; with a cap it never goes faster than that. Unknown line: unknown, unless capped.
+    /// </summary>
+    internal static double? RateOf(Rule rule, double line, bool latency)
+    {
+        if (rule.Mode == Modes.Off) return 0;
+        var usable = line > 0 ? line * (latency ? 0.85 : 0.95) : (double?)null;
+        return rule.CapBytesPerSecond is { } cap ? Math.Min(cap, usable ?? cap) : usable;
+    }
+
+    /// <summary>The line's speed as learned from downloads, else what prefill itself managed.</summary>
+    private double LineSpeed() => _traffic.LineBytesPerSecond > 0 ? _traffic.LineBytesPerSecond : _speed;
+
+    private List<Segment> Segments(DateTimeOffset now)
+    {
+        var cached = _segments;
+        if (cached is { } c && now - c.At < TimeSpan.FromMinutes(1) && now >= c.At) return Trim(c.List, now);
+        var list = WeekSchedule.Of(_settings.Current).Segments(now, Horizon, _time.LocalTimeZone);
+        _segments = (now, list);
+        return list;
+    }
+
+    private static List<Segment> Trim(List<Segment> list, DateTimeOffset now)
+    {
+        var i = list.FindIndex(s => s.End > now);
+        if (i < 0) return list;
+        var rest = list.GetRange(i, list.Count - i);
+        rest[0] = rest[0] with { Start = now };
+        return rest;
+    }
+
+    // ------------------------------------------------------------------ the loop
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        _store.ResetRunning();
+        _lastBytes = _throttle.Bytes;
+        var probing = ProbeAsync(stoppingToken);
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), _time);
+        var tick = 0;
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stoppingToken))
+            {
+                try
+                {
+                    var bytes = _throttle.Bytes;
+                    var delta = bytes - _lastBytes;
+                    _lastBytes = bytes;
+                    _speed = _speed * 0.5 + delta * 0.5;
+                    Evaluate(delta);
+                    if (++tick % 5 == 0) Adapt();
+                    Spawn(stoppingToken);
+                }
+                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)
+                {
+                    _log.LogWarning(e, "Prefill step failed");
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // shutting down: unfinished files stay queued and continue after the restart
+        }
+        await probing;
+    }
+
+    /// <summary>Game mode switched, settings changed, a job was added or moved: decide again now.</summary>
+    public void Wake()
+    {
+        try
+        {
+            Evaluate(null);
+        }
+        catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)
+        {
+            _log.LogWarning(e, "Prefill step failed");
+        }
+    }
+
+    private void Evaluate(long? bytesLastSecond)
+    {
+        var now = _time.GetUtcNow();
+        var s = _settings.Current;
+        var open = _store.Open();
+        _runnable = open.Where(j => j.State != JobStates.Paused).Select(j => j.Id).ToHashSet();
+        var segments = Segments(now);
+        var rule = segments[0].Rule;
+
+        if (s.LiveFirst && _traffic.Current.Sessions.Any(x => x.Client != Client && x.Active && x.MissSpeed > LiveMissSpeed))
+            _liveUntil = now + LiveHold;
+
+        Gate gate;
+        if (_runnable.Count == 0) gate = new Gate(false, "idle", null, PausedRate, rule);
+        else if (_gameMode.Active) gate = new Gate(false, "game_mode", null, PausedRate, rule);
+        else if (rule.Mode == Modes.Off) gate = new Gate(false, "window", WeekSchedule.NextOpen(segments), PausedRate, rule);
+        else if (s.LiveFirst && now < _liveUntil) gate = new Gate(false, "live", null, PausedRate, rule);
+        else if (now < _offlineUntil) gate = new Gate(false, "offline", _offlineUntil, PausedRate, rule);
+        else gate = new Gate(true, null, segments[0].End, rule.CapBytesPerSecond ?? double.PositiveInfinity, rule);
+
+        if (bytesLastSecond is { } achieved)
+        {
+            var line = LineSpeed();
+            var ceiling = rule.CapBytesPerSecond ?? (line > 0 ? line * 1.5 : 125_000_000);
+            _latency.Update(now, achieved, ceiling, gate.Open && Connections > 0);
+        }
+        if (gate.Open && s.LatencyControl)
+            gate = gate with { Rate = _latency.Quiet(now) ? 1 : Math.Min(gate.Rate, _latency.Rate) };
+
+        _gate = gate;
+        _throttle.Rate = gate.Rate;
+    }
+
+    /// <summary>
+    /// Connections: more while the line takes more and nothing holds prefill back, fewer while the throttle
+    /// is what limits (then extra connections only fill the modem's queue).
+    /// </summary>
+    private void Adapt()
+    {
+        if (!_gate.Open || Connections == 0) return;
+        if (_throttle.Limiting) _desired = Math.Max(2, _desired - 1);
+        else if (Connections >= _desired && (_latency.QueueMs is not { } q || q < LatencyController.TargetMs / 2 || !_settings.Current.LatencyControl))
+            _desired = Math.Min(MaxConnections, _desired + 1);
+    }
+
+    private void Spawn(CancellationToken ct)
+    {
+        while (_gate.Open && _runnable.Count > 0 && Volatile.Read(ref _workers) < _desired)
+        {
+            Interlocked.Increment(ref _workers);
+            _ = Task.Run(() => WorkerAsync(ct), CancellationToken.None);
+        }
+    }
+
+    private async Task ProbeAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                // once a second while loading, else now and then to keep the quiet baseline fresh
+                var busy = Connections > 0 && _settings.Current.LatencyControl;
+                var rtt = await _probe.MeasureAsync(ct);
+                _latency.Sample(rtt, _time.GetUtcNow());
+                await Task.Delay(busy ? TimeSpan.FromSeconds(1) : TimeSpan.FromSeconds(10), _time, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception e)
+            {
+                _log.LogDebug(e, "Latency probe failed");
+                try { await Task.Delay(TimeSpan.FromSeconds(10), _time, ct); } catch (OperationCanceledException) { return; }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ workers
+    private async Task WorkerAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested && _gate.Open && Volatile.Read(ref _workers) <= _desired)
+            {
+                var work = Take();
+                if (work is null) break;
+                await ProcessAsync(work.Value.Job, work.Value.Item, ct);
+            }
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _log.LogWarning(e, "Prefill worker stopped");
+        }
+        catch (OperationCanceledException)
+        {
+            // shutting down
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _workers);
+        }
+    }
+
+    /// <summary>The next file to load: from the first runnable job that has one not already on its way.</summary>
+    private (JobRow Job, ItemRow Item)? Take()
+    {
+        lock (_lock)
+        {
+            var now = _time.GetUtcNow();
+            foreach (var job in _store.Open())
+            {
+                if (job.State == JobStates.Paused) continue;
+                if (TakeFrom(job, now) is { } item)
+                {
+                    if (job.State == JobStates.Waiting) _store.Started(job.Id);
+                    _inflight.Add(item.Id);
+                    _inflightPerJob[job.Id] = _inflightPerJob.GetValueOrDefault(job.Id) + 1;
+                    return (job, item);
+                }
+                if (_inflightPerJob.GetValueOrDefault(job.Id) == 0 && _store.NextItems(job.Id, 0, 1).Count == 0) CompleteJob(job);
+            }
+            return null;
+        }
+    }
+
+    private ItemRow? TakeFrom(JobRow job, DateTimeOffset now)
+    {
+        var cursor = _cursor.GetValueOrDefault(job.Id);
+        var wrapped = cursor == 0;
+        while (true)
+        {
+            var batch = _store.NextItems(job.Id, cursor, 64);
+            if (batch.Count == 0)
+            {
+                // the end of the list: once more from the start for files that failed and may be retried now
+                if (wrapped) return null;
+                wrapped = true;
+                cursor = 0;
+                continue;
+            }
+            foreach (var item in batch)
+            {
+                cursor = item.Id;
+                if (_inflight.Contains(item.Id)) continue;
+                if (_retryAt.TryGetValue(item.Id, out var at) && at > now) continue;
+                _retryAt.Remove(item.Id);
+                _cursor[job.Id] = cursor;
+                return item;
+            }
+        }
+    }
+
+    private void Release(JobRow job, ItemRow item)
+    {
+        lock (_lock)
+        {
+            _inflight.Remove(item.Id);
+            var n = _inflightPerJob.GetValueOrDefault(job.Id) - 1;
+            if (n <= 0) _inflightPerJob.Remove(job.Id);
+            else _inflightPerJob[job.Id] = n;
+        }
+    }
+
+    private void CompleteJob(JobRow job)
+    {
+        var state = _store.Complete(job.Id);
+        _cursor.Remove(job.Id);
+        _partial.TryRemove(job.Id, out _);
+        _partialFetched.TryRemove(job.Id, out _);
+        _headers.TryRemove(job.Id, out _);
+        if (state is null) return;
+        var done = _store.Get(job.Id) ?? job;
+        _log.LogInformation("Prefill of {Title} {State}: {Gb:F2} GB from the internet", job.Title, state, done.BytesFetched / 1e9);
+        if (state == JobStates.Done)
+            _notifier.Notify(
+                job.Reason == "update" ? NoticeKind.UpdateCached : NoticeKind.DownloadFinished,
+                job.Reason == "update" ? $"Update geladen: {job.Title}" : $"Im Cache: {job.Title}",
+                done.ItemsFailed > 0
+                    ? $"{job.Title} liegt im Cache ({Size(done.BytesDone)}); {done.ItemsFailed} Dateien gab der Server nicht her."
+                    : $"{job.Title} liegt jetzt im Cache ({Size(done.BytesDone)}) und lädt mit voller LAN-Geschwindigkeit.");
+        else
+            _notifier.Notify(NoticeKind.Problem, $"Vorladen fehlgeschlagen: {job.Title}", $"Keine der {done.ItemsTotal} Dateien ließ sich laden.");
+    }
+
+    private static string Size(long bytes) =>
+        bytes >= 1e9 ? $"{bytes / 1e9:0.0} GB".Replace('.', ',') : $"{Math.Max(1, bytes / 1_000_000)} MB";
+
+    private enum Outcome { Done, Failed, Retry, Interrupted }
+
+    private async Task ProcessAsync(JobRow job, ItemRow item, CancellationToken ct)
+    {
+        var outcome = Outcome.Interrupted;
+        long partial = 0, fetched = 0;
+        int? status = null;
+        try
+        {
+            var key = new ObjectKey(job.Ident, item.Uri, job.Service, item.Host);
+            var req = new UpstreamRequest(key, item.Path, _headers.GetOrAdd(job.Id, _ => job.HeaderList()));
+            using var scope = _traffic.Begin(Client, job.Service, item.Host, item.Uri, daily: false);
+            var meta = _cache.Find(key.Ident, key.Uri);
+            var have = meta is null ? new Dictionary<long, long>() : _store.CachedSlices(meta.Id);
+            var total = meta?.Total;
+
+            // a slice that is there or arrived: count it for the job's progress
+            void Got(StoredSlice s)
+            {
+                partial += s.Location.Size;
+                _partial.AddOrUpdate(job.Id, s.Location.Size, (_, v) => v + s.Location.Size);
+                if (s.FromCache) return;
+                fetched += s.Location.Size;
+                _partialFetched.AddOrUpdate(job.Id, s.Location.Size, (_, v) => v + s.Location.Size);
+                scope.Miss(s.Location.Size);
+            }
+
+            if (total is null)
+            {
+                // size unknown: the first slice tells
+                var first = await _fetcher.GetAsync(req, meta, 0, _throttle);
+                if (first is not StoredSlice s0)
+                {
+                    (outcome, status) = Judge(first);
+                    return;
+                }
+                Got(s0);
+                have[0] = s0.Location.Size;
+                total = s0.Total ?? _cache.Find(key.Ident, key.Uri)?.Total;
+                if (total is null)
+                {
+                    outcome = Outcome.Retry;
+                    return;
+                }
+            }
+            else
+            {
+                foreach (var (_, size) in have)
+                {
+                    partial += size;
+                    _partial.AddOrUpdate(job.Id, size, (_, v) => v + size);
+                }
+            }
+            _store.LearnSize(item, total.Value, have.Values.Sum());
+
+            var count = total == 0 ? 1 : (total.Value + CacheStore.SliceSize - 1) / CacheStore.SliceSize;
+            for (long idx = 0; idx < count; idx++)
+            {
+                if (have.ContainsKey(idx)) continue;
+                // paused meanwhile (game mode, a PC, the window closed, the job paused): this file waits
+                if (!_gate.Open || !_runnable.Contains(job.Id)) return;
+                // looked up again: a PC may have loaded this slice a moment ago, then it isn't fetched twice
+                var r = await _fetcher.GetAsync(req, _cache.Find(key.Ident, key.Uri), idx, _throttle);
+                if (r is not StoredSlice s)
+                {
+                    (outcome, status) = Judge(r);
+                    return;
+                }
+                Got(s);
+            }
+
+            _store.FinishItem(item, ok: true, total.Value, fetched, null);
+            outcome = Outcome.Done;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            outcome = Outcome.Interrupted;
+        }
+        catch (Exception e) when (e is IOException or HttpRequestException or UpstreamException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            _log.LogDebug(e, "Prefill of {Host}{Path} failed", item.Host, item.Path);
+            outcome = Outcome.Retry;
+        }
+        finally
+        {
+            _partial.AddOrUpdate(job.Id, 0, (_, v) => Math.Max(0, v - partial));
+            _partialFetched.AddOrUpdate(job.Id, 0, (_, v) => Math.Max(0, v - fetched));
+            After(job, item, outcome, status);
+        }
+    }
+
+    /// <summary>Gone or forbidden is final; a server error or a broken line is tried again later.</summary>
+    private static (Outcome, int?) Judge(SliceResult r) => r switch
+    {
+        FailedSlice { Status: >= 400 and < 500 and not 408 and not 429 } f => (Outcome.Failed, f.Status),
+        FailedSlice f => (Outcome.Retry, f.Status),
+        // the server doesn't do ranges for a large file: PCs get it passed through, there is nothing to cache
+        UncacheableSlice => (Outcome.Failed, null),
+        _ => (Outcome.Retry, null),
+    };
+
+    private void After(JobRow job, ItemRow item, Outcome outcome, int? status)
+    {
+        var now = _time.GetUtcNow();
+        switch (outcome)
+        {
+            case Outcome.Done:
+                _failStreak = 0;
+                break;
+            case Outcome.Failed:
+                _store.FinishItem(item, ok: false, item.Size, 0, status);
+                _log.LogInformation("Prefill gave up on {Host}{Path}: {Status}", item.Host, item.Path, status?.ToString() ?? "uncacheable");
+                break;
+            case Outcome.Retry:
+                var attempts = _store.Attempted(item.Id);
+                if (attempts >= MaxAttempts)
+                    _store.FinishItem(item, ok: false, item.Size, 0, status);
+                else
+                    lock (_lock) _retryAt[item.Id] = now + TimeSpan.FromSeconds(30 * attempts);
+                // several failures in a row: the internet or the CDN is away, wait a little before trying again
+                if (Interlocked.Increment(ref _failStreak) >= 4)
+                {
+                    _offlineUntil = now + TimeSpan.FromMinutes(Math.Min(10, _failStreak - 3));
+                    _log.LogInformation("Prefill pauses until {Until}: downloads keep failing", _offlineUntil.ToLocalTime());
+                }
+                break;
+        }
+        Release(job, item);
+        if (outcome is Outcome.Done or Outcome.Failed)
+            lock (_lock)
+                if (_inflightPerJob.GetValueOrDefault(job.Id) == 0 && _store.NextItems(job.Id, 0, 1).Count == 0)
+                    CompleteJob(job);
+    }
+
+    public override void Dispose()
+    {
+        _gameMode.Changed -= Wake;
+        base.Dispose();
+    }
+}

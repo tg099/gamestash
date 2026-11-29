@@ -76,15 +76,18 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
     private string Today => time.GetLocalNow().ToString("yyyy-MM-dd");
     private long Now => time.GetUtcNow().ToUnixTimeSeconds();
 
-    /// <summary>A client request starts; bytes it sends are counted on the returned scope.</summary>
-    public Scope Begin(string client, string service, string host, string uri)
+    /// <summary>
+    /// A client request starts; bytes it sends are counted on the returned scope. <paramref name="daily"/>
+    /// false: shown live, but not part of the daily hit/miss statistics (Gamestash's own prefill).
+    /// </summary>
+    public Scope Begin(string client, string service, string host, string uri, bool daily = true)
     {
         var group = CacheGroups.Of(service, host, uri);
         var key = $"{client}|{service}|{group}";
         var s = _sessions.GetOrAdd(key, _ => new Session(client, service, group, host, Now));
         Interlocked.Increment(ref s.Active);
         s.LastSeen = Now;
-        var day = _daily.GetOrAdd((Today, service), _ => new Counter());
+        var day = daily ? _daily.GetOrAdd((Today, service), _ => new Counter()) : new Counter();
         Interlocked.Increment(ref day.Requests);
         var device = _devices.GetOrAdd(client, _ => new Device());
         Volatile.Write(ref device.LastSeen, Now);

@@ -1,0 +1,326 @@
+using System.Text.Json;
+using Dapper;
+using Gamestash.Data;
+using Microsoft.Data.Sqlite;
+
+namespace Gamestash.Prefill;
+
+public static class JobStates
+{
+    public const string Waiting = "waiting";
+    public const string Running = "running";
+    public const string Paused = "paused";
+    public const string Done = "done";
+    public const string Failed = "failed";
+    public const string Cancelled = "cancelled";
+
+    public static bool Open(string state) => state is Waiting or Running or Paused;
+}
+
+/// <summary>A queued job as stored. Byte counts: total = all items; needed = what still has to come from the internet.</summary>
+public sealed class JobRow
+{
+    public long Id { get; set; }
+    public string Service { get; set; } = "";
+    public string Ident { get; set; } = "";
+    public string GameId { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Reason { get; set; } = "";
+    public int Priority { get; set; }
+    public long? RequestedBy { get; set; }
+    public string Headers { get; set; } = "[]";
+    public string State { get; set; } = JobStates.Waiting;
+    public long CreatedAt { get; set; }
+    public long? StartedAt { get; set; }
+    public long? FinishedAt { get; set; }
+    public long ItemsTotal { get; set; }
+    public long ItemsDone { get; set; }
+    public long ItemsFailed { get; set; }
+    public long BytesTotal { get; set; }
+    public long BytesDone { get; set; }
+    public long BytesNeeded { get; set; }
+    public long BytesFetched { get; set; }
+
+    public IReadOnlyList<KeyValuePair<string, string[]>> HeaderList() =>
+        (JsonSerializer.Deserialize<string[][]>(Headers) ?? [])
+            .Where(h => h.Length == 2)
+            .Select(h => new KeyValuePair<string, string[]>(h[0], [h[1]]))
+            .ToList();
+}
+
+public sealed class ItemRow
+{
+    public long Id { get; set; }
+    public long JobId { get; set; }
+    public string Host { get; set; } = "";
+    public string Path { get; set; } = "";
+    public string Uri { get; set; } = "";
+    public long Size { get; set; }
+    public long Cached { get; set; }
+    public int Attempts { get; set; }
+}
+
+/// <summary>
+/// The queue in SQLite: one row per job, one per file (a Steam update easily has 100 000 chunks). Items
+/// are inserted with one prepared statement in one transaction, and how much of each is already cached
+/// is worked out in one statement against the cache index, so a big job is queued in about a second.
+/// </summary>
+public sealed class PrefillStore(Db db, TimeProvider time)
+{
+    public const int ItemPending = 0;
+    public const int ItemDone = 1;
+    public const int ItemFailed = 2;
+
+    private const string JobColumns = """
+        id, service, ident, game_id, title, reason, priority, requested_by, headers, state, created_at, started_at,
+        finished_at, items_total, items_done, items_failed, bytes_total, bytes_done, bytes_needed, bytes_fetched
+        """;
+
+    private long Now => time.GetUtcNow().ToUnixTimeSeconds();
+
+    public long Insert(PrefillJob job)
+    {
+        var now = Now;
+        var headers = JsonSerializer.Serialize(job.Headers.Select(h => new[] { h.Key, h.Value }).ToArray());
+        using var c = db.Open();
+        using var tx = c.BeginTransaction();
+        var id = c.ExecuteScalar<long>(
+            """
+            INSERT INTO prefill_jobs (service, ident, game_id, title, reason, priority, requested_by, headers, state, created_at, items_total, bytes_total)
+            VALUES (@Service, @Ident, @GameId, @Title, @reason, @Priority, @RequestedBy, @headers, 'waiting', @now, 0, 0) RETURNING id
+            """,
+            new { job.Service, job.Ident, job.GameId, job.Title, reason = job.Reason.ToString().ToLowerInvariant(), job.Priority, job.RequestedBy, headers, now }, tx);
+
+        using (var insert = c.CreateCommand())
+        {
+            insert.Transaction = tx;
+            insert.CommandText = "INSERT OR IGNORE INTO prefill_items (job_id, host, path, uri, size) VALUES ($job, $host, $path, $uri, $size)";
+            var pJob = insert.Parameters.Add("$job", SqliteType.Integer);
+            var pHost = insert.Parameters.Add("$host", SqliteType.Text);
+            var pPath = insert.Parameters.Add("$path", SqliteType.Text);
+            var pUri = insert.Parameters.Add("$uri", SqliteType.Text);
+            var pSize = insert.Parameters.Add("$size", SqliteType.Integer);
+            insert.Prepare();
+            pJob.Value = id;
+            foreach (var item in job.Items)
+            {
+                var path = item.Path.StartsWith('/') ? item.Path : "/" + item.Path;
+                var q = path.IndexOf('?');
+                pHost.Value = item.Host.ToLowerInvariant();
+                pPath.Value = path;
+                pUri.Value = q >= 0 ? path[..q] : path;
+                pSize.Value = Math.Max(0, item.Size);
+                insert.ExecuteNonQuery();
+            }
+        }
+
+        // what the cache already holds of each file: those bytes never come from the internet again
+        c.Execute(
+            """
+            UPDATE prefill_items SET cached = COALESCE((
+                SELECT SUM(s.size) FROM cache_objects o JOIN cache_slices s ON s.object_id = o.id
+                WHERE o.ident = @ident AND o.uri = prefill_items.uri), 0)
+            WHERE job_id = @id
+            """,
+            new { id, ident = job.Ident }, tx);
+        c.Execute(
+            """
+            UPDATE prefill_jobs SET
+                items_total = (SELECT COUNT(*) FROM prefill_items WHERE job_id = @id),
+                bytes_total = (SELECT COALESCE(SUM(size), 0) FROM prefill_items WHERE job_id = @id),
+                bytes_needed = (SELECT COALESCE(SUM(MAX(size - cached, 0)), 0) FROM prefill_items WHERE job_id = @id)
+            WHERE id = @id
+            """,
+            new { id }, tx);
+        tx.Commit();
+        return id;
+    }
+
+    /// <summary>The same files queued again for the same game while the first job is still open: that one.</summary>
+    public long? FindOpenDuplicate(PrefillJob job)
+    {
+        var bytes = job.Items.Sum(i => Math.Max(0, i.Size));
+        using var c = db.Open();
+        return c.ExecuteScalar<long?>(
+            """
+            SELECT id FROM prefill_jobs
+            WHERE state IN ('waiting', 'running', 'paused') AND service = @Service AND ident = @Ident AND game_id = @GameId
+              AND title = @Title AND items_total = @count AND bytes_total = @bytes
+            LIMIT 1
+            """,
+            new { job.Service, job.Ident, job.GameId, job.Title, count = job.Items.Select(i => i.Path).Distinct().Count(), bytes });
+    }
+
+    public JobRow? Get(long id)
+    {
+        using var c = db.Open();
+        return c.QuerySingleOrDefault<JobRow>($"SELECT {JobColumns} FROM prefill_jobs WHERE id = @id", new { id });
+    }
+
+    /// <summary>Open jobs in the order they run: higher priority first, then first come, first served.</summary>
+    public List<JobRow> Open()
+    {
+        using var c = db.Open();
+        return c.Query<JobRow>(
+            $"SELECT {JobColumns} FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused') ORDER BY priority DESC, id").AsList();
+    }
+
+    public List<JobRow> Finished(int limit)
+    {
+        using var c = db.Open();
+        return c.Query<JobRow>(
+            $"SELECT {JobColumns} FROM prefill_jobs WHERE state IN ('done', 'failed', 'cancelled') ORDER BY finished_at DESC, id DESC LIMIT @limit",
+            new { limit }).AsList();
+    }
+
+    /// <summary>The next files of a job that still have to be done, after <paramref name="afterId"/>.</summary>
+    public List<ItemRow> NextItems(long jobId, long afterId, int limit)
+    {
+        using var c = db.Open();
+        return c.Query<ItemRow>(
+            "SELECT id, job_id, host, path, uri, size, cached, attempts FROM prefill_items WHERE job_id = @jobId AND state = 0 AND id > @afterId ORDER BY id LIMIT @limit",
+            new { jobId, afterId, limit }).AsList();
+    }
+
+    public long Pending(long jobId)
+    {
+        using var c = db.Open();
+        return c.ExecuteScalar<long>("SELECT COUNT(*) FROM prefill_items WHERE job_id = @jobId AND state = 0", new { jobId });
+    }
+
+    /// <summary>
+    /// A file is done (or gave up). <paramref name="size"/> is its real size, <paramref name="fetched"/> what
+    /// came from the internet for it. The job's counters move along in the same transaction.
+    /// </summary>
+    public void FinishItem(ItemRow item, bool ok, long size, long fetched, int? status)
+    {
+        using var c = db.Open();
+        using var tx = c.BeginTransaction();
+        var changed = c.Execute(
+            "UPDATE prefill_items SET state = @state, size = @size, status = @status WHERE id = @Id AND state = 0",
+            new { item.Id, state = ok ? ItemDone : ItemFailed, size = ok ? size : item.Size, status }, tx);
+        if (changed > 0)
+            c.Execute(
+                """
+                UPDATE prefill_jobs SET
+                    items_done = items_done + @done, items_failed = items_failed + @failed,
+                    bytes_total = bytes_total + @grow, bytes_done = bytes_done + @size,
+                    bytes_needed = MAX(bytes_needed - @needed, 0), bytes_fetched = bytes_fetched + @fetched
+                WHERE id = @JobId
+                """,
+                new
+                {
+                    item.JobId,
+                    done = ok ? 1 : 0,
+                    failed = ok ? 0 : 1,
+                    grow = ok ? size - item.Size : 0,
+                    size = ok ? size : 0,
+                    needed = Math.Max(item.Size - item.Cached, 0),
+                    fetched,
+                }, tx);
+        tx.Commit();
+    }
+
+    /// <summary>A file whose size was unknown (0): now known from the server, so totals and the finish time are right early.</summary>
+    public void LearnSize(ItemRow item, long size, long cached)
+    {
+        if (item.Size == size) return;
+        using var c = db.Open();
+        using var tx = c.BeginTransaction();
+        c.Execute("UPDATE prefill_items SET size = @size, cached = @cached WHERE id = @Id", new { item.Id, size, cached }, tx);
+        c.Execute(
+            "UPDATE prefill_jobs SET bytes_total = bytes_total + @grow, bytes_needed = bytes_needed + @needed WHERE id = @JobId",
+            new { item.JobId, grow = size - item.Size, needed = Math.Max(size - cached, 0) - Math.Max(item.Size - item.Cached, 0) }, tx);
+        tx.Commit();
+        item.Size = size;
+        item.Cached = cached;
+    }
+
+    public int Attempted(long itemId)
+    {
+        using var c = db.Open();
+        return c.ExecuteScalar<int>("UPDATE prefill_items SET attempts = attempts + 1 WHERE id = @itemId RETURNING attempts", new { itemId });
+    }
+
+    public void Started(long id)
+    {
+        using var c = db.Open();
+        c.Execute("UPDATE prefill_jobs SET state = 'running', started_at = COALESCE(started_at, @now) WHERE id = @id AND state = 'waiting'",
+            new { id, now = Now });
+    }
+
+    /// <summary>
+    /// Done: every file was handled. Failed if none of the files could be loaded. The file list goes, the
+    /// counters stay. Returns the new state, or null if the job was no longer running.
+    /// </summary>
+    public string? Complete(long id)
+    {
+        using var c = db.Open();
+        using var tx = c.BeginTransaction();
+        var state = c.ExecuteScalar<string?>(
+            """
+            UPDATE prefill_jobs SET finished_at = @now,
+                state = CASE WHEN items_failed > 0 AND items_done = 0 THEN 'failed' ELSE 'done' END,
+                bytes_needed = 0
+            WHERE id = @id AND state IN ('waiting', 'running') RETURNING state
+            """,
+            new { id, now = Now }, tx);
+        if (state is not null) c.Execute("DELETE FROM prefill_items WHERE job_id = @id", new { id }, tx);
+        tx.Commit();
+        return state;
+    }
+
+    /// <summary>After a restart nothing is running yet: such jobs wait again and continue where they were.</summary>
+    public void ResetRunning()
+    {
+        using var c = db.Open();
+        c.Execute("UPDATE prefill_jobs SET state = 'waiting' WHERE state = 'running'");
+    }
+
+    public bool Pause(long id) => Exec("UPDATE prefill_jobs SET state = 'paused' WHERE id = @id AND state IN ('waiting', 'running')", id);
+
+    public bool Resume(long id) => Exec("UPDATE prefill_jobs SET state = 'waiting' WHERE id = @id AND state = 'paused'", id);
+
+    /// <summary>To the top of the queue: above the highest priority of all open jobs.</summary>
+    public bool Top(long id) => Exec(
+        """
+        UPDATE prefill_jobs SET priority = (SELECT MAX(priority) FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused') AND id <> @id) + 1
+        WHERE id = @id AND state IN ('waiting', 'running', 'paused')
+          AND priority <= (SELECT MAX(priority) FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused') AND id <> @id)
+        """, id);
+
+    /// <summary>Stops a job for good. Its file list goes (it can be large); what was loaded stays in the cache.</summary>
+    public bool Cancel(long id)
+    {
+        using var c = db.Open();
+        using var tx = c.BeginTransaction();
+        var n = c.Execute("UPDATE prefill_jobs SET state = 'cancelled', finished_at = @now WHERE id = @id AND state IN ('waiting', 'running', 'paused')",
+            new { id, now = Now }, tx);
+        if (n > 0) c.Execute("DELETE FROM prefill_items WHERE job_id = @id", new { id }, tx);
+        tx.Commit();
+        return n > 0;
+    }
+
+    /// <summary>Removes a finished job from the list.</summary>
+    public bool Remove(long id) => Exec("DELETE FROM prefill_jobs WHERE id = @id AND state IN ('done', 'failed', 'cancelled')", id);
+
+    public int ClearFinished()
+    {
+        using var c = db.Open();
+        return c.Execute("DELETE FROM prefill_jobs WHERE state IN ('done', 'failed', 'cancelled')");
+    }
+
+    /// <summary>Which slices of a cached object are there. Read only: it doesn't count as a use of the object.</summary>
+    public Dictionary<long, long> CachedSlices(long objectId)
+    {
+        using var c = db.Open();
+        return c.Query<(long Idx, long Size)>("SELECT idx, size FROM cache_slices WHERE object_id = @objectId", new { objectId })
+            .ToDictionary(s => s.Idx, s => s.Size);
+    }
+
+    private bool Exec(string sql, long id)
+    {
+        using var c = db.Open();
+        return c.Execute(sql, new { id }) > 0;
+    }
+}

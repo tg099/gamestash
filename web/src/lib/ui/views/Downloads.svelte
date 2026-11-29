@@ -4,23 +4,29 @@
 	import EmptyState from '../EmptyState.svelte';
 	import Page from '../Page.svelte';
 	import { t } from '../i18n.svelte.ts';
+	import Queue from '../prefill/Queue.svelte';
+	import { prefill } from '../prefill/prefill.svelte.ts';
 	import { ago } from '../ui.svelte.ts';
 
-	// Live: one row per PC and download (Steam's thousands of chunk requests become one row per depot).
+	// The queue of what Gamestash loads ahead, then live: one row per PC and download (Steam's thousands
+	// of chunk requests become one row per depot). Gamestash's own prefill shows up as its own row.
 	const live = $derived(cache.live);
 	const sessions = $derived(live?.sessions ?? []);
 	const recent = $derived(live?.recent ?? []);
 	const hitNow = $derived(sessions.reduce((a, s) => a + s.hit_speed, 0));
+	const queued = $derived(!!prefill.data && (prefill.data.jobs.length > 0 || prefill.data.finished.length > 0));
 
+	const PREFILL = 'prefill';
 	const what = (s: Session) => (s.service === 'steam' && /^\d+$/.test(s.group) ? t('downloads.depot', { id: s.group }) : s.host);
+	const who = (s: Session) => (s.client === PREFILL ? t('prefill.live.who') : t('downloads.from', { client: s.client }));
 </script>
 
 {#snippet row(s: Session, now: boolean)}
 	{@const total = s.bytes_hit + s.bytes_miss}
-	<li class="cell dl">
+	<li class="cell dl" class:ahead={s.client === PREFILL}>
 		<span class="grow">
 			<span class="b head"><span class="strong">{serviceName(s.service)}</span><span class="t-2 clip">{what(s)}</span></span>
-			<span class="b t-foot t-2">{t('downloads.from', { client: s.client })} · {bytes(total)} · {t('downloads.cached', { share: percent(s.bytes_hit, total) })}{now ? '' : ` · ${ago(s.last_seen)}`}</span>
+			<span class="b t-foot t-2">{who(s)} · {bytes(total)}{s.client === PREFILL ? '' : ` · ${t('downloads.cached', { share: percent(s.bytes_hit, total) })}`}{now ? '' : ` · ${ago(s.last_seen)}`}</span>
 			{#if total > 0}
 				<span class="split" aria-hidden="true">
 					<span class="hit" style:flex-grow={s.bytes_hit}></span><span class="miss" style:flex-grow={s.bytes_miss}></span>
@@ -30,13 +36,15 @@
 		{#if now}
 			<span class="rate">
 				<span class="b strong">{speed(s.hit_speed + s.miss_speed)}</span>
-				{#if s.miss_speed > 1000}<span class="b t-foot t-2">{t('downloads.internet', { speed: speed(s.miss_speed) })}</span>{/if}
+				{#if s.miss_speed > 1000 && s.client !== PREFILL}<span class="b t-foot t-2">{t('downloads.internet', { speed: speed(s.miss_speed) })}</span>{/if}
 			</span>
 		{/if}
 	</li>
 {/snippet}
 
 <Page title={t('tab.downloads')} avatar>
+	<Queue />
+
 	{#if sessions.length}
 		<div class="section">
 			<div class="section-head">
@@ -48,12 +56,17 @@
 			</ul>
 			<p class="section-foot legend"><span class="sw hit"></span>{t('downloads.legendHit')} <span class="sw miss"></span>{t('downloads.legendMiss')}</p>
 		</div>
+	{:else if queued}
+		<div class="section">
+			<div class="section-head"><h2>{t('downloads.now')}</h2></div>
+			<p class="quiet t-sub t-2">{t('prefill.live.none')}</p>
+		</div>
 	{:else}
 		<EmptyState icon="downloads" title={t('downloads.empty')} text={t('downloads.emptyText')} />
 	{/if}
 
 	{#if recent.length}
-		<div class="section" class:gap={!sessions.length}>
+		<div class="section" class:gap={!sessions.length && !queued}>
 			<div class="section-head"><h2>{t('downloads.recent')}</h2></div>
 			<ul class="group">
 				{#each recent as s, i (i)}{@render row(s, false)}{/each}
@@ -108,6 +121,10 @@
 	.miss {
 		background: var(--label-3);
 	}
+	/* Gamestash loading ahead: what it fetches goes into the cache, drawn striped to set it apart from a PC */
+	.ahead .miss {
+		background: repeating-linear-gradient(-45deg, var(--accent) 0 4px, color-mix(in srgb, var(--accent) 45%, transparent) 4px 8px);
+	}
 	.legend {
 		display: flex;
 		align-items: center;
@@ -124,5 +141,8 @@
 	}
 	.gap {
 		margin-top: 32px;
+	}
+	.quiet {
+		padding: 0 2px;
 	}
 </style>

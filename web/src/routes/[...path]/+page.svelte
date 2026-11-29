@@ -12,6 +12,7 @@
 	import PasswordSheet from '#lib/ui/PasswordSheet.svelte';
 	import UserSheet from '#lib/ui/UserSheet.svelte';
 	import UsersSheet from '#lib/ui/UsersSheet.svelte';
+	import GameModeButton from '#lib/ui/prefill/GameModeButton.svelte';
 	import { t } from '#lib/ui/i18n.svelte.ts';
 	import { project, Spring, VelocityTracker } from '#lib/ui/motion.ts';
 	import { nav, TABS, ui, userHue, type NavState, type Tab } from '#lib/ui/ui.svelte.ts';
@@ -143,7 +144,7 @@
 						</button>
 					{/each}
 				</nav>
-				<!-- @feature:prefill: game mode button above the account -->
+				<GameModeButton />
 				<button class="side-me" onclick={() => (ui.accountOpen = true)}>
 					<span class="avatar uav" style:--uh={userHue(app.user?.id ?? 0)}>{app.user?.display_name.charAt(0).toUpperCase()}</span>
 					<span class="grow">
