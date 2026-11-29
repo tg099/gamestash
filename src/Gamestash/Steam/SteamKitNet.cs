@@ -320,6 +320,31 @@ internal sealed class SteamKitSession : ISteamSession
 
     public async Task LogOnAsync(string accountName, string refreshToken, CancellationToken ct)
     {
+        await ConnectAndLogOnAsync(() => _user.LogOn(new SteamUser.LogOnDetails
+        {
+            Username = accountName,
+            AccessToken = refreshToken,
+            ShouldRememberPassword = true,
+            // a fixed id of its own: Gamestash never pushes the person's Steam client out
+            LoginID = 0x47534831,
+        }), ct);
+        // refresh tokens last about 200 days; ask for a fresh one on each connect, Steam decides
+        try
+        {
+            var renewed = await _client.Authentication.GenerateAccessTokenForAppAsync(_user.SteamID!, refreshToken, allowRenewal: true);
+            if (!string.IsNullOrEmpty(renewed.RefreshToken) && renewed.RefreshToken != refreshToken) RenewedToken = renewed.RefreshToken;
+        }
+        catch (Exception e) when (e is AuthenticationException or AsyncJobFailedException or TaskCanceledException)
+        {
+            _log.LogDebug(e, "Token renewal failed");
+        }
+    }
+
+    /// <summary>Anonymous logon: only for the opt-in live check against the real Steam (SteamLiveTests).</summary>
+    internal Task LogOnAnonymousAsync(CancellationToken ct) => ConnectAndLogOnAsync(() => _user.LogOnAnonymous(), ct);
+
+    private async Task ConnectAndLogOnAsync(Action logOn, CancellationToken ct)
+    {
         var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var loggedOn = new TaskCompletionSource<SteamUser.LoggedOnCallback>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var a = _manager.Subscribe<SteamClient.ConnectedCallback>(_ => connected.TrySetResult());
@@ -331,30 +356,13 @@ internal sealed class SteamKitSession : ISteamSession
         });
         _client.Connect();
         await connected.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
-        _user.LogOn(new SteamUser.LogOnDetails
-        {
-            Username = accountName,
-            AccessToken = refreshToken,
-            ShouldRememberPassword = true,
-            // a fixed id of its own: Gamestash never pushes the person's Steam client out
-            LoginID = 0x47534831,
-        });
+        logOn();
         var r = await loggedOn.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
         if (r.Result != EResult.OK)
         {
             var invalid = r.Result is EResult.InvalidPassword or EResult.AccessDenied or EResult.Expired or EResult.Revoked
                 or EResult.InvalidSignature or EResult.AccountLogonDenied or EResult.AccountLoginDeniedNeedTwoFactor;
             throw new SteamLogonException(r.Result.ToString(), invalid);
-        }
-        // refresh tokens last about 200 days; ask for a fresh one on each connect, Steam decides
-        try
-        {
-            var renewed = await _client.Authentication.GenerateAccessTokenForAppAsync(_user.SteamID!, refreshToken, allowRenewal: true);
-            if (!string.IsNullOrEmpty(renewed.RefreshToken) && renewed.RefreshToken != refreshToken) RenewedToken = renewed.RefreshToken;
-        }
-        catch (Exception e) when (e is AuthenticationException or AsyncJobFailedException or TaskCanceledException)
-        {
-            _log.LogDebug(e, "Token renewal failed");
         }
     }
 
