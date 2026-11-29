@@ -10,6 +10,7 @@
 	import Switch from '../Switch.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
 	import { ago, nav, ui } from '../ui.svelte.ts';
+	import { ManageHome, ManageLink } from '../manage/index.ts';
 
 	// Home: how full the cache is, what it saved, what's on it. Admins also see what is left to set up
 	// and downloads Gamestash can't assign to a platform.
@@ -127,13 +128,13 @@
 		</div>
 	{/if}
 
-	<!-- @feature:manage: clean-up suggestions -->
+	<ManageHome />
 
 	<!-- @feature:extras: year in review card -->
 
 	{#if s && s.services.length}
 		<div class="section">
-			<div class="section-head"><h2>{t('home.platforms')}</h2></div>
+			<div class="section-head"><h2>{t('home.platforms')}</h2><ManageLink /></div>
 			<PlatformBars services={s.services} total={s.used_bytes} />
 		</div>
 	{/if}

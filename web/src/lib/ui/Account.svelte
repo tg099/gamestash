@@ -6,6 +6,7 @@
 	import type { User } from '#lib/types.ts';
 	import { updates } from '#lib/updates.svelte.ts';
 	import Glyph from './Glyph.svelte';
+	import { ManageCell } from './manage/index.ts';
 	import Segmented from './Segmented.svelte';
 	import Sheet from './Sheet.svelte';
 	import SheetBar from './SheetBar.svelte';
@@ -135,7 +136,7 @@
 						<!-- (keep these comment lines between the markers: parallel edits then merge cleanly) -->
 						<!-- @feature:prefill: one cell, "downloads from the internet" settings -->
 						<!-- (spacer) -->
-						<!-- @feature:manage: one cell, "manage storage" -->
+						<ManageCell />
 						<!-- (spacer) -->
 						<!-- @feature:extras: cells for notifications, Home Assistant, DNS check -->
 					</div>

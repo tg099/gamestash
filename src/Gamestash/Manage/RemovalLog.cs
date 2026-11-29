@@ -1,11 +1,16 @@
 using Dapper;
 using Gamestash.Data;
+using Gamestash.Games;
 using Gamestash.Proxy;
 
 namespace Gamestash.Manage;
 
 /// <summary>One entry of "what was removed": by the cache making room ("limit") or by an admin ("manual").</summary>
-public sealed record Removal(long At, string Service, string Group, long Bytes, long Objects, string Reason, long? UserId, string? UserName);
+public sealed record Removal(long At, string Service, string Group, long Bytes, long Objects, string Reason, long? UserId, string? UserName)
+{
+    /// <summary>The game the group belonged to, if the catalog knows it.</summary>
+    public string? GameName { get; init; }
+}
 
 /// <summary>
 /// Keeps a short history of what left the cache and why, so an admin can tell why a game had to be
@@ -17,9 +22,11 @@ public sealed class RemovalLog
     private readonly Db _db;
     private readonly TimeProvider _time;
     private readonly StorageIndex _index;
+    private readonly IGameCatalog _catalog;
 
-    public RemovalLog(Db db, TimeProvider time, StorageIndex index, CacheStore store)
+    public RemovalLog(Db db, TimeProvider time, StorageIndex index, CacheStore store, IGameCatalog catalog)
     {
+        _catalog = catalog;
         _db = db;
         _time = time;
         _index = index;
@@ -55,6 +62,6 @@ public sealed class RemovalLog
                    r.user_id AS UserId, u.display_name AS UserName
             FROM manage_removals r LEFT JOIN users u ON u.id = r.user_id
             ORDER BY r.id DESC LIMIT @limit
-            """, new { limit }).AsList();
+            """, new { limit }).Select(r => r with { GameName = _catalog.ForGroup(r.Service, r.Group)?.Name }).ToList();
     }
 }

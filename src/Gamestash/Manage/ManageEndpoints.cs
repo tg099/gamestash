@@ -45,7 +45,17 @@ public static class ManageEndpoints
                 })
                 .OrderByDescending(s => s.Bytes)
                 .ToList();
-            return new { Platforms = platforms, UsedBytes = store.UsedBytes, LimitBytes = store.LimitBytes, LineSpeed = traffic.LineBytesPerSecond, LanSpeed = SpeedCheck.LanBytesPerSecond };
+            // speed check results of groups that are still there
+            var speeds = index.Speeds();
+            var measured = index.Groups().Select(x => speeds.GetValueOrDefault((x.Service, x.Group))).OfType<SpeedResult>().ToList();
+            var speed = new
+            {
+                Measured = measured.Count,
+                Slow = measured.Count(x => !x.MaybeCached && x.BytesPerSecond < SpeedCheck.LanBytesPerSecond),
+                Slowest = measured.Count > 0 ? measured.Min(x => x.BytesPerSecond) : (double?)null,
+                LastAt = measured.Count > 0 ? measured.Max(x => x.MeasuredAt) : (long?)null,
+            };
+            return new { Platforms = platforms, UsedBytes = store.UsedBytes, LimitBytes = store.LimitBytes, LineSpeed = traffic.LineBytesPerSecond, LanSpeed = SpeedCheck.LanBytesPerSecond, Speed = speed };
         });
 
         g.MapGet("/storage/{service}", (string service, StorageIndex index, Traffic traffic) =>
