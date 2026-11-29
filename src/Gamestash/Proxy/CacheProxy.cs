@@ -42,9 +42,11 @@ public sealed partial class CacheProxy(
         var host = req.Host.Host.ToLowerInvariant();
         ctx.Response.Headers[LoopHeader] = Name;
 
+        // also the health check for Technitium's Failover app: if the cache folder is gone (disk missing,
+        // pool not mounted), say so, and the DNS sends clients straight to the internet instead
         if (req.Path == "/lancache-heartbeat")
         {
-            ctx.Response.StatusCode = StatusCodes.Status204NoContent;
+            ctx.Response.StatusCode = Directory.Exists(store.Root) ? StatusCodes.Status204NoContent : StatusCodes.Status503ServiceUnavailable;
             return;
         }
         // a request that already went through Gamestash: the DNS sent it back here

@@ -205,6 +205,22 @@ public sealed class ProxyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_heartbeat_fails_when_the_cache_folder_is_gone()
+    {
+        var root = _app.Service<CacheStore>().Root;
+        Assert.Equal(204, (await _app.Get("x", "/lancache-heartbeat")).Status);
+        Directory.Move(root, root + ".gone");
+        try
+        {
+            Assert.Equal(503, (await _app.Get("x", "/lancache-heartbeat")).Status);
+        }
+        finally
+        {
+            Directory.Move(root + ".gone", root);
+        }
+    }
+
+    [Fact]
     public async Task Head_answers_from_the_cache()
     {
         await _app.Get(Blizzard, "/file/300000");

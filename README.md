@@ -5,15 +5,15 @@ LanCache app for Technitium DNS) and keeps every game that is downloaded in your
 at LAN speed instead of over a slow internet line.
 
 > **Status:** early development. Working: the cache for every platform on the LanCache list, HTTPS
-> passthrough, live view, statistics, sign-in and users. Next: a fail-safe for the DNS, then importing an
-> existing LanCache cache.
+> passthrough, live view, statistics, sign-in and users, and a fail-safe through Technitium. Next: importing
+> an existing LanCache cache.
 
 [Deutsch](README.de.md)
 
 ## Planned
 
 1. **Foundation**: Docker image, users and sign-in, web UI ✅
-2. **Cache proxy** for every platform LanCache supports, HTTPS passed through, live dashboard ✅ · fail-safe DNS switch
+2. **Cache proxy** for every platform LanCache supports, HTTPS passed through, live dashboard, fail-safe via Technitium Failover ✅
 3. **Zero-copy import** of an existing LanCache cache
 4. **Steam store**: languages, update detection, time windows, latency-based throttling, preloading, the "suitcase" mode
 5. **Management**: delete per game, version clean-up, storage limits, per-user quotas
@@ -32,7 +32,8 @@ docker run -d --name gamestash --network br0 --ip 192.168.1.20 \
   -e GAMESTASH_UPSTREAM_DNS=1.1.1.1,9.9.9.9 ghcr.io/tg099/gamestash:latest
 ```
 
-Then point your LanCache DNS at that IP (in Technitium: the LanCache app) and open `http://<ip>:8080` to
+Then point your LanCache DNS at that IP (in Technitium: the LanCache app, with the fail-safe described in
+[docs/unraid.md](docs/unraid.md)) and open `http://<ip>:8080` to
 create the first admin account.
 
 | Variable | Default | Meaning |

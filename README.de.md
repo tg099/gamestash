@@ -5,15 +5,15 @@ LanCache-Erweiterung für Technitium DNS) und speichert jedes Spiel, das im Haus
 bekommt es dann mit LAN-Tempo statt über eine langsame Leitung.
 
 > **Stand:** frühe Entwicklung. Es funktionieren: der Cache für alle Plattformen der LanCache-Liste,
-> das Durchreichen von HTTPS, die Live-Ansicht, die Statistik, Anmeldung und Benutzer. Als Nächstes kommen
-> die Ausfallsicherung für den DNS und danach der Import eines bestehenden LanCache-Caches.
+> das Durchreichen von HTTPS, die Live-Ansicht, die Statistik, Anmeldung und Benutzer sowie eine
+> Ausfallsicherung über Technitium. Als Nächstes kommt der Import eines bestehenden LanCache-Caches.
 
 [English](README.md)
 
 ## Geplant
 
 1. **Grundgerüst**: Docker-Image, Benutzer und Anmeldung, Weboberfläche ✅
-2. **Cache-Proxy** für alle Plattformen, die LanCache kennt, HTTPS wird durchgereicht, Live-Dashboard ✅ · Ausfallsicherung für den DNS
+2. **Cache-Proxy** für alle Plattformen, die LanCache kennt, HTTPS wird durchgereicht, Live-Dashboard, Ausfallsicherung über Technitium-Failover ✅
 3. **Import ohne Kopie** eines bestehenden LanCache-Caches
 4. **Steam-Store**: Sprachen, Update-Erkennung, Zeitfenster, Drosselung nach Ping, Vorladen, Koffer-Modus
 5. **Verwaltung**: pro Spiel löschen, alte Versionen aufräumen, Speicherlimit, Kontingent pro Nutzer
@@ -32,7 +32,8 @@ docker run -d --name gamestash --network br0 --ip 192.168.1.20 \
   -e GAMESTASH_UPSTREAM_DNS=1.1.1.1,9.9.9.9 ghcr.io/tg099/gamestash:latest
 ```
 
-Danach zeigt dein LanCache-DNS auf diese IP (im Technitium: die LanCache-Erweiterung). Unter
+Danach zeigt dein LanCache-DNS auf diese IP (im Technitium: die LanCache-Erweiterung, mit der Ausfallsicherung
+aus [docs/unraid.md](docs/unraid.md)). Unter
 `http://<ip>:8080` legst du das erste Admin-Konto an.
 
 | Variable | Standard | Bedeutung |
