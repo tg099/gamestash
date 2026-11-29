@@ -1,0 +1,12 @@
+.DS_Store
+.env
+data/
+bin/
+obj/
+*.user
+.vs/
+.idea/
+TestResults/
+web/node_modules/
+web/build/
+web/.svelte-kit/

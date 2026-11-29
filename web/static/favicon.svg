@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+	<style>
+		.tile { fill: #ffffff; stroke: rgb(0 0 0 / 0.09); }
+		.box { stroke: #c4c4ca; }
+		.gap { stroke: #ffffff; }
+		.in { stroke: #6a5ae0; }
+		@media (prefers-color-scheme: dark) {
+			.tile { fill: #1c1c1f; stroke: rgb(255 255 255 / 0.1); }
+			.box { stroke: #5a5a61; }
+			.gap { stroke: #1c1c1f; }
+			.in { stroke: #9b8eff; }
+		}
+	</style>
+	<rect class="tile" x="0.25" y="0.25" width="31.5" height="31.5" rx="8.75" stroke-width="0.5" />
+	<g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+		<path class="box" d="M7.5 15.5v6.2a2.3 2.3 0 0 0 2.3 2.3h12.4a2.3 2.3 0 0 0 2.3-2.3v-6.2M7.5 15.5h17" />
+		<path class="gap" stroke-width="6.4" d="M16 7v11.5" />
+		<path class="in" d="M16 7v11.5M12.2 14.8 16 18.6l3.8-3.8" />
+	</g>
+</svg>

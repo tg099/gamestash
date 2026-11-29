@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Gamestash/Gamestash.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Gamestash.Tests/Gamestash.Tests.csproj" />
+  </Folder>
+</Solution>

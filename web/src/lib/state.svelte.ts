@@ -1,0 +1,53 @@
+// Data of the signed-in user.
+import { api, post, session } from './api.ts';
+import type { User } from './types.ts';
+import { ui } from './ui/ui.svelte.ts';
+import { updates } from './updates.svelte.ts';
+
+class AppState {
+	ready = $state(false);
+	setupNeeded = $state(false);
+	user = $state<User | null>(null);
+	/** the session ended while the app was open: the sign-in page says so */
+	expired = $state(false);
+
+	constructor() {
+		session.lost = () => {
+			if (!this.user) return;
+			ui.closeAll();
+			this.signedOut();
+			this.expired = true;
+		};
+	}
+
+	async boot() {
+		try {
+			const s = await api<{ setup_needed: boolean; user: User | null }>('/api/auth/state');
+			this.setupNeeded = s.setup_needed;
+			if (s.user) await this.signedIn(s.user);
+		} finally {
+			this.ready = true;
+		}
+	}
+
+	async signedIn(user: User) {
+		this.user = user;
+		ui.applyPrefs(user.theme, user.lang);
+		if (user.must_change_password) return; // nothing else until the start password is replaced
+		this.expired = false;
+		if (user.is_admin) updates.load();
+	}
+
+	async signOut() {
+		await post('/api/auth/logout').catch(() => {});
+		ui.closeAll();
+		this.signedOut();
+	}
+
+	signedOut() {
+		this.user = null;
+		updates.state = null;
+	}
+}
+
+export const app = new AppState();
