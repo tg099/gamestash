@@ -3,11 +3,19 @@ using System.Text.Json;
 using Gamestash;
 using Gamestash.Auth;
 using Gamestash.Data;
+using Gamestash.Extras;
+using Gamestash.Games;
+using Gamestash.Import;
+using Gamestash.Manage;
+using Gamestash.Notify;
+using Gamestash.Prefill;
 using Gamestash.Proxy;
+using Gamestash.Steam;
 using Gamestash.Updates;
 using Gamestash.Users;
 using Gamestash.Web;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -72,6 +80,18 @@ builder.Services.AddHttpClient(Passthrough.ClientName, c => c.Timeout = Timeout.
     .ConfigurePrimaryHttpMessageHandler(sp => UpstreamHandler(sp, followRedirects: false))
     .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 
+// ---------------------------------------------------------------- features (each in its own folder)
+builder.Services.AddImport();
+builder.Services.AddSteam();
+builder.Services.AddPrefill();
+builder.Services.AddManage();
+builder.Services.AddExtras();
+// contracts between features: do-nothing defaults unless a feature registered the real one
+builder.Services.TryAddSingleton<IGameCatalog, NoGameCatalog>();
+builder.Services.TryAddSingleton<IPrefillQueue, NoPrefillQueue>();
+builder.Services.TryAddSingleton<IGameModeSignals, NoGameModeSignals>();
+builder.Services.TryAddSingleton<INotifier, NoNotifier>();
+
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
@@ -125,6 +145,11 @@ app.MapAdminUsers();
 UpdateChecker.Map(app);
 app.MapProxyApi();
 UnknownHosts.Map(app);
+app.MapImport();
+app.MapSteam();
+app.MapPrefill();
+app.MapManage();
+app.MapExtras();
 app.MapFallback("/api/{**path}", () => ApiException.Result(StatusCodes.Status404NotFound, "not_found"));
 
 // the web UI: a static SvelteKit build; unknown paths get index.html so deep links work

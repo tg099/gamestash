@@ -24,9 +24,6 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
     private double _line = settings.Get<double>(LineKey);
     private Snapshot _snapshot = Snapshot.Empty;
 
-    [GeneratedRegex(@"^/depot/(\d+)/", RegexOptions.CultureInvariant)]
-    private static partial Regex SteamDepot();
-
     /// <summary>Learned speed of the internet line in bytes per second (0 until measured).</summary>
     public double LineBytesPerSecond => _line;
 
@@ -71,8 +68,7 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
     /// <summary>A client request starts; bytes it sends are counted on the returned scope.</summary>
     public Scope Begin(string client, string service, string host, string uri)
     {
-        var m = service == "steam" ? SteamDepot().Match(uri) : Match.Empty;
-        var group = m.Success ? m.Groups[1].Value : host;
+        var group = CacheGroups.Of(service, host, uri);
         var key = $"{client}|{service}|{group}";
         var s = _sessions.GetOrAdd(key, _ => new Session(client, service, group, host, Now));
         Interlocked.Increment(ref s.Active);

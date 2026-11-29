@@ -5,7 +5,24 @@ using Gamestash.Data;
 namespace Gamestash.Proxy;
 
 /// <summary>Identity of a cached URL: the cache key parts plus where it came from.</summary>
-public sealed record ObjectKey(string Ident, string Uri, string Service, string Host);
+public sealed record ObjectKey(string Ident, string Uri, string Service, string Host)
+{
+    /// <summary>What the object belongs to: the depot for Steam, else the host (see <see cref="CacheGroups"/>).</summary>
+    public string Group => CacheGroups.Of(Service, Host, Uri);
+}
+
+/// <summary>Groups cached objects into what games are made of.</summary>
+public static partial class CacheGroups
+{
+    [System.Text.RegularExpressions.GeneratedRegex(@"^/depot/(\d+)/", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex SteamDepot();
+
+    public static string Of(string service, string host, string uri)
+    {
+        if (service == "steam" && SteamDepot().Match(uri) is { Success: true } m) return m.Groups[1].Value;
+        return host;
+    }
+}
 
 /// <summary>What is known about a cached URL as a whole.</summary>
 public sealed record ObjectMeta(long Id, long? Total, string? ContentType, string? ContentEncoding, string? LastModified);
@@ -111,10 +128,10 @@ public sealed class CacheStore : BackgroundService
             {
                 id = c.ExecuteScalar<long>(
                     """
-                    INSERT INTO cache_objects (ident, uri, service, host, total, content_type, content_encoding, last_modified, created_at, last_access)
-                    VALUES (@Ident, @Uri, @Service, @Host, @total, @ct, @ce, @lm, @now, @now) RETURNING id
+                    INSERT INTO cache_objects (ident, uri, service, host, grp, total, content_type, content_encoding, last_modified, created_at, last_access)
+                    VALUES (@Ident, @Uri, @Service, @Host, @Group, @total, @ct, @ce, @lm, @now, @now) RETURNING id
                     """,
-                    new { key.Ident, key.Uri, key.Service, key.Host, total = meta.Total, ct = meta.ContentType, ce = meta.ContentEncoding, lm = meta.LastModified, now }, tx);
+                    new { key.Ident, key.Uri, key.Service, key.Host, key.Group, total = meta.Total, ct = meta.ContentType, ce = meta.ContentEncoding, lm = meta.LastModified, now }, tx);
             }
             else
             {

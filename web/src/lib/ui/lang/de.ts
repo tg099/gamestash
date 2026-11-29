@@ -1,4 +1,9 @@
-// German. The source of all keys: en.ts must have the same ones.
+// German. The source of all keys: en.ts must have the same ones. Features keep their texts in features/.
+import { importDe } from './features/import.de.ts';
+import { steamDe } from './features/steam.de.ts';
+import { prefillDe } from './features/prefill.de.ts';
+import { manageDe } from './features/manage.de.ts';
+import { extrasDe } from './features/extras.de.ts';
 type V = Record<string, string | number>;
 
 export const de = {
@@ -218,5 +223,11 @@ export const de = {
 	'err.csrf': 'Die Anfrage wurde aus Sicherheitsgründen abgelehnt. Lade die Seite neu.',
 	'err.theme_invalid': 'Diese Darstellung gibt es nicht.',
 	'err.lang_invalid': 'Diese Sprache gibt es nicht.',
-	'err.input_invalid': 'Die Eingabe ist ungültig.'
+	'err.input_invalid': 'Die Eingabe ist ungültig.',
+	// features
+	...importDe,
+	...steamDe,
+	...prefillDe,
+	...manageDe,
+	...extrasDe,
 };

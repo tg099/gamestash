@@ -1,5 +1,10 @@
 // English, also the fallback. Same keys as de.ts.
 import type { de } from './de.ts';
+import { importEn } from './features/import.en.ts';
+import { steamEn } from './features/steam.en.ts';
+import { prefillEn } from './features/prefill.en.ts';
+import { manageEn } from './features/manage.en.ts';
+import { extrasEn } from './features/extras.en.ts';
 
 type V = Record<string, string | number>;
 
@@ -220,5 +225,11 @@ export const en: Record<keyof typeof de, string | ((v: V) => string)> = {
 	'err.csrf': 'The request was refused for security reasons. Reload the page.',
 	'err.theme_invalid': "This appearance doesn't exist.",
 	'err.lang_invalid': "This language doesn't exist.",
-	'err.input_invalid': 'The input is not valid.'
+	'err.input_invalid': 'The input is not valid.',
+	// features
+	...importEn,
+	...steamEn,
+	...prefillEn,
+	...manageEn,
+	...extrasEn,
 };

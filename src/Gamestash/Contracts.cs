@@ -1,0 +1,102 @@
+// Contracts between features that are built side by side. Each has a do-nothing default (registered in
+// Program.cs with TryAdd after all features), so every feature compiles and runs on its own; the feature
+// that owns a contract registers the real implementation in its Add… method.
+
+namespace Gamestash.Games
+{
+    /// <summary>A game as people know it, e.g. Steam app 730 "Counter-Strike 2".</summary>
+    public sealed record GameInfo(string Service, string Id, string Name, string? ImageUrl);
+
+    /// <summary>
+    /// Turns cache groups into games. The cache groups objects by (service, group): for Steam the group is
+    /// the depot id, for other platforms the host. Owned by Steam (depot → app); others answer null for now.
+    /// </summary>
+    public interface IGameCatalog
+    {
+        /// <summary>The game a cache group belongs to, or null if unknown.</summary>
+        GameInfo? ForGroup(string service, string group);
+
+        /// <summary>All cache groups of a game (Steam: its depots, including DLC and language depots).</summary>
+        IReadOnlyList<string> GroupsOf(string service, string gameId);
+    }
+
+    public sealed class NoGameCatalog : IGameCatalog
+    {
+        public GameInfo? ForGroup(string service, string group) => null;
+        public IReadOnlyList<string> GroupsOf(string service, string gameId) => [];
+    }
+}
+
+namespace Gamestash.Prefill
+{
+    /// <summary>One file a PC would request: Host and path as on the wire, size if known.</summary>
+    public sealed record PrefillItem(string Host, string Path, long Size);
+
+    public enum PrefillReason { Update, Install, Preload, Purchase, Request, Manual }
+
+    /// <summary>
+    /// Load a set of files into the cache, e.g. the chunks of a Steam update. The engine fetches every item
+    /// through the cache exactly as a PC would (same cache key: Ident + path), skips what is already there,
+    /// and honours time windows, throttling and game mode.
+    /// </summary>
+    /// <param name="Service">platform key as in the cache ("steam")</param>
+    /// <param name="Ident">cache identity: "steam" for Steam, else the host</param>
+    /// <param name="GameId">platform's id of the game (Steam app id)</param>
+    /// <param name="Headers">request headers to send (Steam: User-Agent "Valve/Steam HTTP Client 1.0")</param>
+    /// <param name="Priority">higher runs first; the game being played now gets the highest</param>
+    /// <param name="RequestedBy">user id if a person asked for it</param>
+    public sealed record PrefillJob(
+        string Service,
+        string Ident,
+        string GameId,
+        string Title,
+        PrefillReason Reason,
+        int Priority,
+        long? RequestedBy,
+        IReadOnlyList<KeyValuePair<string, string>> Headers,
+        IReadOnlyList<PrefillItem> Items);
+
+    public interface IPrefillQueue
+    {
+        /// <summary>Queues a job and returns its id.</summary>
+        Task<long> EnqueueAsync(PrefillJob job, CancellationToken ct);
+
+        /// <summary>When that many bytes from the internet would be done, honouring windows and throttle; null if unknown.</summary>
+        DateTimeOffset? EstimateFinish(long bytes);
+    }
+
+    public sealed class NoPrefillQueue : IPrefillQueue
+    {
+        public Task<long> EnqueueAsync(PrefillJob job, CancellationToken ct) => throw new NotSupportedException("No prefill engine registered");
+        public DateTimeOffset? EstimateFinish(long bytes) => null;
+    }
+
+    /// <summary>Someone is playing (or stopped): downloads from the internet pause while any source says so.</summary>
+    public interface IGameModeSignals
+    {
+        /// <param name="source">who reports, e.g. "steam:76561198…"; the same source switches its own report off</param>
+        void Report(string source, bool active, string? reason);
+    }
+
+    public sealed class NoGameModeSignals : IGameModeSignals
+    {
+        public void Report(string source, bool active, string? reason) { }
+    }
+}
+
+namespace Gamestash.Notify
+{
+    /// <summary>Kinds of events people can be told about (ntfy, Discord, Telegram …).</summary>
+    public enum NoticeKind { UpdateCached, DownloadFinished, CacheFull, NewVersion, GameRequested, ImportFinished, Problem }
+
+    /// <summary>Tells people about events. Owned by Extras; fire and forget, never throws.</summary>
+    public interface INotifier
+    {
+        void Notify(NoticeKind kind, string title, string message);
+    }
+
+    public sealed class NoNotifier : INotifier
+    {
+        public void Notify(NoticeKind kind, string title, string message) { }
+    }
+}
