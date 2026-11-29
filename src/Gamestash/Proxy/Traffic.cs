@@ -18,6 +18,7 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
     private readonly ConcurrentDictionary<string, Session> _sessions = new();
     private readonly ConcurrentDictionary<(string Day, string Service), Counter> _daily = new();
     private readonly ConcurrentDictionary<string, Counter> _unknown = new();
+    private readonly ConcurrentDictionary<string, Device> _devices = new();
     private readonly ConcurrentQueue<SessionView> _recent = new();
     private long _upstreamBytes;
     private int _upstreamActive;
@@ -35,6 +36,16 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
         public long Miss;
         public long Requests;
     }
+
+    /// <summary>Bytes per PC since the last <see cref="TakeDevices"/>, for whoever keeps per-device totals.</summary>
+    public sealed class Device
+    {
+        public long Hit;
+        public long Miss;
+        public long LastSeen;
+    }
+
+    public sealed record DeviceBytes(string Client, long Hit, long Miss, long LastSeen);
 
     public sealed class Session(string client, string service, string group, string host, long started)
     {
@@ -75,21 +86,25 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
         s.LastSeen = Now;
         var day = _daily.GetOrAdd((Today, service), _ => new Counter());
         Interlocked.Increment(ref day.Requests);
-        return new Scope(this, s, day);
+        var device = _devices.GetOrAdd(client, _ => new Device());
+        Volatile.Write(ref device.LastSeen, Now);
+        return new Scope(this, s, day, device);
     }
 
-    public sealed class Scope(Traffic owner, Session session, Counter day) : IDisposable
+    public sealed class Scope(Traffic owner, Session session, Counter day, Device device) : IDisposable
     {
         public void Hit(long bytes)
         {
             Interlocked.Add(ref session.Hit, bytes);
             Interlocked.Add(ref day.Hit, bytes);
+            Interlocked.Add(ref device.Hit, bytes);
         }
 
         public void Miss(long bytes)
         {
             Interlocked.Add(ref session.Miss, bytes);
             Interlocked.Add(ref day.Miss, bytes);
+            Interlocked.Add(ref device.Miss, bytes);
         }
 
         public void Dispose()
@@ -97,6 +112,22 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
             Interlocked.Decrement(ref session.Active);
             session.LastSeen = owner.Now;
         }
+    }
+
+    /// <summary>What each PC got since the last call (cache and internet), resetting the counters.</summary>
+    public IReadOnlyList<DeviceBytes> TakeDevices()
+    {
+        var list = new List<DeviceBytes>();
+        foreach (var (client, d) in _devices)
+        {
+            var hit = Interlocked.Exchange(ref d.Hit, 0);
+            var miss = Interlocked.Exchange(ref d.Miss, 0);
+            var seen = Volatile.Read(ref d.LastSeen);
+            // quiet for a day: drop the entry so the dictionary doesn't grow with every address ever seen
+            if (hit == 0 && miss == 0 && Now - seen > 86400) _devices.TryRemove(client, out _);
+            list.Add(new DeviceBytes(client, hit, miss, seen));
+        }
+        return list;
     }
 
     /// <summary>Bytes arriving from the internet (counted for the line speed).</summary>

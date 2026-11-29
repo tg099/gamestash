@@ -1,0 +1,237 @@
+using System.Collections.Concurrent;
+using System.Threading.Channels;
+using Dapper;
+using Gamestash.Data;
+using Gamestash.Proxy;
+
+namespace Gamestash.Manage;
+
+/// <summary>A long-running piece of work on the cache, with progress the UI polls.</summary>
+public sealed class StorageJob
+{
+    public long Id { get; init; }
+    /// <summary>"delete", "speed", "integrity" or "clean" (integrity check that also removes stray files)</summary>
+    public required string Kind { get; init; }
+    public string? Service { get; init; }
+    public IReadOnlyList<string>? Groups { get; init; }
+    public string? GameId { get; init; }
+    public long? UserId { get; init; }
+    /// <summary>queued, running, done, failed, cancelled</summary>
+    public string State { get; set; } = "queued";
+    /// <summary>bytes deleted or read, slices checked</summary>
+    public long Done;
+    public long Total;
+    public bool Waiting { get; set; }
+    public string? Error { get; set; }
+    public object? Result { get; set; }
+    public long CreatedAt { get; init; }
+    public long? StartedAt { get; set; }
+    public long? FinishedAt { get; set; }
+    internal CancellationTokenSource Cancel { get; } = new();
+    internal Func<StorageJob, CancellationToken, Task<object?>> Work { get; init; } = null!;
+
+    public bool Finished => State is "done" or "failed" or "cancelled";
+
+    public JobView View() => new(Id, Kind, State, Service, Groups?.Count, GameId, Interlocked.Read(ref Done), Interlocked.Read(ref Total),
+        Waiting, Error, Result, CreatedAt, StartedAt, FinishedAt);
+}
+
+public sealed record JobView(long Id, string Kind, string State, string? Service, int? Groups, string? GameId, long Done, long Total,
+    bool Waiting, string? Error, object? Result, long CreatedAt, long? StartedAt, long? FinishedAt);
+
+/// <summary>
+/// Runs deletes and disk checks in the background, one at a time per lane: deletes don't wait for a
+/// half-hour speed check, and two checks never compete for the disk.
+/// </summary>
+public sealed class StorageJobs(
+    Db db, CacheStore store, StorageIndex index, RemovalLog removals, SpeedCheck speed, IntegrityCheck integrity,
+    TimeProvider time, ILogger<StorageJobs> log) : BackgroundService
+{
+    /// <summary>Objects and slices per delete batch: small enough that the live cache never waits long for the index.</summary>
+    internal const int BatchObjects = 64;
+    internal const int BatchSlices = 512;
+
+    private readonly Channel<StorageJob> _deletes = Channel.CreateUnbounded<StorageJob>();
+    private readonly Channel<StorageJob> _checks = Channel.CreateUnbounded<StorageJob>();
+    private readonly ConcurrentDictionary<long, StorageJob> _jobs = new();
+    private long _nextId;
+
+    private long Now => time.GetUtcNow().ToUnixTimeSeconds();
+
+    public IReadOnlyList<StorageJob> List() => _jobs.Values.OrderByDescending(j => j.Id).ToList();
+
+    public StorageJob? Get(long id) => _jobs.GetValueOrDefault(id);
+
+    public bool CancelJob(long id)
+    {
+        if (!_jobs.TryGetValue(id, out var job) || job.Finished) return false;
+        job.Cancel.Cancel();
+        return true;
+    }
+
+    /// <summary>Deletes the selection (null groups = the whole platform) in the background.</summary>
+    public StorageJob Delete(string service, IReadOnlyList<string>? groups, string? gameId, long? userId) =>
+        Enqueue(_deletes, new StorageJob
+        {
+            Id = Interlocked.Increment(ref _nextId), Kind = "delete", Service = service, Groups = groups, GameId = gameId, UserId = userId,
+            CreatedAt = Now, Work = RunDelete,
+        });
+
+    /// <summary>Measures how fast the groups read from disk (null service = every group).</summary>
+    public StorageJob Speed(string? service, IReadOnlyList<string>? groups) =>
+        Same("speed", service, groups) ?? Enqueue(_checks, new StorageJob
+        {
+            Id = Interlocked.Increment(ref _nextId), Kind = "speed", Service = service, Groups = groups, CreatedAt = Now,
+            Work = (job, ct) => speed.RunAsync(job, ct),
+        });
+
+    public StorageJob Integrity(bool clean) =>
+        Same(clean ? "clean" : "integrity", null, null) ?? Enqueue(_checks, new StorageJob
+        {
+            Id = Interlocked.Increment(ref _nextId), Kind = clean ? "clean" : "integrity", CreatedAt = Now,
+            Work = async (job, ct) => await integrity.RunAsync(job, clean, ct),
+        });
+
+    /// <summary>The same check asked for twice: the one already waiting or running answers.</summary>
+    private StorageJob? Same(string kind, string? service, IReadOnlyList<string>? groups) =>
+        _jobs.Values.FirstOrDefault(j => !j.Finished && j.Kind == kind && j.Service == service
+            && (j.Groups ?? []).SequenceEqual(groups ?? []));
+
+    private StorageJob Enqueue(Channel<StorageJob> lane, StorageJob job)
+    {
+        _jobs[job.Id] = job;
+        // finished jobs are kept a while for the UI, then forgotten
+        foreach (var old in _jobs.Values.Where(j => j.Finished).OrderByDescending(j => j.Id).Skip(20)) _jobs.TryRemove(old.Id, out _);
+        lane.Writer.TryWrite(job);
+        return job;
+    }
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(Worker(_deletes, stoppingToken), Worker(_checks, stoppingToken));
+
+    private async Task Worker(Channel<StorageJob> lane, CancellationToken stop)
+    {
+        try
+        {
+            await foreach (var job in lane.Reader.ReadAllAsync(stop))
+                await RunAsync(job, stop);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // shutting down
+        }
+    }
+
+    /// <summary>Runs one job to its end.</summary>
+    internal async Task RunAsync(StorageJob job, CancellationToken stop)
+    {
+        if (job.Finished || job.State == "running") return;
+        if (job.Cancel.IsCancellationRequested)
+        {
+            Finish(job, "cancelled");
+            return;
+        }
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(stop, job.Cancel.Token);
+        job.State = "running";
+        job.StartedAt = Now;
+        try
+        {
+            job.Result = await job.Work(job, linked.Token);
+            Finish(job, "done");
+        }
+        catch (OperationCanceledException) when (job.Cancel.IsCancellationRequested || stop.IsCancellationRequested)
+        {
+            Finish(job, "cancelled");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            log.LogWarning(e, "Storage job {Kind} failed", job.Kind);
+            job.Error = e.Message;
+            Finish(job, "failed");
+        }
+    }
+
+    private void Finish(StorageJob job, string state)
+    {
+        job.State = state;
+        job.Waiting = false;
+        job.FinishedAt = Now;
+    }
+
+    /// <summary>
+    /// Deletes group by group in small batches through <see cref="CacheStore.Delete"/> (which keeps the
+    /// accounting right) and pauses briefly between batches, so slices arriving for PCs are never held up.
+    /// </summary>
+    private async Task<object?> RunDelete(StorageJob job, CancellationToken ct)
+    {
+        var service = job.Service!;
+        List<(string Group, long Bytes)> groups;
+        using (var c = db.Open())
+        {
+            groups = job.Groups is null
+                ? c.Query<(string, long)>("SELECT grp, COALESCE(SUM(stored_bytes), 0) FROM cache_objects WHERE service = @service GROUP BY grp", new { service }).AsList()
+                : job.Groups.Chunk(500).SelectMany(chunk => c.Query<(string, long)>(
+                    "SELECT grp, COALESCE(SUM(stored_bytes), 0) FROM cache_objects WHERE service = @service AND grp IN @chunk GROUP BY grp", new { service, chunk })).AsList();
+        }
+        Interlocked.Exchange(ref job.Total, groups.Sum(g => g.Bytes));
+        long freedAll = 0, objectsAll = 0;
+        try
+        {
+            foreach (var (group, _) in groups)
+            {
+                List<(long Id, long Slices)> objects;
+                using (var c = db.Open())
+                    objects = c.Query<(long, long)>("SELECT id, slice_count FROM cache_objects WHERE service = @service AND grp = @group ORDER BY id", new { service, group }).AsList();
+                long freed = 0, count = 0;
+                try
+                {
+                    var batch = new List<long>(BatchObjects);
+                    long slices = 0;
+                    foreach (var (id, n) in objects)
+                    {
+                        batch.Add(id);
+                        slices += n;
+                        if (batch.Count < BatchObjects && slices < BatchSlices) continue;
+                        ct.ThrowIfCancellationRequested();
+                        freed += Flush(batch, job);
+                        count += batch.Count;
+                        batch.Clear();
+                        slices = 0;
+                        await Task.Delay(2, ct);
+                    }
+                    if (batch.Count > 0)
+                    {
+                        freed += Flush(batch, job);
+                        count += batch.Count;
+                    }
+                }
+                finally
+                {
+                    freedAll += freed;
+                    objectsAll += count;
+                    removals.Add([(service, group, freed, count)], "manual", job.UserId);
+                    if (count > 0) ForgetSpeed(service, group);
+                }
+            }
+        }
+        finally
+        {
+            index.Invalidate();
+        }
+        log.LogInformation("Deleted {Gb:F1} GB of {Service} ({Groups} groups)", freedAll / 1e9, service, groups.Count);
+        return new { Freed = freedAll, Objects = objectsAll };
+    }
+
+    private long Flush(List<long> batch, StorageJob job)
+    {
+        var freed = store.Delete(batch);
+        Interlocked.Add(ref job.Done, freed);
+        return freed;
+    }
+
+    private void ForgetSpeed(string service, string group)
+    {
+        using var c = db.Open();
+        c.Execute("DELETE FROM manage_speed WHERE service = @service AND grp = @group AND NOT EXISTS (SELECT 1 FROM cache_objects WHERE service = @service AND grp = @group)", new { service, group });
+    }
+}
