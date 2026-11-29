@@ -5,6 +5,7 @@
 	import { app } from '#lib/state.svelte.ts';
 	import type { User } from '#lib/types.ts';
 	import { updates } from '#lib/updates.svelte.ts';
+	import ExtrasCells from './extras/ExtrasCells.svelte';
 	import Glyph from './Glyph.svelte';
 	import Segmented from './Segmented.svelte';
 	import Sheet from './Sheet.svelte';
@@ -137,7 +138,7 @@
 						<!-- (spacer) -->
 						<!-- @feature:manage: one cell, "manage storage" -->
 						<!-- (spacer) -->
-						<!-- @feature:extras: cells for notifications, Home Assistant, DNS check -->
+						<ExtrasCells />
 					</div>
 				</div>
 			{/if}
