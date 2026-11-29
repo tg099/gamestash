@@ -163,8 +163,16 @@ public static class SteamEndpoints
         {
             var appId = (uint)id;
             if (req.Follow) store.SetFollow(appId, true);
-            var job = await loader.LoadAsync(appId, req.Follow ? PrefillReason.Install : PrefillReason.Manual, ctx.Account()!.Id, ct);
-            return new { Job = job };
+            try
+            {
+                var job = await loader.LoadAsync(appId, req.Follow ? PrefillReason.Install : PrefillReason.Manual, ctx.Account()!.Id, ct);
+                return new { Job = job, Later = false };
+            }
+            catch (ApiException e) when (req.Follow && e.Code is "steam_offline" or "steam_no_engine")
+            {
+                // followed now; the watcher loads it as soon as Steam (or the engine) is there
+                return new { Job = (long?)null, Later = true };
+            }
         });
 
         admin.MapPut("/games/{id:long}/follow", async (long id, FollowInput req, SteamStore store, SteamWatcher watcher, CancellationToken ct) =>

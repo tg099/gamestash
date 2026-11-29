@@ -1,22 +1,447 @@
 <script lang="ts">
+	import { onDestroy, onMount } from 'svelte';
 	import { cache } from '#lib/cache.svelte.ts';
+	import { bytes, num } from '#lib/format.ts';
+	import { app } from '#lib/state.svelte.ts';
 	import EmptyState from '../EmptyState.svelte';
+	import Glyph from '../Glyph.svelte';
 	import Page from '../Page.svelte';
 	import PlatformBars from '../PlatformBars.svelte';
-	import { t } from '../i18n.svelte.ts';
+	import { t, type Key } from '../i18n.svelte.ts';
+	import { ui } from '../ui.svelte.ts';
+	import Cover from '../steam/Cover.svelte';
+	import GameSheet from '../steam/GameSheet.svelte';
+	import LinkSheet from '../steam/LinkSheet.svelte';
+	import SettingsSheet from '../steam/SettingsSheet.svelte';
+	import { share, steam, type Game } from '../steam/steam.svelte.ts';
+	import { cacheStatus, statusLine } from '../steam/status.ts';
 
-	// Until the store knows the games by name (Steam account linking), the cache is shown per platform.
-	const s = $derived(cache.summary);
+	// The library: every game of the linked Steam accounts, what of it is in the cache, what Gamestash
+	// keeps up to date. Filters for the usual questions; a sheet per game.
+	onMount(() => steam.start());
+	onDestroy(() => steam.stop());
+
+	type Filter = 'all' | 'cache' | 'follow' | 'new' | 'requests';
+	let filter = $state<Filter>('all');
+	let query = $state('');
+	let layout = $state<'grid' | 'list'>(readLayout());
+
+	function readLayout(): 'grid' | 'list' {
+		try {
+			return localStorage.getItem('gamestash.games.layout') === 'list' ? 'list' : 'grid';
+		} catch {
+			return 'grid';
+		}
+	}
+	function setLayout(l: 'grid' | 'list') {
+		layout = l;
+		try {
+			localStorage.setItem('gamestash.games.layout', l);
+		} catch {
+			/* only a convenience */
+		}
+	}
+
+	const lib = $derived(steam.library);
+	const games = $derived(lib?.games ?? []);
+	const admin = $derived(!!app.user?.is_admin);
+	const isNew = (g: Game) => g.mark === 'new' || g.mark === 'suggested';
+	const counts = $derived({
+		all: games.length,
+		cache: games.filter((g) => g.cached > 0).length,
+		follow: games.filter((g) => g.follow).length,
+		new: games.filter(isNew).length,
+		requests: games.filter((g) => g.requested && !g.follow).length
+	});
+	const pending = $derived(games.filter((g) => g.pending));
+	const playing = $derived(games.filter((g) => g.playing));
+
+	const shown = $derived.by(() => {
+		const q = query.trim().toLowerCase();
+		return games.filter((g) => {
+			if (q && !g.name.toLowerCase().includes(q)) return false;
+			switch (filter) {
+				case 'cache':
+					return g.cached > 0;
+				case 'follow':
+					return g.follow;
+				case 'new':
+					return isNew(g);
+				case 'requests':
+					return !!g.requested && !g.follow;
+				default:
+					return true;
+			}
+		});
+	});
+
+	const FILTERS: { id: Filter; label: Key }[] = [
+		{ id: 'all', label: 'steam.f.all' },
+		{ id: 'cache', label: 'steam.f.cache' },
+		{ id: 'follow', label: 'steam.f.follow' },
+		{ id: 'new', label: 'steam.f.new' },
+		{ id: 'requests', label: 'steam.f.requests' }
+	];
+
+	function badge(g: Game): { text: string; cls: string } | null {
+		if (g.playing) return { text: t('steam.b.playing'), cls: 'accent' };
+		if (g.pending) return { text: t('steam.b.update'), cls: 'warn' };
+		if (g.mark === 'new') return { text: t('steam.b.new'), cls: 'accent' };
+		if (g.mark === 'suggested') return { text: t('steam.b.suggested'), cls: 'accent' };
+		if (g.preload) return { text: t('steam.b.preload'), cls: 'accent' };
+		if (g.requested && !g.follow) return { text: g.requested.approved ? t('steam.b.approved') : t('steam.b.requested'), cls: '' };
+		return null;
+	}
 </script>
 
-<Page title={t('tab.games')} avatar>
-	{#if s && s.services.length}
-		<div class="section">
-			<div class="section-head"><h2>{t('games.byPlatform')}</h2></div>
-			<PlatformBars services={s.services} total={s.used_bytes} />
-			<p class="section-foot">{t('games.namesSoon')}</p>
-		</div>
+<Page title={t('tab.games')} avatar inline>
+	{#snippet actions()}
+		{#if admin && lib && lib.accounts > 0}
+			<button class="gbtn round glass lq" onclick={() => (steam.settingsOpen = true)} aria-label={t('steam.set.title')} title={t('steam.set.title')}>
+				<Glyph name="sliders" size={20} weight={2.2} />
+			</button>
+		{/if}
+	{/snippet}
+
+	{#if !lib}
+		<div class="section"><p class="t-sub t-2 loading">{t('steam.loading')}</p></div>
+	{:else if lib.accounts === 0}
+		<EmptyState icon="games" title={t('steam.empty.title')} text={t('steam.empty.text')}>
+			<button class="pb pb-fill start" onclick={() => (steam.linkOpen = true)}><Glyph name="link" size={18} weight={2.2} />{t('steam.acc.link')}</button>
+		</EmptyState>
+		{#if cache.summary && cache.summary.services.length}
+			<div class="section later">
+				<div class="section-head"><h2>{t('steam.byPlatform')}</h2></div>
+				<PlatformBars services={cache.summary.services} total={cache.summary.used_bytes} />
+			</div>
+		{/if}
+		<LinkSheet />
 	{:else}
-		<EmptyState icon="games" title={t('games.empty')} text={t('games.emptyText')} />
+		{#if lib.connected === 0}
+			<div class="section">
+				<button class="note glass lq" onclick={() => (ui.accountOpen = true)}>
+					<span class="tile-icon" style:background="var(--tile-orange)"><Glyph name="alert" size={18} weight={2.2} /></span>
+					<span class="grow"><span class="b strong">{t('steam.offline.title')}</span><span class="b t-foot t-2">{t('steam.offline.text')}</span></span>
+					<Glyph name="chevronRight" size={18} weight={2.4} />
+				</button>
+			</div>
+		{/if}
+
+		{#if playing.length || (admin && pending.length)}
+			<div class="section">
+				<ul class="group notes">
+					{#each playing as g (g.app_id)}
+						<li>
+							<button class="cell" style:--inset="58px" onclick={() => steam.open(g.app_id)}>
+								<span class="tile-icon" style:background="var(--accent)"><Glyph name="play" size={16} /></span>
+								<span class="grow"><span class="b clip">{t('steam.now.playing', { game: g.name })}</span><span class="b t-foot t-2">{t('steam.now.playingText')}</span></span>
+							</button>
+						</li>
+					{/each}
+					{#each admin ? pending : [] as g (g.app_id)}
+						<li>
+							<button class="cell" style:--inset="58px" onclick={() => steam.open(g.app_id)}>
+								<span class="tile-icon" style:background="var(--tile-orange)"><Glyph name="downloads" size={18} weight={2.2} /></span>
+								<span class="grow"><span class="b clip">{t('steam.now.update', { game: g.name })}</span><span class="b t-foot t-2">{t('steam.now.updateText', { size: bytes(g.pending!.bytes) })}</span></span>
+								<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+
+		<div class="section tools">
+			<label class="field search">
+				<Glyph name="search" size={18} weight={2.2} />
+				<input type="search" bind:value={query} placeholder={t('steam.search')} aria-label={t('steam.search')} />
+			</label>
+			<div class="chips" role="radiogroup" aria-label={t('steam.f.label')}>
+				{#each FILTERS as f (f.id)}
+					{#if f.id === 'all' || counts[f.id] > 0 || filter === f.id}
+						<button class="chip" role="radio" aria-checked={filter === f.id} onclick={() => (filter = f.id)}>
+							{t(f.label)} <span class="n">{num(counts[f.id])}</span>
+						</button>
+					{/if}
+				{/each}
+			</div>
+			<div class="layout" role="radiogroup" aria-label={t('steam.layout')}>
+				<button class="icon-btn" role="radio" aria-checked={layout === 'grid'} onclick={() => setLayout('grid')} aria-label={t('steam.layout.grid')} title={t('steam.layout.grid')}><Glyph name="grid" size={19} weight={2} /></button>
+				<button class="icon-btn" role="radio" aria-checked={layout === 'list'} onclick={() => setLayout('list')} aria-label={t('steam.layout.list')} title={t('steam.layout.list')}><Glyph name="list" size={19} weight={2} /></button>
+			</div>
+		</div>
+
+		{#if shown.length === 0}
+			<div class="section"><p class="t-sub t-2 nothing">{query ? t('steam.noMatch', { q: query }) : t('steam.noneHere')}</p></div>
+		{:else if layout === 'grid'}
+			<div class="section">
+				<ul class="grid">
+					{#each shown as g (g.app_id)}
+						{@const st = cacheStatus(g)}
+						{@const b = badge(g)}
+						<li>
+							<button class="card press" onclick={() => steam.open(g.app_id)} aria-label="{g.name}, {statusLine(g)}">
+								<span class="art">
+									<Cover game={g} />
+									{#if b}<span class="tag {b.cls} on-art">{b.text}</span>{/if}
+									{#if g.follow}<span class="kept" title={t('steam.b.follow')}><Glyph name="refresh" size={13} weight={2.6} /></span>{/if}
+								</span>
+								<span class="meter {st.tone}" aria-hidden="true"><span style:width="{share(g) * 100}%"></span></span>
+								<span class="name clip">{g.name}</span>
+								<span class="sub clip">{statusLine(g)}</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{:else}
+			<div class="section">
+				<ul class="group rows">
+					{#each shown as g (g.app_id)}
+						{@const st = cacheStatus(g)}
+						{@const b = badge(g)}
+						<li>
+							<button class="cell" style:--inset="128px" onclick={() => steam.open(g.app_id)}>
+								<span class="thumb"><Cover game={g} wide /></span>
+								<span class="grow">
+									<span class="b clip strong">{g.name}</span>
+									<span class="b t-foot t-2 clip">
+										{#if g.follow}<Glyph name="refresh" size={11} weight={2.6} />{/if}
+										{statusLine(g)}
+									</span>
+								</span>
+								{#if b}<span class="tag {b.cls}">{b.text}</span>{/if}
+								<span class="ring {st.tone}" style:--p={share(g)} aria-hidden="true"></span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+
+		{#if !admin && lib.quota > 0}
+			<p class="section-foot quota">{t('steam.quota.mine', { used: bytes(lib.quota_used), max: bytes(lib.quota) })}</p>
+		{/if}
+
+		<GameSheet />
+		{#if admin}<SettingsSheet />{/if}
 	{/if}
 </Page>
+
+<style>
+	.loading,
+	.nothing {
+		padding: 8px 2px;
+	}
+	.start {
+		margin-top: 14px;
+	}
+	.later {
+		margin-top: 48px;
+	}
+	.strong {
+		font-weight: 600;
+	}
+	.note {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		width: 100%;
+		max-width: 760px;
+		padding: 14px 18px;
+		border-radius: var(--r-group);
+		text-align: left;
+	}
+	.note .grow {
+		flex: 1;
+		min-width: 0;
+	}
+	.notes {
+		max-width: 760px;
+	}
+	.tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px 14px;
+	}
+	.search {
+		flex: 0 1 300px;
+		min-width: 200px;
+	}
+	.chips {
+		display: flex;
+		gap: 6px;
+		overflow-x: auto;
+		scrollbar-width: none;
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	.chips::-webkit-scrollbar {
+		display: none;
+	}
+	.chip {
+		flex: none;
+		height: 34px;
+		padding: 0 14px;
+		border-radius: 999px;
+		background: var(--ctl);
+		box-shadow: var(--ctl-shadow);
+		font-size: var(--f-sub);
+		font-weight: 600;
+		color: var(--label);
+	}
+	.chip .n {
+		margin-left: 2px;
+		color: var(--label-2);
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+	}
+	.chip[aria-checked='true'] {
+		background: var(--tint-fill);
+		color: var(--on-tint);
+		box-shadow: var(--fill-shadow);
+	}
+	.chip[aria-checked='true'] .n {
+		color: inherit;
+		opacity: 0.7;
+	}
+	.layout {
+		display: flex;
+		margin-left: auto;
+	}
+	.layout .icon-btn {
+		width: 38px;
+		height: 38px;
+		color: var(--label-3);
+	}
+	.layout .icon-btn[aria-checked='true'] {
+		color: var(--label);
+		background: var(--fill-3);
+	}
+	@media (max-width: 720px) {
+		.search {
+			flex: 1 1 100%;
+		}
+		.chips {
+			margin: 0 -16px;
+			padding: 0 16px;
+			flex: 1 1 0;
+		}
+		.layout {
+			display: none;
+		}
+	}
+
+	/* ---------------------------------------------------------------- grid */
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+		gap: 22px 18px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	@media (max-width: 720px) {
+		.grid {
+			grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+			gap: 18px 12px;
+		}
+	}
+	.card {
+		display: grid;
+		gap: 5px;
+		width: 100%;
+		text-align: left;
+	}
+	.art {
+		position: relative;
+		display: block;
+		margin-bottom: 4px;
+		box-shadow: 0 10px 22px -14px rgb(0 0 0 / 0.5);
+		border-radius: 14px;
+	}
+	.on-art {
+		position: absolute;
+		left: 8px;
+		bottom: 8px;
+		max-width: calc(100% - 16px);
+		background: color-mix(in srgb, var(--sheet-solid) 88%, transparent);
+		-webkit-backdrop-filter: blur(10px);
+		backdrop-filter: blur(10px);
+		box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+	}
+	.kept {
+		position: absolute;
+		top: 8px;
+		right: 8px;
+		display: grid;
+		place-items: center;
+		width: 24px;
+		height: 24px;
+		border-radius: 50%;
+		background: var(--accent);
+		color: #fff;
+		box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+	}
+	.name {
+		font-size: var(--f-sub);
+		font-weight: 600;
+	}
+	.sub {
+		margin-top: -3px;
+		font-size: var(--f-foot);
+		color: var(--label-2);
+	}
+	.meter {
+		display: block;
+		height: 4px;
+		border-radius: 999px;
+		background: var(--fill-3);
+		overflow: hidden;
+	}
+	.meter span {
+		display: block;
+		height: 100%;
+		border-radius: 999px;
+		background: var(--accent);
+	}
+	.meter.good span {
+		background: var(--green);
+	}
+
+	/* ---------------------------------------------------------------- list */
+	.rows {
+		max-width: 900px;
+	}
+	.thumb {
+		flex: none;
+		width: 96px;
+	}
+	.rows .t-foot :global(.glyph) {
+		display: inline-block;
+		margin-right: 3px;
+		vertical-align: -1px;
+		color: var(--accent-text);
+	}
+	.ring {
+		flex: none;
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		background: conic-gradient(var(--accent) calc(var(--p) * 360deg), var(--fill-2) 0);
+		-webkit-mask: radial-gradient(circle, transparent 6.5px, #000 7px);
+		mask: radial-gradient(circle, transparent 6.5px, #000 7px);
+	}
+	.ring.good {
+		background: var(--green);
+	}
+	.quota {
+		margin: -16px 16px 32px;
+	}
+	@media (min-width: 721px) {
+		.quota {
+			margin-left: 36px;
+		}
+	}
+</style>
