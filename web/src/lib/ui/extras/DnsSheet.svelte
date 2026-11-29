@@ -54,11 +54,8 @@
 		if (d.addresses.length) return t('extras.d.answer', { ips: d.addresses.join(', ') });
 		return t('extras.d.noAddress');
 	}
-	function fix(status: DnsStatus, domains: DomainResult[]): string {
-		const first = domains.find((d) => d.status === status) ?? domains[0];
-		const k = `extras.d.fix.${status}` as Key;
-		return t(k, { ips: (first?.addresses.length ? first.addresses.join(', ') : first?.cnames.at(-1)) ?? '', cname: first?.cnames.at(-1) ?? '' });
-	}
+	// one explanation per kind of problem, not one per platform: with a wrong setting most platforms fail alike
+	const fixes = $derived([...new Set(bad.map((p) => p.status))]);
 
 	const tech = $derived(result?.technitium);
 	const targets = $derived(tech?.global_cache_addresses ?? []);
@@ -231,6 +228,18 @@
 				{#if result.reachable}
 					<div class="section">
 						<div class="section-head"><span class="caps">{t('extras.d.platforms')}</span></div>
+						{#if fixes.length}
+							<ul class="group fixes">
+								{#each fixes as s (s)}
+									<li>
+										<div class="cell fixc">
+											<span class="tag {TONE[s]}">{t(`extras.d.status.${s}` as Key)}</span>
+											<span class="grow t-sub">{t(`extras.d.fix.${s}` as Key)}</span>
+										</div>
+									</li>
+								{/each}
+							</ul>
+						{/if}
 						<ul class="group">
 							{#each platforms as p (p.service)}
 								<li>
@@ -245,7 +254,6 @@
 													<span class="mark" class:okm={d.status === 'ok'} aria-hidden="true"></span>{d.name} {answer(d)}
 												</span>
 											{/each}
-											{#if p.status !== 'ok'}<span class="b t-foot fixt">{fix(p.status, p.domains)}</span>{/if}
 										</span>
 									</div>
 								</li>
@@ -336,10 +344,18 @@
 	.mark.okm {
 		background: var(--green);
 	}
-	.fixt {
-		margin-top: 8px;
-		color: var(--label);
+	.fixes {
+		margin-bottom: 14px;
+	}
+	.fixc {
+		align-items: flex-start;
+		padding-top: 14px;
+		padding-bottom: 14px;
 		line-height: 1.4;
+	}
+	.fixc .tag {
+		flex: none;
+		margin-top: 2px;
 	}
 	.value.small {
 		font-size: var(--f-sub);

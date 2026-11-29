@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { t } from '../i18n.svelte.ts';
 
-	// A secret in a form cell: never shown, only that one is stored ("Saved (••••3f9a)"). Typing replaces it.
+	// A secret in a form cell: never shown, only that one is stored ("••••3f9a" and "Remove"). Typing replaces it.
 	let {
 		label,
 		mask,
@@ -25,7 +25,7 @@
 		type="password"
 		bind:value
 		oninput={() => (cleared = false)}
-		placeholder={cleared ? t('extras.secretRemoved') : mask ? t('extras.secretKept', { mask }) : placeholder}
+		placeholder={cleared ? t('extras.secretRemoved') : (mask ?? placeholder)}
 		autocomplete="new-password"
 		spellcheck="false"
 		autocapitalize="off"

@@ -15,7 +15,6 @@ export const extrasEn: Record<keyof typeof extrasDe, string | ((v: V) => string)
 	'extras.reviewSub': 'What the cache delivered this year',
 
 	// shared
-	'extras.secretKept': (v: V) => `Saved (${v.mask})`,
 	'extras.secretRemove': 'Remove',
 	'extras.secretRemoved': 'Removed when you save',
 	'extras.optional': 'optional',
@@ -109,7 +108,7 @@ export const extrasEn: Record<keyof typeof extrasDe, string | ((v: V) => string)
 	'extras.d.allOk': 'Everything points at Gamestash',
 	'extras.d.allOkText': (v: V) => `For all ${v.n} platforms the DNS answers with ${v.ip}.`,
 	'extras.d.someBad': (v: V) => (Number(v.n) === 1 ? 'One platform doesn’t point at Gamestash' : `${v.n} platforms don’t point at Gamestash`),
-	'extras.d.someBadText': 'The PCs download these games past the cache, from the internet. Below each one you see what the DNS answered and what you can do.',
+	'extras.d.someBadText': 'The PCs download these games past the cache, from the internet. Further down you see what the DNS answered and what you can do.',
 	'extras.d.steamBad': 'Steam doesn’t find the cache',
 	'extras.d.steamBadText': (v: V) => `Steam asks for ${v.name} to find a cache in the network. As long as the name doesn’t point at Gamestash, Steam downloads everything from the internet.`,
 
@@ -128,8 +127,8 @@ export const extrasEn: Record<keyof typeof extrasDe, string | ((v: V) => string)
 	'extras.d.status.no_answer': 'No answer',
 
 	'extras.d.fix.partial': 'Only some addresses point at Gamestash. Usually the LanCache app’s domain list is older or newer than Gamestash’s; that evens out with the next update. If the platform is in "cacheAddresses", check the addresses there.',
-	'extras.d.fix.elsewhere': (v: V) => `The DNS answers with ${v.ips}, not with Gamestash. The LanCache app doesn’t redirect this platform: in Technitium, check Apps → LanCache → Config that "globalCacheAddresses" points at Gamestash and the platform isn’t in "disabledCaches". If the failover currently reports Gamestash as down, this is intended.`,
-	'extras.d.fix.cname_only': (v: V) => `The DNS refers to ${v.cname}, but no address comes back there. No PC can download like this. Usually the failover thinks Gamestash is down and "fallbackOnCnameTargetNoAnswer" is off in the LanCache app: switch it on, then the PCs download straight from the internet in that case.`,
+	'extras.d.fix.elsewhere': 'The DNS answers with the providers\u2019 addresses, not with Gamestash: the LanCache app doesn\u2019t redirect these platforms. In Technitium, check Apps → LanCache → Config that "globalCacheAddresses" points at Gamestash and the platforms aren\u2019t in "disabledCaches". If the failover currently reports Gamestash as down, this is intended.',
+	'extras.d.fix.cname_only': 'The DNS refers to another name, but no address comes back there. No PC can download like this. Usually the failover thinks Gamestash is down and "fallbackOnCnameTargetNoAnswer" is off in the LanCache app: switch it on, then the PCs download straight from the internet in that case.',
 	'extras.d.fix.missing': 'The DNS doesn’t know the name. Is the LanCache app installed and switched on ("lanCacheEnabled": true)? And is this the DNS server the PCs ask?',
 	'extras.d.fix.no_answer': 'No answer came for this question. Try again; if it stays like this, the DNS server is overloaded or a firewall is in between.',
 
@@ -175,7 +174,7 @@ export const extrasEn: Record<keyof typeof extrasDe, string | ((v: V) => string)
 	'extras.r.fromCacheText': 'at LAN speed, without touching the line',
 	'extras.r.fromNet': 'from the internet',
 	'extras.r.share': (v: V) => `${v.share} from the cache`,
-	'extras.r.saved': 'waiting saved',
+	'extras.r.saved': 'Waiting time saved',
 	'extras.r.savedText': (v: V) => `That’s how long the same data would have taken over your ${v.line} line.`,
 	'extras.r.months': 'Month by month',
 	'extras.r.monthsLegendHit': 'Cache',

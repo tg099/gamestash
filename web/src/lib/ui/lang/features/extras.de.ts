@@ -13,7 +13,6 @@ export const extrasDe = {
 	'extras.reviewSub': 'Was der Cache dieses Jahr geliefert hat',
 
 	// shared
-	'extras.secretKept': (v: V) => `Gespeichert (${v.mask})`,
 	'extras.secretRemove': 'Entfernen',
 	'extras.secretRemoved': 'Wird beim Sichern entfernt',
 	'extras.optional': 'optional',
@@ -107,7 +106,7 @@ export const extrasDe = {
 	'extras.d.allOk': 'Alles zeigt auf Gamestash',
 	'extras.d.allOkText': (v: V) => `Für alle ${v.n} Plattformen antwortet der DNS mit ${v.ip}.`,
 	'extras.d.someBad': (v: V) => (Number(v.n) === 1 ? 'Eine Plattform zeigt nicht auf Gamestash' : `${v.n} Plattformen zeigen nicht auf Gamestash`),
-	'extras.d.someBadText': 'Die PCs laden diese Spiele am Cache vorbei aus dem Internet. Darunter steht bei jeder, was der DNS geantwortet hat und was du tun kannst.',
+	'extras.d.someBadText': 'Die PCs laden diese Spiele am Cache vorbei aus dem Internet. Weiter unten steht, was der DNS geantwortet hat und was du tun kannst.',
 	'extras.d.steamBad': 'Steam findet den Cache nicht',
 	'extras.d.steamBadText': (v: V) => `Steam fragt nach ${v.name}, um einen Cache im Netz zu finden. Solange der Name nicht auf Gamestash zeigt, lädt Steam alles aus dem Internet.`,
 
@@ -126,8 +125,8 @@ export const extrasDe = {
 	'extras.d.status.no_answer': 'Keine Antwort',
 
 	'extras.d.fix.partial': 'Nur ein Teil der Adressen zeigt auf Gamestash. Meist ist die Domainliste der LanCache-App älter oder neuer als die von Gamestash; das gleicht sich beim nächsten Abgleich aus. Steht die Plattform in „cacheAddresses“, prüfe die Adressen dort.',
-	'extras.d.fix.elsewhere': (v: V) => `Der DNS antwortet mit ${v.ips}, nicht mit Gamestash. Die LanCache-App lenkt diese Plattform nicht um: Prüfe in Technitium unter Apps → LanCache → Config, ob „globalCacheAddresses“ auf Gamestash zeigt und die Plattform nicht in „disabledCaches“ steht. Meldet der Failover Gamestash gerade als gestört, ist das so gewollt.`,
-	'extras.d.fix.cname_only': (v: V) => `Der DNS verweist auf ${v.cname}, aber dort kommt keine Adresse zurück. So kann kein PC laden. Meist hält der Failover Gamestash für gestört, und „fallbackOnCnameTargetNoAnswer“ ist in der LanCache-App aus: Schalte es ein, dann laden die PCs in so einem Fall direkt aus dem Internet.`,
+	'extras.d.fix.elsewhere': 'Der DNS antwortet mit den Adressen der Anbieter, nicht mit Gamestash: Die LanCache-App lenkt diese Plattformen nicht um. Prüfe in Technitium unter Apps → LanCache → Config, ob „globalCacheAddresses“ auf Gamestash zeigt und die Plattformen nicht in „disabledCaches“ stehen. Meldet der Failover Gamestash gerade als gestört, ist das so gewollt.',
+	'extras.d.fix.cname_only': 'Der DNS verweist auf einen anderen Namen, dort kommt aber keine Adresse zurück. So kann kein PC laden. Meist hält der Failover Gamestash für gestört, und „fallbackOnCnameTargetNoAnswer“ ist in der LanCache-App aus: Schalte es ein, dann laden die PCs in so einem Fall direkt aus dem Internet.',
 	'extras.d.fix.missing': 'Der DNS kennt den Namen nicht. Ist die LanCache-App installiert und eingeschaltet („lanCacheEnabled“: true)? Und ist das der DNS-Server, den die PCs fragen?',
 	'extras.d.fix.no_answer': 'Auf diese Frage kam keine Antwort. Versuch es noch einmal; bleibt es so, ist der DNS-Server überlastet oder eine Firewall dazwischen.',
 
