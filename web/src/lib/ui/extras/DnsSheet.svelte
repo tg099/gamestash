@@ -57,7 +57,7 @@
 	function fix(status: DnsStatus, domains: DomainResult[]): string {
 		const first = domains.find((d) => d.status === status) ?? domains[0];
 		const k = `extras.d.fix.${status}` as Key;
-		return t(k, { ips: first?.addresses.join(', ') ?? '', cname: first?.cnames.at(-1) ?? '' });
+		return t(k, { ips: (first?.addresses.length ? first.addresses.join(', ') : first?.cnames.at(-1)) ?? '', cname: first?.cnames.at(-1) ?? '' });
 	}
 
 	const tech = $derived(result?.technitium);

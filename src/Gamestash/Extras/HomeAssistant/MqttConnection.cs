@@ -51,7 +51,9 @@ public sealed class MqttNetConnection : IMqttConnection
             .WithWillQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce);
         if (s.User is { Length: > 0 } user) b = b.WithCredentials(user, s.Password ?? "");
         if (s.Tls) b = b.WithTlsOptions(o => o.UseTls());
-        await _client.ConnectAsync(b.Build(), ct);
+        var result = await _client.ConnectAsync(b.Build(), ct);
+        // MQTTnet 5 reports a refusal in the result instead of throwing
+        if (result.ResultCode != MqttClientConnectResultCode.Success) throw new MqttRefusedException(result.ResultCode.ToString(), result.ReasonString);
     }
 
     public Task PublishAsync(string topic, string payload, bool retain, CancellationToken ct) =>
@@ -75,4 +77,11 @@ public sealed class MqttNetConnection : IMqttConnection
         _client.Dispose();
         return ValueTask.CompletedTask;
     }
+}
+
+/// <summary>The broker answered, but said no (wrong password, not authorized …).</summary>
+public sealed class MqttRefusedException(string reason, string? detail)
+    : Exception(string.IsNullOrEmpty(detail) ? $"Broker refused the connection: {reason}" : $"Broker refused the connection: {reason} ({detail})")
+{
+    public string Reason => reason;
 }

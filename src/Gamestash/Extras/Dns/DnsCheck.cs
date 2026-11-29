@@ -135,13 +135,15 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
         IReadOnlyList<PlatformResult> Platforms, FailoverResult? Failover, TechnitiumResult? Technitium);
 
     /// <summary>How one answer compares with Gamestash's address.</summary>
-    public static string Judge(DnsAnswer a, string ours)
+    public static string Judge(DnsAnswer a, string ours, string? failover = null)
     {
         if (!a.Responded) return "no_answer";
         if (a.Addresses.Contains(ours)) return "ok";
         if (a.Addresses.Count > 0) return "elsewhere";
-        // a CNAME (e.g. to the Failover name) that ends without an address: Gamestash is down and the fallback is off
-        if (a.Cnames.Count > 0) return "cname_only";
+        // a CNAME to the cache name that ends without an address: Gamestash is down and the fallback is off.
+        // A public CDN's CNAME chain without an IPv4 address is just somewhere else.
+        if (a.Cnames.Count > 0)
+            return string.IsNullOrEmpty(failover) || a.Cnames.Contains(failover, StringComparer.OrdinalIgnoreCase) ? "cname_only" : "elsewhere";
         return "missing";
     }
 
@@ -184,7 +186,8 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
         var now = time.GetUtcNow().ToUnixTimeSeconds();
 
         var steamAnswer = await probe.QueryAsync(server, SteamName, DnsQuery.A, ct);
-        var steam = new DomainResult(SteamName, Judge(steamAnswer, ours), steamAnswer.Addresses, steamAnswer.Cnames);
+        var fname = s.FailoverName.Trim().TrimEnd('.');
+        var steam = new DomainResult(SteamName, Judge(steamAnswer, ours, fname), steamAnswer.Addresses, steamAnswer.Cnames);
         var technitium = s.TechnitiumToken is { Length: > 0 } ? ReadTechnitiumAsync(s, server, ct) : null;
         if (!steamAnswer.Responded)
             return new Result(now, s.DnsServer, ours, false, steam, [], null, technitium is null ? null : await technitium);
@@ -196,7 +199,7 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
             try
             {
                 var a = name == SteamName ? steamAnswer : await probe.QueryAsync(server, name, DnsQuery.A, ct);
-                return new DomainResult(name, Judge(a, ours), a.Addresses, a.Cnames);
+                return new DomainResult(name, Judge(a, ours, fname), a.Addresses, a.Cnames);
             }
             finally
             {
@@ -211,7 +214,7 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
         }));
 
         FailoverResult? failover = null;
-        if (s.FailoverName.Trim() is { Length: > 0 } fname)
+        if (fname.Length > 0)
         {
             var a = await probe.QueryAsync(server, fname, DnsQuery.A, ct);
             var txt = await probe.QueryAsync(server, fname, DnsQuery.Txt, ct);

@@ -258,6 +258,7 @@ public sealed class HaBridge : BackgroundService
     /// <summary>A code the UI explains in plain words, and the technical detail for the curious.</summary>
     internal static (string Code, string Detail) Describe(Exception e) => e switch
     {
+        MqttRefusedException r => (r.Reason is "BadUserNameOrPassword" or "NotAuthorized" ? "auth" : "refused", r.Message),
         // MQTTnet only names the broker's reason in the message ("… BadUserNameOrPassword …")
         MqttConnectingFailedException f when f.Message.Contains("UserNameOrPassword", StringComparison.OrdinalIgnoreCase)
             || f.Message.Contains("NotAuthorized", StringComparison.OrdinalIgnoreCase) => ("auth", f.Message),

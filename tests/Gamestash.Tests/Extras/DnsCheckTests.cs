@@ -40,6 +40,8 @@ public sealed class DnsCheckTests : IDisposable
         Assert.Equal("ok", DnsCheck.Judge(FakeDns.A("10.0.0.1", Ours), Ours));
         Assert.Equal("elsewhere", DnsCheck.Judge(FakeDns.A("23.1.2.3"), Ours));
         Assert.Equal("cname_only", DnsCheck.Judge(new DnsAnswer(true, "NoError", [], ["cache.gamestash.internal"], []), Ours));
+        Assert.Equal("cname_only", DnsCheck.Judge(new DnsAnswer(true, "NoError", [], ["cache.gamestash.internal"], []), Ours, "cache.gamestash.internal"));
+        Assert.Equal("elsewhere", DnsCheck.Judge(new DnsAnswer(true, "NoError", [], ["edge.cdn.example"], []), Ours, "cache.gamestash.internal"));
         Assert.Equal("missing", DnsCheck.Judge(new DnsAnswer(true, "NXDomain", [], [], []), Ours));
         Assert.Equal("no_answer", DnsCheck.Judge(DnsAnswer.Silent, Ours));
 

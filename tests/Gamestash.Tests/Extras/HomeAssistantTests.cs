@@ -204,4 +204,14 @@ public sealed class HomeAssistantTests : IDisposable
         await Wait.Until(() => attempts >= 2, 8000);
         await bridge.StopAsync(default);
     }
+
+    [Fact]
+    public void Connection_errors_get_codes_the_UI_explains()
+    {
+        Assert.Equal("auth", HaBridge.Describe(new MqttRefusedException("BadUserNameOrPassword", null)).Code);
+        Assert.Equal("auth", HaBridge.Describe(new MqttRefusedException("NotAuthorized", null)).Code);
+        Assert.Equal("refused", HaBridge.Describe(new MqttRefusedException("ServerUnavailable", null)).Code);
+        Assert.Equal("host", HaBridge.Describe(new Exception("x", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound))).Code);
+        Assert.Equal("tls", HaBridge.Describe(new Exception("x", new System.Security.Authentication.AuthenticationException("bad cert"))).Code);
+    }
 }
