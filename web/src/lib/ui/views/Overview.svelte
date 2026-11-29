@@ -1,23 +1,43 @@
 <script lang="ts">
 	import { about, loadAbout } from '#lib/about.svelte.ts';
+	import { cache } from '#lib/cache.svelte.ts';
+	import { bytes, mbit, percent, speed, waited } from '#lib/format.ts';
 	import { app } from '#lib/state.svelte.ts';
 	import { updates } from '#lib/updates.svelte.ts';
-	import EmptyState from '../EmptyState.svelte';
 	import Glyph, { type GlyphName } from '../Glyph.svelte';
 	import Page from '../Page.svelte';
+	import PlatformBars from '../PlatformBars.svelte';
+	import Switch from '../Switch.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
+	import { ago, nav, ui } from '../ui.svelte.ts';
 
-	// Home. Until the cache is running, admins see what is still to set up; everyone else a short note.
+	// Home: how full the cache is, what it saved, what's on it. Admins also see what is left to set up
+	// and downloads Gamestash can't assign to a platform.
 	loadAbout();
+	const s = $derived(cache.summary);
+	const live = $derived(cache.live);
+	const fill = $derived(s && s.limit_bytes > 0 ? s.used_bytes / s.limit_bytes : 0);
+	const todayAll = $derived(s ? s.today.hit + s.today.miss : 0);
+	const busy = $derived(!!live && live.sessions.some((x) => x.active));
 
 	type Step = { icon: GlyphName; title: Key; text: Key; done: boolean };
-	const steps: Step[] = [
+	const steps = $derived<Step[]>([
 		{ icon: 'user', title: 'setup.account', text: 'setup.accountText', done: true },
-		{ icon: 'disk', title: 'setup.storage', text: 'setup.storageText', done: false },
-		{ icon: 'globe', title: 'setup.dns', text: 'setup.dnsText', done: false },
+		{ icon: 'disk', title: 'setup.storage', text: 'setup.storageText', done: !!s },
+		{ icon: 'globe', title: 'setup.dns', text: 'setup.dnsText', done: !!s?.traffic_seen },
 		{ icon: 'stash', title: 'setup.import', text: 'setup.importText', done: false }
-	];
-	const hello = $derived(t('home.hello', { name: app.user?.display_name.split(' ')[0] ?? '' }));
+	]);
+	const setupLeft = $derived(steps.filter((x) => !x.done).length);
+	const unknownOpen = $derived(cache.unknown.filter((u) => !u.cache || u.bytes > 0));
+
+	async function toggleUnknown(host: string, on: boolean) {
+		try {
+			await cache.setUnknown(host, on);
+			ui.say(on ? t('unknown.on', { host }) : t('unknown.off', { host }));
+		} catch (e) {
+			ui.fail(e);
+		}
+	}
 </script>
 
 <Page title={t('tab.home')} avatar>
@@ -34,39 +54,113 @@
 		</div>
 	{/if}
 
-	{#if app.user?.is_admin}
+	{#if s}
+		<div class="section">
+			<div class="kpis">
+				<div class="kpi group">
+					<p class="label">{t('home.stored')}</p>
+					<p class="value">{bytes(s.used_bytes)}</p>
+					<div
+						class="meter"
+						class:warn={fill > 0.9}
+						role="meter"
+						aria-valuemin="0"
+						aria-valuemax={s.limit_bytes}
+						aria-valuenow={s.used_bytes}
+						aria-label={t('home.storedOf', { limit: bytes(s.limit_bytes) })}
+						title={percent(s.used_bytes, s.limit_bytes)}
+					>
+						<span style:width="{Math.min(100, fill * 100)}%"></span>
+					</div>
+					<p class="sub">{t('home.storedOf', { limit: bytes(s.limit_bytes) })}</p>
+				</div>
+				<div class="kpi group">
+					<p class="label">{t('home.today')}</p>
+					<p class="value">{bytes(s.today.hit)}</p>
+					<p class="sub">
+						{#if todayAll > 0}{t('home.todayShare', { share: percent(s.today.hit, todayAll), miss: bytes(s.today.miss) })}{:else}{t('home.todayNone')}{/if}
+					</p>
+				</div>
+				<div class="kpi group">
+					<p class="label">{t('home.saved')}</p>
+					<p class="value">{s.saved_seconds ? waited(s.saved_seconds.all) : '–'}</p>
+					<p class="sub">
+						{#if s.saved_seconds}{t('home.savedAt', { line: mbit(s.line_speed), week: waited(s.saved_seconds.week) })}{:else}{t('home.savedLater')}{/if}
+					</p>
+				</div>
+			</div>
+		</div>
+
+		{#if live && busy}
+			<div class="section">
+				<button class="now glass lq" onclick={() => nav.select('downloads')}>
+					<span class="pulse" aria-hidden="true"></span>
+					<span class="grow">{t('home.now', { hit: speed(live.sessions.reduce((a, x) => a + x.hit_speed, 0)), miss: speed(live.internet_speed) })}</span>
+					<Glyph name="chevronRight" size={18} weight={2.4} />
+				</button>
+			</div>
+		{/if}
+	{/if}
+
+	{#if app.user?.is_admin && setupLeft > 0}
 		<div class="section">
 			<div class="section-head"><h2>{t('setup.title')}</h2></div>
 			<ol class="group">
-				{#each steps as s, i (s.title)}
+				{#each steps as st, i (st.title)}
 					<li>
 						<div class="cell step" style:--inset="66px">
-							<span class="num" class:done={s.done} aria-hidden="true">
-								{#if s.done}<Glyph name="check" size={16} weight={3} />{:else}{i + 1}{/if}
+							<span class="num" class:done={st.done} aria-hidden="true">
+								{#if st.done}<Glyph name="check" size={16} weight={3} />{:else}{i + 1}{/if}
 							</span>
 							<span class="grow">
-								<span class="b strong">{t(s.title)}</span>
-								<span class="b t-foot t-2">{t(s.text)}</span>
+								<span class="b strong">{t(st.title)}</span>
+								<span class="b t-foot t-2">{t(st.text)}</span>
 							</span>
-							<span class="tag" class:good={s.done}>{s.done ? t('setup.done') : t('setup.soon')}</span>
+							<span class="tag" class:good={st.done}>{st.done ? t('setup.done') : i === 3 ? t('setup.soon') : t('setup.open')}</span>
 						</div>
 					</li>
 				{/each}
 			</ol>
-			<p class="section-foot">{t('setup.foot')}</p>
+			{#if s && !s.traffic_seen}<p class="section-foot">{t('setup.dnsFoot', { port: s.cache_port })}</p>{/if}
 		</div>
-	{:else}
-		<EmptyState icon="stash" title={hello} text={t('home.userText')} />
+	{/if}
+
+	{#if s && s.services.length}
+		<div class="section">
+			<div class="section-head"><h2>{t('home.platforms')}</h2></div>
+			<PlatformBars services={s.services} total={s.used_bytes} />
+		</div>
+	{/if}
+
+	{#if app.user?.is_admin && unknownOpen.length}
+		<div class="section">
+			<div class="section-head"><h2>{t('unknown.title')}</h2></div>
+			<ul class="group">
+				{#each unknownOpen as u (u.host)}
+					<li>
+						<div class="cell">
+							<span class="grow">
+								<span class="b clip mono host">{u.host}</span>
+								<span class="b t-foot t-2">{t('unknown.meta', { size: bytes(u.bytes), ago: ago(u.last_seen) })}</span>
+							</span>
+							<Switch checked={u.cache} label={t('unknown.cache', { host: u.host })} onchange={(v) => toggleUnknown(u.host, v)} />
+						</div>
+					</li>
+				{/each}
+			</ul>
+			<p class="section-foot">{t('unknown.foot')}</p>
+		</div>
 	{/if}
 </Page>
 
 <style>
-	.update {
+	.update,
+	.now {
 		display: flex;
 		align-items: center;
 		gap: 14px;
 		width: 100%;
-		max-width: 620px;
+		max-width: 760px;
 		padding: 14px 18px;
 		border-radius: var(--r-group);
 		text-align: left;
@@ -77,6 +171,71 @@
 	}
 	.strong {
 		font-weight: 600;
+	}
+	.kpis {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 14px;
+		max-width: 1100px;
+	}
+	.kpi {
+		display: grid;
+		align-content: start;
+		gap: 6px;
+		padding: 18px 20px;
+	}
+	.label {
+		font-size: var(--f-sub);
+		color: var(--label-2);
+	}
+	.value {
+		font-size: var(--f-t1);
+		font-weight: 600;
+		letter-spacing: var(--tr-t1);
+		font-variant-numeric: tabular-nums;
+	}
+	.sub {
+		font-size: var(--f-foot);
+		color: var(--label-2);
+		line-height: 1.35;
+	}
+	.meter {
+		height: 8px;
+		margin: 4px 0 2px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--accent) 16%, transparent);
+		overflow: hidden;
+	}
+	.meter span {
+		display: block;
+		height: 100%;
+		min-width: 4px;
+		border-radius: 999px;
+		background: var(--accent);
+	}
+	.meter.warn {
+		background: color-mix(in srgb, var(--orange) 18%, transparent);
+	}
+	.meter.warn span {
+		background: var(--orange);
+	}
+	.pulse {
+		flex: none;
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: var(--accent);
+		animation: pulse 1.2s ease-in-out infinite alternate;
+	}
+	@keyframes pulse {
+		to {
+			opacity: 0.35;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.pulse {
+			animation: none;
+		}
 	}
 	.step {
 		align-items: flex-start;
@@ -104,7 +263,11 @@
 		flex: none;
 		margin-top: 2px;
 	}
-	ol.group {
+	ol.group,
+	ul.group {
 		max-width: 760px;
+	}
+	.host {
+		font-size: var(--f-sub);
 	}
 </style>

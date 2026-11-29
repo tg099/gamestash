@@ -1,8 +1,9 @@
-using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using Gamestash;
 using Gamestash.Auth;
 using Gamestash.Data;
+using Gamestash.Proxy;
 using Gamestash.Updates;
 using Gamestash.Users;
 using Gamestash.Web;
@@ -31,6 +32,8 @@ builder.WebHost.ConfigureKestrel(k =>
 {
     k.AddServerHeader = false;
     k.ListenAnyIP(startup.WebPort);
+    // the cache: what the LanCache DNS points at (port 80); 0 switches it off
+    if (startup.CachePort > 0) k.ListenAnyIP(startup.CachePort);
 });
 
 builder.Services.AddSingleton(sp => GamestashConfig.From(sp.GetRequiredService<IConfiguration>()));
@@ -48,6 +51,26 @@ builder.Services.AddHttpClient(nameof(UpdateChecker), (sp, c) =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd($"Gamestash/{sp.GetRequiredService<GamestashConfig>().Version}");
     c.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
 });
+
+// ---------------------------------------------------------------- the cache
+builder.Services.AddSingleton<IUpstreamResolver, DnsUpstreamResolver>();
+builder.Services.AddSingleton<CacheDomains>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<CacheDomains>());
+builder.Services.AddSingleton<CacheStore>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<CacheStore>());
+builder.Services.AddSingleton<Traffic>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Traffic>());
+builder.Services.AddSingleton<UnknownHosts>();
+builder.Services.AddSingleton<SliceFetcher>();
+builder.Services.AddSingleton<Passthrough>();
+builder.Services.AddSingleton<CacheProxy>();
+builder.Services.AddHostedService<SniProxy>();
+builder.Services.AddHttpClient(SliceFetcher.ClientName, c => c.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(sp => UpstreamHandler(sp, followRedirects: true))
+    .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+builder.Services.AddHttpClient(Passthrough.ClientName, c => c.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(sp => UpstreamHandler(sp, followRedirects: false))
+    .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
 
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
@@ -68,6 +91,10 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 var app = builder.Build();
 var config = app.Services.GetRequiredService<GamestashConfig>();
 app.Services.GetRequiredService<Db>().Migrate();
+
+// requests on the cache port never touch the web UI's pipeline
+app.MapWhen(ctx => ctx.Connection.LocalPort == config.CachePort, cache =>
+    cache.Run(ctx => ctx.RequestServices.GetRequiredService<CacheProxy>().HandleAsync(ctx)));
 
 app.UseForwardedHeaders();
 
@@ -96,6 +123,8 @@ app.MapGet("/api/health", (GamestashConfig c) => new { Status = "ok", c.Version,
 app.MapAuth();
 app.MapAdminUsers();
 UpdateChecker.Map(app);
+app.MapProxyApi();
+UnknownHosts.Map(app);
 app.MapFallback("/api/{**path}", () => ApiException.Result(StatusCodes.Status404NotFound, "not_found"));
 
 // the web UI: a static SvelteKit build; unknown paths get index.html so deep links work
@@ -120,7 +149,42 @@ if (Directory.Exists(config.WebDir))
     });
 }
 
-app.Logger.LogInformation("Gamestash {Version} · web UI on port {Port} · data in {DataDir}", config.Version, config.WebPort, config.DataDir);
+app.Logger.LogInformation("Gamestash {Version} · web UI on port {Port} · cache on port {CachePort} in {CacheDir} · data in {DataDir}",
+    config.Version, config.WebPort, config.CachePort, config.CacheDir, config.DataDir);
 app.Run();
+
+// Connections to the real servers: resolved through the upstream DNS (never the LanCache DNS), many
+// parallel connections per CDN host, no decompression (bytes are cached as the server sent them).
+static SocketsHttpHandler UpstreamHandler(IServiceProvider sp, bool followRedirects)
+{
+    var resolver = sp.GetRequiredService<IUpstreamResolver>();
+    return new SocketsHttpHandler
+    {
+        AllowAutoRedirect = followRedirects,
+        MaxAutomaticRedirections = 5,
+        AutomaticDecompression = System.Net.DecompressionMethods.None,
+        UseCookies = false,
+        UseProxy = false,
+        MaxConnectionsPerServer = 64,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        PooledConnectionIdleTimeout = TimeSpan.FromSeconds(60),
+        ConnectTimeout = TimeSpan.FromSeconds(10),
+        ConnectCallback = async (context, ct) =>
+        {
+            var target = await resolver.ResolveAsync(context.DnsEndPoint.Host, context.DnsEndPoint.Port, ct);
+            var socket = new Socket(target.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await socket.ConnectAsync(target, ct);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        },
+    };
+}
 
 public partial class Program;

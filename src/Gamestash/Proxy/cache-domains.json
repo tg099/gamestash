@@ -1,0 +1,193 @@
+{
+"arenanet": [
+"assetcdn.101.arenanetworks.com",
+"assetcdn.102.arenanetworks.com",
+"assetcdn.103.arenanetworks.com"
+],
+"blizzard": [
+"*.cdn.blizzard.com",
+"blizzard.vo.llnwd.net",
+"blzddist1-a.akamaihd.net",
+"blzddist2-a.akamaihd.net",
+"blzddist3-a.akamaihd.net",
+"cdn.blizzard.com",
+"dist.blizzard.com",
+"dist.blizzard.com.edgesuite.net",
+"edge.blizzard.top.comcast.net",
+"level3.blizzard.com",
+"nydus.battle.net"
+],
+"blur": [
+"blur-updates.lanparty.fyi"
+],
+"bsg": [
+"cdn-11.eft-store.com",
+"cl-453343cd.gcdn.co"
+],
+"cityofheroes": [
+"cdn-eu1.homecomingservers.com",
+"cdn-na1.homecomingservers.com",
+"cdn-na2.homecomingservers.com",
+"cdn-na3.homecomingservers.com"
+],
+"cod": [
+"cod-assets.cdn.callofduty.com",
+"cod-assets.cdn.callofduty.com.edgesuite.net"
+],
+"daybreak": [
+"pls.patch.daybreakgames.com"
+],
+"epicgames": [
+"cdn.unrealengine.com",
+"cdn1.epicgames.com",
+"cdn1.unrealengine.com",
+"cdn2.epicgames.com",
+"cdn2.unrealengine.com",
+"cdn3.unrealengine.com",
+"cloudflare.epicgamescdn.com",
+"download.epicgames.com",
+"download2.epicgames.com",
+"download3.epicgames.com",
+"download4.epicgames.com",
+"egdownload.fastly-edge.com",
+"egs-cloudfront-chunks.epicgamescdn.com",
+"epicgames-download1.akamaized.net",
+"fastly-download.epicgames.com"
+],
+"frontier": [
+"cdn.zaonce.net"
+],
+"neverwinter": [
+"level3.nwhttppatch.crypticstudios.com"
+],
+"nexusmods": [
+"filedelivery.nexusmods.com"
+],
+"nintendo": [
+"*.cdn.c.shop.nintendowifi.net",
+"*.cdn.shop.wii.com",
+"*.cdn.t.shop.nintendowifi.net",
+"*.ctr.shop.nintendo.net",
+"*.hac.lp1.d4c.nintendo.net",
+"*.hac.lp1.eshop.nintendo.net",
+"*.hac.p01.d4c.nintendo.net",
+"*.hac.p01.eshop.nintendo.net",
+"*.wup.eshop.nintendo.net",
+"*.wup.shop.nintendo.net",
+"ccs.cdn.wup.shop.nintendo.net.edgesuite.net",
+"ecs-lp1.hac.shop.nintendo.net",
+"geisha-wup.cdn.nintendo.net",
+"geisha-wup.cdn.nintendo.net.edgekey.net",
+"idbe-wup.cdn.nintendo.net",
+"idbe-wup.cdn.nintendo.net.edgekey.net",
+"kanzashi-wup.cdn.nintendo.net",
+"samurai-wup.cdn.nintendo.net"
+],
+"origin": [
+"cdn-patch.swtor.com",
+"lvlt.cdn.ea.com",
+"origin-a.akamaihd.net"
+],
+"pathofexile": [
+"patchcdn.pathofexile.com"
+],
+"renegadex": [
+"patches.totemarts.games",
+"patches.totemarts.services"
+],
+"riot": [
+"*.dyn.riotcdn.net",
+"l3cdn.riotgames.com",
+"riotgamespatcher-a.akamaihd.net",
+"riotgamespatcher-a.akamaihd.net.edgesuite.net",
+"worldwide.l3cdn.riotgames.com"
+],
+"rockstar": [
+"patches.rockstargames.com"
+],
+"sony": [
+"*.gs2-ww-prod.psn.akadns.net",
+"*.gs2.sonycoment.loris-e.llnwd.net",
+"*.gs2.ww.prod.dl.playstation.net",
+"*.gs2.ww.prod.dl.playstation.net.edgesuite.net",
+"gs-sec.ww.np.dl.playstation.net",
+"gs2-ww-prod.psn.akadns.net",
+"gs2.ww.prod.dl.playstation.net",
+"gs2.ww.prod.dl.playstation.net.edgesuite.net",
+"gst.prod.dl.playstation.net",
+"playstation4.sony.akadns.net",
+"psnobj.prod.dl.playstation.net",
+"sgst.prod.dl.playstation.net",
+"theia.dl.playstation.net",
+"tmdb.np.dl.playstation.net",
+"uef.np.dl.playstation.net",
+"vulcan.dl.playstation.net"
+],
+"square": [
+"patch-dl.ffxiv.com"
+],
+"steam": [
+"lancache.steamcontent.com"
+],
+"teso": [
+"live.patcher.elderscrollsonline.com"
+],
+"test": [
+"canary.lancache.net",
+"canary.uklans.net",
+"litmus.lancache.net",
+"litmus.uklans.net",
+"trigger.lancache.net",
+"trigger.uklans.net"
+],
+"uplay": [
+"*.cdn.ubi.com"
+],
+"warframe": [
+"content.warframe.com"
+],
+"wargaming": [
+"dl-wot-ak.wargaming.net",
+"dl-wot-cdx.wargaming.net",
+"dl-wot-gc.wargaming.net",
+"dl-wot-se.wargaming.net",
+"dl-wowp-ak.wargaming.net",
+"dl-wowp-cdx.wargaming.net",
+"dl-wowp-gc.wargaming.net",
+"dl-wowp-se.wargaming.net",
+"dl-wows-ak.wargaming.net",
+"dl-wows-cdx.wargaming.net",
+"dl-wows-gc.wargaming.net",
+"dl-wows-se.wargaming.net",
+"dl2.wargaming.net",
+"wg.gcdn.co",
+"wgus-wotasia.wargaming.net",
+"wgus-woteu.wargaming.net"
+],
+"wsus": [
+"*.dl.delivery.mp.microsoft.com",
+"*.do.dsp.mp.microsoft.com",
+"*.microsoft.com.edgesuite.net",
+"*.update.microsoft.com",
+"*.windowsupdate.com",
+"amupdatedl.microsoft.com",
+"amupdatedl2.microsoft.com",
+"amupdatedl3.microsoft.com",
+"amupdatedl4.microsoft.com",
+"amupdatedl5.microsoft.com",
+"dl.delivery.mp.microsoft.com",
+"officecdn.microsoft.com"
+],
+"xboxlive": [
+"assets1.xboxlive.com",
+"assets1.xboxlive.com.edgesuite.net",
+"assets1.xboxlive.com.nsatc.net",
+"assets2.xboxlive.com",
+"d1.xboxlive.com",
+"download.xbox.com",
+"download.xbox.com.edgesuite.net",
+"xbox-mbr.xboxlive.com",
+"xvcf1.xboxlive.com",
+"xvcf2.xboxlive.com"
+]
+}

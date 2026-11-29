@@ -14,11 +14,14 @@
 
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="DnsClient" Version="1.8.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Gamestash.Tests" />
+    <!-- snapshot of uklans/cache-domains (MIT), used until the first refresh from GitHub -->
+    <EmbeddedResource Include="Proxy/cache-domains.json" LogicalName="cache-domains.json" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,242 @@
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
+using Dapper;
+using Gamestash.Data;
+
+namespace Gamestash.Proxy;
+
+/// <summary>
+/// What is being downloaded right now and what came from where. A Steam download is thousands of small
+/// requests; they are grouped into one session per PC, platform and depot, which is what the UI shows.
+/// Also learns how fast the internet line is, to tell how much waiting the cache saved.
+/// </summary>
+public sealed partial class Traffic(Db db, Settings settings, TimeProvider time, ILogger<Traffic> log) : BackgroundService
+{
+    private const string LineKey = "traffic.line_bytes_per_second";
+    private static readonly TimeSpan Idle = TimeSpan.FromSeconds(20);
+
+    private readonly ConcurrentDictionary<string, Session> _sessions = new();
+    private readonly ConcurrentDictionary<(string Day, string Service), Counter> _daily = new();
+    private readonly ConcurrentDictionary<string, Counter> _unknown = new();
+    private readonly ConcurrentQueue<SessionView> _recent = new();
+    private long _upstreamBytes;
+    private int _upstreamActive;
+    private double _line = settings.Get<double>(LineKey);
+    private Snapshot _snapshot = Snapshot.Empty;
+
+    [GeneratedRegex(@"^/depot/(\d+)/", RegexOptions.CultureInvariant)]
+    private static partial Regex SteamDepot();
+
+    /// <summary>Learned speed of the internet line in bytes per second (0 until measured).</summary>
+    public double LineBytesPerSecond => _line;
+
+    public Snapshot Current => _snapshot;
+
+    public sealed class Counter
+    {
+        public long Hit;
+        public long Miss;
+        public long Requests;
+    }
+
+    public sealed class Session(string client, string service, string group, string host, long started)
+    {
+        public string Client { get; } = client;
+        public string Service { get; } = service;
+        public string Group { get; } = group;
+        public string Host { get; } = host;
+        public long Started { get; } = started;
+        public long Hit;
+        public long Miss;
+        public int Active;
+        public long LastSeen = started;
+        // for speeds: bytes at the previous sample, and the smoothed rates
+        public long PrevHit;
+        public long PrevMiss;
+        public double HitRate;
+        public double MissRate;
+    }
+
+    public sealed record SessionView(string Client, string Service, string Group, string Host, long Started, long LastSeen,
+        long BytesHit, long BytesMiss, double HitSpeed, double MissSpeed, bool Active);
+
+    public sealed record Snapshot(IReadOnlyList<SessionView> Sessions, IReadOnlyList<SessionView> Recent, double ServedSpeed, double InternetSpeed, double LineSpeed)
+    {
+        public static readonly Snapshot Empty = new([], [], 0, 0, 0);
+    }
+
+    private string Today => time.GetLocalNow().ToString("yyyy-MM-dd");
+    private long Now => time.GetUtcNow().ToUnixTimeSeconds();
+
+    /// <summary>A client request starts; bytes it sends are counted on the returned scope.</summary>
+    public Scope Begin(string client, string service, string host, string uri)
+    {
+        var m = service == "steam" ? SteamDepot().Match(uri) : Match.Empty;
+        var group = m.Success ? m.Groups[1].Value : host;
+        var key = $"{client}|{service}|{group}";
+        var s = _sessions.GetOrAdd(key, _ => new Session(client, service, group, host, Now));
+        Interlocked.Increment(ref s.Active);
+        s.LastSeen = Now;
+        var day = _daily.GetOrAdd((Today, service), _ => new Counter());
+        Interlocked.Increment(ref day.Requests);
+        return new Scope(this, s, day);
+    }
+
+    public sealed class Scope(Traffic owner, Session session, Counter day) : IDisposable
+    {
+        public void Hit(long bytes)
+        {
+            Interlocked.Add(ref session.Hit, bytes);
+            Interlocked.Add(ref day.Hit, bytes);
+        }
+
+        public void Miss(long bytes)
+        {
+            Interlocked.Add(ref session.Miss, bytes);
+            Interlocked.Add(ref day.Miss, bytes);
+        }
+
+        public void Dispose()
+        {
+            Interlocked.Decrement(ref session.Active);
+            session.LastSeen = owner.Now;
+        }
+    }
+
+    /// <summary>Bytes arriving from the internet (counted for the line speed).</summary>
+    public void Upstream(long bytes) => Interlocked.Add(ref _upstreamBytes, bytes);
+
+    public void UpstreamStarted() => Interlocked.Increment(ref _upstreamActive);
+
+    public void UpstreamEnded() => Interlocked.Decrement(ref _upstreamActive);
+
+    /// <summary>Traffic for a host that isn't on the cache list: passed through, and shown to admins.</summary>
+    public void Unknown(string host, long bytes)
+    {
+        var c = _unknown.GetOrAdd(host.ToLowerInvariant(), _ => new Counter());
+        Interlocked.Add(ref c.Miss, bytes);
+        Interlocked.Increment(ref c.Requests);
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), time);
+        long lastUpstream = 0;
+        var tick = 0;
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            var up = Interlocked.Read(ref _upstreamBytes);
+            var internet = up - lastUpstream;
+            lastUpstream = up;
+            Learn(internet);
+            Sample(internet);
+            if (++tick % 30 == 0) Flush();
+        }
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+        Flush();
+    }
+
+    /// <summary>
+    /// The line speed is learned from seconds in which several downloads ran from the internet at once
+    /// (then the line, not one slow server, is the limit). A slow moving average keeps it steady.
+    /// </summary>
+    private void Learn(long bytesThisSecond)
+    {
+        if (Volatile.Read(ref _upstreamActive) < 4 || bytesThisSecond <= 0) return;
+        _line = _line <= 0 ? bytesThisSecond : _line * 0.97 + bytesThisSecond * 0.03;
+    }
+
+    private void Sample(long internet)
+    {
+        var now = Now;
+        var live = new List<SessionView>();
+        double served = 0;
+        foreach (var (key, s) in _sessions)
+        {
+            var hit = Interlocked.Read(ref s.Hit);
+            var miss = Interlocked.Read(ref s.Miss);
+            s.HitRate = s.HitRate * 0.5 + (hit - s.PrevHit) * 0.5;
+            s.MissRate = s.MissRate * 0.5 + (miss - s.PrevMiss) * 0.5;
+            s.PrevHit = hit;
+            s.PrevMiss = miss;
+            var view = new SessionView(s.Client, s.Service, s.Group, s.Host, s.Started, s.LastSeen, hit, miss, s.HitRate, s.MissRate, Volatile.Read(ref s.Active) > 0);
+            if (Volatile.Read(ref s.Active) == 0 && now - s.LastSeen > Idle.TotalSeconds)
+            {
+                if (_sessions.TryRemove(key, out _) && hit + miss > 0)
+                {
+                    _recent.Enqueue(view with { HitSpeed = 0, MissSpeed = 0, Active = false });
+                    while (_recent.Count > 20) _recent.TryDequeue(out _);
+                }
+                continue;
+            }
+            served += s.HitRate + s.MissRate;
+            live.Add(view);
+        }
+        live.Sort((a, b) => (b.HitSpeed + b.MissSpeed).CompareTo(a.HitSpeed + a.MissSpeed));
+        _snapshot = new Snapshot(live, _recent.Reverse().ToArray(), served, internet, _line);
+    }
+
+    private void Flush()
+    {
+        try
+        {
+            using var c = db.Open();
+            using var tx = c.BeginTransaction();
+            foreach (var ((day, service), n) in _daily)
+            {
+                var hit = Interlocked.Exchange(ref n.Hit, 0);
+                var miss = Interlocked.Exchange(ref n.Miss, 0);
+                Interlocked.Exchange(ref n.Requests, 0);
+                if (day != Today) _daily.TryRemove((day, service), out _);
+                if (hit == 0 && miss == 0) continue;
+                c.Execute(
+                    """
+                    INSERT INTO traffic_daily (day, service, hit_bytes, miss_bytes) VALUES (@day, @service, @hit, @miss)
+                    ON CONFLICT(day, service) DO UPDATE SET hit_bytes = hit_bytes + @hit, miss_bytes = miss_bytes + @miss
+                    """,
+                    new { day, service, hit, miss }, tx);
+            }
+            var now = Now;
+            foreach (var (host, n) in _unknown)
+            {
+                var bytes = Interlocked.Exchange(ref n.Miss, 0);
+                var requests = Interlocked.Exchange(ref n.Requests, 0);
+                if (requests == 0) continue;
+                c.Execute(
+                    """
+                    INSERT INTO unknown_hosts (host, bytes, requests, first_seen, last_seen) VALUES (@host, @bytes, @requests, @now, @now)
+                    ON CONFLICT(host) DO UPDATE SET bytes = bytes + @bytes, requests = requests + @requests, last_seen = @now
+                    """,
+                    new { host, bytes, requests, now }, tx);
+            }
+            tx.Commit();
+            if (_line > 0) settings.Set(LineKey, _line);
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException e)
+        {
+            log.LogWarning(e, "Traffic statistics not saved");
+        }
+    }
+
+    /// <summary>Totals from the database plus what hasn't been written yet.</summary>
+    public (long Hit, long Miss) Totals(string? since = null)
+    {
+        using var c = db.Open();
+        var (hit, miss) = c.QuerySingle<(long, long)>(
+            "SELECT COALESCE(SUM(hit_bytes), 0), COALESCE(SUM(miss_bytes), 0) FROM traffic_daily WHERE @since IS NULL OR day >= @since",
+            new { since });
+        foreach (var ((day, _), n) in _daily)
+            if (since is null || string.CompareOrdinal(day, since) >= 0)
+            {
+                hit += Interlocked.Read(ref n.Hit);
+                miss += Interlocked.Read(ref n.Miss);
+            }
+        return (hit, miss);
+    }
+
+    public string Day(int daysAgo) => time.GetLocalNow().AddDays(-daysAgo).ToString("yyyy-MM-dd");
+}

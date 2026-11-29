@@ -1,0 +1,314 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Text.Json;
+using Gamestash.Proxy;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Gamestash.Tests;
+
+/// <summary>Gamestash with its cache pointed at a fake CDN.</summary>
+public sealed class ProxyApp : WebApplicationFactory<Program>
+{
+    public const int CachePort = 9080;
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "gamestash-tests", Guid.NewGuid().ToString("N"));
+    private readonly int _cdnPort;
+    private readonly string? _maxGb;
+
+    public ProxyApp(int cdnPort, string? maxGb = null)
+    {
+        _cdnPort = cdnPort;
+        _maxGb = maxGb;
+    }
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseSetting("GAMESTASH_DATA_DIR", Path.Combine(_dir, "data"));
+        builder.UseSetting("GAMESTASH_CACHE_DIR", Path.Combine(_dir, "cache"));
+        builder.UseSetting("GAMESTASH_WEB_DIR", Path.Combine(_dir, "no-web"));
+        builder.UseSetting("GAMESTASH_UPDATE_CHECK", "false");
+        builder.UseSetting("GAMESTASH_CACHE_PORT", CachePort.ToString());
+        builder.UseSetting("GAMESTASH_HTTPS_PORT", "0");
+        if (_maxGb is not null) builder.UseSetting("GAMESTASH_CACHE_MAX_GB", _maxGb);
+        builder.ConfigureTestServices(s => s.AddSingleton<IUpstreamResolver>(new ToCdn(_cdnPort)));
+    }
+
+    private sealed class ToCdn(int port) : IUpstreamResolver
+    {
+        public Task<IPEndPoint> ResolveAsync(string host, int _, CancellationToken ct) => Task.FromResult(new IPEndPoint(IPAddress.Loopback, port));
+    }
+
+    public sealed record Reply(int Status, IHeaderDictionary Headers, byte[] Body);
+
+    /// <summary>A request as a PC sends it to the cache port.</summary>
+    public async Task<Reply> Get(string host, string path, string? range = null, string? agent = null, string method = "GET", string? loop = null)
+    {
+        var ctx = await Server.SendAsync(c =>
+        {
+            c.Connection.LocalPort = CachePort;
+            c.Connection.RemoteIpAddress = IPAddress.Parse("192.168.1.23");
+            c.Request.Method = method;
+            c.Request.Scheme = "http";
+            c.Request.Host = new HostString(host);
+            c.Request.Path = path;
+            if (range is not null) c.Request.Headers.Range = range;
+            if (agent is not null) c.Request.Headers.UserAgent = agent;
+            if (loop is not null) c.Request.Headers["X-LanCache-Processed-By"] = loop;
+        });
+        using var ms = new MemoryStream();
+        await ctx.Response.Body.CopyToAsync(ms);
+        return new Reply(ctx.Response.StatusCode, ctx.Response.Headers, ms.ToArray());
+    }
+
+    public T Service<T>() where T : notnull => Services.GetRequiredService<T>();
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
+    }
+}
+
+public sealed class ProxyTests : IAsyncLifetime
+{
+    private const string Blizzard = "level3.blizzard.com";
+    private const string SteamAgent = "Valve/Steam HTTP Client 1.0";
+    private FakeCdn _cdn = null!;
+    private ProxyApp _app = null!;
+
+    public async Task InitializeAsync()
+    {
+        SliceFetcher.Stall = TimeSpan.FromSeconds(2);
+        _cdn = await FakeCdn.StartAsync();
+        _app = new ProxyApp(_cdn.Port);
+    }
+
+    public async Task DisposeAsync()
+    {
+        _app.Dispose();
+        await _cdn.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_file_is_downloaded_once_then_served_from_the_cache()
+    {
+        const int size = 2_600_000; // three slices
+        var first = await _app.Get(Blizzard, $"/file/{size}");
+        Assert.Equal(200, first.Status);
+        Assert.Equal(FakeCdn.Content(0, size), first.Body);
+        Assert.Equal(3, _cdn.Requests[$"/file/{size}"]);
+        Assert.Equal("bytes", first.Headers.AcceptRanges.ToString());
+
+        var second = await _app.Get(Blizzard, $"/file/{size}");
+        Assert.Equal(FakeCdn.Content(0, size), second.Body);
+        Assert.Equal(3, _cdn.Requests[$"/file/{size}"]);
+        Assert.Equal(size, _app.Service<CacheStore>().UsedBytes);
+    }
+
+    [Fact]
+    public async Task Ranges_across_slices_are_answered_exactly()
+    {
+        const int size = 3_000_000;
+        var r = await _app.Get(Blizzard, $"/file/{size}", "bytes=1048000-1049999");
+        Assert.Equal(206, r.Status);
+        Assert.Equal($"bytes 1048000-1049999/{size}", r.Headers.ContentRange.ToString());
+        Assert.Equal(FakeCdn.Content(1_048_000, 2000), r.Body);
+
+        var tail = await _app.Get(Blizzard, $"/file/{size}", "bytes=-100");
+        Assert.Equal(FakeCdn.Content(size - 100, 100), tail.Body);
+
+        var beyond = await _app.Get(Blizzard, $"/file/{size}", $"bytes={size}-");
+        Assert.Equal(416, beyond.Status);
+    }
+
+    [Fact]
+    public async Task Upstream_is_always_asked_in_whole_slices_with_the_loop_header()
+    {
+        await _app.Get(Blizzard, "/file/1500000", "bytes=10-20");
+        Assert.Contains("bytes=0-1048575", _cdn.Ranges);
+        Assert.All(_cdn.LoopHeaders, h => Assert.Equal("gamestash", h));
+    }
+
+    [Fact]
+    public async Task Concurrent_requests_share_one_download()
+    {
+        var all = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => _app.Get(Blizzard, "/slow/700000")));
+        Assert.All(all, r => Assert.Equal(FakeCdn.Content(0, 700_000), r.Body));
+        Assert.Equal(1, _cdn.Requests["/slow/700000"]);
+    }
+
+    [Fact]
+    public async Task A_broken_connection_is_resumed_where_it_stopped()
+    {
+        const int size = 1_500_000;
+        var r = await _app.Get(Blizzard, $"/broken/{size}");
+        Assert.Equal(FakeCdn.Content(0, size), r.Body);
+        // the retry asked only for what was missing
+        Assert.Contains(_cdn.Ranges, x => x.StartsWith("bytes=524288-"));
+    }
+
+    [Fact]
+    public async Task Servers_without_ranges_still_work()
+    {
+        var small = await _app.Get(Blizzard, "/norange/400000");
+        Assert.Equal(FakeCdn.Content(0, 400_000), small.Body);
+        await _app.Get(Blizzard, "/norange/400000");
+        Assert.Equal(1, _cdn.Requests["/norange/400000"]); // fits one slice: cached
+
+        var big = await _app.Get(Blizzard, "/norange/2000000");
+        Assert.Equal(FakeCdn.Content(0, 2_000_000), big.Body);
+        var again = await _app.Get(Blizzard, "/norange/2000000");
+        Assert.Equal(FakeCdn.Content(0, 2_000_000), again.Body);
+    }
+
+    [Fact]
+    public async Task Errors_are_passed_on_and_not_cached()
+    {
+        var r = await _app.Get(Blizzard, "/missing");
+        Assert.Equal(404, r.Status);
+        await _app.Get(Blizzard, "/missing");
+        Assert.Equal(2, _cdn.Requests["/missing"]);
+    }
+
+    [Fact]
+    public async Task Unknown_hosts_are_passed_through_uncached()
+    {
+        var r = await _app.Get("downloads.example.org", "/file/5000");
+        Assert.Equal(FakeCdn.Content(0, 5000), r.Body);
+        await _app.Get("downloads.example.org", "/file/5000");
+        Assert.Equal(2, _cdn.Requests["/file/5000"]);
+        Assert.Equal(0, _app.Service<CacheStore>().UsedBytes);
+    }
+
+    [Fact]
+    public async Task Steam_is_recognised_by_its_user_agent_whatever_the_host()
+    {
+        await _app.Get("cache3-fra1.steamcontent.com", "/file/200000", agent: SteamAgent);
+        // another Steam server, same path: the same cache entry (key "steam" + path, like LanCache)
+        var r = await _app.Get("cache9-ams1.steamcontent.com", "/file/200000", agent: SteamAgent);
+        Assert.Equal(FakeCdn.Content(0, 200_000), r.Body);
+        Assert.Equal(1, _cdn.Requests["/file/200000"]);
+    }
+
+    [Fact]
+    public async Task Loops_are_refused_and_the_heartbeat_answers()
+    {
+        Assert.Equal(508, (await _app.Get(Blizzard, "/file/10", loop: "gamestash")).Status);
+        var hb = await _app.Get("lancache.steamcontent.com", "/lancache-heartbeat");
+        Assert.Equal(204, hb.Status);
+        Assert.Equal("gamestash", hb.Headers["X-LanCache-Processed-By"].ToString());
+    }
+
+    [Fact]
+    public async Task Head_answers_from_the_cache()
+    {
+        await _app.Get(Blizzard, "/file/300000");
+        var head = await _app.Get(Blizzard, "/file/300000", method: "HEAD");
+        Assert.Equal(200, head.Status);
+        Assert.Empty(head.Body);
+        Assert.Equal("300000", head.Headers.ContentLength.ToString());
+        Assert.Equal(1, _cdn.Requests["/file/300000"]);
+    }
+
+    [Fact]
+    public async Task Version_files_are_never_cached()
+    {
+        await _app.Get(Blizzard, "/file/100.version");
+        await _app.Get(Blizzard, "/file/100.version");
+        Assert.Equal(2, _cdn.Requests["/file/100.version"]);
+    }
+
+    [Fact]
+    public async Task A_vanished_file_is_downloaded_again()
+    {
+        await _app.Get(Blizzard, "/file/300000");
+        foreach (var f in Directory.EnumerateFiles(_app.Service<CacheStore>().Root, "*.0", SearchOption.AllDirectories)) File.Delete(f);
+        var r = await _app.Get(Blizzard, "/file/300000");
+        Assert.Equal(FakeCdn.Content(0, 300_000), r.Body);
+        Assert.Equal(2, _cdn.Requests["/file/300000"]);
+    }
+
+    [Fact]
+    public async Task The_summary_counts_what_came_from_where()
+    {
+        await _app.Get(Blizzard, "/file/400000");
+        await _app.Get(Blizzard, "/file/400000");
+        var web = _app.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        web.DefaultRequestHeaders.Add("X-Gamestash", "1");
+        (await web.PostAsJsonAsync("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123" })).EnsureSuccessStatusCode();
+        var s = JsonDocument.Parse(await web.GetStringAsync("/api/cache/summary")).RootElement;
+        Assert.Equal(400_000, s.GetProperty("used_bytes").GetInt64());
+        Assert.Equal(400_000, s.GetProperty("today").GetProperty("hit").GetInt64());
+        Assert.Equal(400_000, s.GetProperty("today").GetProperty("miss").GetInt64());
+        Assert.True(s.GetProperty("traffic_seen").GetBoolean());
+        var svc = s.GetProperty("services")[0];
+        Assert.Equal("blizzard", svc.GetProperty("service").GetString());
+    }
+}
+
+public sealed class EvictionTests : IAsyncLifetime
+{
+    private FakeCdn _cdn = null!;
+    private ProxyApp _app = null!;
+
+    public async Task InitializeAsync()
+    {
+        _cdn = await FakeCdn.StartAsync();
+        _app = new ProxyApp(_cdn.Port, maxGb: "0.0025"); // 2.5 MB
+    }
+
+    public async Task DisposeAsync()
+    {
+        _app.Dispose();
+        await _cdn.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task The_least_recently_used_files_make_room()
+    {
+        for (var i = 1; i <= 4; i++) await _app.Get("level3.blizzard.com", $"/file/{1_000_000 + i}");
+        var store = _app.Service<CacheStore>();
+        Assert.True(store.UsedBytes > 2_500_000);
+        store.MakeRoom();
+        Assert.True(store.UsedBytes <= 2_500_000 * 0.97, $"{store.UsedBytes}");
+        // the newest one is still there
+        await _app.Get("level3.blizzard.com", "/file/1000004");
+        Assert.Equal(1, _cdn.Requests["/file/1000004"]);
+    }
+}
+
+public sealed class SniTests
+{
+    [Fact]
+    public async Task The_server_name_is_read_from_a_real_client_hello()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, port);
+        using var server = await listener.AcceptTcpClientAsync();
+        var ssl = new SslStream(client.GetStream());
+        _ = ssl.AuthenticateAsClientAsync("cdn1.epicgames.com").ContinueWith(_ => { });
+
+        var buffer = new byte[16 * 1024];
+        var length = 0;
+        string? host = null;
+        while (host is null)
+        {
+            length += await server.GetStream().ReadAsync(buffer.AsMemory(length));
+            var r = SniProxy.TryReadServerName(buffer.AsSpan(0, length), out host);
+            Assert.NotEqual(SniProxy.HelloParse.Invalid, r);
+        }
+        Assert.Equal("cdn1.epicgames.com", host);
+    }
+
+    [Fact]
+    public void Garbage_is_not_mistaken_for_tls() =>
+        Assert.Equal(SniProxy.HelloParse.Invalid, SniProxy.TryReadServerName("GET / HTTP/1.1\r\n"u8, out _));
+}

@@ -4,16 +4,16 @@ Ein Spiele-Cache für dein Heimnetz. Gamestash läuft hinter einem LanCache-DNS 
 LanCache-Erweiterung für Technitium DNS) und speichert jedes Spiel, das im Haus geladen wird. Der nächste PC
 bekommt es dann mit LAN-Tempo statt über eine langsame Leitung.
 
-> **Stand:** frühe Entwicklung. Diese Version enthält das Grundgerüst: Anmeldung, Benutzer, die
-> Weboberfläche auf Deutsch und Englisch (hell und dunkel) und den Hinweis auf neue Versionen. Der Cache
-> selbst kommt als Nächstes.
+> **Stand:** frühe Entwicklung. Es funktionieren: der Cache für alle Plattformen der LanCache-Liste,
+> das Durchreichen von HTTPS, die Live-Ansicht, die Statistik, Anmeldung und Benutzer. Als Nächstes kommen
+> die Ausfallsicherung für den DNS und danach der Import eines bestehenden LanCache-Caches.
 
 [English](README.md)
 
 ## Geplant
 
 1. **Grundgerüst**: Docker-Image, Benutzer und Anmeldung, Weboberfläche ✅
-2. **Cache-Proxy** für alle Plattformen, die LanCache kennt, HTTPS wird durchgereicht, Live-Dashboard, Ausfallsicherung für den DNS
+2. **Cache-Proxy** für alle Plattformen, die LanCache kennt, HTTPS wird durchgereicht, Live-Dashboard ✅ · Ausfallsicherung für den DNS
 3. **Import ohne Kopie** eines bestehenden LanCache-Caches
 4. **Steam-Store**: Sprachen, Update-Erkennung, Zeitfenster, Drosselung nach Ping, Vorladen, Koffer-Modus
 5. **Verwaltung**: pro Spiel löschen, alte Versionen aufräumen, Speicherlimit, Kontingent pro Nutzer
@@ -22,17 +22,28 @@ bekommt es dann mit LAN-Tempo statt über eine langsame Leitung.
 
 ## Starten
 
+Gamestash braucht wie LanCache eine eigene IP-Adresse im Heimnetz, weil es auf Port 80 und 443 antwortet.
+Für Unraid gibt es die Vorlage [`unraid/gamestash.xml`](unraid/gamestash.xml): Netzwerk `br0`, eine feste
+IP und den Cache-Ordner direkt auf dem NVMe-Pool (`/mnt/cache/gamestash`, nicht `/mnt/user/…`).
+
 ```sh
-docker run -d --name gamestash -p 8080:8080 -v /mnt/user/appdata/gamestash:/data ghcr.io/tg099/gamestash:latest
+docker run -d --name gamestash --network br0 --ip 192.168.1.20 \
+  -v /mnt/cache/gamestash:/cache -v /mnt/user/appdata/gamestash:/data \
+  -e GAMESTASH_UPSTREAM_DNS=1.1.1.1,9.9.9.9 ghcr.io/tg099/gamestash:latest
 ```
 
-Öffne `http://<server>:8080` und lege das erste Admin-Konto an. Für Unraid gibt es die Vorlage
-[`unraid/gamestash.xml`](unraid/gamestash.xml).
+Danach zeigt dein LanCache-DNS auf diese IP (im Technitium: die LanCache-Erweiterung). Unter
+`http://<ip>:8080` legst du das erste Admin-Konto an.
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
+| `GAMESTASH_CACHE_DIR` | `/cache` | Wo die Spiele liegen |
+| `GAMESTASH_CACHE_MAX_GB` | ganze Platte − 5 % | Größenlimit; die am längsten ungenutzten Downloads machen Platz |
+| `GAMESTASH_UPSTREAM_DNS` | `1.1.1.1,9.9.9.9` | DNS für die echten Server; nie der LanCache-DNS |
 | `GAMESTASH_DATA_DIR` | `/data` | Datenbank und Einstellungen |
 | `GAMESTASH_WEB_PORT` | `8080` | Port der Weboberfläche |
+| `GAMESTASH_CACHE_PORT` | `80` | Port des Caches |
+| `GAMESTASH_HTTPS_PORT` | `443` | HTTPS durchreichen (`0` schaltet es ab) |
 | `GAMESTASH_UPDATE_CHECK` | `true` | Zweimal am Tag bei GitHub nach einer neuen Version fragen |
 
 ## Entwicklung
@@ -41,7 +52,8 @@ Braucht das .NET 10 SDK und Node.js 22 oder neuer.
 
 ```sh
 cd web && npm install && npm run build && cd ..
-GAMESTASH_WEB_DIR=web/build dotnet run --project src/Gamestash   # http://localhost:8080
+GAMESTASH_WEB_DIR=web/build GAMESTASH_CACHE_DIR=data/cache GAMESTASH_CACHE_PORT=8081 GAMESTASH_HTTPS_PORT=8443 \
+  dotnet run --project src/Gamestash                             # UI :8080, cache :8081
 dotnet test                                                      # Server-Tests
 cd web && npm run dev                                            # Oberfläche mit Hot Reload auf :5173, API über :8080
 ```

@@ -1,9 +1,128 @@
 <script lang="ts">
+	import { cache, type Session } from '#lib/cache.svelte.ts';
+	import { bytes, percent, serviceName, speed } from '#lib/format.ts';
 	import EmptyState from '../EmptyState.svelte';
 	import Page from '../Page.svelte';
 	import { t } from '../i18n.svelte.ts';
+	import { ago } from '../ui.svelte.ts';
+
+	// Live: one row per PC and download (Steam's thousands of chunk requests become one row per depot).
+	const live = $derived(cache.live);
+	const sessions = $derived(live?.sessions ?? []);
+	const recent = $derived(live?.recent ?? []);
+	const hitNow = $derived(sessions.reduce((a, s) => a + s.hit_speed, 0));
+
+	const what = (s: Session) => (s.service === 'steam' && /^\d+$/.test(s.group) ? t('downloads.depot', { id: s.group }) : s.host);
 </script>
 
+{#snippet row(s: Session, now: boolean)}
+	{@const total = s.bytes_hit + s.bytes_miss}
+	<li class="cell dl">
+		<span class="grow">
+			<span class="b head"><span class="strong">{serviceName(s.service)}</span><span class="t-2 clip">{what(s)}</span></span>
+			<span class="b t-foot t-2">{t('downloads.from', { client: s.client })} · {bytes(total)} · {t('downloads.cached', { share: percent(s.bytes_hit, total) })}{now ? '' : ` · ${ago(s.last_seen)}`}</span>
+			{#if total > 0}
+				<span class="split" aria-hidden="true">
+					<span class="hit" style:flex-grow={s.bytes_hit}></span><span class="miss" style:flex-grow={s.bytes_miss}></span>
+				</span>
+			{/if}
+		</span>
+		{#if now}
+			<span class="rate">
+				<span class="b strong">{speed(s.hit_speed + s.miss_speed)}</span>
+				{#if s.miss_speed > 1000}<span class="b t-foot t-2">{t('downloads.internet', { speed: speed(s.miss_speed) })}</span>{/if}
+			</span>
+		{/if}
+	</li>
+{/snippet}
+
 <Page title={t('tab.downloads')} avatar>
-	<EmptyState icon="downloads" title={t('downloads.empty')} text={t('downloads.emptyText')} />
+	{#if sessions.length}
+		<div class="section">
+			<div class="section-head">
+				<h2>{t('downloads.now')}</h2>
+				<span class="t-sub t-2">{t('downloads.totals', { hit: speed(hitNow), miss: speed(live?.internet_speed ?? 0) })}</span>
+			</div>
+			<ul class="group">
+				{#each sessions as s (s.client + s.service + s.group)}{@render row(s, true)}{/each}
+			</ul>
+			<p class="section-foot legend"><span class="sw hit"></span>{t('downloads.legendHit')} <span class="sw miss"></span>{t('downloads.legendMiss')}</p>
+		</div>
+	{:else}
+		<EmptyState icon="downloads" title={t('downloads.empty')} text={t('downloads.emptyText')} />
+	{/if}
+
+	{#if recent.length}
+		<div class="section" class:gap={!sessions.length}>
+			<div class="section-head"><h2>{t('downloads.recent')}</h2></div>
+			<ul class="group">
+				{#each recent as s, i (i)}{@render row(s, false)}{/each}
+			</ul>
+		</div>
+	{/if}
 </Page>
+
+<style>
+	.group {
+		max-width: 900px;
+	}
+	.dl {
+		align-items: flex-start;
+		padding-top: 12px;
+		padding-bottom: 12px;
+	}
+	.grow {
+		flex: 1;
+		min-width: 0;
+	}
+	.head {
+		display: flex;
+		gap: 8px;
+		align-items: baseline;
+		min-width: 0;
+	}
+	.strong {
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.rate {
+		flex: none;
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+	/* where the bytes came from: one thin bar, cache in the accent, internet in a quiet grey */
+	.split {
+		display: flex;
+		gap: 2px;
+		height: 6px;
+		margin-top: 8px;
+		max-width: 420px;
+	}
+	.split span {
+		min-width: 0;
+		border-radius: 999px;
+	}
+	.hit {
+		background: var(--accent);
+	}
+	.miss {
+		background: var(--label-3);
+	}
+	.legend {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.sw {
+		display: inline-block;
+		width: 10px;
+		height: 10px;
+		border-radius: 3px;
+	}
+	.sw.miss {
+		margin-left: 10px;
+	}
+	.gap {
+		margin-top: 32px;
+	}
+</style>

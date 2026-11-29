@@ -1,5 +1,6 @@
 // Data of the signed-in user.
 import { api, post, session } from './api.ts';
+import { cache } from './cache.svelte.ts';
 import type { User } from './types.ts';
 import { ui } from './ui/ui.svelte.ts';
 import { updates } from './updates.svelte.ts';
@@ -36,6 +37,7 @@ class AppState {
 		if (user.must_change_password) return; // nothing else until the start password is replaced
 		this.expired = false;
 		if (user.is_admin) updates.load();
+		cache.start(user.is_admin);
 	}
 
 	async signOut() {
@@ -47,6 +49,7 @@ class AppState {
 	signedOut() {
 		this.user = null;
 		updates.state = null;
+		cache.stop();
 	}
 }
 

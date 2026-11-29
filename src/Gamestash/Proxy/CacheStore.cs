@@ -1,0 +1,286 @@
+using System.Collections.Concurrent;
+using Dapper;
+using Gamestash.Data;
+
+namespace Gamestash.Proxy;
+
+/// <summary>Identity of a cached URL: the cache key parts plus where it came from.</summary>
+public sealed record ObjectKey(string Ident, string Uri, string Service, string Host);
+
+/// <summary>What is known about a cached URL as a whole.</summary>
+public sealed record ObjectMeta(long Id, long? Total, string? ContentType, string? ContentEncoding, string? LastModified);
+
+/// <summary>Where the bytes of one slice are: a file and the position of the data inside it.</summary>
+public sealed record SliceLocation(string Path, long Offset, int Size);
+
+/// <summary>Response details stored with every slice so a hit can answer like the original server.</summary>
+public sealed record SliceMeta(long? Total, string? ContentType, string? ContentEncoding, string? LastModified);
+
+/// <summary>
+/// The cache on disk. Every slice is one file named after its object and index; SQLite keeps the index.
+/// Files are written to a temp folder first and moved into place when complete, so a crash never leaves
+/// a half-written slice behind that looks valid.
+/// </summary>
+public sealed class CacheStore : BackgroundService
+{
+    public const int SliceSize = 1 << 20;
+
+    private readonly GamestashConfig _config;
+    private readonly Db _db;
+    private readonly TimeProvider _time;
+    private readonly ILogger<CacheStore> _log;
+    private readonly ConcurrentDictionary<long, long> _touched = new();
+    private readonly Lock _commit = new();
+    private long _used;
+
+    public CacheStore(GamestashConfig config, Db db, TimeProvider time, ILogger<CacheStore> log)
+    {
+        _config = config;
+        _db = db;
+        _time = time;
+        _log = log;
+        Directory.CreateDirectory(TempDir);
+        foreach (var stale in Directory.EnumerateFiles(TempDir)) TryDelete(stale);
+        using var c = db.Open();
+        _used = c.ExecuteScalar<long>("SELECT COALESCE(SUM(stored_bytes), 0) FROM cache_objects");
+    }
+
+    public string Root => _config.CacheDir;
+    private string TempDir => Path.Combine(_config.CacheDir, ".tmp");
+    private long Now => _time.GetUtcNow().ToUnixTimeSeconds();
+
+    /// <summary>Bytes currently stored.</summary>
+    public long UsedBytes => Interlocked.Read(ref _used);
+
+    /// <summary>How much the cache may hold: the configured size, or the disk minus 5 % headroom.</summary>
+    public long LimitBytes
+    {
+        get
+        {
+            var drive = new DriveInfo(Root);
+            var byDisk = UsedBytes + drive.AvailableFreeSpace - drive.TotalSize / 20;
+            return _config.CacheMaxBytes > 0 ? Math.Min(_config.CacheMaxBytes, Math.Max(byDisk, 0)) : Math.Max(byDisk, 0);
+        }
+    }
+
+    public (long Total, long Free) Disk()
+    {
+        var drive = new DriveInfo(Root);
+        return (drive.TotalSize, drive.AvailableFreeSpace);
+    }
+
+    public ObjectMeta? Find(string ident, string uri)
+    {
+        using var c = _db.Open();
+        return c.QuerySingleOrDefault<ObjectMeta>(
+            "SELECT id AS Id, total AS Total, content_type AS ContentType, content_encoding AS ContentEncoding, last_modified AS LastModified FROM cache_objects WHERE ident = @ident AND uri = @uri",
+            new { ident, uri });
+    }
+
+    public SliceLocation? FindSlice(long objectId, long idx)
+    {
+        using var c = _db.Open();
+        var row = c.QuerySingleOrDefault<(string? File, long Offset, long Size, string Service)>(
+            """
+            SELECT s.file, s.data_offset, s.size, o.service FROM cache_slices s JOIN cache_objects o ON o.id = s.object_id
+            WHERE s.object_id = @objectId AND s.idx = @idx
+            """,
+            new { objectId, idx });
+        if (row == default) return null;
+        _touched[objectId] = Now;
+        return new SliceLocation(row.File ?? PathOf(row.Service, objectId, idx), row.Offset, (int)row.Size);
+    }
+
+    public string NewTempFile() => Path.Combine(TempDir, Guid.NewGuid().ToString("N"));
+
+    /// <summary>
+    /// Moves a finished slice into the cache. If the server now reports a different total size, the URL's
+    /// content changed: the old slices are dropped first.
+    /// </summary>
+    public SliceLocation Commit(ObjectKey key, SliceMeta meta, long idx, string tempFile, int size)
+    {
+        var now = Now;
+        lock (_commit)
+        {
+            using var c = _db.Open();
+            using var tx = c.BeginTransaction();
+            var existing = c.QuerySingleOrDefault<(long Id, long? Total)>(
+                "SELECT id, total FROM cache_objects WHERE ident = @Ident AND uri = @Uri", key, tx);
+            long id;
+            if (existing == default)
+            {
+                id = c.ExecuteScalar<long>(
+                    """
+                    INSERT INTO cache_objects (ident, uri, service, host, total, content_type, content_encoding, last_modified, created_at, last_access)
+                    VALUES (@Ident, @Uri, @Service, @Host, @total, @ct, @ce, @lm, @now, @now) RETURNING id
+                    """,
+                    new { key.Ident, key.Uri, key.Service, key.Host, total = meta.Total, ct = meta.ContentType, ce = meta.ContentEncoding, lm = meta.LastModified, now }, tx);
+            }
+            else
+            {
+                id = existing.Id;
+                if (existing.Total is { } t && meta.Total is { } n && t != n)
+                {
+                    _log.LogInformation("Content changed upstream, dropping old slices of {Host}{Uri}", key.Host, key.Uri);
+                    DeleteSlices(c, tx, id, key.Service);
+                }
+                c.Execute(
+                    """
+                    UPDATE cache_objects SET total = COALESCE(@total, total), content_type = COALESCE(@ct, content_type),
+                        content_encoding = COALESCE(@ce, content_encoding), last_modified = COALESCE(@lm, last_modified), last_access = @now
+                    WHERE id = @id
+                    """,
+                    new { id, total = meta.Total, ct = meta.ContentType, ce = meta.ContentEncoding, lm = meta.LastModified, now }, tx);
+            }
+
+            var path = PathOf(key.Service, id, idx);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.Move(tempFile, path, overwrite: true);
+            var replaced = c.ExecuteScalar<long?>("SELECT size FROM cache_slices WHERE object_id = @id AND idx = @idx", new { id, idx }, tx) ?? 0;
+            c.Execute(
+                "INSERT OR REPLACE INTO cache_slices (object_id, idx, size) VALUES (@id, @idx, @size)",
+                new { id, idx, size }, tx);
+            c.Execute(
+                """
+                UPDATE cache_objects SET stored_bytes = stored_bytes + @delta,
+                    slice_count = (SELECT COUNT(*) FROM cache_slices WHERE object_id = @id) WHERE id = @id
+                """,
+                new { id, delta = size - replaced }, tx);
+            tx.Commit();
+            Interlocked.Add(ref _used, size - replaced);
+            return new SliceLocation(path, 0, size);
+        }
+    }
+
+    /// <summary>A slice whose file is gone or unreadable: forget it, so the next request downloads it again.</summary>
+    public void Forget(long objectId, long idx)
+    {
+        lock (_commit)
+        {
+            using var c = _db.Open();
+            using var tx = c.BeginTransaction();
+            var size = c.ExecuteScalar<long?>("SELECT size FROM cache_slices WHERE object_id = @objectId AND idx = @idx", new { objectId, idx }, tx);
+            if (size is null) return;
+            c.Execute("DELETE FROM cache_slices WHERE object_id = @objectId AND idx = @idx", new { objectId, idx }, tx);
+            c.Execute("UPDATE cache_objects SET stored_bytes = stored_bytes - @size, slice_count = slice_count - 1 WHERE id = @objectId", new { objectId, size }, tx);
+            tx.Commit();
+            Interlocked.Add(ref _used, -size.Value);
+        }
+    }
+
+    /// <summary>Deletes whole objects with their files. Returns the bytes freed.</summary>
+    public long Delete(IEnumerable<long> objectIds)
+    {
+        long freed = 0;
+        lock (_commit)
+        {
+            using var c = _db.Open();
+            foreach (var chunk in objectIds.Chunk(200))
+            {
+                using var tx = c.BeginTransaction();
+                foreach (var id in chunk)
+                {
+                    var o = c.QuerySingleOrDefault<(string Service, long Stored)>("SELECT service, stored_bytes FROM cache_objects WHERE id = @id", new { id }, tx);
+                    if (o == default) continue;
+                    DeleteSlices(c, tx, id, o.Service);
+                    c.Execute("DELETE FROM cache_objects WHERE id = @id", new { id }, tx);
+                    freed += o.Stored;
+                }
+                tx.Commit();
+            }
+        }
+        // _used was already lowered slice by slice in DeleteSlices
+        return freed;
+    }
+
+    private void DeleteSlices(Microsoft.Data.Sqlite.SqliteConnection c, System.Data.IDbTransaction tx, long id, string service)
+    {
+        foreach (var s in c.Query<(long Idx, string? File)>("SELECT idx, file FROM cache_slices WHERE object_id = @id", new { id }, tx))
+            // imported slices live in files Gamestash doesn't own exclusively; only its own files are removed here
+            if (s.File is null) TryDelete(PathOf(service, id, s.Idx));
+        var size = c.ExecuteScalar<long>("SELECT COALESCE(SUM(size), 0) FROM cache_slices WHERE object_id = @id", new { id }, tx);
+        c.Execute("DELETE FROM cache_slices WHERE object_id = @id", new { id }, tx);
+        c.Execute("UPDATE cache_objects SET stored_bytes = 0, slice_count = 0, total = NULL WHERE id = @id", new { id }, tx);
+        Interlocked.Add(ref _used, -size);
+    }
+
+    private string PathOf(string service, long id, long idx) =>
+        Path.Combine(Root, service, (id & 0xff).ToString("x2"), ((id >> 8) & 0xff).ToString("x2"), $"{id}.{idx}");
+
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    /// <summary>Per platform: how much is stored.</summary>
+    public IReadOnlyList<(string Service, long Bytes, long Objects)> PerService()
+    {
+        using var c = _db.Open();
+        return c.Query<(string, long, long)>(
+            "SELECT service, SUM(stored_bytes), COUNT(*) FROM cache_objects WHERE stored_bytes > 0 GROUP BY service ORDER BY 2 DESC").AsList();
+    }
+
+    // ------------------------------------------------------------------ background: access times, space
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30), _time);
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            try
+            {
+                FlushTouched();
+                MakeRoom();
+            }
+            catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException)
+            {
+                _log.LogWarning(e, "Cache maintenance failed");
+            }
+        }
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+        FlushTouched();
+    }
+
+    private void FlushTouched()
+    {
+        if (_touched.IsEmpty) return;
+        var batch = _touched.ToArray();
+        foreach (var (id, _) in batch) _touched.TryRemove(id, out _);
+        using var c = _db.Open();
+        using var tx = c.BeginTransaction();
+        foreach (var (id, at) in batch)
+            c.Execute("UPDATE cache_objects SET last_access = MAX(last_access, @at) WHERE id = @id", new { id, at }, tx);
+        tx.Commit();
+    }
+
+    /// <summary>Over the limit: the objects unused for the longest time go first.</summary>
+    internal void MakeRoom()
+    {
+        var limit = LimitBytes;
+        if (UsedBytes <= limit) return;
+        FlushTouched();
+        var target = (long)(limit * 0.97);
+        long freed = 0;
+        while (UsedBytes > target)
+        {
+            List<(long Id, long Bytes)> batch;
+            using (var c = _db.Open())
+                batch = c.Query<(long, long)>("SELECT id, stored_bytes FROM cache_objects WHERE stored_bytes > 0 ORDER BY last_access, id LIMIT 500").AsList();
+            if (batch.Count == 0) break;
+            // only as many as needed, oldest first
+            var over = UsedBytes - target;
+            var pick = new List<long>();
+            foreach (var (id, bytes) in batch)
+            {
+                pick.Add(id);
+                over -= bytes;
+                if (over <= 0) break;
+            }
+            freed += Delete(pick);
+        }
+        _log.LogInformation("Cache full: freed {Gb:F1} GB of the least recently used downloads", freed / 1e9);
+    }
+}

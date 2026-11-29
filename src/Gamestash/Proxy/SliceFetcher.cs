@@ -1,0 +1,244 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Headers;
+
+namespace Gamestash.Proxy;
+
+/// <summary>Everything needed to ask the real server for (part of) a URL.</summary>
+public sealed record UpstreamRequest(ObjectKey Key, string PathAndQuery, IReadOnlyList<KeyValuePair<string, string[]>> Headers);
+
+public abstract record SliceResult;
+
+/// <summary>The slice is on disk. <see cref="FromCache"/>: it already was, nothing came from the internet.</summary>
+public sealed record StoredSlice(long ObjectId, SliceLocation Location, long? Total, bool FromCache) : SliceResult;
+
+/// <summary>The server answered with an error; passed on to the client as it is.</summary>
+public sealed record FailedSlice(int Status, byte[] Body, string? ContentType) : SliceResult;
+
+/// <summary>The server doesn't do ranges for a file larger than one slice: such URLs are passed through uncached.</summary>
+public sealed record UncacheableSlice : SliceResult;
+
+/// <summary>
+/// Gets slices from the internet. Concurrent requests for the same slice share one download (several PCs
+/// installing the same game at once cost the line only once). A started slice is always finished and
+/// stored, even if the PC that asked has gone. A broken connection continues where it stopped.
+/// </summary>
+public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientFactory http, IHostApplicationLifetime lifetime, ILogger<SliceFetcher> log)
+{
+    public const string ClientName = "upstream-cache";
+    private const int MaxAttempts = 4;
+    private const int ErrorBodyLimit = 256 * 1024;
+    /// <summary>How long a server may stay silent before the connection counts as broken (shorter in tests).</summary>
+    internal static TimeSpan Stall { get; set; } = TimeSpan.FromSeconds(30);
+
+    private readonly ConcurrentDictionary<(string, string, long), Lazy<Task<SliceResult>>> _inflight = new();
+    private readonly ConcurrentDictionary<(string, string), byte> _noRanges = new();
+    // enough parallel connections to fill a slow line, few enough not to look like an attack to a CDN
+    private readonly SemaphoreSlim _parallel = new(32);
+
+    public bool KnownUncacheable(ObjectKey key) => _noRanges.ContainsKey((key.Ident, key.Uri));
+
+    /// <summary>The slice from the cache if it's there, else from the internet (shared with concurrent requests).</summary>
+    public Task<SliceResult> GetAsync(UpstreamRequest req, ObjectMeta? meta, long idx)
+    {
+        if (meta is not null && store.FindSlice(meta.Id, idx) is { } loc)
+            return Task.FromResult<SliceResult>(new StoredSlice(meta.Id, loc, meta.Total, FromCache: true));
+
+        var key = (req.Key.Ident, req.Key.Uri, idx);
+        var lazy = _inflight.GetOrAdd(key, _ => new Lazy<Task<SliceResult>>(() => Task.Run(() => FetchAsync(req, idx))));
+        var task = lazy.Value;
+        if (!task.IsCompleted)
+            task.ContinueWith(_ => _inflight.TryRemove(new KeyValuePair<(string, string, long), Lazy<Task<SliceResult>>>(key, lazy)),
+                CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        else
+            _inflight.TryRemove(new KeyValuePair<(string, string, long), Lazy<Task<SliceResult>>>(key, lazy));
+        return task;
+    }
+
+    private async Task<SliceResult> FetchAsync(UpstreamRequest req, long idx)
+    {
+        // the app's lifetime, not the client's: a slice once started is finished and kept
+        var ct = lifetime.ApplicationStopping;
+        await _parallel.WaitAsync(ct);
+        traffic.UpstreamStarted();
+        var temp = store.NewTempFile();
+        try
+        {
+            return await DownloadAsync(req, idx, temp, ct);
+        }
+        finally
+        {
+            traffic.UpstreamEnded();
+            _parallel.Release();
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+    }
+
+    private async Task<SliceResult> DownloadAsync(UpstreamRequest req, long idx, string temp, CancellationToken ct)
+    {
+        var start = idx * CacheStore.SliceSize;
+        var end = start + CacheStore.SliceSize - 1;
+        long got = 0;
+        long? expected = null;
+        SliceMeta? meta = null;
+        var client = http.CreateClient(ClientName);
+        await using var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous);
+
+        for (var attempt = 1; ; attempt++)
+        {
+            using var msg = Build(req, start + got, end);
+            HttpResponseMessage res;
+            try
+            {
+                res = await client.SendAsync(msg, HttpCompletionOption.ResponseHeadersRead, ct);
+            }
+            catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
+            {
+                if (attempt >= MaxAttempts) return Bad(req, e);
+                await Backoff(attempt, ct);
+                continue;
+            }
+
+            using (res)
+            {
+                if (res.StatusCode == HttpStatusCode.PartialContent)
+                {
+                    var range = res.Content.Headers.ContentRange;
+                    if (range?.From != start + got || range.Length is null)
+                    {
+                        log.LogWarning("Unexpected range {Range} from {Host}{Uri}", range, req.Key.Host, req.Key.Uri);
+                        return new FailedSlice(502, [], null);
+                    }
+                    meta ??= MetaOf(res, range.Length);
+                    expected ??= Math.Min(CacheStore.SliceSize, range.Length.Value - start);
+                }
+                else if (res.StatusCode == HttpStatusCode.OK)
+                {
+                    // the server ignores ranges and sends the whole file
+                    var length = res.Content.Headers.ContentLength;
+                    if (length is null || length > CacheStore.SliceSize || got > 0)
+                    {
+                        _noRanges.TryAdd((req.Key.Ident, req.Key.Uri), 0);
+                        return new UncacheableSlice();
+                    }
+                    if (idx > 0) return new FailedSlice(416, [], null);
+                    meta = MetaOf(res, length);
+                    expected = length;
+                }
+                else if (res.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && got == 0)
+                {
+                    // an empty file: one empty slice
+                    var total = res.Content.Headers.ContentRange?.Length;
+                    if (idx > 0 || total is not 0) return new FailedSlice(416, [], null);
+                    meta = MetaOf(res, 0);
+                    expected = 0;
+                }
+                else
+                {
+                    if ((int)res.StatusCode >= 500 && attempt < MaxAttempts)
+                    {
+                        await Backoff(attempt, ct);
+                        continue;
+                    }
+                    return new FailedSlice((int)res.StatusCode, await ReadLimited(res, ct), res.Content.Headers.ContentType?.ToString());
+                }
+
+                var progress = new Progress();
+                try
+                {
+                    await using var body = await res.Content.ReadAsStreamAsync(ct);
+                    await CopyAsync(body, file, expected.Value - got, progress, ct);
+                    got += progress.Bytes;
+                }
+                catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
+                {
+                    // what arrived before the break is on disk: continue right after it
+                    got += progress.Bytes;
+                    if (attempt >= MaxAttempts) return Bad(req, e);
+                    log.LogDebug("Resuming {Host}{Uri} slice {Idx} at {Got}", req.Key.Host, req.Key.Uri, idx, got);
+                    await Backoff(attempt, ct);
+                    continue;
+                }
+            }
+
+            if (got >= expected) break;
+            if (attempt >= MaxAttempts) return Bad(req, null);
+        }
+
+        await file.FlushAsync(ct);
+        await file.DisposeAsync();
+        var location = store.Commit(req.Key, meta!, idx, temp, (int)got);
+        var objectId = store.Find(req.Key.Ident, req.Key.Uri)!.Id;
+        return new StoredSlice(objectId, location, meta!.Total, FromCache: false);
+    }
+
+    private static HttpRequestMessage Build(UpstreamRequest req, long from, long to)
+    {
+        var msg = new HttpRequestMessage(HttpMethod.Get, $"http://{req.Key.Host}{req.PathAndQuery}");
+        foreach (var (name, values) in req.Headers) msg.Headers.TryAddWithoutValidation(name, values);
+        msg.Headers.Range = new RangeHeaderValue(from, to);
+        msg.Headers.TryAddWithoutValidation(CacheProxy.LoopHeader, CacheProxy.Name);
+        return msg;
+    }
+
+    private static SliceMeta MetaOf(HttpResponseMessage res, long? total) => new(
+        total,
+        res.Content.Headers.ContentType?.ToString(),
+        res.Content.Headers.ContentEncoding.Count > 0 ? string.Join(", ", res.Content.Headers.ContentEncoding) : null,
+        res.Content.Headers.LastModified?.ToString("R"));
+
+    /// <summary>
+    /// Copies up to <paramref name="max"/> bytes, counting as it goes, so a break leaves an exact count of what
+    /// is on disk. A server that goes quiet for 30 s counts as a broken connection.
+    /// </summary>
+    private sealed class Progress
+    {
+        public long Bytes;
+    }
+
+    private async Task CopyAsync(Stream from, Stream to, long max, Progress progress, CancellationToken ct)
+    {
+        var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(1 << 16);
+        using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        try
+        {
+            while (progress.Bytes < max)
+            {
+                stall.CancelAfter(Stall);
+                var n = await from.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, max - progress.Bytes)), stall.Token);
+                if (n == 0) break;
+                await to.WriteAsync(buffer.AsMemory(0, n), ct);
+                progress.Bytes += n;
+                traffic.Upstream(n);
+            }
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new IOException("The server stopped sending");
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private static async Task<byte[]> ReadLimited(HttpResponseMessage res, CancellationToken ct)
+    {
+        await using var s = await res.Content.ReadAsStreamAsync(ct);
+        using var ms = new MemoryStream();
+        var buffer = new byte[16 * 1024];
+        int n;
+        while (ms.Length < ErrorBodyLimit && (n = await s.ReadAsync(buffer, ct)) > 0) ms.Write(buffer, 0, n);
+        return ms.ToArray();
+    }
+
+    private FailedSlice Bad(UpstreamRequest req, Exception? e)
+    {
+        log.LogInformation("Upstream failed for {Host}{Uri}: {Message}", req.Key.Host, req.Key.Uri, e?.Message ?? "incomplete");
+        return new FailedSlice(502, [], null);
+    }
+
+    private static bool IsNetwork(Exception e) => e is HttpRequestException or IOException or UpstreamException or TaskCanceledException;
+
+    private static Task Backoff(int attempt, CancellationToken ct) => Task.Delay(TimeSpan.FromMilliseconds(250 * attempt * attempt), ct);
+}

@@ -1,9 +1,12 @@
 <script lang="ts">
 	// Liquid Glass switch: while pressed the knob swells into a clear lens over the track.
-	let { checked = $bindable(false), label }: { checked?: boolean; label: string } = $props();
+	let { checked = $bindable(false), label, onchange }: { checked?: boolean; label: string; onchange?: (checked: boolean) => void } = $props();
 </script>
 
-<button type="button" class="sw" role="switch" aria-checked={checked} aria-label={label} onclick={() => (checked = !checked)}>
+<button type="button" class="sw" role="switch" aria-checked={checked} aria-label={label} onclick={() => {
+		checked = !checked;
+		onchange?.(checked);
+	}}>
 	<span class="knob"></span>
 </button>
 

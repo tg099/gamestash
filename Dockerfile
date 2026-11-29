@@ -23,18 +23,27 @@ LABEL org.opencontainers.image.title="Gamestash" \
       org.opencontainers.image.version="${VERSION}"
 ENV GAMESTASH_VERSION=${VERSION} \
     GAMESTASH_DATA_DIR=/data \
+    GAMESTASH_CACHE_DIR=/cache \
     GAMESTASH_WEB_DIR=/app/wwwroot \
     GAMESTASH_WEB_PORT=8080 \
+    GAMESTASH_CACHE_PORT=80 \
+    GAMESTASH_HTTPS_PORT=443 \
     ASPNETCORE_HTTP_PORTS= \
     DOTNET_CLI_TELEMETRY_OPTOUT=1
+# ports 80 and 443 without running as root: the runtime may bind low ports, nothing else
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libcap2-bin \
+ && setcap 'cap_net_bind_service=+ep' "$(readlink -f /usr/bin/dotnet)" \
+ && apt-get purge -y libcap2-bin && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=server /app ./
 COPY --from=web /web/build ./wwwroot
 # Unraid convention: run as nobody:users (99:100) so files in appdata stay editable
-RUN mkdir -p /data && chown 99:100 /data
+RUN mkdir -p /data /cache && chown 99:100 /data /cache
 USER 99:100
-VOLUME ["/data"]
-EXPOSE 8080
+VOLUME ["/data", "/cache"]
+# 80: the cache (what the LanCache DNS points at) · 443: HTTPS passed through · 8080: web UI
+EXPOSE 80 443 8080
 HEALTHCHECK --interval=30s --timeout=6s --start-period=20s CMD ["dotnet", "Gamestash.dll", "healthcheck"]
 # One process on purpose: the cache, its index and live progress live in memory.
 ENTRYPOINT ["dotnet", "Gamestash.dll"]

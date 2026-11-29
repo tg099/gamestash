@@ -1,0 +1,65 @@
+using System.Text.Json;
+using Gamestash.Auth;
+using Microsoft.Extensions.Options;
+
+namespace Gamestash.Proxy;
+
+/// <summary>What the web UI shows about the cache: totals, platforms, and the live view.</summary>
+public static class ProxyEndpoints
+{
+    public sealed record Bytes(long Hit, long Miss);
+
+    public static void MapProxyApi(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/cache").RequireAccount();
+
+        g.MapGet("/summary", (CacheStore store, Traffic traffic, GamestashConfig config) =>
+        {
+            var (diskTotal, diskFree) = store.Disk();
+            var today = traffic.Totals(traffic.Day(0));
+            var week = traffic.Totals(traffic.Day(6));
+            var all = traffic.Totals();
+            var line = traffic.LineBytesPerSecond;
+            return new
+            {
+                CacheDir = config.CacheDir,
+                UsedBytes = store.UsedBytes,
+                LimitBytes = store.LimitBytes,
+                DiskTotal = diskTotal,
+                DiskFree = diskFree,
+                Services = store.PerService().Select(s => new { s.Service, s.Bytes, s.Objects }),
+                Today = new Bytes(today.Hit, today.Miss),
+                Week = new Bytes(week.Hit, week.Miss),
+                All = new Bytes(all.Hit, all.Miss),
+                LineSpeed = line,
+                // what the bytes from the cache would have cost over the internet line
+                SavedSeconds = line > 0 ? new { Today = today.Hit / line, Week = week.Hit / line, All = all.Hit / line } : null,
+                TrafficSeen = all.Hit + all.Miss > 0 || traffic.Current.Sessions.Count > 0,
+                CachePort = config.CachePort,
+                HttpsPort = config.HttpsPort,
+            };
+        });
+
+        // live view: one snapshot per second as server-sent events
+        g.MapGet("/live", async (HttpContext ctx, Traffic traffic, IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> json) =>
+        {
+            ctx.Response.ContentType = "text/event-stream";
+            ctx.Response.Headers.CacheControl = "no-cache";
+            ctx.Response.Headers["X-Accel-Buffering"] = "no";
+            var ct = ctx.RequestAborted;
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            try
+            {
+                do
+                {
+                    await ctx.Response.WriteAsync($"data: {JsonSerializer.Serialize(traffic.Current, json.Value.SerializerOptions)}\n\n", ct);
+                    await ctx.Response.Body.FlushAsync(ct);
+                } while (await timer.WaitForNextTickAsync(ct));
+            }
+            catch (OperationCanceledException)
+            {
+                // the page was closed
+            }
+        });
+    }
+}
