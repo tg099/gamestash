@@ -22,8 +22,9 @@ public static class AccountContext
         }
 
         // A custom header can't be sent cross-site without a CORS preflight, which this server never grants.
+        // X-Api-Key (Home Assistant and other scripts) is such a header too, and carries no cookie anyway.
         if (!HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method)
-            && ctx.Request.Headers["X-Gamestash"] != "1")
+            && ctx.Request.Headers["X-Gamestash"] != "1" && !ctx.Request.Headers.ContainsKey("X-Api-Key"))
         {
             await ApiException.Result(StatusCodes.Status403Forbidden, "csrf").ExecuteAsync(ctx);
             return;
