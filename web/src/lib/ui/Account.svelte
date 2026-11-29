@@ -77,6 +77,8 @@
 				</div>
 			</div>
 
+			<!-- @feature:steam: section for the linked Steam account -->
+
 			<div class="section">
 				<div class="section-head"><span class="caps">{t('account.appearance')}</span></div>
 				<div class="group"><ThemePicker /></div>
@@ -129,6 +131,13 @@
 								{:else if upd.enabled}<span class="cell-pill">{t('update.check')}</span>{/if}
 							</button>
 						{/if}
+						<!-- @feature:import: one cell, "take over LanCache" -->
+						<!-- (keep these comment lines between the markers: parallel edits then merge cleanly) -->
+						<!-- @feature:prefill: one cell, "downloads from the internet" settings -->
+						<!-- (spacer) -->
+						<!-- @feature:manage: one cell, "manage storage" -->
+						<!-- (spacer) -->
+						<!-- @feature:extras: cells for notifications, Home Assistant, DNS check -->
 					</div>
 				</div>
 			{/if}

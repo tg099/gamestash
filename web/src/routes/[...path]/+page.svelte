@@ -143,6 +143,7 @@
 						</button>
 					{/each}
 				</nav>
+				<!-- @feature:prefill: game mode button above the account -->
 				<button class="side-me" onclick={() => (ui.accountOpen = true)}>
 					<span class="avatar uav" style:--uh={userHue(app.user?.id ?? 0)}>{app.user?.display_name.charAt(0).toUpperCase()}</span>
 					<span class="grow">

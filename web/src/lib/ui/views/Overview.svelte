@@ -91,6 +91,8 @@
 			</div>
 		</div>
 
+		<!-- @feature:prefill: game mode and what the queue is loading -->
+
 		{#if live && busy}
 			<div class="section">
 				<button class="now glass lq" onclick={() => nav.select('downloads')}>
@@ -124,6 +126,10 @@
 			{#if s && !s.traffic_seen}<p class="section-foot">{t('setup.dnsFoot', { port: s.cache_port })}</p>{/if}
 		</div>
 	{/if}
+
+	<!-- @feature:manage: clean-up suggestions -->
+
+	<!-- @feature:extras: year in review card -->
 
 	{#if s && s.services.length}
 		<div class="section">
