@@ -99,6 +99,28 @@ public sealed class LibraryTests
     private static SteamAccount Acc(long id, long user, uint accountId, string name) =>
         new() { Id = id, UserId = user, SteamId = 76561197960265728L + accountId, AccountName = name, PersonaName = name };
 
+    private static DepotInfo Depot(uint id, uint? dlc = null) =>
+        new(id, null, ["windows"], null, null, false, null, dlc, null, false,
+            new Dictionary<string, ManifestRef> { ["public"] = new(id * 10UL, 1000, 500) });
+
+    [Fact]
+    public void Applications_count_as_games_and_dlc_depots_are_licensed_by_their_app()
+    {
+        // like 3DMark (223850): type "application"; the package lists the benchmark DLC apps and only the
+        // main depots, the benchmark depots carry the DLC's app id
+        var mark = new AppInfo(223850, 1, "3DMark", "application", null, null, null, null, [],
+            [Depot(223851), Depot(402290, 402290), Depot(428810, 428810), Depot(223857)], [], [402290, 428810], null);
+        var fireStrike = new AppInfo(402290, 1, "3DMark Fire Strike benchmark", "dlc", 223850, null, null, null, [], [], [], [], null);
+        var tool = new AppInfo(1007, 1, "Some SDK", "tool", null, null, null, null, [], [Depot(1008)], [], [], null);
+        var packages = new List<PackageInfo> { new(754127, 1, [223850, 402290, 1007], [223851, 1008]) };
+        var snap = SteamLibrary.Build([mark, fireStrike, tool], packages, [(1, 754127, 1001)], [Acc(1, 10, 1001, "tristan")]);
+
+        Assert.Equal([223850u], snap.Games);
+        var picked = DepotSelector.Select(mark, GameSettings.Of(new SteamDefaults(), null), snap.App, snap.OwnedDlcs(mark), snap.LicensedDepots)
+            .Select(d => d.DepotId).ToList();
+        Assert.Equal([223851u, 402290], picked); // not the benchmark nobody owns, not the depot no license grants
+    }
+
     [Fact]
     public void Merged_library_with_owners_family_sharing_and_depot_mapping()
     {

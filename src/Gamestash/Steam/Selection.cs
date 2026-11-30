@@ -82,7 +82,9 @@ public static class DepotSelector
         {
             if (!Wanted(d, s, has64)) continue;
             if (d.DlcAppId is { } dlc && !wantedDlcs.Contains(dlc)) continue;
-            if (licensed is not null && d.FromApp is null && !licensed.Contains(d.DepotId)) continue;
+            // owning an app also grants the depot with the same id: 3DMark's benchmarks are DLC depots
+            // numbered like their DLC app, and the package lists only the apps
+            if (licensed is not null && d.FromApp is null && !licensed.Contains(d.DepotId) && d.DlcAppId != d.DepotId) continue;
             if (d.FromApp is { } from && from != app.AppId)
             {
                 // Steamworks Common Redistributables & co: the manifest is in the other app's entry

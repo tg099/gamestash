@@ -44,7 +44,11 @@ public sealed record AppInfo(
     IReadOnlyList<uint> Dlcs,
     long? ReleaseDate)
 {
-    public bool IsGame => Type.Equals("game", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Shown as a game in Gamestash: Steam's "game" and "application" (software such as 3DMark or
+    /// Wallpaper Engine is installed the same way). Tools, demos, DLC and configs are not.
+    /// </summary>
+    public bool IsGame => Type.Equals("game", StringComparison.OrdinalIgnoreCase) || Type.Equals("application", StringComparison.OrdinalIgnoreCase);
     public bool IsDlc => Type.Equals("dlc", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
