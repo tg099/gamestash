@@ -152,7 +152,8 @@ class ReverseRun {
 				const gone = await this.#send(plan.id, jobs, signal);
 				if (signal.aborted) throw new Stopped();
 				if (gone) continue;
-				const st = await status(plan.id);
+				const st = await status(plan.id, signal);
+				if (signal.aborted) throw new Stopped();
 				if (!st) continue;
 				r.taken += st.bytes;
 				r.done += st.done;
@@ -172,10 +173,13 @@ class ReverseRun {
 	async #send(session: string, jobs: { file: File; c: Chunk }[], signal: AbortSignal): Promise<boolean> {
 		let next = 0;
 		let gone = false;
+		let full = false;
 		const worker = async () => {
-			while (next < jobs.length && !signal.aborted && !gone) {
+			while (next < jobs.length && !signal.aborted && !gone && !full) {
 				const { file, c } = jobs[next++];
 				const outcome = await upload(session, file, c, signal);
+				// the cache disk is full: everything else would be turned away as well
+				if (outcome === 'full') full = true;
 				if (outcome === 'gone') {
 					// the chunk isn't wanted (fine) or the session is gone (the server restarted): which one?
 					if (!(await alive(session))) gone = true;
@@ -189,7 +193,7 @@ class ReverseRun {
 	}
 }
 
-async function upload(session: string, file: File, c: Chunk, signal: AbortSignal): Promise<'ok' | 'gone' | 'skipped'> {
+async function upload(session: string, file: File, c: Chunk, signal: AbortSignal): Promise<'ok' | 'gone' | 'full' | 'skipped'> {
 	for (let attempt = 1; ; attempt++) {
 		if (signal.aborted) return 'skipped';
 		let status = 0;
@@ -203,9 +207,10 @@ async function upload(session: string, file: File, c: Chunk, signal: AbortSignal
 			});
 			status = res.status;
 			// read to the end, so the connection is free for the next one
-			await res.arrayBuffer().catch(() => {});
+			const text = await res.text().catch(() => '');
 			if (res.ok) return 'ok';
 			if (status === 404) return 'gone';
+			if (status === 409 && text.includes('reverse_no_room')) return 'full';
 			if (status === 401) throw new Stopped();
 			// anything else the server said no to won't get better by asking again
 			if (status < 500 && status !== 408 && status !== 429) return 'skipped';
@@ -218,14 +223,16 @@ async function upload(session: string, file: File, c: Chunk, signal: AbortSignal
 	}
 }
 
-/** what the server got of this run; null if it lost the session (restarted) */
-async function status(session: string): Promise<Status | null> {
-	for (let attempt = 0; ; attempt++) {
+/** what the server got of this run; null if it lost the session (restarted) or the run was stopped */
+async function status(session: string, signal: AbortSignal): Promise<Status | null> {
+	for (;;) {
+		if (signal.aborted) return null;
 		try {
 			return await api<Status>(`/api/steam/reverse/${session}`);
 		} catch (e) {
-			if ((e as { status?: number }).status === 404 || attempt >= 4) return null;
-			await new Promise((r) => setTimeout(r, 2000));
+			// only a lost session starts over: a hiccup (server busy, network) is asked again
+			if ((e as { status?: number }).status === 404) return null;
+			await sleep(3000, signal);
 		}
 	}
 }

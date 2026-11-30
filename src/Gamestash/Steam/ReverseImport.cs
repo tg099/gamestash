@@ -66,13 +66,16 @@ public sealed class ReverseImport : BackgroundService
     private readonly ConcurrentDictionary<uint, Progress> _progress = new();
     /// <summary>counts up when the spool is emptied: work queued before that is dropped</summary>
     private long _generation;
+    /// <summary>a game's progress is only added to or forgotten under this: counts mustn't land in a forgotten one</summary>
+    private readonly Lock _progressLock = new();
 
     private sealed record Need(uint DepotId, DepotManifest.ChunkData Info);
 
     private sealed record DepotCtx(byte[] Key, ChunkTemplate Template);
 
     /// <summary>A chunk the PC sent, waiting on the disk to be packed.</summary>
-    private sealed record Spooled(string Sha, uint AppId, uint DepotId, uint Compressed, uint Uncompressed, uint Checksum, long Generation);
+    /// <param name="Owner">the game's progress it was counted in when queued</param>
+    private sealed record Spooled(string Sha, uint AppId, uint DepotId, uint Compressed, uint Uncompressed, uint Checksum, long Generation, Progress? Owner = null);
 
     private sealed class Progress(string? name)
     {
@@ -80,9 +83,16 @@ public sealed class ReverseImport : BackgroundService
         public int Queued, Done, TooLarge, Failed;
         public long QueuedBytes, Bytes;
         public volatile bool Fetching;
+        /// <summary>1 once the rest was asked for from the internet; new chunks from a PC reset it</summary>
+        public int FetchStarted;
 
-        public ReverseBuilding View(uint appId, SteamLibrary library) => new(appId, Name ??= library.Current.App(appId)?.Name ?? $"App {appId}", Volatile.Read(ref Queued), Interlocked.Read(ref QueuedBytes),
-            Volatile.Read(ref Done), Interlocked.Read(ref Bytes), Volatile.Read(ref TooLarge), Volatile.Read(ref Failed), Fetching);
+        public ReverseBuilding View(uint appId, SteamLibrary library)
+        {
+            // right after a restart the library may not be loaded yet: ask again next time
+            Name ??= library.Current.App(appId)?.Name;
+            return new(appId, Name ?? $"App {appId}", Volatile.Read(ref Queued), Interlocked.Read(ref QueuedBytes),
+                Volatile.Read(ref Done), Interlocked.Read(ref Bytes), Volatile.Read(ref TooLarge), Volatile.Read(ref Failed), Fetching);
+        }
     }
 
     private string SpoolDir => Path.Combine(_cache.Root, ".reverse");
@@ -132,10 +142,10 @@ public sealed class ReverseImport : BackgroundService
     {
         var app = _library.Current.App(appId) ?? throw ApiException.NotFound();
         var (_, missing, selection) = await _loader.CheckAsync(appId, ct);
-        // what a PC sent already is on its way into the cache
+        // what a PC sent already is on its way into the cache (also for another game: shared depots)
         HashSet<string> spooled;
         using (var c = _db.Open())
-            spooled = c.Query<string>("SELECT sha FROM steam_reverse_spool WHERE app_id = @appId", new { appId = (long)appId }).ToHashSet(StringComparer.Ordinal);
+            spooled = c.Query<string>("SELECT sha FROM steam_reverse_spool").ToHashSet(StringComparer.Ordinal);
         var byDepot = missing.Where(m => !spooled.Contains(m.Chunk.Sha)).GroupBy(m => m.DepotId)
             .ToDictionary(g => g.Key, g => g.Select(m => m.Chunk.Sha).ToHashSet(StringComparer.Ordinal));
 
@@ -251,8 +261,9 @@ public sealed class ReverseImport : BackgroundService
 
     public void End(string id, long userId)
     {
-        Get(id, userId);
+        var s = Get(id, userId);
         _sessions.TryRemove(id, out _);
+        MaybeFetchRest(s.AppId);
     }
 
     private Session Get(string id, long userId)
@@ -327,8 +338,9 @@ public sealed class ReverseImport : BackgroundService
         var temp = _cache.NewTempFile();
         File.WriteAllBytes(temp, data);
         File.Move(temp, SpoolFile(sha), overwrite: true);
+        int added;
         using (var c = _db.Open())
-            c.Execute(
+            added = c.Execute(
                 """
                 INSERT OR IGNORE INTO steam_reverse_spool (sha, app_id, depot_id, compressed, uncompressed, checksum, received_at)
                 VALUES (@sha, @appId, @depotId, @compressed, @uncompressed, @checksum, @now)
@@ -338,6 +350,8 @@ public sealed class ReverseImport : BackgroundService
                     sha, appId = (long)s.AppId, depotId = (long)need.DepotId, compressed = (long)need.Info.CompressedLength,
                     uncompressed = (long)need.Info.UncompressedLength, checksum = (long)need.Info.Checksum, now = _time.GetUtcNow().ToUnixTimeSeconds(),
                 });
+        // already waiting (sent for another game sharing the depot): queued once is enough
+        if (added == 0) return;
         Enqueue(new Spooled(sha, s.AppId, need.DepotId, need.Info.CompressedLength, need.Info.UncompressedLength, need.Info.Checksum,
             Interlocked.Read(ref _generation)), s.Game);
     }
@@ -345,10 +359,15 @@ public sealed class ReverseImport : BackgroundService
     private void Enqueue(Spooled w, string? name)
     {
         // after a restart the library may not be loaded yet: the name is looked up when shown
-        var p = _progress.GetOrAdd(w.AppId, _ => new Progress(name));
-        Interlocked.Increment(ref p.Queued);
-        Interlocked.Add(ref p.QueuedBytes, w.Uncompressed);
-        _work.Writer.TryWrite(w);
+        Progress p;
+        lock (_progressLock)
+        {
+            p = _progress.GetOrAdd(w.AppId, _ => new Progress(name));
+            Interlocked.Increment(ref p.Queued);
+            Interlocked.Add(ref p.QueuedBytes, w.Uncompressed);
+            Volatile.Write(ref p.FetchStarted, 0);
+        }
+        _work.Writer.TryWrite(w with { Owner = p });
     }
 
     private void RememberDepot(uint depotId, DepotCtx ctx)
@@ -381,8 +400,9 @@ public sealed class ReverseImport : BackgroundService
     /// <summary>Forgets the games that are through.</summary>
     public void ClearFinished()
     {
-        foreach (var (id, p) in _progress)
-            if (Volatile.Read(ref p.Queued) <= 0) _progress.TryRemove(id, out _);
+        lock (_progressLock)
+            foreach (var (id, p) in _progress)
+                if (Volatile.Read(ref p.Queued) <= 0) _progress.TryRemove(id, out _);
         _changes.Jobs();
     }
 
@@ -398,8 +418,9 @@ public sealed class ReverseImport : BackgroundService
         // queued work for it finds neither row nor file and is skipped
         foreach (var sha in shas) TryDelete(SpoolFile(sha));
         if (appId is null) Interlocked.Increment(ref _generation);
-        foreach (var (id, _) in _progress)
-            if (appId is null || id == appId) _progress.TryRemove(id, out _);
+        lock (_progressLock)
+            foreach (var (id, _) in _progress)
+                if (appId is null || id == appId) _progress.TryRemove(id, out _);
         _changes.Jobs();
     }
 
@@ -427,7 +448,7 @@ public sealed class ReverseImport : BackgroundService
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
                 foreach (var (id, s) in _sessions)
-                    if (_time.GetUtcNow() - s.Touched > Idle) _sessions.TryRemove(id, out _);
+                    if (_time.GetUtcNow() - s.Touched > Idle && _sessions.TryRemove(id, out _)) MaybeFetchRest(s.AppId);
         }
         catch (OperationCanceledException)
         {
@@ -466,8 +487,9 @@ public sealed class ReverseImport : BackgroundService
 
     private void Count(Spooled w, Outcome outcome)
     {
-        if (!_progress.TryGetValue(w.AppId, out var p)) return;
-        var left = Interlocked.Decrement(ref p.Queued);
+        // counted where it was queued: a game forgotten meanwhile (and maybe started again) isn't thrown off
+        if (w.Owner is not { } p) return;
+        Interlocked.Decrement(ref p.Queued);
         Interlocked.Add(ref p.QueuedBytes, -w.Uncompressed);
         switch (outcome)
         {
@@ -482,8 +504,21 @@ public sealed class ReverseImport : BackgroundService
                 Interlocked.Increment(ref p.Failed);
                 break;
         }
-        if (left == 0 && (Volatile.Read(ref p.TooLarge) > 0 || Volatile.Read(ref p.Failed) > 0)) _ = FetchRestAsync(w.AppId, p);
+        MaybeFetchRest(w.AppId);
         _changes.Jobs();
+    }
+
+    /// <summary>
+    /// Once a game's chunks are all packed and no PC is sending more of it, what couldn't be packed is asked
+    /// for from the internet, once: earlier, the chunks a PC is still about to send would be downloaded, too.
+    /// </summary>
+    private void MaybeFetchRest(uint appId)
+    {
+        if (!_progress.TryGetValue(appId, out var p) || Volatile.Read(ref p.Queued) > 0) return;
+        if (Volatile.Read(ref p.TooLarge) == 0 && Volatile.Read(ref p.Failed) == 0) return;
+        if (_sessions.Values.Any(s => s.AppId == appId)) return;
+        if (Interlocked.Exchange(ref p.FetchStarted, 1) != 0) return;
+        _ = FetchRestAsync(appId, p);
     }
 
     /// <summary>
@@ -533,7 +568,13 @@ public sealed class ReverseImport : BackgroundService
     {
         if (w.Generation != Interlocked.Read(ref _generation)) return Outcome.Dropped;
         var file = SpoolFile(w.Sha);
-        if (!File.Exists(file)) return Outcome.Dropped;
+        if (!File.Exists(file))
+        {
+            // the file went missing: its row would keep the chunk out of every later plan
+            using var c = _db.Open();
+            c.Execute("DELETE FROM steam_reverse_spool WHERE sha = @sha", new { sha = w.Sha });
+            return Outcome.Dropped;
+        }
         var uri = Uri(w.DepotId, w.Sha);
         var outcome = Pack(w, file, uri);
         Unspool(w.Sha);

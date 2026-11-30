@@ -26,8 +26,11 @@
 		order: 99;
 		padding: 32px 0 24px;
 		background: linear-gradient(to bottom, transparent, var(--bg) 32px);
+		/* the faded strip doesn't swallow taps on the rows beneath it */
+		pointer-events: none;
 	}
 	.bar {
+		pointer-events: auto;
 		display: flex;
 		align-items: center;
 		gap: 8px;

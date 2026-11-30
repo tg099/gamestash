@@ -69,7 +69,7 @@ public static class ManageEndpoints
             return index.Preview(s, index.Resolve(s, group, game));
         });
 
-        g.MapDelete("/storage", (HttpContext ctx, string? service, [FromQuery] string[]? group, string? game, StorageIndex index, StorageJobs jobs, IPrefillQueue queue) =>
+        g.MapDelete("/storage", (HttpContext ctx, string? service, [FromQuery] string[]? group, string? game, StorageIndex index, StorageJobs jobs, IPrefillQueue queue, IServiceProvider services) =>
         {
             var s = Service(service);
             var groups = index.Resolve(s, group, game);
@@ -78,6 +78,12 @@ public static class ManageEndpoints
             // a download still on its way would bring the game right back: a game's (or the platform's) jobs stop
             if (!string.IsNullOrEmpty(game)) queue.Cancel(s, game);
             else if (group is not { Length: > 0 }) queue.Cancel(s, null);
+            // so would what PCs sent that is still waiting to be packed
+            if (s == "steam" && services.GetService<Steam.ReverseImport>() is { } reverse)
+            {
+                if (!string.IsNullOrEmpty(game)) { if (uint.TryParse(game, out var app)) reverse.Drop(app); }
+                else if (group is not { Length: > 0 }) reverse.Drop(null);
+            }
             var job = jobs.Delete(s, groups, string.IsNullOrEmpty(game) ? null : game, ctx.Account()!.Id);
             return Results.Json(job.View(), statusCode: StatusCodes.Status202Accepted);
         });
