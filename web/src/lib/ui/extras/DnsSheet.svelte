@@ -69,7 +69,7 @@
 
 <Sheet bind:open={extras.dnsOpen} label={t('extras.dns')}>
 	{#snippet header()}
-		<SheetBar title={t('extras.dns')} leading={{ label: t('common.back'), icon: 'chevronLeft', run: () => (extras.dnsOpen = false) }} />
+		<SheetBar title={t('extras.dns')} leading={{ label: t('common.done'), run: () => (extras.dnsOpen = false) }} />
 	{/snippet}
 	<div class="wrap">
 		<p class="intro t-sub t-2">{t('extras.d.intro')}</p>

@@ -6,12 +6,13 @@ import type { GlyphName } from './Glyph.svelte';
 import { i18n, t, type Key, type LangPref } from './i18n.svelte.ts';
 import { reducedMotion } from './motion.ts';
 
-export type Tab = 'home' | 'games' | 'downloads';
+export type Tab = 'home' | 'games' | 'downloads' | 'settings';
 
 export const TABS: { id: Tab; label: Key; icon: GlyphName; path: string }[] = [
 	{ id: 'home', label: 'tab.home', icon: 'home', path: '/' },
 	{ id: 'games', label: 'tab.games', icon: 'games', path: '/games' },
-	{ id: 'downloads', label: 'tab.downloads', icon: 'downloads', path: '/downloads' }
+	{ id: 'downloads', label: 'tab.downloads', icon: 'downloads', path: '/downloads' },
+	{ id: 'settings', label: 'tab.settings', icon: 'sliders', path: '/settings' }
 ];
 
 // ---------------------------------------------------------------- appearance
@@ -35,7 +36,6 @@ class UI {
 	/** open sheets bottom → top, with their presentation progress 0…1 */
 	sheets = $state<{ id: number; p: number; h?: number }[]>([]);
 	toast = $state<{ id: number; text: string; icon: GlyphName; tone: 'good' | 'info' | 'fault'; undo?: () => void } | null>(null);
-	accountOpen = $state(false);
 	usersOpen = $state(false);
 	/** null = closed, 0 = new user, else user id */
 	userEditing = $state<number | null>(null);
@@ -99,7 +99,7 @@ class UI {
 
 	/** everything that floats over the app goes away (signed out, session ended) */
 	closeAll() {
-		this.accountOpen = this.usersOpen = this.userOpen = this.passwordOpen = false;
+		this.usersOpen = this.userOpen = this.passwordOpen = false;
 		this.ask = null;
 	}
 }

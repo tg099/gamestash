@@ -99,7 +99,7 @@
 	{#snippet header()}
 		<SheetBar
 			title={t('extras.notify')}
-			leading={{ label: t('common.back'), icon: 'chevronLeft', run: () => (extras.notifyOpen = false) }}
+			leading={{ label: t('common.done'), run: () => (extras.notifyOpen = false) }}
 			confirm={{ label: t('common.save'), run: save, disabled: !dirty || busy }}
 		/>
 	{/snippet}

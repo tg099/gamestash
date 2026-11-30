@@ -4,7 +4,7 @@ import type { extrasDe } from './extras.de.ts';
 type V = Record<string, string | number>;
 
 export const extrasEn: Record<keyof typeof extrasDe, string | ((v: V) => string)> = {
-	// account sheet
+	// settings page
 	'extras.notify': 'Notifications',
 	'extras.notifyOff': 'Off',
 	'extras.ha': 'Home Assistant',

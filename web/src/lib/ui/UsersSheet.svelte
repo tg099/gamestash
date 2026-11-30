@@ -15,7 +15,7 @@
 
 <Sheet bind:open={ui.usersOpen} label={t('users.title')}>
 	{#snippet header()}
-		<SheetBar title={t('users.title')} leading={{ label: t('common.back'), icon: 'chevronLeft', run: () => (ui.usersOpen = false) }} />
+		<SheetBar title={t('users.title')} leading={{ label: t('common.done'), run: () => (ui.usersOpen = false) }} />
 	{/snippet}
 	<div class="wrap">
 		<div class="section">

@@ -14,8 +14,7 @@
 	   game artwork carries the colour */
 	--accent: #6a5ae0;
 	--accent-text: #5646cf;
-	--content-max: 1440px; /* wide content (the game grid) grows with the window up to here */
-	--col: 880px; /* every other section: one reading column, heads and lists share its right edge */
+	--content-max: 2000px; /* every page uses the window's width up to here; lists split into columns (.flow) */
 	/* surfaces: one neutral grey ramp, no tint */
 	--bg: #f5f5f7;
 	--bg-grouped: #efeff2;
@@ -605,14 +604,77 @@ button {
 @media (min-width: 721px) {
 	/* one content column on every page: starts under the large title, same width everywhere
 	   (pages only – sheets keep their own inset) */
-	.view .section {
+	.view .section,
+	.view .flow {
 		margin-left: 32px;
 		margin-right: 32px;
-		max-width: var(--col);
-	}
-	.view .section.wide {
 		max-width: var(--content-max);
 	}
+}
+/* sections side by side as the window allows (balanced columns, each section stays whole): a list
+   never stretches across a wide screen, and nothing leaves half the window empty */
+.flow {
+	columns: 2 520px;
+	column-gap: 32px;
+	margin: 0 16px;
+}
+.flow.three {
+	columns: 3 400px;
+}
+.view .flow > .section,
+.flow > .section {
+	margin: 0 0 32px;
+	max-width: none;
+	break-inside: avoid;
+}
+/* a block's own heading inside a section (settings: one topic, several parts) */
+.sub-head {
+	padding: 20px 16px 8px;
+	font-size: var(--f-sub);
+	font-weight: 600;
+	color: var(--label-2);
+}
+.section-head + .sub-head,
+.section-lead + .sub-head {
+	padding-top: 4px;
+}
+/* one sentence under a section's heading: what this is for */
+.section-lead {
+	margin: -6px 0 14px;
+	font-size: var(--f-sub);
+	color: var(--label-2);
+	line-height: 1.4;
+}
+/* several of a kind to pick (languages, systems): capsules that light up when on */
+.group.picks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 12px;
+}
+.pick {
+	height: 34px;
+	padding: 0 14px;
+	border-radius: 999px;
+	background: var(--fill-3);
+	color: var(--label);
+	font-size: var(--f-sub);
+	font-weight: 500;
+}
+.pick[aria-pressed='true'] {
+	background: var(--tint-fill);
+	color: var(--on-tint);
+	box-shadow: var(--fill-shadow);
+}
+.pick.more {
+	background: none;
+	color: var(--tint);
+}
+.icon-btn.sm {
+	width: 36px;
+	height: 36px;
+	margin-right: -8px;
+	color: var(--label-2);
 }
 .section-head {
 	display: flex;

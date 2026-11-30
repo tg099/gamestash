@@ -44,36 +44,38 @@
 {/snippet}
 
 <Page title={t('tab.downloads')} avatar>
-	<Queue />
+	<div class="flow">
+		<Queue />
 
-	{#if sessions.length}
-		<div class="section">
-			<div class="section-head">
-				<h2>{t('downloads.now')}</h2>
-				<span class="t-sub t-2">{t('downloads.totals', { hit: speed(hitNow), miss: speed(live?.internet_speed ?? 0) })}</span>
+		{#if sessions.length}
+			<div class="section">
+				<div class="section-head">
+					<h2>{t('downloads.now')}</h2>
+					<span class="t-sub t-2">{t('downloads.totals', { hit: speed(hitNow), miss: speed(live?.internet_speed ?? 0) })}</span>
+				</div>
+				<ul class="group">
+					{#each sessions as s (s.client + s.service + s.group)}{@render row(s, true)}{/each}
+				</ul>
+				<p class="section-foot legend"><span class="sw hit"></span>{t('downloads.legendHit')} <span class="sw miss"></span>{t('downloads.legendMiss')}</p>
 			</div>
-			<ul class="group">
-				{#each sessions as s (s.client + s.service + s.group)}{@render row(s, true)}{/each}
-			</ul>
-			<p class="section-foot legend"><span class="sw hit"></span>{t('downloads.legendHit')} <span class="sw miss"></span>{t('downloads.legendMiss')}</p>
-		</div>
-	{:else if queued}
-		<div class="section">
-			<div class="section-head"><h2>{t('downloads.now')}</h2></div>
-			<p class="quiet t-sub t-2">{t('prefill.live.none')}</p>
-		</div>
-	{:else}
-		<EmptyState icon="downloads" title={t('downloads.empty')} text={t('downloads.emptyText')} />
-	{/if}
+		{:else if queued}
+			<div class="section">
+				<div class="section-head"><h2>{t('downloads.now')}</h2></div>
+				<p class="quiet t-sub t-2">{t('prefill.live.none')}</p>
+			</div>
+		{:else}
+			<div class="section"><EmptyState icon="downloads" title={t('downloads.empty')} text={t('downloads.emptyText')} /></div>
+		{/if}
 
-	{#if recent.length}
-		<div class="section" class:gap={!sessions.length && !queued}>
-			<div class="section-head"><h2>{t('downloads.recent')}</h2></div>
-			<ul class="group">
-				{#each recent as s, i (i)}{@render row(s, false)}{/each}
-			</ul>
-		</div>
-	{/if}
+		{#if recent.length}
+			<div class="section" class:gap={!sessions.length && !queued}>
+				<div class="section-head"><h2>{t('downloads.recent')}</h2></div>
+				<ul class="group">
+					{#each recent as s, i (i)}{@render row(s, false)}{/each}
+				</ul>
+			</div>
+		{/if}
+	</div>
 </Page>
 
 <style>

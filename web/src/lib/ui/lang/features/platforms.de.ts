@@ -74,13 +74,9 @@ export const platformsDe = {
 	'plat.mode.autoText': 'Jedes Update wird geladen, sobald es erscheint.',
 	'plat.mode.playedText': (v: V) => `Updates werden nur geladen, wenn jemand das Spiel in den letzten ${v.n} Tagen gespielt hat (laut Epic-Spielzeit).`,
 
-	'plat.set.title': (v: V) => `${v.platform}: Einstellungen`,
-	'plat.set.updates': 'Updates für alle Spiele',
-	'plat.set.languages': 'Sprachen für alle Spiele',
-	'plat.set.languagesFoot': 'Gilt für Spiele ohne eigene Einstellung. Codes wie bei Blizzard: deDE, enUS, frFR …',
+	'plat.set.languages': 'Sprachen für Battle.net',
+	'plat.set.languagesFoot': 'Gilt für alle Battle.net-Spiele, die keine eigenen Sprachen haben.',
 	'plat.set.sync': 'Jetzt abgleichen',
-	'plat.set.synced': (v: V) => `Zuletzt abgeglichen ${v.ago}`,
-	'plat.set.never': 'Noch nicht abgeglichen',
 
 	'err.platform_unreachable': 'Die Plattform ist gerade nicht erreichbar. Versuche es später noch einmal.',
 	'err.platform_no_engine': 'Gamestash kann noch nichts selbst laden.',

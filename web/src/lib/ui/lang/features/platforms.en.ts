@@ -76,13 +76,9 @@ export const platformsEn: Record<keyof typeof platformsDe, string | ((v: V) => s
 	'plat.mode.autoText': 'Every update is loaded as soon as it is out.',
 	'plat.mode.playedText': (v: V) => `Updates are only loaded if somebody played the game in the last ${v.n} days (Epic play time).`,
 
-	'plat.set.title': (v: V) => `${v.platform}: settings`,
-	'plat.set.updates': 'Updates for all games',
-	'plat.set.languages': 'Languages for all games',
-	'plat.set.languagesFoot': 'For games without their own setting. Blizzard’s codes: deDE, enUS, frFR …',
+	'plat.set.languages': 'Languages for Battle.net',
+	'plat.set.languagesFoot': 'Applies to every Battle.net game without languages of its own.',
 	'plat.set.sync': 'Look now',
-	'plat.set.synced': (v: V) => `Last looked ${v.ago}`,
-	'plat.set.never': 'Not looked yet',
 
 	'err.platform_unreachable': 'The platform can’t be reached right now. Try again later.',
 	'err.platform_no_engine': 'Gamestash can’t load anything by itself yet.',

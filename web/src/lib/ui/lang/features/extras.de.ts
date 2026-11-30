@@ -2,7 +2,7 @@
 type V = Record<string, string | number>;
 
 export const extrasDe = {
-	// account sheet
+	// settings page
 	'extras.notify': 'Benachrichtigungen',
 	'extras.notifyOff': 'Aus',
 	'extras.ha': 'Home Assistant',

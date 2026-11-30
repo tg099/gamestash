@@ -62,7 +62,7 @@
 
 <Sheet bind:open={importer.open} label={t('import.title')}>
 	{#snippet header()}
-		<SheetBar title={t('import.title')} leading={{ label: t('common.back'), icon: 'chevronLeft', run: () => (importer.open = false) }} />
+		<SheetBar title={t('import.title')} leading={{ label: t('common.done'), run: () => (importer.open = false) }} />
 	{/snippet}
 	<div class="wrap">
 		<p class="intro">{t('import.intro')}</p>

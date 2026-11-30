@@ -22,7 +22,15 @@ export type Game = {
 	requested: { mine: boolean; pending: number; approved: boolean } | null;
 	release_date: number | null;
 };
-export type Library = { connected: number; accounts: number; quota: number; quota_used: number; games: Game[] };
+export type Library = {
+	connected: number;
+	accounts: number;
+	/** null while an account is connected */
+	offline: { reason: 'signin' | 'replaced' | 'connecting'; since: number | null; retry_at: number | null } | null;
+	quota: number;
+	quota_used: number;
+	games: Game[];
+};
 export type Account = {
 	id: number;
 	user_id: number;
@@ -81,7 +89,6 @@ class Steam {
 	gameId = $state<number | null>(null);
 	gameOpen = $state(false);
 	linkOpen = $state(false);
-	settingsOpen = $state(false);
 	#timer = 0;
 
 	async load() {

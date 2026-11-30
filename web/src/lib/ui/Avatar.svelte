@@ -2,9 +2,9 @@
 	import { app } from '#lib/state.svelte.ts';
 	import { updates } from '#lib/updates.svelte.ts';
 	import { t } from './i18n.svelte.ts';
-	import { ui, userHue } from './ui.svelte.ts';
+	import { nav, userHue } from './ui.svelte.ts';
 
-	// Profile button: opens your account. A dot when there is something to look at (a new version).
+	// Profile button: opens the settings (your account is at the top). A dot when there is something to look at (a new version).
 	let { size = 40 }: { size?: number } = $props();
 	const badge = $derived(!!app.user?.is_admin && updates.fresh);
 </script>
@@ -14,7 +14,7 @@
 		class="avatar lq uav"
 		style:--s="{size}px"
 		style:--uh={userHue(app.user.id)}
-		onclick={() => (ui.accountOpen = true)}
+		onclick={() => nav.select('settings')}
 		aria-label={badge ? `${t('account.open')}, ${t('update.badge')}` : t('account.open')}
 	>
 		{app.user.display_name.trim().charAt(0).toUpperCase() || '?'}

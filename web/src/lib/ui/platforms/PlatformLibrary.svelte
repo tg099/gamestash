@@ -10,7 +10,6 @@
 	import BlizzardSheet from './BlizzardSheet.svelte';
 	import EpicLinkSheet from './EpicLinkSheet.svelte';
 	import PlatformGameSheet from './PlatformGameSheet.svelte';
-	import PlatformSettingsSheet from './PlatformSettingsSheet.svelte';
 	import { coverOf, platforms, pshare, type PGame, type Service } from './platforms.svelte.ts';
 
 	// One platform's games (Epic or Battle.net): what of each is cached, what Gamestash keeps up to
@@ -187,7 +186,6 @@
 
 <PlatformGameSheet />
 {#if epic}<EpicLinkSheet />{:else if admin}<BlizzardSheet />{/if}
-{#if admin}<PlatformSettingsSheet {service} />{/if}
 
 <style>
 	.loading,

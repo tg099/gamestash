@@ -8,11 +8,9 @@
 	import Page from '../Page.svelte';
 	import PlatformBars from '../PlatformBars.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
-	import { ui } from '../ui.svelte.ts';
+	import { nav, ui } from '../ui.svelte.ts';
 	import Cover from '../steam/Cover.svelte';
 	import GameSheet from '../steam/GameSheet.svelte';
-	import LinkSheet from '../steam/LinkSheet.svelte';
-	import SettingsSheet from '../steam/SettingsSheet.svelte';
 	import { share, steam, type Game } from '../steam/steam.svelte.ts';
 	import { cacheStatus, statusLine } from '../steam/status.ts';
 	import Segmented from '../Segmented.svelte';
@@ -80,6 +78,20 @@
 		requests: games.filter((g) => g.requested && !g.follow).length
 	});
 	const pending = $derived(games.filter((g) => g.pending));
+
+	// No Steam connection: only worth a word when it lasts (a reconnect takes seconds) or needs someone
+	let now = $state(Date.now() / 1000);
+	$effect(() => {
+		const id = setInterval(() => (now = Date.now() / 1000), 15000);
+		return () => clearInterval(id);
+	});
+	const offline = $derived.by((): 'signin' | 'replaced' | 'down' | null => {
+		const o = lib?.offline;
+		if (!o) return null;
+		if (o.reason === 'signin') return 'signin';
+		if (o.since && now - o.since < 120) return null;
+		return o.reason === 'replaced' ? 'replaced' : 'down';
+	});
 	const playing = $derived(games.filter((g) => g.playing));
 
 	const shown = $derived.by(() => {
@@ -122,13 +134,7 @@
 
 <Page title={t('tab.games')} avatar inline>
 	{#snippet actions()}
-		{#if platform === 'steam'}
-			{#if admin && lib && lib.accounts > 0}
-				<button class="gbtn round glass lq" onclick={() => (steam.settingsOpen = true)} aria-label={t('steam.set.title')} title={t('steam.set.title')}>
-					<Glyph name="sliders" size={20} weight={2.2} />
-				</button>
-			{/if}
-		{:else}
+		{#if platform !== 'steam'}
 			{#if platform === 'epicgames'}
 				<button class="gbtn round glass lq" onclick={() => (platforms.linkOpen = true)} aria-label={t('plat.epic.accountsBtn')} title={t('plat.epic.accountsBtn')}>
 					<Glyph name="link" size={20} weight={2.2} />
@@ -139,8 +145,8 @@
 				</button>
 			{/if}
 			{#if admin}
-				<button class="gbtn round glass lq" onclick={() => (platforms.settingsOpen = true)} aria-label={t('steam.set.title')} title={t('steam.set.title')}>
-					<Glyph name="sliders" size={20} weight={2.2} />
+				<button class="gbtn round glass lq" onclick={() => platforms.sync(platform as 'epicgames' | 'blizzard').catch(ui.fail)} disabled={platforms.syncing} aria-label={t('plat.set.sync')} title={t('plat.set.sync')}>
+					<Glyph name="refresh" size={20} weight={2.2} />
 				</button>
 			{/if}
 		{/if}
@@ -166,13 +172,12 @@
 				<PlatformBars services={cache.summary.services} total={cache.summary.used_bytes} />
 			</div>
 		{/if}
-		<LinkSheet />
 	{:else}
-		{#if lib.connected === 0}
+		{#if offline}
 			<div class="section">
-				<button class="note glass press" onclick={() => (ui.accountOpen = true)}>
+				<button class="note glass press" onclick={() => nav.select('settings')}>
 					<span class="tile-icon" style:background="var(--tile-orange)"><Glyph name="alert" size={18} weight={2.2} /></span>
-					<span class="grow"><span class="b strong">{t('steam.offline.title')}</span><span class="b t-foot t-2">{t('steam.offline.text')}</span></span>
+					<span class="grow"><span class="b strong">{t(`steam.offline.${offline}.title`)}</span><span class="b t-foot t-2">{t(`steam.offline.${offline}.text`)}</span></span>
 					<Glyph name="chevronRight" size={18} weight={2.4} />
 				</button>
 			</div>
@@ -275,7 +280,6 @@
 		{/if}
 
 		<GameSheet />
-		{#if admin}<SettingsSheet />{/if}
 	{/if}
 </Page>
 

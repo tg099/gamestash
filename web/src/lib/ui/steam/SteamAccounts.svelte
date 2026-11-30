@@ -7,10 +7,11 @@
 	import LinkSheet from './LinkSheet.svelte';
 	import { steam, type Account } from './steam.svelte.ts';
 
-	// In the account sheet: the Steam accounts linked to this Gamestash user (admins also see the
-	// others'), how they are connected, linking another one and unlinking.
+	// Settings page: the Steam accounts linked to this Gamestash user (admins also see the others'),
+	// how they are connected, linking another one and unlinking.
+	let { active }: { active: boolean } = $props();
 	$effect(() => {
-		if (ui.accountOpen) steam.loadAccounts();
+		if (active) steam.loadAccounts();
 	});
 	const list = $derived(steam.accounts ?? []);
 	const mine = $derived(list.filter((a) => a.mine));
@@ -24,6 +25,7 @@
 			case 'connecting':
 				return t('steam.acc.connecting');
 			case 'offline':
+				if (a.error === 'replaced') return t('steam.acc.replaced');
 				return a.retry_at ? t('steam.acc.retry', { s: Math.max(1, Math.round(a.retry_at - Date.now() / 1000)) }) : t('steam.acc.offline');
 			default:
 				return t('steam.acc.signin');
@@ -81,27 +83,22 @@
 	</li>
 {/snippet}
 
-<div class="section">
-	<div class="section-head"><span class="caps">{t('steam.acc.title')}</span></div>
-	<ul class="group">
-		{#each mine as a (a.id)}{@render row(a)}{/each}
-		<li>
-			<button class="cell" style:--inset="56px" onclick={() => (steam.linkOpen = true)}>
-				<span class="tile-icon" style:background="var(--accent)"><Glyph name="plus" size={18} weight={2.4} /></span>
-				<span class="grow tintc">{mine.length ? t('steam.acc.linkAnother') : t('steam.acc.link')}</span>
-			</button>
-		</li>
-	</ul>
-	<p class="section-foot">{t('steam.acc.foot')}</p>
-</div>
+<ul class="group">
+	{#each mine as a (a.id)}{@render row(a)}{/each}
+	<li>
+		<button class="cell" style:--inset="56px" onclick={() => (steam.linkOpen = true)}>
+			<span class="tile-icon" style:background="var(--accent)"><Glyph name="plus" size={18} weight={2.4} /></span>
+			<span class="grow tintc">{mine.length ? t('steam.acc.linkAnother') : t('steam.acc.link')}</span>
+		</button>
+	</li>
+</ul>
+<p class="section-foot">{t('steam.acc.foot')}</p>
 
 {#if others.length}
-	<div class="section">
-		<div class="section-head"><span class="caps">{t('steam.acc.others')}</span></div>
-		<ul class="group">
-			{#each others as a (a.id)}{@render row(a)}{/each}
-		</ul>
-	</div>
+	<h3 class="sub-head">{t('steam.acc.others')}</h3>
+	<ul class="group">
+		{#each others as a (a.id)}{@render row(a)}{/each}
+	</ul>
 {/if}
 
 <LinkSheet />
@@ -121,11 +118,5 @@
 	}
 	.dot.warn {
 		background: var(--orange);
-	}
-	.icon-btn.sm {
-		width: 36px;
-		height: 36px;
-		margin-right: -8px;
-		color: var(--label-2);
 	}
 </style>

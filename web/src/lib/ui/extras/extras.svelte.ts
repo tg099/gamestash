@@ -78,7 +78,7 @@ class Extras {
 	haOpen = $state(false);
 	dnsOpen = $state(false);
 	reviewOpen = $state(false);
-	/** shown under the cells in the account sheet */
+	/** shown under the rows on the settings page */
 	notify = $state<NotifyState | null>(null);
 	ha = $state<HaState | null>(null);
 

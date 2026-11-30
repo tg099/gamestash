@@ -8,7 +8,7 @@
 	import ReviewSheet from './ReviewSheet.svelte';
 
 	// Home page in December and January: a card that opens the year in review. The sheet lives here
-	// for everyone; the account sheet opens it at any time of the year.
+	// for everyone; the settings page opens it at any time of the year.
 	let r = $state<Review | null>(null);
 	$effect(() => {
 		if (!app.user || !reviewSeason()) return;

@@ -14,7 +14,7 @@
 	import { diskSpeed, itemLabel, manage, redownload, type Suggestion } from './manage.svelte.ts';
 
 	// On the overview: the clean-up card (admins, only when there is something worth a look), and the
-	// home of the storage sheets, which open from here, the account sheet and the platform list.
+	// home of the storage sheets, which open from here, the settings page and the platform list.
 	const admin = $derived(!!app.user?.is_admin);
 
 	onMount(() => {

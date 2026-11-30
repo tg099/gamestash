@@ -112,59 +112,62 @@
 		{/if}
 	{/if}
 
-	{#if app.user?.is_admin && setupLeft > 0}
-		<div class="section">
-			<div class="section-head"><h2>{t('setup.title')}</h2></div>
-			<ol class="group">
-				{#each steps as st, i (st.title)}
-					<li>
-						<div class="cell step" class:done={st.done} style:--inset="60px">
-							<span class="num" class:next={i === nextStep} aria-hidden="true">
-								{#if st.done}<Glyph name="check" size={14} weight={2.6} />{:else}{i + 1}{/if}
-							</span>
-							<span class="grow">
-								<span class="b strong">{t(st.title)}</span>
-								<span class="b t-foot t-2">{t(st.text)}</span>
-							</span>
-							<span class="sr">{st.done ? t('setup.done') : t('setup.open')}</span>
-						</div>
-					</li>
-				{/each}
-			</ol>
-			{#if s && !s.traffic_seen}<p class="section-foot">{t('setup.dnsFoot', { port: s.cache_port })}</p>{/if}
-		</div>
-	{/if}
+	<!-- the rest side by side as the window allows -->
+	<div class="flow">
+		{#if app.user?.is_admin && setupLeft > 0}
+			<div class="section">
+				<div class="section-head"><h2>{t('setup.title')}</h2></div>
+				<ol class="group">
+					{#each steps as st, i (st.title)}
+						<li>
+							<div class="cell step" class:done={st.done} style:--inset="60px">
+								<span class="num" class:next={i === nextStep} aria-hidden="true">
+									{#if st.done}<Glyph name="check" size={14} weight={2.6} />{:else}{i + 1}{/if}
+								</span>
+								<span class="grow">
+									<span class="b strong">{t(st.title)}</span>
+									<span class="b t-foot t-2">{t(st.text)}</span>
+								</span>
+								<span class="sr">{st.done ? t('setup.done') : t('setup.open')}</span>
+							</div>
+						</li>
+					{/each}
+				</ol>
+				{#if s && !s.traffic_seen}<p class="section-foot">{t('setup.dnsFoot', { port: s.cache_port })}</p>{/if}
+			</div>
+		{/if}
 
-	<ManageHome />
+		<ManageHome />
 
-	<ReviewCard />
+		<ReviewCard />
 
-	{#if s && s.services.length}
-		<div class="section">
-			<div class="section-head"><h2>{t('home.platforms')}</h2><ManageLink /></div>
-			<PlatformBars services={s.services} total={s.used_bytes} />
-		</div>
-	{/if}
+		{#if s && s.services.length}
+			<div class="section">
+				<div class="section-head"><h2>{t('home.platforms')}</h2><ManageLink /></div>
+				<PlatformBars services={s.services} total={s.used_bytes} />
+			</div>
+		{/if}
 
-	{#if app.user?.is_admin && unknownOpen.length}
-		<div class="section">
-			<div class="section-head"><h2>{t('unknown.title')}</h2></div>
-			<ul class="group">
-				{#each unknownOpen as u (u.host)}
-					<li>
-						<div class="cell">
-							<span class="grow">
-								<span class="b clip mono host">{u.host}</span>
-								<span class="b t-foot t-2">{t('unknown.meta', { size: bytes(u.bytes), ago: ago(u.last_seen) })}</span>
-							</span>
-							<Switch checked={u.cache} label={t('unknown.cache', { host: u.host })} onchange={(v) => toggleUnknown(u.host, v)} />
-						</div>
-					</li>
-				{/each}
-			</ul>
-			<p class="section-foot">{t('unknown.foot')}</p>
-		</div>
-	{/if}
+		{#if app.user?.is_admin && unknownOpen.length}
+			<div class="section">
+				<div class="section-head"><h2>{t('unknown.title')}</h2></div>
+				<ul class="group">
+					{#each unknownOpen as u (u.host)}
+						<li>
+							<div class="cell">
+								<span class="grow">
+									<span class="b clip mono host">{u.host}</span>
+									<span class="b t-foot t-2">{t('unknown.meta', { size: bytes(u.bytes), ago: ago(u.last_seen) })}</span>
+								</span>
+								<Switch checked={u.cache} label={t('unknown.cache', { host: u.host })} onchange={(v) => toggleUnknown(u.host, v)} />
+							</div>
+						</li>
+					{/each}
+				</ul>
+				<p class="section-foot">{t('unknown.foot')}</p>
+			</div>
+		{/if}
+	</div>
 </Page>
 
 <style>

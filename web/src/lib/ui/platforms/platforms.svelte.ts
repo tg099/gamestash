@@ -1,6 +1,6 @@
 // Epic, Battle.net & co. as the UI sees them: one library per platform, the open game sheet, and
 // each platform's own way of getting games in (Epic: linked accounts; Battle.net: games picked by hand).
-import { api } from '#lib/api.ts';
+import { api, post } from '#lib/api.ts';
 import type { Mode } from '../steam/steam.svelte.ts';
 
 export type Service = 'epicgames' | 'blizzard';
@@ -53,7 +53,6 @@ class Platforms {
 	gameOpen = $state(false);
 	linkOpen = $state(false);
 	pickOpen = $state(false);
-	settingsOpen = $state(false);
 	#timer = 0;
 
 	async load(service: Service) {
@@ -94,6 +93,18 @@ class Platforms {
 
 	stop() {
 		clearInterval(this.#timer);
+	}
+
+	/** asks the platform for the library right now instead of at the next round */
+	syncing = $state(false);
+	async sync(service: Service) {
+		this.syncing = true;
+		try {
+			await post(`/api/platforms/${service}/sync`);
+			await this.load(service);
+		} finally {
+			this.syncing = false;
+		}
 	}
 
 	open(service: Service, id: string) {

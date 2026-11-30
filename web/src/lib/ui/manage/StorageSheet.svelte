@@ -66,7 +66,7 @@
 	{#snippet header()}
 		<SheetBar
 			title={t('manage.title')}
-			leading={ui.accountOpen ? { label: t('common.back'), icon: 'chevronLeft', run: () => (manage.open = false) } : { label: t('common.done'), run: () => (manage.open = false) }}
+			leading={{ label: t('common.done'), run: () => (manage.open = false) }}
 		/>
 	{/snippet}
 	<div class="wrap">

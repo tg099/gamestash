@@ -1,12 +1,11 @@
 <script lang="ts">
 	// The signed-in app: sidebar (desktop) or tab bar (phone) and one view per tab.
-	// Every place has a URL: /, /games, /downloads.
+	// Every place has a URL: /, /games, /downloads, /settings.
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import Logo from '#lib/components/Logo.svelte';
 	import { app } from '#lib/state.svelte.ts';
 	import { updates } from '#lib/updates.svelte.ts';
-	import Account from '#lib/ui/Account.svelte';
 	import ActionSheet from '#lib/ui/ActionSheet.svelte';
 	import Glyph from '#lib/ui/Glyph.svelte';
 	import PasswordSheet from '#lib/ui/PasswordSheet.svelte';
@@ -19,6 +18,7 @@
 	import Downloads from '#lib/ui/views/Downloads.svelte';
 	import Games from '#lib/ui/views/Games.svelte';
 	import Overview from '#lib/ui/views/Overview.svelte';
+	import Settings from '#lib/ui/views/Settings.svelte';
 
 	let ready = $state(false);
 
@@ -128,7 +128,8 @@
 					<div class="tab view" class:parked={nav.tab !== tb.id} data-tab={tb.id} aria-hidden={nav.tab !== tb.id ? 'true' : undefined} inert={nav.tab !== tb.id}>
 						{#if tb.id === 'home'}<Overview />
 						{:else if tb.id === 'games'}<Games />
-						{:else}<Downloads />{/if}
+						{:else if tb.id === 'downloads'}<Downloads />
+						{:else}<Settings />{/if}
 					</div>
 				{/each}
 			</main>
@@ -145,7 +146,7 @@
 					{/each}
 				</nav>
 				<GameModeButton />
-				<button class="side-me" onclick={() => (ui.accountOpen = true)}>
+				<button class="side-me" aria-current={nav.tab === 'settings' ? 'page' : undefined} onclick={() => nav.select('settings')}>
 					<span class="avatar uav" style:--uh={userHue(app.user?.id ?? 0)}>{app.user?.display_name.charAt(0).toUpperCase()}</span>
 					<span class="grow">
 						<span class="b clip">{app.user?.display_name}</span>
@@ -159,7 +160,7 @@
 			<span class="dock-edge" aria-hidden="true"></span>
 			<div class="dock">
 				<!-- svelte-ignore a11y_no_static_element_interactions -->
-				<nav class="tabs glass" aria-label={t('nav.tabs')} bind:this={barEl} style:--li={lens} style:--ls={lensStretch} onpointerdown={bdown} onpointermove={bmove} onpointerup={bup} onpointercancel={bup}>
+				<nav class="tabs glass" aria-label={t('nav.tabs')} bind:this={barEl} style:--li={lens} style:--ls={lensStretch} style:--n={TABS.length} onpointerdown={bdown} onpointermove={bmove} onpointerup={bup} onpointercancel={bup}>
 					<span class="lens" class:held={lensHeld} aria-hidden="true"></span>
 					{#each TABS as tb}
 						<button class="tb" aria-current={nav.tab === tb.id ? 'page' : undefined} onclick={() => tabClick(tb.id)}>
@@ -172,7 +173,6 @@
 		</div>
 	</div>
 
-	<Account />
 	<UsersSheet />
 	<UserSheet />
 	<PasswordSheet />
@@ -238,7 +238,7 @@
 		height: var(--h);
 		border-radius: 999px;
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(var(--n), 1fr);
 		padding: 4px;
 		overflow: hidden;
 		touch-action: pan-y;
@@ -265,7 +265,7 @@
 		top: 4px;
 		bottom: 4px;
 		left: 4px;
-		width: calc((100% - 8px) / 3);
+		width: calc((100% - 8px) / var(--n));
 		border-radius: 999px;
 		background: var(--lens);
 		box-shadow:

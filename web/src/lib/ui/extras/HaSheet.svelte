@@ -77,7 +77,7 @@
 	{#snippet header()}
 		<SheetBar
 			title={t('extras.ha')}
-			leading={{ label: t('common.back'), icon: 'chevronLeft', run: () => (extras.haOpen = false) }}
+			leading={{ label: t('common.done'), run: () => (extras.haOpen = false) }}
 			confirm={{ label: t('common.save'), run: save, disabled: !dirty || busy }}
 		/>
 	{/snippet}
