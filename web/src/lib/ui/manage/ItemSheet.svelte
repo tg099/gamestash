@@ -117,7 +117,7 @@
 		display: grid;
 		justify-items: center;
 		gap: 4px;
-		padding: 4px 22px 24px;
+		padding: 4px 24px 24px;
 		text-align: center;
 	}
 	.hero img {
@@ -129,7 +129,7 @@
 		box-shadow: 0 12px 30px -14px rgb(0 0 0 / 0.45);
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.part {
 		gap: 8px;
@@ -140,7 +140,7 @@
 		color: var(--red-text);
 	}
 	.gone {
-		padding: 30px 22px;
+		padding: 32px 24px;
 		text-align: center;
 	}
 </style>

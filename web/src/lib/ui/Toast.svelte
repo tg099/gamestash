@@ -55,7 +55,7 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		padding: 6px 6px 6px 18px;
+		padding: 6px 6px 6px 16px;
 		min-height: 48px;
 		border-radius: 999px;
 		font-size: var(--f-sub);
@@ -76,9 +76,9 @@
 	.undo {
 		display: flex;
 		align-items: center;
-		gap: 5px;
+		gap: 4px;
 		height: 36px;
-		padding: 0 14px;
+		padding: 0 16px;
 		border-radius: 999px;
 		background: var(--label);
 		color: var(--bg);

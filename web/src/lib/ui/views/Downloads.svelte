@@ -77,9 +77,6 @@
 </Page>
 
 <style>
-	.group {
-		max-width: 900px;
-	}
 	.dl {
 		align-items: flex-start;
 		padding-top: 12px;
@@ -96,7 +93,7 @@
 		min-width: 0;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 		white-space: nowrap;
 	}
 	.rate {

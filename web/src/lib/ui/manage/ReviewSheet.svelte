@@ -126,6 +126,6 @@
 		color: inherit;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 </style>

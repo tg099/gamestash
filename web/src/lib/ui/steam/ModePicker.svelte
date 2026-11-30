@@ -50,7 +50,7 @@
 		border-radius: 999px;
 		background: var(--fill-3);
 		font-size: var(--f-sub);
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.day[aria-pressed='true'] {
 		background: var(--tint-fill);

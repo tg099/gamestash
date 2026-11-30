@@ -78,7 +78,7 @@
 		display: block;
 		width: 100%;
 		min-height: 180px;
-		padding: 14px 18px;
+		padding: 16px 16px;
 		border: 0;
 		outline: none;
 		resize: vertical;

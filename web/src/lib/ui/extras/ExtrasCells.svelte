@@ -26,7 +26,7 @@
 	});
 </script>
 
-<button class="cell" style:--inset="58px" onclick={() => (extras.notifyOpen = true)}>
+<button class="cell" style:--inset="56px" onclick={() => (extras.notifyOpen = true)}>
 	<span class="tile-icon" style:background="var(--tile-red)"><Glyph name="bell" size={18} weight={2.2} /></span>
 	<span class="grow">
 		<span class="b">{t('extras.notify')}</span>
@@ -34,7 +34,7 @@
 	</span>
 	<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
 </button>
-<button class="cell" style:--inset="58px" onclick={() => (extras.haOpen = true)}>
+<button class="cell" style:--inset="56px" onclick={() => (extras.haOpen = true)}>
 	<span class="tile-icon" style:background="var(--tile-blue)"><Glyph name="home" size={18} weight={2.2} /></span>
 	<span class="grow">
 		<span class="b">{t('extras.ha')}</span>
@@ -42,7 +42,7 @@
 	</span>
 	<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
 </button>
-<button class="cell" style:--inset="58px" onclick={() => (extras.dnsOpen = true)}>
+<button class="cell" style:--inset="56px" onclick={() => (extras.dnsOpen = true)}>
 	<span class="tile-icon" style:background="var(--tile-green)"><Glyph name="globe" size={18} weight={2.2} /></span>
 	<span class="grow">
 		<span class="b">{t('extras.dns')}</span>
@@ -50,7 +50,7 @@
 	</span>
 	<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
 </button>
-<button class="cell" style:--inset="58px" onclick={() => (extras.reviewOpen = true)}>
+<button class="cell" style:--inset="56px" onclick={() => (extras.reviewOpen = true)}>
 	<span class="tile-icon" style:background="var(--tile-violet)"><Glyph name="sparkle" size={18} weight={2.2} /></span>
 	<span class="grow">
 		<span class="b">{t('extras.review', { year: reviewYear() })}</span>

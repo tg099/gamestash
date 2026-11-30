@@ -110,13 +110,13 @@
 				<div class="section">
 					<div class="section-head"><span class="caps">{t('account.admin')}</span></div>
 					<div class="group">
-						<button class="cell" style:--inset="58px" onclick={() => (ui.usersOpen = true)}>
+						<button class="cell" style:--inset="56px" onclick={() => (ui.usersOpen = true)}>
 							<span class="tile-icon" style:background="var(--tile-cyan)"><Glyph name="users" size={19} weight={2.1} /></span>
 							<span class="grow">{t('users.title')}</span>
 							<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
 						</button>
 						{#if upd}
-							<button class="cell" style:--inset="58px" onclick={checkUpdate} disabled={updates.checking || (!upd.enabled && !upd.available)}>
+							<button class="cell" style:--inset="56px" onclick={checkUpdate} disabled={updates.checking || (!upd.enabled && !upd.available)}>
 								<span class="tile-icon" style:background={upd.available ? 'var(--accent)' : 'var(--tile-grey)'}><Glyph name={upd.available ? 'sparkle' : 'refresh'} size={18} weight={2.2} /></span>
 								<span class="grow">
 									{#if upd.available}
@@ -149,12 +149,12 @@
 
 			<div class="section">
 				<div class="group">
-					<button class="cell" style:--inset="58px" onclick={() => (ui.passwordOpen = true)}>
+					<button class="cell" style:--inset="56px" onclick={() => (ui.passwordOpen = true)}>
 						<span class="tile-icon" style:background="var(--tile-slate)"><Glyph name="key" size={18} weight={2.2} /></span>
 						<span class="grow">{t('account.password')}</span>
 						<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
 					</button>
-					<button class="cell" style:--inset="58px" onclick={signOut}>
+					<button class="cell" style:--inset="56px" onclick={signOut}>
 						<span class="tile-icon" style:background="var(--tile-red)"><Glyph name="logout" size={18} weight={2.2} /></span>
 						<span class="grow danger">{t('account.signout')}</span>
 					</button>
@@ -177,7 +177,7 @@
 		display: flex;
 		align-items: center;
 		gap: 16px;
-		padding: 4px 22px 26px;
+		padding: 4px 24px 24px;
 	}
 	.avatar {
 		display: grid;
@@ -201,7 +201,7 @@
 		outline: none;
 		background: none;
 		color: var(--label);
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.name:focus {
 		box-shadow: 0 1.5px 0 var(--accent);
@@ -210,7 +210,7 @@
 		padding: 10px;
 	}
 	.about {
-		padding: 4px 22px 0;
+		padding: 4px 24px 0;
 		text-align: center;
 	}
 	.about a {

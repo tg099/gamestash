@@ -22,7 +22,7 @@
 			<ul class="group">
 				{#each users.list as u (u.id)}
 					<li>
-						<button class="cell" style:--inset="70px" onclick={() => ui.editUser(u.id)}>
+						<button class="cell" style:--inset="68px" onclick={() => ui.editUser(u.id)}>
 							<span class="av uav" style:--uh={userHue(u.id)} aria-hidden="true">{u.display_name.charAt(0).toUpperCase()}</span>
 							<span class="grow">
 								<span class="b name">
@@ -38,7 +38,7 @@
 					</li>
 				{/each}
 				<li>
-					<button class="cell add" style:--inset="70px" onclick={() => ui.editUser(0)}>
+					<button class="cell add" style:--inset="68px" onclick={() => ui.editUser(0)}>
 						<span class="av plus" aria-hidden="true"><Glyph name="plus" size={20} weight={2.6} /></span>
 						<span class="grow">{t('users.create')}</span>
 					</button>
@@ -71,13 +71,13 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.you {
 		color: var(--label-2);
 		font-weight: 400;
 	}
 	.add .grow {
-		font-weight: 600;
+		font-weight: 500;
 	}
 </style>

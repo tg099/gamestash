@@ -21,7 +21,7 @@
 
 {#if r?.has_data}
 	<div class="section">
-		<button class="card glass lq" onclick={() => (extras.reviewOpen = true)}>
+		<button class="card glass press" onclick={() => (extras.reviewOpen = true)}>
 			<span class="yr" aria-hidden="true">{r.year}</span>
 			<span class="grow">
 				<span class="b strong">{t('extras.r.card', { year: r.year })}</span>
@@ -40,16 +40,14 @@
 		align-items: center;
 		gap: 16px;
 		width: 100%;
-		max-width: 760px;
-		padding: 14px 18px;
+		padding: 16px 16px;
 		border-radius: var(--r-group);
 		text-align: left;
 	}
 	.yr {
 		flex: none;
 		font-size: 1.7rem;
-		font-weight: 800;
-		letter-spacing: -0.03em;
+		font-weight: 600;
 		color: var(--accent-text);
 		font-variant-numeric: tabular-nums;
 	}
@@ -58,6 +56,6 @@
 		min-width: 0;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 </style>

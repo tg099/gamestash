@@ -37,7 +37,7 @@
 								aria-valuemax={Math.max(1, j.total)}
 								aria-valuenow={j.done}
 							>
-								<span style:width="{j.total > 0 ? Math.min(100, (j.done / j.total) * 100) : 0}%"></span>
+								<span style:transform="translateX({(j.total > 0 ? Math.min(1, j.done / j.total) : 0) * 100 - 100}%)"></span>
 							</span>
 							<span class="b t-foot t-2">{detail(j)}</span>
 						</span>
@@ -55,7 +55,7 @@
 		padding-bottom: 12px;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.bar {
 		display: block;
@@ -71,7 +71,8 @@
 		min-width: 6px;
 		border-radius: 999px;
 		background: var(--accent);
-		transition: width 600ms ease;
+		width: 100%;
+		transition: transform 600ms var(--ease);
 	}
 	.bar.idle span {
 		background: var(--label-3);

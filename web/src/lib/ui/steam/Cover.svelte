@@ -58,6 +58,6 @@
 		text-align: center;
 		color: var(--label-2);
 		font-size: var(--f-sub);
-		font-weight: 600;
+		font-weight: 500;
 	}
 </style>

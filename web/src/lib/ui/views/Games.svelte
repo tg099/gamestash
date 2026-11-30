@@ -119,7 +119,7 @@
 	{:else}
 		{#if lib.connected === 0}
 			<div class="section">
-				<button class="note glass lq" onclick={() => (ui.accountOpen = true)}>
+				<button class="note glass press" onclick={() => (ui.accountOpen = true)}>
 					<span class="tile-icon" style:background="var(--tile-orange)"><Glyph name="alert" size={18} weight={2.2} /></span>
 					<span class="grow"><span class="b strong">{t('steam.offline.title')}</span><span class="b t-foot t-2">{t('steam.offline.text')}</span></span>
 					<Glyph name="chevronRight" size={18} weight={2.4} />
@@ -132,7 +132,7 @@
 				<ul class="group notes">
 					{#each playing as g (g.app_id)}
 						<li>
-							<button class="cell" style:--inset="58px" onclick={() => steam.open(g.app_id)}>
+							<button class="cell" style:--inset="56px" onclick={() => steam.open(g.app_id)}>
 								<span class="tile-icon" style:background="var(--accent)"><Glyph name="play" size={16} /></span>
 								<span class="grow"><span class="b clip">{t('steam.now.playing', { game: g.name })}</span><span class="b t-foot t-2">{t('steam.now.playingText')}</span></span>
 							</button>
@@ -140,7 +140,7 @@
 					{/each}
 					{#each admin ? pending : [] as g (g.app_id)}
 						<li>
-							<button class="cell" style:--inset="58px" onclick={() => steam.open(g.app_id)}>
+							<button class="cell" style:--inset="56px" onclick={() => steam.open(g.app_id)}>
 								<span class="tile-icon" style:background="var(--tile-orange)"><Glyph name="downloads" size={18} weight={2.2} /></span>
 								<span class="grow"><span class="b clip">{t('steam.now.update', { game: g.name })}</span><span class="b t-foot t-2">{t('steam.now.updateText', { size: bytes(g.pending!.bytes) })}</span></span>
 								<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
@@ -151,7 +151,7 @@
 			</div>
 		{/if}
 
-		<div class="section tools">
+		<div class="section tools" class:wide={layout === 'grid'}>
 			<label class="field search">
 				<Glyph name="search" size={18} weight={2.2} />
 				<input type="search" bind:value={query} placeholder={t('steam.search')} aria-label={t('steam.search')} />
@@ -174,7 +174,7 @@
 		{#if shown.length === 0}
 			<div class="section"><p class="t-sub t-2 nothing">{query ? t('steam.noMatch', { q: query }) : t('steam.noneHere')}</p></div>
 		{:else if layout === 'grid'}
-			<div class="section">
+			<div class="section wide">
 				<ul class="grid">
 					{#each shown as g (g.app_id)}
 						{@const st = cacheStatus(g)}
@@ -188,7 +188,7 @@
 								</span>
 								<span class="meter {st.tone}" aria-hidden="true"><span style:width="{share(g) * 100}%"></span></span>
 								<span class="name clip">{g.name}</span>
-								<span class="sub clip">{statusLine(g)}</span>
+								<span class="sub clip" class:quiet={st.tone === 'empty'}>{st.tone === 'empty' && g.size > 0 ? bytes(g.size) : statusLine(g)}</span>
 							</button>
 						</li>
 					{/each}
@@ -201,7 +201,7 @@
 						{@const st = cacheStatus(g)}
 						{@const b = badge(g)}
 						<li>
-							<button class="cell" style:--inset="128px" onclick={() => steam.open(g.app_id)}>
+							<button class="cell" style:--inset="126px" onclick={() => steam.open(g.app_id)}>
 								<span class="thumb"><Cover game={g} wide /></span>
 								<span class="grow">
 									<span class="b clip strong">{g.name}</span>
@@ -234,21 +234,20 @@
 		padding: 8px 2px;
 	}
 	.start {
-		margin-top: 14px;
+		margin-top: 16px;
 	}
 	.later {
 		margin-top: 48px;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.note {
 		display: flex;
 		align-items: center;
-		gap: 14px;
+		gap: 12px;
 		width: 100%;
-		max-width: 760px;
-		padding: 14px 18px;
+		padding: 16px;
 		border-radius: var(--r-group);
 		text-align: left;
 	}
@@ -256,14 +255,11 @@
 		flex: 1;
 		min-width: 0;
 	}
-	.notes {
-		max-width: 760px;
-	}
 	.tools {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 10px 14px;
+		gap: 12px;
 	}
 	.search {
 		flex: 0 1 300px;
@@ -283,12 +279,12 @@
 	.chip {
 		flex: none;
 		height: 34px;
-		padding: 0 14px;
+		padding: 0 16px;
 		border-radius: 999px;
 		background: var(--ctl);
 		box-shadow: var(--ctl-shadow);
 		font-size: var(--f-sub);
-		font-weight: 600;
+		font-weight: 500;
 		color: var(--label);
 	}
 	.chip .n {
@@ -337,7 +333,7 @@
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-		gap: 22px 18px;
+		gap: 24px 16px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -345,12 +341,12 @@
 	@media (max-width: 720px) {
 		.grid {
 			grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-			gap: 18px 12px;
+			gap: 16px 12px;
 		}
 	}
 	.card {
 		display: grid;
-		gap: 5px;
+		gap: 4px;
 		width: 100%;
 		text-align: left;
 	}
@@ -386,12 +382,15 @@
 	}
 	.name {
 		font-size: var(--f-sub);
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.sub {
-		margin-top: -3px;
 		font-size: var(--f-foot);
 		color: var(--label-2);
+		font-variant-numeric: tabular-nums;
+	}
+	.sub.quiet {
+		color: var(--label-3);
 	}
 	.meter {
 		display: block;
@@ -411,9 +410,6 @@
 	}
 
 	/* ---------------------------------------------------------------- list */
-	.rows {
-		max-width: 900px;
-	}
 	.thumb {
 		flex: none;
 		width: 96px;

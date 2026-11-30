@@ -18,10 +18,15 @@
 		height: 30px;
 		border-radius: 999px;
 		background: var(--fill);
-		transition: background 260ms ease;
+		transition: background 240ms var(--ease);
 	}
 	.sw[aria-checked='true'] {
 		background: var(--tint-fill);
+	}
+	/* on: the knob takes the colour that reads on the filled track (white on ink in light, ink on
+	   white in dark), so on and off stay apart in both themes */
+	.sw[aria-checked='true'] .knob {
+		background: var(--on-tint);
 	}
 	.knob {
 		position: absolute;
@@ -35,10 +40,10 @@
 			0 3px 8px rgb(0 0 0 / 0.16),
 			0 1px 1px rgb(0 0 0 / 0.06);
 		transition:
-			transform 480ms cubic-bezier(0.25, 1.5, 0.45, 1),
-			background 200ms ease,
-			box-shadow 200ms ease,
-			scale 360ms cubic-bezier(0.25, 1.6, 0.45, 1);
+			transform 360ms var(--ease),
+			background 200ms var(--ease),
+			box-shadow 200ms var(--ease),
+			scale 300ms var(--ease);
 	}
 	.sw[aria-checked='true'] .knob {
 		transform: translateX(22px);
@@ -54,7 +59,7 @@
 			inset 0 -1px 2px rgb(255 255 255 / 0.4),
 			inset 0 0 0 0.5px rgb(255 255 255 / 0.6),
 			0 4px 12px rgb(0 0 0 / 0.14);
-		transition-duration: 480ms, 120ms, 120ms, 220ms;
+		transition-duration: 360ms, 120ms, 120ms, 180ms;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.knob {

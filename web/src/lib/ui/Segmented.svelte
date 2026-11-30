@@ -96,11 +96,11 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		transition:
-			color 160ms,
-			opacity 120ms;
+			color 160ms var(--ease),
+			opacity 120ms var(--ease);
 	}
 	button.on {
-		font-weight: 600;
+		font-weight: 500;
 		color: var(--label);
 	}
 	button:not(.on):active {

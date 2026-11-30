@@ -272,11 +272,11 @@
 		padding: 4px 0 calc(var(--safe-bottom) + 40px);
 	}
 	.intro {
-		margin: 0 22px 22px;
+		margin: 0 24px 24px;
 		line-height: 1.4;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.cell .lbl {
 		width: 7.5em;
@@ -310,8 +310,8 @@
 	.summary {
 		display: flex;
 		align-items: flex-start;
-		gap: 14px;
-		padding: 16px 18px;
+		gap: 12px;
+		padding: 16px 16px;
 	}
 	.dom .name {
 		font-size: var(--f-sub);
@@ -336,7 +336,7 @@
 		display: inline-block;
 		width: 6px;
 		height: 6px;
-		margin: 0 7px 1px 1px;
+		margin: 0 8px 1px 1px;
 		border-radius: 50%;
 		background: var(--orange);
 		vertical-align: middle;
@@ -345,12 +345,12 @@
 		background: var(--green);
 	}
 	.fixes {
-		margin-bottom: 14px;
+		margin-bottom: 16px;
 	}
 	.fixc {
 		align-items: flex-start;
-		padding-top: 14px;
-		padding-bottom: 14px;
+		padding-top: 16px;
+		padding-bottom: 16px;
 		line-height: 1.4;
 	}
 	.fixc .tag {

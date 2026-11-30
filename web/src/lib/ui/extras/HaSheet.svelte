@@ -168,23 +168,23 @@
 		padding: 4px 0 calc(var(--safe-bottom) + 40px);
 	}
 	.intro {
-		margin: 0 22px 22px;
+		margin: 0 24px 24px;
 		line-height: 1.4;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.state {
 		display: flex;
 		align-items: flex-start;
-		gap: 14px;
-		padding: 16px 18px;
+		gap: 12px;
+		padding: 16px 16px;
 	}
 	.dot {
 		flex: none;
 		width: 12px;
 		height: 12px;
-		margin-top: 5px;
+		margin-top: 4px;
 		border-radius: 50%;
 		background: var(--label-3);
 	}

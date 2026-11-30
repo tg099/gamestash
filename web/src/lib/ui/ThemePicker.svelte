@@ -64,7 +64,7 @@
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
 		gap: 10px;
-		padding: 18px 14px 14px;
+		padding: 16px 16px 16px;
 		outline: none;
 	}
 	.opt {
@@ -81,8 +81,8 @@
 		padding: 3px;
 		box-shadow: 0 0 0 1px var(--sep);
 		transition:
-			box-shadow 260ms ease,
-			transform 420ms cubic-bezier(0.25, 1.5, 0.45, 1);
+			box-shadow 260ms var(--ease),
+			transform 420ms var(--ease);
 	}
 	.opt:active .preview {
 		transform: scale(0.95);
@@ -176,7 +176,7 @@
 	}
 	.tlabel {
 		font-size: var(--f-sub);
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.radio {
 		display: grid;
@@ -187,8 +187,8 @@
 		box-shadow: inset 0 0 0 1.5px var(--label-3);
 		color: var(--on-tint);
 		transition:
-			background 200ms ease,
-			box-shadow 200ms ease;
+			background 200ms var(--ease),
+			box-shadow 200ms var(--ease);
 	}
 	.radio.on {
 		background: var(--tint-fill);
@@ -196,7 +196,7 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.preview {
-			transition: box-shadow 200ms ease;
+			transition: box-shadow 200ms var(--ease);
 		}
 		.opt:active .preview {
 			transform: none;

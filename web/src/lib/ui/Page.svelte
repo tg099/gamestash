@@ -138,7 +138,7 @@
 		align-items: flex-end;
 		justify-content: space-between;
 		gap: 12px;
-		padding: 0 20px 18px;
+		padding: 0 16px 16px;
 	}
 	.av {
 		margin-bottom: 2px;
@@ -148,7 +148,7 @@
 		align-items: center;
 		gap: 8px;
 		margin: 0 -4px 2px auto;
-		transition: opacity 200ms ease;
+		transition: opacity 200ms var(--ease);
 	}
 	/* the large title's row (with avatar) when there is no bar */
 	.large:has(.inline-actions) {
@@ -171,7 +171,7 @@
 		-webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
 		mask-image: linear-gradient(to bottom, #000 55%, transparent);
 		opacity: 0;
-		transition: opacity 260ms ease;
+		transition: opacity 260ms var(--ease);
 	}
 	.top-edge.on {
 		opacity: 1;
@@ -182,7 +182,7 @@
 		.large {
 			/* centred on the row of the buttons and the sidebar's header */
 			margin-top: calc(var(--bar) * -1 + 23px);
-			padding: 0 36px 22px;
+			padding: 0 32px 24px;
 			align-items: center;
 		}
 		.av {

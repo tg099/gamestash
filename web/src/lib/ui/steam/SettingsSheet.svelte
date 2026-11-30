@@ -218,7 +218,7 @@
 		padding: 2px 0 calc(var(--safe-bottom) + 32px);
 	}
 	.section {
-		margin-bottom: 22px;
+		margin-bottom: 24px;
 	}
 	.tick {
 		color: var(--accent-text);

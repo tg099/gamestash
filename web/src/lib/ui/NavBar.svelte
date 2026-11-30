@@ -57,7 +57,7 @@
 		-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
 		mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
 		opacity: 0;
-		transition: opacity 260ms ease;
+		transition: opacity 260ms var(--ease);
 	}
 	.solid .edge {
 		opacity: 1;
@@ -68,7 +68,7 @@
 		grid-template-columns: 1fr auto 1fr;
 		align-items: center;
 		height: var(--bar);
-		padding: 0 14px;
+		padding: 0 16px;
 	}
 	.lead,
 	.trail {
@@ -97,8 +97,8 @@
 		opacity: 0;
 		transform: translateY(8px) scale(0.96);
 		transition:
-			opacity 200ms ease,
-			transform 420ms cubic-bezier(0.25, 1.3, 0.45, 1);
+			opacity 200ms var(--ease),
+			transform 420ms var(--ease);
 	}
 	.solid .title {
 		opacity: 1;
@@ -106,7 +106,7 @@
 	}
 	@media (min-width: 721px) {
 		.nb-row {
-			padding: 14px 24px 0;
+			padding: 16px 24px 0;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

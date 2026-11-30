@@ -152,7 +152,7 @@
 				<div class="group">
 					<div class="strip"><WeekStrip settings={s} zone={d?.status.zone} /></div>
 					{#each s.windows as w, i}
-						<button class="cell" style:--inset="62px" onclick={() => editWindow(i)}>
+						<button class="cell" style:--inset="60px" onclick={() => editWindow(i)}>
 							<span class="tile-icon" style:background={w.mode === 'off' ? 'var(--tile-grey)' : w.mode === 'limited' ? 'var(--tile-indigo)' : 'var(--accent)'}>
 								<Glyph name="clock" size={18} weight={2.2} />
 							</span>
@@ -163,7 +163,7 @@
 							<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
 						</button>
 					{/each}
-					<button class="cell" style:--inset="62px" onclick={() => editWindow(-1)}>
+					<button class="cell" style:--inset="60px" onclick={() => editWindow(-1)}>
 						<span class="tile-icon plus"><Glyph name="plus" size={18} weight={2.6} /></span>
 						<span class="grow tintc">{t('prefill.win.add')}</span>
 					</button>
@@ -233,7 +233,7 @@
 				<div class="section-head"><span class="caps">{t('prefill.keys.title')}</span></div>
 				<div class="group">
 					{#each keys as k (k.id)}
-						<div class="cell" style:--inset="62px">
+						<div class="cell" style:--inset="60px">
 							<span class="tile-icon" style:background="var(--tile-slate)"><Glyph name="key" size={17} weight={2.2} /></span>
 							<span class="grow">
 								<span class="b clip">{k.name}</span>
@@ -245,7 +245,7 @@
 						</div>
 					{/each}
 					{#if naming}
-						<div class="cell" style:--inset="62px">
+						<div class="cell" style:--inset="60px">
 							<span class="tile-icon plus"><Glyph name="key" size={17} weight={2.2} /></span>
 							<!-- svelte-ignore a11y_autofocus (opened by the button just tapped) -->
 							<input
@@ -260,7 +260,7 @@
 							<button class="cell-pill" onclick={createKey} disabled={!keyName.trim()}>{t('prefill.keys.create')}</button>
 						</div>
 					{:else}
-						<button class="cell" style:--inset="62px" onclick={() => (naming = true)}>
+						<button class="cell" style:--inset="60px" onclick={() => (naming = true)}>
 							<span class="tile-icon plus"><Glyph name="plus" size={18} weight={2.6} /></span>
 							<span class="grow tintc">{t('prefill.keys.add')}</span>
 						</button>
@@ -294,7 +294,7 @@
 		padding: 4px 0 calc(var(--safe-bottom) + 40px);
 	}
 	.strip {
-		padding: 16px 18px 14px;
+		padding: 16px 16px 16px;
 	}
 	.pad {
 		padding: 10px;
@@ -332,11 +332,11 @@
 	}
 	.code {
 		position: relative;
-		margin-top: 14px;
+		margin-top: 16px;
 	}
 	.code pre {
 		margin: 0;
-		padding: 14px 60px 14px 18px;
+		padding: 16px 60px 16px 16px;
 		overflow-x: auto;
 		font-size: var(--f-cap);
 		line-height: 1.5;

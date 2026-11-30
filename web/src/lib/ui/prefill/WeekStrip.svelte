@@ -82,7 +82,7 @@
 	}
 	.day {
 		color: var(--label-2);
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.day.today {
 		color: var(--accent-text);

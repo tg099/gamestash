@@ -61,7 +61,7 @@
 
 {#snippet row(a: Account)}
 	<li>
-		<div class="cell" style:--inset="58px">
+		<div class="cell" style:--inset="56px">
 			<span class="tile-icon" style:background={a.state === 'connected' ? 'var(--tile-blue)' : a.state === 'signin' ? 'var(--tile-orange)' : 'var(--tile-grey)'}>
 				<Glyph name="games" size={19} weight={2.1} />
 			</span>
@@ -86,7 +86,7 @@
 	<ul class="group">
 		{#each mine as a (a.id)}{@render row(a)}{/each}
 		<li>
-			<button class="cell" style:--inset="58px" onclick={() => (steam.linkOpen = true)}>
+			<button class="cell" style:--inset="56px" onclick={() => (steam.linkOpen = true)}>
 				<span class="tile-icon" style:background="var(--accent)"><Glyph name="plus" size={18} weight={2.4} /></span>
 				<span class="grow tintc">{mine.length ? t('steam.acc.linkAnother') : t('steam.acc.link')}</span>
 			</button>

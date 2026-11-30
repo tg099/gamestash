@@ -6,7 +6,7 @@
 	// The admin cell in the account sheet that opens "Manage storage".
 </script>
 
-<button class="cell" style:--inset="58px" onclick={() => (manage.open = true)}>
+<button class="cell" style:--inset="56px" onclick={() => (manage.open = true)}>
 	<span class="tile-icon" style:background="var(--tile-indigo)"><Glyph name="disk" size={18} weight={2.2} /></span>
 	<span class="grow">{t('manage.title')}</span>
 	<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>

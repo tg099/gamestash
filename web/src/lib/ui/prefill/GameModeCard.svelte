@@ -28,7 +28,7 @@
 	<div class="section">
 		<div class="group card">
 			{#if ui.phone}
-				<div class="cell" style:--inset="62px">
+				<div class="cell" style:--inset="60px">
 					<span class="tile-icon" style:background={gm?.active ? 'var(--accent)' : 'var(--tile-grey)'}><Glyph name="games" size={19} weight={2.1} /></span>
 					<span class="grow">
 						<span class="b strong">{t('prefill.gm.title')}</span>
@@ -38,14 +38,14 @@
 				</div>
 			{/if}
 			{#if first}
-				<button class="cell" style:--inset="62px" onclick={() => nav.select('downloads')}>
+				<button class="cell" style:--inset="60px" onclick={() => nav.select('downloads')}>
 					<span class="tile-icon" style:background="var(--tile-blue)"><Glyph name="downloads" size={19} weight={2.1} /></span>
 					<span class="grow">
 						<span class="b strong clip">{t('prefill.card.loading', { title: first.title })}</span>
 						<span class="b t-foot t-2">
 							{Math.floor(progress(first) * 100)} % · {statusText(d, speed)}{first.eta && d.status.state === 'running' ? ` · ${t('prefill.eta', { when: when(first.eta) })}` : ''}
 						</span>
-						<span class="bar" aria-hidden="true"><span style:width="{progress(first) * 100}%"></span></span>
+						<span class="bar" aria-hidden="true"><span style:transform="translateX({(progress(first) - 1) * 100}%)"></span></span>
 					</span>
 					<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
 				</button>
@@ -55,11 +55,8 @@
 {/if}
 
 <style>
-	.card {
-		max-width: 760px;
-	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.bar {
 		display: block;
@@ -75,7 +72,8 @@
 		min-width: 4px;
 		border-radius: 999px;
 		background: var(--accent);
-		transition: width 600ms ease;
+		width: 100%;
+		transition: transform 600ms var(--ease);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.bar span {

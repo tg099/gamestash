@@ -205,18 +205,22 @@
 	const ownerText = $derived(
 		(g?.owners ?? []).map((o) => (o.family ? t('steam.g.family', { name: o.name }) : o.name)).join(' · ')
 	);
+	// the name sits under the artwork; the bar only shows it once that has scrolled under the bar
+	// (offsetTop counts from the sheet's top, the bar is about 60px tall)
+	let scrollY = $state(0);
+	let whoEl: HTMLElement | undefined = $state();
 	const myRequest = $derived(d?.requests.find((r) => r.user_id === app.user?.id && r.status !== 'denied'));
 </script>
 
-<Sheet bind:open={steam.gameOpen} label={g?.name ?? t('tab.games')}>
+<Sheet bind:open={steam.gameOpen} bind:scrollY label={g?.name ?? t('tab.games')}>
 	{#snippet header()}
-		<SheetBar title={g?.name ?? ''} confirm={{ label: t('common.done'), run: () => (steam.gameOpen = false) }} />
+		<SheetBar title={g?.name ?? ''} titleShown={!whoEl || scrollY > whoEl.offsetTop + whoEl.offsetHeight - 60} confirm={{ label: t('common.done'), run: () => (steam.gameOpen = false) }} />
 	{/snippet}
 	{#if d && g && st}
 		<div class="game">
 			<div class="hero">
 				<Cover game={g} wide />
-				<div class="who">
+				<div class="who" bind:this={whoEl}>
 					<p class="t-title2">{g.name}</p>
 					<p class="t-sub t-2">{ownerText}</p>
 				</div>
@@ -477,8 +481,8 @@
 	}
 	.hero {
 		display: grid;
-		gap: 14px;
-		margin: 0 16px 22px;
+		gap: 12px;
+		margin: 0 16px 24px;
 	}
 	.hero :global(.cover) {
 		border-radius: 18px;
@@ -490,7 +494,7 @@
 		padding: 0 4px;
 	}
 	.section {
-		margin-bottom: 22px;
+		margin-bottom: 24px;
 	}
 	.pad {
 		display: grid;
@@ -539,17 +543,17 @@
 		font-weight: 600;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.strong-v {
 		color: var(--label);
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.btns {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10px;
-		margin-top: 14px;
+		margin-top: 16px;
 	}
 	.pad .btns {
 		margin-top: 8px;
@@ -579,8 +583,8 @@
 		content: '';
 		position: absolute;
 		top: 0;
-		right: 18px;
-		left: 18px;
+		right: 16px;
+		left: 16px;
 		border-top: 0.5px solid var(--sep);
 	}
 </style>

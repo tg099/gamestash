@@ -191,11 +191,11 @@
 		padding: 4px 0 calc(var(--safe-bottom) + 40px);
 	}
 	.intro {
-		margin: 0 22px 22px;
+		margin: 0 24px 24px;
 		line-height: 1.4;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.logo {
 		display: grid;
@@ -205,7 +205,7 @@
 		height: 32px;
 		border-radius: 10px;
 		color: #fff;
-		font-weight: 700;
+		font-weight: 600;
 		font-size: 0.95rem;
 		box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3);
 	}

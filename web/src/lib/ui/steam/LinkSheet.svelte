@@ -186,7 +186,7 @@
 		padding: 16px 20px;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.fail .strong {
 		color: var(--red-text);
@@ -194,7 +194,7 @@
 	.row {
 		display: flex;
 		justify-content: center;
-		margin-top: 14px;
+		margin-top: 16px;
 	}
 	.qr-wrap {
 		display: grid;
@@ -244,7 +244,7 @@
 	}
 	.form {
 		display: grid;
-		gap: 14px;
+		gap: 12px;
 	}
 	.form .pb {
 		justify-self: stretch;

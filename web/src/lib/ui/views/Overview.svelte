@@ -35,6 +35,7 @@
 		{ icon: 'stash', title: 'setup.import', text: 'setup.importText', done: !!importer.status?.completed_at }
 	]);
 	const setupLeft = $derived(steps.filter((x) => !x.done).length);
+	const nextStep = $derived(steps.findIndex((x) => !x.done));
 	const unknownOpen = $derived(cache.unknown.filter((u) => !u.cache || u.bytes > 0));
 
 	async function toggleUnknown(host: string, on: boolean) {
@@ -50,7 +51,7 @@
 <Page title={t('tab.home')} avatar>
 	{#if app.user?.is_admin && updates.fresh && updates.state}
 		<div class="section">
-			<button class="update glass lq" onclick={() => updates.open(about.source)}>
+			<button class="update glass press" onclick={() => updates.open(about.source)}>
 				<span class="tile-icon" style:background="var(--accent)"><Glyph name="sparkle" size={19} weight={2.1} /></span>
 				<span class="grow">
 					<span class="b strong">{t('update.available', { version: (updates.state.latest ?? '').toUpperCase() })}</span>
@@ -62,7 +63,7 @@
 	{/if}
 
 	{#if s}
-		<div class="section">
+		<div class="section kpi-wrap">
 			<div class="kpis">
 				<div class="kpi group">
 					<p class="label">{t('home.stored')}</p>
@@ -102,7 +103,7 @@
 
 		{#if live && busy}
 			<div class="section">
-				<button class="now glass lq" onclick={() => nav.select('downloads')}>
+				<button class="now glass press" onclick={() => nav.select('downloads')}>
 					<span class="pulse" aria-hidden="true"></span>
 					<span class="grow">{t('home.now', { hit: speed(live.sessions.reduce((a, x) => a + x.hit_speed, 0)), miss: speed(live.internet_speed) })}</span>
 					<Glyph name="chevronRight" size={18} weight={2.4} />
@@ -117,15 +118,15 @@
 			<ol class="group">
 				{#each steps as st, i (st.title)}
 					<li>
-						<div class="cell step" style:--inset="66px">
-							<span class="num" class:done={st.done} aria-hidden="true">
-								{#if st.done}<Glyph name="check" size={16} weight={3} />{:else}{i + 1}{/if}
+						<div class="cell step" class:done={st.done} style:--inset="60px">
+							<span class="num" class:next={i === nextStep} aria-hidden="true">
+								{#if st.done}<Glyph name="check" size={14} weight={2.6} />{:else}{i + 1}{/if}
 							</span>
 							<span class="grow">
 								<span class="b strong">{t(st.title)}</span>
 								<span class="b t-foot t-2">{t(st.text)}</span>
 							</span>
-							<span class="tag" class:good={st.done}>{st.done ? t('setup.done') : t('setup.open')}</span>
+							<span class="sr">{st.done ? t('setup.done') : t('setup.open')}</span>
 						</div>
 					</li>
 				{/each}
@@ -171,10 +172,9 @@
 	.now {
 		display: flex;
 		align-items: center;
-		gap: 14px;
+		gap: 12px;
 		width: 100%;
-		max-width: 760px;
-		padding: 14px 18px;
+		padding: 16px;
 		border-radius: var(--r-group);
 		text-align: left;
 	}
@@ -183,25 +183,50 @@
 		min-width: 0;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.kpis {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-		gap: 14px;
-		max-width: 1100px;
+		grid-template-columns: 1.5fr 1fr 1fr;
+		gap: 12px;
+	}
+	/* sized by the room the column has, not the window (the sidebar takes its share) */
+	.kpi-wrap {
+		container-type: inline-size;
+	}
+	@container (max-width: 680px) {
+		.kpis {
+			grid-template-columns: 1fr 1fr;
+		}
+		.kpis > :first-child {
+			grid-column: 1 / -1;
+		}
+	}
+	@container (max-width: 300px) {
+		.kpis {
+			grid-template-columns: 1fr;
+		}
 	}
 	.kpi {
 		display: grid;
 		align-content: start;
-		gap: 6px;
-		padding: 18px 20px;
+		gap: 4px;
+		padding: 16px 20px 20px;
+	}
+	@container (max-width: 400px) {
+		.kpi {
+			padding: 16px;
+		}
+		.kpi .value {
+			font-size: var(--f-t2);
+		}
 	}
 	.label {
 		font-size: var(--f-sub);
 		color: var(--label-2);
 	}
 	.value {
+		margin-bottom: 4px;
 		font-size: var(--f-t1);
 		font-weight: 600;
 		letter-spacing: var(--tr-t1);
@@ -214,7 +239,7 @@
 	}
 	.meter {
 		height: 8px;
-		margin: 4px 0 2px;
+		margin: 4px 0;
 		border-radius: 999px;
 		background: color-mix(in srgb, var(--accent) 16%, transparent);
 		overflow: hidden;
@@ -252,8 +277,8 @@
 	}
 	.step {
 		align-items: flex-start;
-		padding-top: 14px;
-		padding-bottom: 14px;
+		padding-top: 16px;
+		padding-bottom: 16px;
 	}
 	.num {
 		display: grid;
@@ -268,17 +293,19 @@
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
-	.num.done {
-		background: var(--accent);
-		color: #fff;
+	/* done: a quiet tick, the row steps back; the next open step is the one that asks for attention */
+	.done .num {
+		background: color-mix(in srgb, var(--green) 14%, transparent);
+		color: var(--green-text);
 	}
-	.step .tag {
-		flex: none;
-		margin-top: 2px;
+	.done .strong {
+		font-weight: 400;
+		color: var(--label-2);
 	}
-	ol.group,
-	ul.group {
-		max-width: 760px;
+	.num.next {
+		background: transparent;
+		box-shadow: inset 0 0 0 1.5px var(--accent);
+		color: var(--accent-text);
 	}
 	.host {
 		font-size: var(--f-sub);

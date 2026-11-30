@@ -37,7 +37,7 @@
 				<ul class="group">
 					{#each manage.devices as d (d.ip)}
 						<li>
-							<div class="cell dev" style:--inset="62px">
+							<div class="cell dev" style:--inset="60px">
 								<span class="tile-icon" style:background={d.name ? 'var(--tile-blue)' : 'var(--tile-grey)'}><Glyph name="monitor" size={18} weight={2.2} /></span>
 								<span class="grow">
 									<input
@@ -74,7 +74,7 @@
 	.name {
 		display: block;
 		width: 100%;
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.name:focus {
 		box-shadow: 0 1.5px 0 var(--accent);

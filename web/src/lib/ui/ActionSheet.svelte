@@ -99,7 +99,7 @@
 		left: 10px;
 		right: 10px;
 		bottom: max(10px, var(--safe-bottom));
-		padding: 22px 16px 16px;
+		padding: 24px 16px 16px;
 		border-radius: 34px;
 		opacity: min(1, calc(var(--p) * 1.6));
 		transform-origin: 50% 100%;

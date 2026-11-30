@@ -54,7 +54,7 @@
 <style>
 	.form {
 		display: grid;
-		gap: 14px;
+		gap: 12px;
 	}
 	.err {
 		color: var(--red-text);

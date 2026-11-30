@@ -34,7 +34,7 @@
 		display: grid;
 		align-content: center;
 		justify-items: center;
-		gap: 26px;
+		gap: 24px;
 		padding: calc(var(--safe-top) + 32px) 16px calc(var(--safe-bottom) + 32px);
 		overflow: hidden;
 	}
@@ -46,14 +46,14 @@
 	}
 	.name {
 		font-size: var(--f-t1);
-		font-weight: 600;
+		font-weight: 500;
 		letter-spacing: var(--tr-t1);
 	}
 	.card {
 		width: min(100%, 420px);
 		display: grid;
-		gap: 14px;
-		padding: 26px 22px 22px;
+		gap: 12px;
+		padding: 24px 24px 24px;
 		border-radius: 34px;
 	}
 	.intro {

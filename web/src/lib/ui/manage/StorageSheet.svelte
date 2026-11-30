@@ -128,7 +128,7 @@
 			<div class="section">
 				<div class="section-head"><span class="caps">{t('manage.checks')}</span></div>
 				<div class="group">
-					<button class="cell" style:--inset="62px" onclick={() => manage.speedCheck()} disabled={checking || !s.platforms.length}>
+					<button class="cell" style:--inset="60px" onclick={() => manage.speedCheck()} disabled={checking || !s.platforms.length}>
 						<span class="tile-icon" style:background="var(--tile-orange)"><Glyph name="bolt" size={18} weight={2.2} /></span>
 						<span class="grow">
 							<span class="b">{t('manage.speedAll')}</span>
@@ -136,7 +136,7 @@
 						</span>
 						<span class="cell-pill">{t('manage.start')}</span>
 					</button>
-					<button class="cell" style:--inset="62px" onclick={() => manage.healthCheck()} disabled={checking}>
+					<button class="cell" style:--inset="60px" onclick={() => manage.healthCheck()} disabled={checking}>
 						<span class="tile-icon" style:background="var(--tile-green)"><Glyph name="shield" size={18} weight={2.2} /></span>
 						<span class="grow">
 							<span class="b">{t('manage.health')}</span>
@@ -145,7 +145,7 @@
 						<span class="cell-pill">{t('manage.start')}</span>
 					</button>
 					{#if stray && h}
-						<button class="cell" style:--inset="62px" onclick={clean} disabled={checking}>
+						<button class="cell" style:--inset="60px" onclick={clean} disabled={checking}>
 							<span class="tile-icon" style:background="var(--tile-red)"><Glyph name="trash" size={18} weight={2.2} /></span>
 							<span class="grow danger">{t('manage.cleanStray', { size: bytes(h.orphan_bytes + h.temp_bytes) })}</span>
 						</button>
@@ -156,7 +156,7 @@
 
 			<div class="section">
 				<div class="group">
-					<button class="cell" style:--inset="62px" onclick={() => (manage.devicesOpen = true)}>
+					<button class="cell" style:--inset="60px" onclick={() => (manage.devicesOpen = true)}>
 						<span class="tile-icon" style:background="var(--tile-blue)"><Glyph name="monitor" size={18} weight={2.2} /></span>
 						<span class="grow">{t('manage.devices')}</span>
 						<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
@@ -195,7 +195,7 @@
 	.usage {
 		display: grid;
 		gap: 8px;
-		padding: 16px 18px 14px;
+		padding: 16px 16px 16px;
 	}
 	.used {
 		display: flex;
@@ -233,8 +233,8 @@
 		content: '';
 		position: absolute;
 		top: 0;
-		right: 18px;
-		left: 18px;
+		right: 16px;
+		left: 16px;
 		border-top: 0.5px solid var(--sep);
 	}
 	.path {
@@ -245,7 +245,7 @@
 		direction: rtl;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.fig {
 		font-variant-numeric: tabular-nums;

@@ -80,7 +80,7 @@
 		<ul class="group">
 			{#each shown as s (s.kind)}
 				<li>
-					<button class="cell sug" style:--inset="62px" onclick={() => pick(s)}>
+					<button class="cell sug" style:--inset="60px" onclick={() => pick(s)}>
 						<span class="tile-icon" style:background={ICON[s.kind].tile}><Glyph name={ICON[s.kind].icon} size={18} weight={2.2} /></span>
 						<span class="grow">
 							<span class="b strong">{title(s)}</span>
@@ -105,14 +105,11 @@
 {/if}
 
 <style>
-	ul.group {
-		max-width: 760px;
-	}
 	.sug {
 		padding-top: 12px;
 		padding-bottom: 12px;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 </style>

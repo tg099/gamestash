@@ -167,7 +167,7 @@
 						<ol class="group">
 							{#each r.games as g, i (g.service + (g.id ?? g.name))}
 								<li>
-									<div class="cell game" style:--inset="62px">
+									<div class="cell game" style:--inset="60px">
 										{#if g.image_url}
 											<img class="cover" src={g.image_url} alt="" loading="lazy" />
 										{:else}
@@ -192,7 +192,7 @@
 						<ul class="group">
 							{#each facts as fact (fact)}
 								<li>
-									<div class="cell fact" style:--inset="48px">
+									<div class="cell fact" style:--inset="46px">
 										<span class="fdot" aria-hidden="true"><Glyph name="sparkle" size={15} weight={2} /></span>
 										<span class="grow">{fact}</span>
 									</div>
@@ -212,20 +212,20 @@
 		padding: 0 0 calc(var(--safe-bottom) + 40px);
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.hero {
 		display: grid;
 		justify-items: center;
 		gap: 2px;
-		padding: 4px 22px 20px;
+		padding: 4px 24px 20px;
 		text-align: center;
 	}
 	.year {
 		font-size: clamp(4.2rem, 18vw, 6rem);
-		font-weight: 800;
+		font-weight: 600;
 		line-height: 0.95;
-		letter-spacing: -0.04em;
+		letter-spacing: -0.03em;
 		color: var(--accent-text);
 		font-variant-numeric: tabular-nums;
 	}
@@ -236,11 +236,11 @@
 	.big {
 		display: grid;
 		gap: 8px;
-		padding: 22px 22px 18px;
+		padding: 24px 24px 16px;
 	}
 	.num-xl {
 		font-size: clamp(2.4rem, 9vw, 3.2rem);
-		font-weight: 700;
+		font-weight: 600;
 		letter-spacing: -0.02em;
 		line-height: 1;
 		font-variant-numeric: tabular-nums;
@@ -284,7 +284,7 @@
 		border-radius: 3px;
 	}
 	.head-legend {
-		padding-right: 14px;
+		padding-right: 16px;
 	}
 	.tiles {
 		display: grid;
@@ -295,7 +295,7 @@
 		display: grid;
 		align-content: start;
 		gap: 4px;
-		padding: 16px 18px;
+		padding: 16px 16px;
 		color: var(--label);
 	}
 	.tile :global(.glyph) {
@@ -304,12 +304,12 @@
 	}
 	.num-l {
 		font-size: var(--f-t2);
-		font-weight: 650;
+		font-weight: 600;
 		letter-spacing: var(--tr-t2);
 		line-height: 1.15;
 	}
 	.months {
-		padding: 16px 14px 10px;
+		padding: 16px 16px 10px;
 	}
 	.bars {
 		display: grid;
@@ -349,9 +349,9 @@
 		display: grid;
 		grid-template-columns: minmax(6em, 9em) 1fr auto;
 		align-items: center;
-		gap: 14px;
+		gap: 12px;
 		min-height: 44px;
-		padding: 0 18px;
+		padding: 0 16px;
 	}
 	.pname {
 		font-size: var(--f-sub);
@@ -393,7 +393,7 @@
 		background: color-mix(in srgb, var(--accent) 14%, transparent);
 		color: var(--accent-text);
 		font-size: var(--f-sub);
-		font-weight: 700;
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 	}
 	.fact {

@@ -144,10 +144,10 @@
 		background: var(--fill-3);
 		color: var(--label);
 		font-size: var(--f-sub);
-		font-weight: 600;
+		font-weight: 500;
 		transition:
-			background 160ms,
-			color 160ms;
+			background 160ms var(--ease),
+			color 160ms var(--ease);
 	}
 	.day[aria-pressed='true'] {
 		background: var(--accent);

@@ -11,7 +11,7 @@
 	const st = $derived(importer.status);
 </script>
 
-<button class="cell" style:--inset="58px" onclick={() => (importer.open = true)}>
+<button class="cell" style:--inset="56px" onclick={() => (importer.open = true)}>
 	<span class="tile-icon" style:background="var(--tile-indigo)"><Glyph name="stash" size={19} weight={2.1} /></span>
 	<span class="grow">{t('import.title')}</span>
 	{#if st?.running}<span class="tag accent">{t('import.cellRunning')}</span>

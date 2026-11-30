@@ -62,7 +62,7 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 8px 8px 8px 10px;
+		padding: 8px 8px 8px 6px;
 		border-radius: 20px;
 		font-size: var(--f-sub);
 		text-align: left;
@@ -84,8 +84,8 @@
 		background: var(--fill-3);
 		color: var(--label-2);
 		transition:
-			background 200ms,
-			color 200ms;
+			background 200ms var(--ease),
+			color 200ms var(--ease);
 	}
 	.gm.on .ic {
 		background: var(--accent);

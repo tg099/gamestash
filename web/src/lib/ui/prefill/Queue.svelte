@@ -87,7 +87,7 @@
 		</div>
 		<ul class="group">
 			<li>
-				<div class="cell status" style:--inset="62px">
+				<div class="cell status" style:--inset="60px">
 					<span class="tile-icon" style:background={statusTile}><Glyph name={statusIcon} size={18} weight={2.2} /></span>
 					<span class="grow">
 						<span class="b strong">{statusText(d, speed)}</span>
@@ -107,7 +107,7 @@
 			{#each jobs as j, i (j.id)}
 				{@const p = progress(j)}
 				<li>
-					<div class="cell job" class:paused={j.state === 'paused'} style:--inset="18px">
+					<div class="cell job" class:paused={j.state === 'paused'} style:--inset="16px">
 						<span class="grow">
 							<span class="b head">
 								<span class="strong clip">{j.title}</span>
@@ -120,7 +120,7 @@
 								aria-valuemin="0"
 								aria-valuemax="100"
 								aria-valuenow={Math.round(p * 100)}
-							><span style:width="{p * 100}%"></span></span>
+							><span style:transform="translateX({(p - 1) * 100}%)"></span></span>
 							<span class="b t-foot t-2">{line(j)}</span>
 							<span class="b t-foot t-2">{stateLine(j)}{j.requested_by && j.reason === 'request' ? ` · ${t('prefill.job.by', { name: j.requested_by })}` : ''}</span>
 						</span>
@@ -157,7 +157,7 @@
 			<ul class="group">
 				{#each shown as j (j.id)}
 					<li>
-						<div class="cell" style:--inset="62px">
+						<div class="cell" style:--inset="60px">
 							<span class="tile-icon" style:background={j.state === 'done' ? 'var(--tile-green)' : j.state === 'failed' ? 'var(--tile-red)' : 'var(--tile-grey)'}>
 								<Glyph name={j.state === 'done' ? 'check' : j.state === 'failed' ? 'alert' : 'x'} size={17} weight={2.6} />
 							</span>
@@ -189,11 +189,8 @@
 />
 
 <style>
-	.group {
-		max-width: 900px;
-	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.head {
 		display: flex;
@@ -206,8 +203,8 @@
 	}
 	.job {
 		align-items: center;
-		padding-top: 13px;
-		padding-bottom: 13px;
+		padding-top: 12px;
+		padding-bottom: 12px;
 	}
 	.job.paused .bar span {
 		background: var(--label-3);
@@ -215,7 +212,7 @@
 	.bar {
 		display: block;
 		height: 6px;
-		margin: 9px 0 7px;
+		margin: 8px 0 8px;
 		max-width: 520px;
 		border-radius: 999px;
 		background: color-mix(in srgb, var(--accent) 15%, transparent);
@@ -227,7 +224,8 @@
 		min-width: 6px;
 		border-radius: 999px;
 		background: var(--accent);
-		transition: width 800ms ease;
+		width: 100%;
+		transition: transform 800ms var(--ease);
 	}
 	.acts {
 		display: flex;

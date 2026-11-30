@@ -25,9 +25,9 @@
 		display: grid;
 		grid-template-columns: minmax(7em, 11em) 1fr auto;
 		align-items: center;
-		gap: 14px;
+		gap: 12px;
 		min-height: 44px;
-		padding: 0 18px;
+		padding: 0 16px;
 	}
 	.name {
 		font-size: var(--f-sub);

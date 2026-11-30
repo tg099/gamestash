@@ -38,7 +38,7 @@
 	label {
 		padding: 0 6px;
 		font-size: var(--f-foot);
-		font-weight: 600;
+		font-weight: 500;
 		color: var(--label-2);
 	}
 	input {
@@ -52,7 +52,7 @@
 		font: inherit;
 		font-size: var(--f-body);
 		outline: none;
-		transition: box-shadow 160ms;
+		transition: box-shadow 160ms var(--ease);
 	}
 	input:focus {
 		box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tint-fill) 60%, var(--accent));

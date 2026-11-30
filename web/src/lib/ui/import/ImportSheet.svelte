@@ -94,7 +94,7 @@
 				<ol class="group">
 					{#each [1, 2, 3, 4] as n (n)}
 						<li>
-							<div class="cell step" style:--inset="62px">
+							<div class="cell step" style:--inset="60px">
 								<span class="num" aria-hidden="true">{n}</span>
 								<span class="grow">
 									<span class="b strong">{t(`import.step${n}` as Key)}</span>
@@ -145,7 +145,7 @@
 								aria-valuemax="100"
 								aria-valuenow={progress !== null ? Math.round(progress * 100) : undefined}
 							>
-								<span style:width={progress !== null ? `${Math.max(2, progress * 100)}%` : undefined}></span>
+								<span style:transform={progress !== null ? `translateX(${Math.max(2, progress * 100) - 100}%)` : undefined}></span>
 							</span>
 						</span>
 					</div>
@@ -249,7 +249,7 @@
 		padding: 4px 0 calc(var(--safe-bottom) + 40px);
 	}
 	.intro {
-		margin: 0 22px 26px;
+		margin: 0 24px 24px;
 		font-size: var(--f-body);
 		line-height: 1.4;
 		color: var(--label);
@@ -259,12 +259,12 @@
 		overflow-wrap: anywhere;
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.step {
 		align-items: flex-start;
-		padding-top: 13px;
-		padding-bottom: 13px;
+		padding-top: 12px;
+		padding-bottom: 12px;
 	}
 	.num {
 		display: grid;
@@ -288,10 +288,10 @@
 	}
 	.note .grow {
 		line-height: 1.38;
-		padding-top: 5px;
+		padding-top: 4px;
 	}
 	.run {
-		padding-top: 14px;
+		padding-top: 16px;
 		padding-bottom: 16px;
 	}
 	.meter {
@@ -307,7 +307,8 @@
 		height: 100%;
 		border-radius: 999px;
 		background: var(--accent);
-		transition: width 600ms ease-out;
+		width: 100%;
+		transition: transform 600ms var(--ease);
 	}
 	/* no total known yet: a short bar that travels */
 	.meter.busy span {
@@ -345,8 +346,8 @@
 		max-width: none;
 	}
 	.sum {
-		padding-top: 14px;
-		padding-bottom: 14px;
+		padding-top: 16px;
+		padding-bottom: 16px;
 	}
 	.big {
 		margin: 2px 0;
@@ -356,7 +357,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.when {
-		padding: 0 14px;
+		padding: 0 16px;
 	}
 	.actions {
 		display: flex;

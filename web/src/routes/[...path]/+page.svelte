@@ -309,14 +309,14 @@
 		.sidebar {
 			position: absolute;
 			z-index: 20;
-			top: 10px;
-			left: 10px;
-			bottom: 10px;
-			width: calc(var(--side) - 20px);
+			top: 12px;
+			left: 12px;
+			bottom: 12px;
+			width: calc(var(--side) - 24px);
 			display: flex;
 			flex-direction: column;
 			gap: 2px;
-			padding: 16px 10px 10px;
+			padding: 16px 8px 8px;
 			border-radius: 28px;
 			background: var(--sidebar);
 			--glass-blur: 30px;
@@ -324,13 +324,13 @@
 		}
 		.sidebar nav {
 			display: grid;
-			gap: 1px;
+			gap: 2px;
 		}
 		.brand {
 			display: flex;
 			align-items: center;
-			gap: 9px;
-			padding: 2px 8px 18px;
+			gap: 8px;
+			padding: 4px 8px 20px;
 			font-size: var(--f-body);
 			font-weight: 600;
 		}
@@ -338,13 +338,13 @@
 			display: flex;
 			align-items: center;
 			gap: 10px;
-			min-height: 34px;
+			min-height: 36px;
 			padding: 0 12px;
 			border-radius: 999px;
 			color: var(--label);
 			font-size: var(--f-sub);
 			text-align: left;
-			transition: background 160ms;
+			transition: background 160ms var(--ease);
 		}
 		.side-item :global(.glyph) {
 			color: var(--label-2);
@@ -354,7 +354,7 @@
 		}
 		.side-item[aria-current='page'] {
 			background: var(--lens);
-			font-weight: 600;
+			font-weight: 500;
 			box-shadow:
 				inset 0 1px 0 rgb(255 255 255 / 0.5),
 				0 1px 4px rgb(0 0 0 / 0.06);
@@ -378,7 +378,7 @@
 			align-items: center;
 			gap: 10px;
 			margin-top: auto;
-			padding: 8px 10px;
+			padding: 8px 6px;
 			border-radius: 20px;
 			text-align: left;
 			font-size: var(--f-sub);

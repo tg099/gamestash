@@ -12,6 +12,7 @@
 	// caught mid-flight. Phones: page sheet that pushes the page behind back. Desktop: form sheet.
 	let {
 		open = $bindable(false),
+		scrollY = $bindable(0),
 		label,
 		class: cls = '',
 		style = '',
@@ -21,6 +22,8 @@
 		children
 	}: {
 		open?: boolean;
+		/** how far the body is scrolled, for headers that hand over to a title in the content */
+		scrollY?: number;
 		label: string;
 		class?: string;
 		style?: string;
@@ -254,7 +257,7 @@
 				{@render header?.()}
 			</header>
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<div class="body" bind:this={bodyEl} ontouchstart={tstart} ontouchend={tend} ontouchcancel={tend}>
+			<div class="body" bind:this={bodyEl} onscroll={() => (scrollY = bodyEl?.scrollTop ?? 0)} ontouchstart={tstart} ontouchend={tend} ontouchcancel={tend}>
 				{@render children?.()}
 			</div>
 			<span class="push-dim" style:opacity={above * 0.25} aria-hidden="true"></span>
@@ -348,7 +351,7 @@
 		position: relative;
 		flex: none;
 		touch-action: none;
-		padding-top: 7px;
+		padding-top: 8px;
 		user-select: none;
 		-webkit-user-select: none;
 	}
@@ -383,7 +386,7 @@
 	}
 	.rm.leaving {
 		opacity: 0;
-		transition: opacity 180ms ease;
+		transition: opacity 180ms var(--ease);
 	}
 	@keyframes fade {
 		from {

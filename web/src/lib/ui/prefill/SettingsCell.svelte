@@ -7,7 +7,7 @@
 	let open = $state(false);
 </script>
 
-<button class="cell" style:--inset="58px" onclick={() => (open = true)}>
+<button class="cell" style:--inset="56px" onclick={() => (open = true)}>
 	<span class="tile-icon" style:background="var(--tile-blue)"><Glyph name="downloads" size={18} weight={2.2} /></span>
 	<span class="grow">{t('prefill.settings.title')}</span>
 	<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>

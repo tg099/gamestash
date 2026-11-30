@@ -146,7 +146,7 @@
 		color: var(--label-2);
 	}
 	.strong {
-		font-weight: 600;
+		font-weight: 500;
 	}
 	.cover {
 		flex: none;
