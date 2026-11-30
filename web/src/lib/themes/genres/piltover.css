@@ -1,0 +1,69 @@
+/* Arcane: Piltover, the city of progress. Art deco: a stepped gold skyline, double gold frames with corner fittings, thin geometric capitals, hextech teal; at night the towers light up gold. */
+:root[data-look='piltover'] {
+	--z-title: 'Poiret One', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.18em;
+	--z-caps: 'Poiret One', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.26em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-size: 0.82rem;
+	--z-caps-color: #8a6a20;
+	--z-bg: #f4ecdc;
+	--z-ink: #2a2010;
+	--z-line: #c8a050;
+	--z-panel: #fffaf0;
+	--z-raised: #fffdf6;
+	--accent: #1f7f8f;
+	--z-accent-ink: #ffffff;
+	--br: #c8a050;
+	--z-panel-bg: linear-gradient(var(--br), var(--br)) 0 0 / 18px 2px no-repeat, linear-gradient(var(--br), var(--br)) 0 0 / 2px 18px no-repeat, linear-gradient(var(--br), var(--br)) 100% 0 / 18px 2px no-repeat, linear-gradient(var(--br), var(--br)) 100% 0 / 2px 18px no-repeat, linear-gradient(var(--br), var(--br)) 0 100% / 18px 2px no-repeat, linear-gradient(var(--br), var(--br)) 0 100% / 2px 18px no-repeat, linear-gradient(var(--br), var(--br)) 100% 100% / 18px 2px no-repeat, linear-gradient(var(--br), var(--br)) 100% 100% / 2px 18px no-repeat, var(--z-panel);
+	--z-radius: 2px;
+	--z-frame: inset 0 0 0 1px rgb(200 160 80 / 0.6), inset 0 0 0 5px #fffaf0, inset 0 0 0 6px rgb(200 160 80 / 0.35), 0 12px 30px -16px rgb(80 60 10 / 0.45);
+	--z-title-color: #2a2010;
+	--z-title-shadow: 0 1px 0 #ffffff, 0 0 22px rgb(200 160 80 / 0.45);
+	--z-hud-bg: #1e2a3a;
+	--z-hud-ink: #f4ecdc;
+	--z-hud-ink-2: #a8b0bc;
+	--z-hud-frame: inset 0 0 0 1px #c8a050, inset 0 0 0 5px #1e2a3a, inset 0 0 0 6px rgb(200 160 80 / 0.35);
+	--z-sel-bg: rgb(200 160 80 / 0.18);
+	--z-sel-ink: #f0d08a;
+	--z-sel-frame: inset 0 0 0 1px rgb(200 160 80 / 0.55);
+	--z-btn-bg: #1f7f8f;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 0 0 0 1px #c8a050;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='300'%3E%3Cpath d='M0 300V147H11V133H21V119H32V105H57V119H68V133H78V147H89V300Z M104 300V189H117V175H201V189H214V300Z M230 300V145H243V131H256V117H270V103H300V117H314V131H327V145H340V300Z M282 103L285 68L288 103Z M345 300V174H354V160H409V174H418V300Z M423 300V117H433V103H499V117H509V300Z M519 300V114H527V100H535V86H570V100H578V114H586V300Z M550 86L552 57L556 86Z M592 300V167H603V153H670V167H681V300Z M634 153L636 128L640 153Z M688 300V109H700V95H775V109H787V300Z M795 300V132H803V118H812V104H820V90H840V104H848V118H857V132H865V300Z M879 300V128H887V114H894V100H902V86H919V100H927V114H934V128H942V300Z M908 86L910 37L914 86Z M950 300V160H956V146H962V132H989V146H995V160H1001V300Z M972 132L976 98L978 132Z M1009 300V152H1015V138H1022V124H1050V138H1057V152H1063V300Z M1076 300V140H1082V126H1120V140H1126V300Z M1098 126L1101 82L1104 126Z M1137 300V134H1148V120H1220V134H1231V300Z' fill='%23c8a050' opacity='.32'/%3E%3C/svg%3E") 0 100% / 1200px 300px repeat-x, radial-gradient(ellipse at 70% 0, rgb(255 236 190 / 0.9), transparent 60%), linear-gradient(#e8f2f2 0%, #f4ecdc 70%);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='28' cy='125' r='3.0' fill='%23fff0c0' opacity='.18'/%3E%3Ccircle cx='28' cy='125' r='1.0' fill='%23fff0c0' opacity='0.73'/%3E%3Ccircle cx='250' cy='257' r='6.0' fill='%23fff0c0' opacity='.18'/%3E%3Ccircle cx='250' cy='257' r='2.0' fill='%23fff0c0' opacity='0.78'/%3E%3Ccircle cx='308' cy='231' r='3.7' fill='%23fff0c0' opacity='.18'/%3E%3Ccircle cx='308' cy='231' r='1.2' fill='%23fff0c0' opacity='0.62'/%3E%3Ccircle cx='85' cy='340' r='7.4' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='85' cy='340' r='2.5' fill='%23e8c070' opacity='0.72'/%3E%3Ccircle cx='89' cy='104' r='3.9' fill='%23fff0c0' opacity='.18'/%3E%3Ccircle cx='89' cy='104' r='1.3' fill='%23fff0c0' opacity='0.87'/%3E%3Ccircle cx='16' cy='218' r='3.4' fill='%23fff0c0' opacity='.18'/%3E%3Ccircle cx='16' cy='218' r='1.1' fill='%23fff0c0' opacity='0.80'/%3E%3Ccircle cx='298' cy='370' r='5.7' fill='%23fff0c0' opacity='.18'/%3E%3Ccircle cx='298' cy='370' r='1.9' fill='%23fff0c0' opacity='0.79'/%3E%3Ccircle cx='272' cy='120' r='4.7' fill='%23fff0c0' opacity='.18'/%3E%3Ccircle cx='272' cy='120' r='1.6' fill='%23fff0c0' opacity='0.68'/%3E%3Ccircle cx='149' cy='268' r='5.0' fill='%23fff0c0' opacity='.18'/%3E%3Ccircle cx='149' cy='268' r='1.7' fill='%23fff0c0' opacity='0.61'/%3E%3Ccircle cx='150' cy='317' r='7.6' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='150' cy='317' r='2.5' fill='%23e8c070' opacity='0.70'/%3E%3Ccircle cx='212' cy='123' r='6.3' fill='%23fff0c0' opacity='.18'/%3E%3Ccircle cx='212' cy='123' r='2.1' fill='%23fff0c0' opacity='0.97'/%3E%3Ccircle cx='111' cy='18' r='3.9' fill='%23fff0c0' opacity='.18'/%3E%3Ccircle cx='111' cy='18' r='1.3' fill='%23fff0c0' opacity='0.84'/%3E%3C/svg%3E") 0 0 / 360px 380px;
+	--z-scroll: 40px -380px;
+	--z-scene-anim: z-scroll 34s linear infinite;
+}
+:root[data-look='piltover'] body {
+	font-weight: 500;
+}
+:root[data-look='piltover'][data-scheme='dark'] {
+	--z-bg: #0c1424;
+	--z-ink: #f0e6d0;
+	--z-line: #c8a050;
+	--z-panel: rgb(14 22 38 / 0.9);
+	--z-raised: rgb(240 230 208 / 0.05);
+	--accent: #e8c070;
+	--z-accent-ink: #0c1424;
+	--z-tone: #0e1626;
+	--br: #e8c070;
+	--z-caps-color: #c8a050;
+	--z-frame: inset 0 0 0 1px rgb(200 160 80 / 0.5), inset 0 0 0 5px #0e1626, inset 0 0 0 6px rgb(200 160 80 / 0.25), 0 14px 34px -16px #000000;
+	--z-title-color: #f8e8c0;
+	--z-title-shadow: 0 0 22px rgb(232 192 112 / 0.5);
+	--z-hud-bg: #080e1a;
+	--z-hud-ink: #f0e6d0;
+	--z-hud-ink-2: #8a96a8;
+	--z-hud-frame: inset 0 0 0 1px #c8a050, inset 0 0 0 5px #080e1a, inset 0 0 0 6px rgb(200 160 80 / 0.3);
+	--z-btn-bg: #e8c070;
+	--z-btn-ink: #0c1424;
+	--z-btn-frame: none;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='300'%3E%3Cpath d='M0 300V147H11V133H21V119H32V105H57V119H68V133H78V147H89V300Z M105 300V72H117V58H194V72H206V300Z M224 300V130H233V116H289V130H298V300Z M306 300V146H315V132H323V118H361V132H369V146H378V300Z M394 300V161H403V147H412V133H452V147H461V161H470V300Z M488 300V186H500V172H512V158H566V172H578V186H590V300Z M598 300V102H605V88H613V74H620V60H637V74H644V88H652V102H659V300Z M626 60L628 16L632 60Z M668 300V107H680V93H759V107H771V300Z M779 300V157H789V143H849V157H859V300Z M816 143L819 84L822 143Z M864 300V173H876V159H888V145H900V131H928V145H940V159H952V173H964V300Z M980 300V143H991V129H1003V115H1051V129H1063V143H1074V300Z M1083 300V118H1093V104H1103V90H1113V76H1136V90H1146V104H1156V118H1166V300Z M1178 300V175H1189V161H1200V147H1248V161H1259V175H1270V300Z' fill='%2305080f' opacity='.95'/%3E%3Crect x='10' y='202' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='53' y='274' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='34' y='268' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='46' y='220' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='58' y='192' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='71' y='251' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='123' y='78' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='130' y='124' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='184' y='139' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='157' y='222' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='128' y='283' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='283' y='177' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='248' y='229' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='264' y='245' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='339' y='245' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='327' y='281' width='4' height='6' fill='%236ad8e8'/%3E%3Crect x='333' y='199' width='4' height='6' fill='%236ad8e8'/%3E%3Crect x='427' y='250' width='4' height='6' fill='%236ad8e8'/%3E%3Crect x='455' y='180' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='517' y='230' width='4' height='6' fill='%236ad8e8'/%3E%3Crect x='557' y='267' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='499' y='284' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='513' y='235' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='571' y='216' width='4' height='6' fill='%236ad8e8'/%3E%3Crect x='541' y='213' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='613' y='90' width='4' height='6' fill='%236ad8e8'/%3E%3Crect x='628' y='165' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='636' y='152' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='625' y='169' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='646' y='214' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='755' y='225' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='685' y='190' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='681' y='187' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='714' y='290' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='757' y='193' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='733' y='169' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='825' y='226' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='798' y='225' width='4' height='6' fill='%236ad8e8'/%3E%3Crect x='834' y='273' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='933' y='202' width='4' height='6' fill='%236ad8e8'/%3E%3Crect x='925' y='267' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='1051' y='209' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='1012' y='177' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='1048' y='235' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='1014' y='235' width='4' height='6' fill='%236ad8e8'/%3E%3Crect x='1057' y='198' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='1052' y='242' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='1144' y='278' width='4' height='6' fill='%23ffe8b0'/%3E%3Crect x='1109' y='111' width='4' height='6' fill='%236ad8e8'/%3E%3Crect x='1137' y='129' width='4' height='6' fill='%236ad8e8'/%3E%3Crect x='1238' y='170' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='1228' y='244' width='4' height='6' fill='%23ffd27a'/%3E%3Crect x='1202' y='251' width='4' height='6' fill='%236ad8e8'/%3E%3Crect x='1238' y='288' width='4' height='6' fill='%23ffd27a'/%3E%3C/svg%3E") 0 100% / 1200px 300px repeat-x, radial-gradient(circle, rgb(255 255 255 / 0.55) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.33) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, radial-gradient(ellipse at 70% 100%, rgb(232 192 112 / 0.25), transparent 55%), linear-gradient(#060a14, #1a2640);
+	--z-scene: none;
+	--z-scene-anim: none;
+}
