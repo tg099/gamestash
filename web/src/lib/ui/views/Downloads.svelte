@@ -5,6 +5,7 @@
 	import Page from '../Page.svelte';
 	import { t } from '../i18n.svelte.ts';
 	import Queue from '../prefill/Queue.svelte';
+	import ReverseBuilding from '../steam/ReverseBuilding.svelte';
 	import ReverseProgress from '../steam/ReverseProgress.svelte';
 	import { reverse } from '../steam/reverse.svelte.ts';
 	import { manage } from '../manage/index.ts';
@@ -48,6 +49,7 @@
 <Page title={t('tab.downloads')} avatar>
 	<div class="flow">
 		<ReverseProgress title={t('rev.sideTitle')} onclear={() => reverse.reset()} />
+		<ReverseBuilding />
 		<Queue />
 
 		{#if sessions.length}

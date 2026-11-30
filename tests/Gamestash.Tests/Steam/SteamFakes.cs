@@ -204,9 +204,10 @@ public sealed class FakeSignals : IGameModeSignals, INotifier
 }
 
 /// <summary>A Gamestash wired to the fake Steam and a fake prefill engine.</summary>
-public sealed class SteamApp : WebApplicationFactory<Program>
+/// <param name="dataDir">a data folder to use (and keep): a second instance on it is Gamestash after a restart</param>
+public sealed class SteamApp(string? dataDir = null) : WebApplicationFactory<Program>
 {
-    private readonly string _dataDir = Path.Combine(Path.GetTempPath(), "gamestash-tests", Guid.NewGuid().ToString("N"));
+    private readonly string _dataDir = dataDir ?? Path.Combine(Path.GetTempPath(), "gamestash-tests", Guid.NewGuid().ToString("N"));
     public FakeSteam Steam { get; } = new();
     public FakeQueue Queue { get; } = new();
     public FakeSignals Signals { get; } = new();
@@ -240,6 +241,6 @@ public sealed class SteamApp : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        try { Directory.Delete(_dataDir, recursive: true); } catch (IOException) { }
+        if (dataDir is null) try { Directory.Delete(_dataDir, recursive: true); } catch (IOException) { }
     }
 }

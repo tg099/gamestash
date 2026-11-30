@@ -94,6 +94,8 @@ public static class ManageEndpoints
             queue.Cancel(null, null);
             // a LanCache import still adding rows would refill the index while it is being emptied
             services.GetService<Import.LanCacheImporter>()?.Cancel();
+            // and what PCs sent that is still waiting to be packed
+            services.GetService<Steam.ReverseImport>()?.Drop(null);
             var job = jobs.Delete(null, null, null, ctx.Account()!.Id);
             return Results.Json(job.View(), statusCode: StatusCodes.Status202Accepted);
         });

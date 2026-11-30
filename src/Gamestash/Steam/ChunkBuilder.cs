@@ -14,14 +14,17 @@ public enum ChunkFormat { Lzma, Zstd, Zip }
 public sealed record ChunkTemplate(ChunkFormat Format, byte[] ZstdExtra, string? ContentType);
 
 /// <summary>Why a chunk couldn't be rebuilt.</summary>
-public enum BuildFailure { None, Unsupported, TooLarge, Invalid }
+public enum BuildFailure { None, TooLarge, Invalid }
 
 /// <summary>
-/// Rebuilds a Steam depot chunk from the plain bytes on a PC: compressed as the depot's chunks are
-/// (LZMA "VZa" or Zstd "VSZa", see SteamKit's VZipUtil/VZstdUtil), encrypted with the depot key (AES-256:
-/// the IV encrypted with ECB, then CBC with PKCS7) and exactly as long as the CDN's chunk, so a client
-/// that compares lengths sees no difference. Every result is checked by unpacking it with SteamKit's own
-/// <see cref="SteamKit2.CDN.DepotChunk.Process"/> before it is handed out.
+/// Rebuilds a Steam depot chunk from the plain bytes on a PC: compressed (LZMA "VZa" or Zstd "VSZa", see
+/// SteamKit's VZipUtil/VZstdUtil), encrypted with the depot key (AES-256: the IV encrypted with ECB, then
+/// CBC with PKCS7) and exactly as long as the CDN's chunk, so a client that compares lengths sees no
+/// difference. Clients tell the packing of each chunk by its first bytes, and one depot mixes both (CS2:
+/// older chunks LZMA, newer Zstd), so the depot's usual packing is tried first, then the other one.
+/// Valve's LZMA settings (lc=3) pack tighter than 7-Zip's C# encoder with the same settings; lc=4 with
+/// fewer fast bytes beats Valve on almost every chunk. Every result is checked by unpacking it with
+/// SteamKit's own <see cref="SteamKit2.CDN.DepotChunk.Process"/> before it is handed out.
 /// </summary>
 public static class ChunkBuilder
 {
@@ -69,15 +72,13 @@ public static class ChunkBuilder
             why = BuildFailure.Invalid;
             return null;
         }
-        byte[]? packed = t.Format switch
-        {
-            ChunkFormat.Lzma => PackLzma(data, min, max),
-            ChunkFormat.Zstd => PackZstd(data, t.ZstdExtra, min, max),
-            _ => null,
-        };
+        // the depot's own packing first; ZIP (very old depots) can't be made, LZMA and Zstd are read everywhere
+        var packed = t.Format == ChunkFormat.Zstd
+            ? PackZstd(data, t.ZstdExtra, min, max) ?? PackLzma(data, min, max)
+            : PackLzma(data, min, max) ?? PackZstd(data, t.ZstdExtra, min, max);
         if (packed is null)
         {
-            why = t.Format == ChunkFormat.Zip ? BuildFailure.Unsupported : BuildFailure.TooLarge;
+            why = BuildFailure.TooLarge;
             return null;
         }
         var chunk = Encrypt(packed, key);
@@ -120,14 +121,16 @@ public static class ChunkBuilder
     }
 
     // ---------------------------------------------------------------- LZMA ("VZa")
-    // Valve's settings as SteamKit uses them for VZip; a second try with the longest matches
-    private static readonly (int FastBytes, string MatchFinder)[] LzmaTries = [(128, "bt4"), (273, "bt4")];
+    // tried in this order until one fits; measured on CS2's LZMA chunks, the first fits almost always
+    private static readonly (int FastBytes, int Lc, int Pb)[] LzmaTries = [(32, 4, 0), (64, 4, 0), (32, 4, 2), (128, 4, 0), (32, 3, 2), (273, 3, 2)];
 
     private static byte[]? PackLzma(ReadOnlySpan<byte> data, int min, int max)
     {
         var crc = Crc32.HashToUInt32(data);
         var input = data.ToArray();
-        foreach (var (fastBytes, finder) in LzmaTries)
+        // the window only needs to span the chunk (Valve does the same): less memory for the decoder
+        var dictionary = Math.Max(1 << 16, input.Length);
+        foreach (var (fastBytes, lc, pb) in LzmaTries)
         {
             using var ms = new MemoryStream(input.Length + 64);
             ms.Write("VZa"u8);
@@ -135,7 +138,7 @@ public static class ChunkBuilder
             var enc = new LzmaEncoder();
             enc.SetCoderProperties(
                 [LzmaProp.DictionarySize, LzmaProp.PosStateBits, LzmaProp.LitContextBits, LzmaProp.LitPosBits, LzmaProp.Algorithm, LzmaProp.NumFastBytes, LzmaProp.MatchFinder, LzmaProp.EndMarker],
-                [1 << 23, 2, 3, 0, 2, fastBytes, finder, false]);
+                [dictionary, pb, lc, 0, 2, fastBytes, "bt4", false]);
             enc.WriteCoderProperties(ms);
             using (var src = new MemoryStream(input)) enc.Code(src, ms, -1, -1, null);
             var bodyLength = ms.Length;

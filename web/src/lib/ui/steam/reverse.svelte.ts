@@ -1,20 +1,22 @@
 // Rückwärts-Import, running: taking games over from this PC's files, one after the other. It lives here and
 // not in a sheet, so it keeps going while the sheet is closed and the person looks around the app; only
 // leaving or reloading the page ends it (the browser asks first). What is done stays done: a new run
-// carries on with what is still missing.
+// carries on with what is still missing. The server only checks and stores what it gets and packs it
+// afterwards by itself: once everything is sent, the PC can be switched off.
 import { api, del, post } from '#lib/api.ts';
 import { steam } from './steam.svelte.ts';
 
 export type Chunk = { id: string; offset: number; length: number };
 export type Plan = { id: string; chunks: number; bytes: number; files: { path: string; chunks: Chunk[] }[]; depots: { depot_id: number; problem: string | null }[] };
-type Status = { done: number; mismatch: number; too_large: number; failed: number; queued: number; bytes: number };
+type Status = { done: number; mismatch: number; no_room: number; bytes: number };
 
 /** a game to take over, with its folder's files by path inside it (lower case); several candidates when unsure which level was picked */
 export type Source = { app_id: number; name: string; files: Map<string, File>[] };
-export type Result = { app_id: number; name: string; taken: number; done: number; mismatch: number; tooLarge: number; failed: number; problems: string[]; error: string | null; nothing: boolean; found: number; files: number };
-export type Current = { app_id: number; name: string; index: number; count: number; step: 'prepare' | 'send' | 'build'; sent: number; total: number; need: number; needBytes: number };
+export type Result = { app_id: number; name: string; taken: number; done: number; mismatch: number; noRoom: number; problems: string[]; error: string | null; nothing: boolean; found: number; files: number };
+export type Current = { app_id: number; name: string; index: number; count: number; step: 'prepare' | 'send'; sent: number; total: number; need: number; needBytes: number };
 
-const PARALLEL = 4;
+/** the server only checks and stores each chunk: a few more at a time keep the network busy */
+const PARALLEL = 6;
 const TRIES = 8;
 const UPLOAD_TIMEOUT = 180_000;
 
@@ -80,7 +82,7 @@ class ReverseRun {
 				} catch (e) {
 					// stopped, or signed out: the run ends here
 					if (abort.signal.aborted || e instanceof Stopped || (e as { status?: number }).status === 401) break;
-					result = { app_id: g.app_id, name: g.name, taken: 0, done: 0, mismatch: 0, tooLarge: 0, failed: 0, problems: [], error: errorCode(e), nothing: false, found: 0, files: 0 };
+					result = { app_id: g.app_id, name: g.name, taken: 0, done: 0, mismatch: 0, noRoom: 0, problems: [], error: errorCode(e), nothing: false, found: 0, files: 0 };
 				}
 				this.results.push(result);
 				// the library shows the new numbers as each game is through
@@ -116,9 +118,9 @@ class ReverseRun {
 		e.returnValue = '';
 	};
 
-	/** one game: plan, send, wait for the server to build; a lost session (server restarted) starts over with what is still missing */
+	/** one game: plan, send; a lost session (server restarted) starts over with what is still missing */
 	async #take(g: Source, signal: AbortSignal): Promise<Result> {
-		const r: Result = { app_id: g.app_id, name: g.name, taken: 0, done: 0, mismatch: 0, tooLarge: 0, failed: 0, problems: [], error: null, nothing: false, found: 0, files: 0 };
+		const r: Result = { app_id: g.app_id, name: g.name, taken: 0, done: 0, mismatch: 0, noRoom: 0, problems: [], error: null, nothing: false, found: 0, files: 0 };
 		for (let round = 0; round < 4; round++) {
 			if (signal.aborted) throw new Stopped();
 			this.current = { ...this.current!, step: 'prepare' };
@@ -150,14 +152,12 @@ class ReverseRun {
 				const gone = await this.#send(plan.id, jobs, signal);
 				if (signal.aborted) throw new Stopped();
 				if (gone) continue;
-				this.current = { ...this.current!, step: 'build', sent: jobs.length };
-				const st = await this.#built(plan.id, signal);
+				const st = await status(plan.id);
 				if (!st) continue;
 				r.taken += st.bytes;
 				r.done += st.done;
 				r.mismatch += st.mismatch;
-				r.tooLarge += st.too_large;
-				r.failed += st.failed;
+				r.noRoom += st.no_room;
 				return r;
 			} finally {
 				del(`/api/steam/reverse/${plan.id}`).catch(() => {});
@@ -187,20 +187,6 @@ class ReverseRun {
 		await Promise.all(Array.from({ length: PARALLEL }, worker));
 		return gone;
 	}
-
-	/** waits (one long request at a time, not a timer) until the server built everything it got */
-	async #built(session: string, signal: AbortSignal): Promise<Status | null> {
-		for (;;) {
-			if (signal.aborted) throw new Stopped();
-			try {
-				const st = await api<Status>(`/api/steam/reverse/${session}?wait=true`);
-				if (st.queued <= 0) return st;
-			} catch (e) {
-				if ((e as { status?: number }).status === 404) return null;
-				await sleep(3000, signal);
-			}
-		}
-	}
 }
 
 async function upload(session: string, file: File, c: Chunk, signal: AbortSignal): Promise<'ok' | 'gone' | 'skipped'> {
@@ -229,6 +215,18 @@ async function upload(session: string, file: File, c: Chunk, signal: AbortSignal
 		}
 		if (attempt >= TRIES) return 'skipped';
 		await sleep(Math.min(30_000, 1000 * 2 ** attempt), signal);
+	}
+}
+
+/** what the server got of this run; null if it lost the session (restarted) */
+async function status(session: string): Promise<Status | null> {
+	for (let attempt = 0; ; attempt++) {
+		try {
+			return await api<Status>(`/api/steam/reverse/${session}`);
+		} catch (e) {
+			if ((e as { status?: number }).status === 404 || attempt >= 4) return null;
+			await new Promise((r) => setTimeout(r, 2000));
+		}
 	}
 }
 

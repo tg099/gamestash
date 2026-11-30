@@ -103,6 +103,27 @@ public static class SteamFeature
         );
         CREATE INDEX steam_reverse_app ON steam_reverse(app_id, state);
         """),
+        // reverse import: what PCs sent and Gamestash still has to pack (files in the cache's .reverse folder),
+        // and how each depot is packed, so building goes on after a restart without the PC
+        new("steam-003", """
+        CREATE TABLE steam_reverse_spool (
+            sha          TEXT    PRIMARY KEY,
+            app_id       INTEGER NOT NULL,
+            depot_id     INTEGER NOT NULL,
+            compressed   INTEGER NOT NULL,
+            uncompressed INTEGER NOT NULL,
+            checksum     INTEGER NOT NULL,
+            received_at  INTEGER NOT NULL
+        );
+        CREATE INDEX steam_reverse_spool_app ON steam_reverse_spool(app_id);
+        CREATE TABLE steam_reverse_depots (
+            depot_id     INTEGER PRIMARY KEY,
+            key          TEXT    NOT NULL,
+            format       TEXT    NOT NULL,
+            zstd_extra   BLOB,
+            content_type TEXT
+        );
+        """),
     ];
 
     public static IServiceCollection AddSteam(this IServiceCollection services)
@@ -178,16 +199,23 @@ public static class SteamFeature
             ri.StartAsync((uint)id, ctx.Account()!.Id, ct));
         admin.MapGet("/games/{id:long}/reverse", (long id, ReverseGuard guard) => guard.Stats((uint)id));
         // takes the rebuilt chunks out again (what PCs turned down is gone already)
-        admin.MapDelete("/games/{id:long}/reverse", (long id, ReverseGuard guard, Gamestash.Proxy.CacheStore cache) =>
+        admin.MapDelete("/games/{id:long}/reverse", (long id, ReverseGuard guard, ReverseImport ri, Gamestash.Proxy.CacheStore cache) =>
         {
+            ri.Drop((uint)id);
             var ids = guard.Forget((uint)id).Select(u => cache.Find("steam", u)?.Id).OfType<long>().ToList();
             return new { Removed = ids.Count, Bytes = cache.Delete(ids) };
         });
         // a whole Steam library on a PC: which of its installed games are worth taking over
         admin.MapPost("/reverse/survey", (SurveyRequest req, SteamLibrary library, SteamStore store, GameLoader loader) =>
             Survey(req, library, store, loader));
-        admin.MapGet("/reverse/{sid}", async (string sid, bool? wait, HttpContext ctx, ReverseImport ri, CancellationToken ct) =>
-            wait == true ? await ri.WaitAsync(sid, ctx.Account()!.Id, TimeSpan.FromSeconds(20), ct) : ri.Status(sid, ctx.Account()!.Id));
+        // what PCs sent and Gamestash is still packing, per game
+        admin.MapGet("/reverse/building", (ReverseImport ri) => ri.Building());
+        admin.MapDelete("/reverse/building", (ReverseImport ri) =>
+        {
+            ri.ClearFinished();
+            return Results.NoContent();
+        });
+        admin.MapGet("/reverse/{sid}", (string sid, HttpContext ctx, ReverseImport ri) => ri.Status(sid, ctx.Account()!.Id));
         admin.MapPost("/reverse/{sid}/chunks/{sha}", async (string sid, string sha, HttpContext ctx, ReverseImport ri, CancellationToken ct) =>
             new { Ok = await ri.ReceiveAsync(sid, ctx.Account()!.Id, sha, ctx.Request.Body, ct) });
         admin.MapDelete("/reverse/{sid}", (string sid, HttpContext ctx, ReverseImport ri) =>

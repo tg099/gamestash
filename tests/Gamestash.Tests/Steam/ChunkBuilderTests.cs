@@ -55,9 +55,38 @@ public sealed class ChunkBuilderTests
     {
         var data = Data(1 << 20, 8);
         var t = new ChunkTemplate(format, [0, 0, 0, 0], null);
-        var ours = ChunkBuilder.Packed(data, t)!.Length;
-        Assert.Null(ChunkBuilder.Build(data, Info(data, Wire(ours - 200)), t, Key, out var why));
+        var best = Math.Min(ChunkBuilder.Packed(data, t with { Format = ChunkFormat.Lzma })!.Length, ChunkBuilder.Packed(data, t with { Format = ChunkFormat.Zstd })!.Length);
+        Assert.Null(ChunkBuilder.Build(data, Info(data, Wire(best - 2000)), t, Key, out var why));
         Assert.Equal(BuildFailure.TooLarge, why);
+    }
+
+    [Fact]
+    public void A_chunk_lzma_cant_fit_is_packed_with_zstd()
+    {
+        // what CS2 has: an old LZMA chunk of data that doesn't compress; Valve's LZMA came out a little
+        // smaller than Gamestash's, Zstd stores it with less overhead than both
+        var data = RandomNumberGenerator.GetBytes(1 << 20);
+        var t = new ChunkTemplate(ChunkFormat.Lzma, [], null);
+        var lzma = ChunkBuilder.Packed(data, t)!.Length;
+        var info = Info(data, Wire(lzma - 100));
+
+        var chunk = ChunkBuilder.Build(data, info, t, Key, out var why);
+
+        Assert.Equal(BuildFailure.None, why);
+        Assert.Equal(ChunkFormat.Zstd, ChunkBuilder.TemplateOf(chunk!, Key, null)!.Format);
+        var back = new byte[data.Length];
+        Assert.Equal(data.Length, SteamKit2.CDN.DepotChunk.Process(info, chunk, back, Key));
+    }
+
+    [Fact]
+    public void A_zip_depot_gets_chunks_clients_can_read_too()
+    {
+        var data = Data(200_000, 4);
+        var t = new ChunkTemplate(ChunkFormat.Zip, [], null);
+        var info = Info(data, Wire(ChunkBuilder.Packed(data, t with { Format = ChunkFormat.Lzma })!.Length + 3000));
+        var chunk = ChunkBuilder.Build(data, info, t, Key, out var why);
+        Assert.Equal(BuildFailure.None, why);
+        Assert.Equal(ChunkFormat.Lzma, ChunkBuilder.TemplateOf(chunk!, Key, null)!.Format);
     }
 
     [Fact]

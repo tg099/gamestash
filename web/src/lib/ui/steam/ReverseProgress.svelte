@@ -16,8 +16,7 @@
 		if (r.files && !r.found) return t('rev.lib.noFiles');
 		const parts = [t('rev.lib.taken', { size: bytes(r.taken) })];
 		if (r.mismatch) parts.push(t('rev.lib.mismatch', { n: num(r.mismatch) }));
-		if (r.tooLarge) parts.push(t('rev.lib.tooLarge', { n: num(r.tooLarge) }));
-		if (r.failed) parts.push(t('rev.lib.failedParts', { n: num(r.failed) }));
+		if (r.noRoom) parts.push(t('rev.lib.noRoom', { n: num(r.noRoom) }));
 		return parts.join(' · ');
 	}
 	const bad = (r: Result) => !!r.error || (!r.nothing && r.files > 0 && !r.found);
@@ -41,12 +40,13 @@
 					</div>
 					<div class="meter" role="progressbar" aria-label={c.name} aria-valuemin="0" aria-valuemax="1" aria-valuenow={reverse.share}><span style:width="{reverse.share * 100}%"></span></div>
 					<p class="t-foot t-2">
-						{#if c.step === 'prepare'}{t('rev.preparing')}{:else if c.step === 'build'}{t('rev.lib.building')}{:else}{t('rev.lib.sending', { done: num(c.sent), total: num(c.total) })}{/if}
+						{#if c.step === 'prepare'}{t('rev.preparing')}{:else}{t('rev.lib.sending', { done: num(c.sent), total: num(c.total) })}{/if}
 						{#if c.need}· {t('rev.lib.need', { size: bytes(c.needBytes) })}{/if}
 					</p>
 				</div>
 			{:else if reverse.finished && reverse.results.length > 1}
 				<div class="group pad"><p class="strong">{t('rev.lib.done', { n: num(reverse.results.length), size: bytes(reverse.taken) })}</p></div>
+
 			{/if}
 			{#if results && reverse.results.length}
 				<ul class="group">
@@ -67,7 +67,7 @@
 				</ul>
 			{/if}
 		</div>
-		{#if c}<p class="section-foot">{t('rev.lib.keepOpen')}</p>{/if}
+		{#if c}<p class="section-foot">{t('rev.lib.keepOpen')}</p>{:else if reverse.finished && reverse.results.some((r) => r.done > 0)}<p class="section-foot">{t('rev.lib.off')}</p>{/if}
 	</div>
 {/if}
 
