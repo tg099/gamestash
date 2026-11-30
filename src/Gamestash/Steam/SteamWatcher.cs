@@ -21,6 +21,8 @@ public sealed class SteamWatcher : BackgroundService
     private readonly TimeProvider _time;
     private readonly ILogger<SteamWatcher> _log;
     private readonly SemaphoreSlim _reconcile = new(1, 1);
+    private readonly SemaphoreSlim _sweeper = new(1, 1);
+    private int _sweepWanted;
     private DateTimeOffset _lastSweep = DateTimeOffset.MinValue, _lastPlayed = DateTimeOffset.MinValue;
 
     public SteamWatcher(SteamStore store, SteamLibrary library, SteamAccounts accounts, LibrarySync sync, GameLoader loader, CdnRanking cdn, Db db, TimeProvider time, ILogger<SteamWatcher> log)
@@ -104,6 +106,34 @@ public sealed class SteamWatcher : BackgroundService
     private static bool Touches(AppInfo app, IReadOnlyList<uint> changed) =>
         app.Depots.Any(d => d.FromApp is { } f && changed.Contains(f) || d.DlcAppId is { } dlc && changed.Contains(dlc)) || app.Dlcs.Any(changed.Contains);
 
+    /// <summary>
+    /// The defaults changed: every followed game against the rules again, in the background. That fetches
+    /// manifests and can take minutes on a slow line, far too long for the request that saved the settings.
+    /// Asked for while one runs, it goes round once more afterwards.
+    /// </summary>
+    public void SweepSoon()
+    {
+        Interlocked.Exchange(ref _sweepWanted, 1);
+        if (!_sweeper.Wait(0)) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (Interlocked.Exchange(ref _sweepWanted, 0) == 1)
+                    await SweepAsync(CancellationToken.None);
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning(e, "Steam sweep after a settings change failed");
+            }
+            finally
+            {
+                _sweeper.Release();
+            }
+            if (Volatile.Read(ref _sweepWanted) == 1) SweepSoon();
+        });
+    }
+
     /// <summary>All followed games against the rules, then the cache traffic for suggestions.</summary>
     internal async Task SweepAsync(CancellationToken ct)
     {
@@ -159,6 +189,11 @@ public sealed class SteamWatcher : BackgroundService
         {
             _log.LogInformation("Update of app {App} postponed: {Code}", appId, e.Code);
         }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // one game Steam won't hand out (a manifest refused, a depot gone) must not hold up the others
+            _log.LogWarning(e, "Update of app {App} failed", appId);
+        }
         finally
         {
             _reconcile.Release();
@@ -203,6 +238,8 @@ public sealed class SteamWatcher : BackgroundService
         using (var c = _db.Open())
         {
             max = c.ExecuteScalar<long?>("SELECT MAX(id) FROM cache_objects") ?? 0;
+            // the cache was emptied: ids start again from the bottom, so everything there is new
+            if (max < seen) seen = 0;
             if (max <= seen) return;
             groups = c.Query<string>("SELECT DISTINCT grp FROM cache_objects WHERE service = 'steam' AND id > @seen", new { seen }).AsList();
         }

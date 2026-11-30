@@ -53,6 +53,9 @@ public interface ISteamSession : IAsyncDisposable
     /// <summary>The account started (app id) or stopped (0) playing on any PC.</summary>
     event Action<uint>? PlayingChanged;
 
+    /// <summary>What the account plays right now as last reported (0: nothing), also from before anyone listened.</summary>
+    uint PlayingApp => 0;
+
     /// <summary>A new refresh token, if Steam renewed it during logon.</summary>
     string? RenewedToken { get; }
 

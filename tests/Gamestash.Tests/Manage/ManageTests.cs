@@ -158,6 +158,34 @@ public sealed class ManageTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_whole_cache_is_emptied_and_the_queue_stops()
+    {
+        await Fill();
+        var admin = await _app.Admin();
+        var store = _app.Service<CacheStore>();
+        var removedBefore = store.RemovedAt;
+        var queue = _app.Service<Gamestash.Prefill.PrefillStore>();
+        _app.Service<Gamestash.Prefill.GameMode>().Set("test", "Test", true, null, null);
+        await _app.Service<Gamestash.Prefill.IPrefillQueue>().EnqueueAsync(new Gamestash.Prefill.PrefillJob(
+            "steam", "steam", "730", "CS2", Gamestash.Prefill.PrefillReason.Update, 0, null, [],
+            [new Gamestash.Prefill.PrefillItem("cache1.steamcontent.com", "/depot/731/chunk/new", 100)]), CancellationToken.None);
+        Assert.Single(queue.Open());
+
+        var p = await (await admin.GetAsync("/api/manage/preview/all")).Json();
+        Assert.Equal(store.UsedBytes, p.GetProperty("bytes").GetInt64());
+        var job = await (await admin.DeleteAsync("/api/manage/storage/all")).Json(HttpStatusCode.Accepted);
+        Assert.Equal(JsonValueKind.Null, job.GetProperty("service").ValueKind);
+        await ManageApp.Finished(admin, job);
+
+        Assert.Equal(0, store.UsedBytes);
+        Assert.Equal(0, Objects("1 = 1"));
+        Assert.Empty(SliceFiles());
+        Assert.Empty(queue.Open());
+        // counts of what was cached made before this no longer hold
+        Assert.True(store.RemovedAt >= removedBefore && store.RemovedAt > 0);
+    }
+
+    [Fact]
     public async Task The_redownload_time_comes_from_the_learned_line_speed()
     {
         // the line speed is learned over time and kept in the settings; a restart picks it up

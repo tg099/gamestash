@@ -118,12 +118,20 @@ namespace Gamestash.Prefill
 
         /// <summary>When that many bytes from the internet would be done, honouring windows and throttle; null if unknown.</summary>
         DateTimeOffset? EstimateFinish(long bytes);
+
+        /// <summary>
+        /// Stops the open jobs of a game, e.g. when it is no longer kept or was deleted from the cache.
+        /// <paramref name="gameId"/> null: every job of the platform; <paramref name="service"/> null: every job.
+        /// Returns how many were stopped. What they loaded stays in the cache.
+        /// </summary>
+        int Cancel(string? service, string? gameId);
     }
 
     public sealed class NoPrefillQueue : IPrefillQueue
     {
         public Task<long> EnqueueAsync(PrefillJob job, CancellationToken ct) => throw new NotSupportedException("No prefill engine registered");
         public DateTimeOffset? EstimateFinish(long bytes) => null;
+        public int Cancel(string? service, string? gameId) => 0;
     }
 
     /// <summary>Someone is playing (or stopped): downloads from the internet pause while any source says so.</summary>
@@ -142,6 +150,18 @@ namespace Gamestash.Prefill
     public sealed class NoGameModeSignals : IGameModeSignals
     {
         public void Report(string source, bool active, string? reason) { }
+    }
+}
+
+namespace Gamestash.Users
+{
+    /// <summary>
+    /// A feature that keeps something per user outside the database rows that go with the user (a running
+    /// Steam connection, a library in memory). Told after a user was deleted.
+    /// </summary>
+    public interface IUserCleanup
+    {
+        Task UserDeletedAsync(long userId);
     }
 }
 

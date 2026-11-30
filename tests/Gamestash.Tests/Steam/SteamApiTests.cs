@@ -141,6 +141,15 @@ public sealed class SteamApiTests : IDisposable
         var followed = (await (await admin.GetAsync("/api/steam/games/440")).Json()).GetProperty("game");
         Assert.True(followed.GetProperty("follow").GetBoolean());
 
+        // switched off: what is queued for it stops, and following it again loads it anew
+        var off = await (await admin.Put("/api/steam/games/440/follow", new { follow = false })).Json();
+        Assert.Equal(0, off.GetProperty("cancelled").GetInt32());
+        Assert.Contains(("steam", "440"), _app.Queue.Cancelled);
+        Assert.Null(_app.Get<SteamStore>().Game(440)!.Loaded);
+        _app.Queue.Jobs.Clear();
+        await (await admin.Post("/api/steam/games/440/load", new { follow = true })).Json();
+        job = Assert.Single(_app.Queue.Jobs);
+
         // the engine loaded everything; then the game gets an update: only the changed depot's new chunks are queued
         foreach (var item in job.Items)
         {

@@ -113,6 +113,7 @@ function jobLabel(j: Job) {
 	const p = j.service ? serviceName(j.service) : '';
 	switch (j.kind) {
 		case 'delete':
+			if (!j.service) return t('manage.job.clear');
 			return t('manage.job.delete', { what: j.groups ? t('manage.groupsOf', { n: j.groups, platform: p }) : p });
 		case 'speed':
 			return t('manage.job.speed');
@@ -153,6 +154,10 @@ class Manage {
 	names = $state<Record<string, string>>({});
 
 	#poll = 0;
+	/** what to do once a delete is through (the game sheet reloads its numbers) */
+	#after = new Map<number, () => void>();
+	/** runs when a delete is through, for screens of other features (game library) */
+	ondeleted: (() => void)[] = [];
 
 	/** the item sheet's current data, kept live as the platform reloads */
 	get current(): Item | null {
@@ -239,7 +244,7 @@ class Manage {
 	async loadJobs() {
 		const before = new Map(this.jobs.map((j) => [j.id, j.state]));
 		this.jobs = await api<Job[]>('/api/manage/jobs');
-		const ended = this.jobs.filter((j) => before.has(j.id) && before.get(j.id) !== j.state && (j.state === 'done' || j.state === 'failed'));
+		const ended = this.jobs.filter((j) => before.has(j.id) && before.get(j.id) !== j.state && (j.state === 'done' || j.state === 'failed' || j.state === 'cancelled'));
 		for (const j of ended) this.#ended(j);
 		if (this.running.length) this.#schedule();
 	}
@@ -255,6 +260,11 @@ class Manage {
 	}
 
 	#ended(j: Job) {
+		if (j.kind === 'delete') {
+			this.#after.get(j.id)?.();
+			this.#after.delete(j.id);
+			for (const f of this.ondeleted) f();
+		}
 		if (j.state === 'failed') ui.say(t('manage.jobFailed', { what: jobLabel(j) }), 'alert', 'fault');
 		else if (j.kind === 'delete') ui.say(t('manage.deleted', { size: bytes(j.result?.freed ?? j.done) }), 'trash');
 		else if (j.kind === 'speed') ui.say(j.result?.slow ? t('manage.speedSlow', { n: j.result.slow }) : t('manage.speedFine', { n: j.result?.groups ?? 0 }), j.result?.slow ? 'alert' : 'check', j.result?.slow ? 'info' : 'good');
@@ -275,8 +285,11 @@ class Manage {
 		await this.loadJobs();
 	}
 
-	/** asks first, with what it frees and what loading it again would cost; then deletes in the background */
-	async confirmDelete(sel: Selection, name: string, after?: () => void) {
+	/**
+	 * asks first, with what it frees and what loading it again would cost; then deletes in the background.
+	 * `started` runs once the delete is under way (a sheet closes), `done` once it is through (numbers reload).
+	 */
+	async confirmDelete(sel: Selection, name: string, on: { started?: () => void; done?: () => void } = {}) {
 		let p: Preview;
 		try {
 			p = await api<Preview>(`/api/manage/preview?${selectionQuery(sel)}`);
@@ -285,14 +298,39 @@ class Manage {
 		}
 		ui.ask = {
 			title: t('manage.deleteQ', { name }),
-			message: t('manage.deleteMsg', { size: bytes(p.bytes), time: redownload(p.redownload_seconds) }),
+			message: t('manage.deleteMsg', { size: bytes(p.bytes), time: redownload(p.redownload_seconds) }) + (sel.game || !sel.groups?.length ? ` ${t('manage.deleteStops')}` : ''),
 			label: t('manage.delete'),
-			run: () => this.delete(sel).then(after, ui.fail)
+			run: () => this.delete(sel, on.done).then(on.started, ui.fail)
 		};
 	}
 
-	async delete(sel: Selection) {
-		this.track(await del<Job>(`/api/manage/storage?${selectionQuery(sel)}`));
+	/** deletes in the background; `after` runs once the job is through */
+	async delete(sel: Selection, after?: () => void) {
+		const job = await del<Job>(`/api/manage/storage?${selectionQuery(sel)}`);
+		if (after) this.#after.set(job.id, after);
+		this.track(job);
+	}
+
+	/** everything in the cache, with every download still queued: asks first, with the size and what loading it all again would take */
+	async confirmClear() {
+		let p: { bytes: number; redownload_seconds: number | null };
+		try {
+			p = await api('/api/manage/preview/all');
+		} catch (e) {
+			return ui.fail(e);
+		}
+		ui.ask = {
+			title: t('manage.clearQ'),
+			message: t('manage.clearMsg', { size: bytes(p.bytes), time: redownload(p.redownload_seconds) }),
+			label: t('manage.clear'),
+			run: async () => {
+				try {
+					this.track(await del<Job>('/api/manage/storage/all'));
+				} catch (e) {
+					ui.fail(e);
+				}
+			}
+		};
 	}
 
 	async speedCheck(service?: string, groups?: string[]) {

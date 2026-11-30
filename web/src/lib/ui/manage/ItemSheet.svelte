@@ -25,7 +25,7 @@
 
 	function removeAll() {
 		if (!it) return;
-		manage.confirmDelete({ service, groups: it.groups.map((g) => g.group) }, name, () => (manage.itemOpen = false));
+		manage.confirmDelete({ service, game: it.game_id, groups: it.groups.map((g) => g.group) }, name, { started: () => (manage.itemOpen = false) });
 	}
 
 	function removePart(g: Group) {

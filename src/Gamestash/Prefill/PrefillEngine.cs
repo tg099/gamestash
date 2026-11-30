@@ -111,8 +111,37 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         if (_store.FindOpenDuplicate(job) is { } existing) return existing;
         var id = await Task.Run(() => _store.Insert(job), ct);
         _log.LogInformation("Queued {Title}: {Count} files, {Gb:F2} GB", job.Title, job.Items.Count, job.Items.Sum(i => i.Size) / 1e9);
+        // a game's new plan (other languages, a newer version) replaces what was still queued for it: the
+        // old job would load files the game no longer needs. What it loaded stays in the cache.
+        if (job.GameId.Length > 0)
+            foreach (var old in _store.CancelOpen(job.Service, job.GameId, keep: id))
+            {
+                Forget(old);
+                _log.LogInformation("Job {Old} of {Title} replaced by {New}", old, job.Title, id);
+            }
         Wake();
         return id;
+    }
+
+    public int Cancel(string? service, string? gameId)
+    {
+        var ids = _store.CancelOpen(service, gameId);
+        foreach (var id in ids) Forget(id);
+        if (ids.Count > 0)
+        {
+            _log.LogInformation("Stopped {Count} prefill jobs ({Service} {Game})", ids.Count, service ?? "all", gameId ?? "all");
+            Wake();
+        }
+        return ids.Count;
+    }
+
+    /// <summary>A job that ended outside the loop (cancelled): its bookkeeping goes.</summary>
+    private void Forget(long jobId)
+    {
+        lock (_lock) _cursor.Remove(jobId);
+        _partial.TryRemove(jobId, out _);
+        _partialFetched.TryRemove(jobId, out _);
+        _headers.TryRemove(jobId, out _);
     }
 
     public DateTimeOffset? EstimateFinish(long bytes) => EstimateFinish(bytes, _time.GetUtcNow());

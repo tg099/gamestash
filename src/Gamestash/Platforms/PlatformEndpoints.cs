@@ -104,12 +104,18 @@ public static class PlatformFeature
             return new { Job = job, Staged = staged };
         });
 
-        admin.MapPut("/games/{id}/follow", (string service, string id, FollowInput req, PlatformLoader loader, PlatformStore store) =>
+        admin.MapPut("/games/{id}/follow", (string service, string id, FollowInput req, PlatformLoader loader, PlatformStore store, PlatformWatcher watcher, IPrefillQueue queue) =>
         {
             loader.Row(service, id);
-            store.SetFollow(service, id, req.Follow);
-            if (!req.Follow) store.SetPending(service, id, null);
-            return Results.NoContent();
+            if (req.Follow)
+            {
+                store.SetFollow(service, id, true);
+                watcher.Poke(service);
+                return new { Cancelled = 0 };
+            }
+            // no longer kept: what is still queued for it stops, and following it again loads it anew
+            store.Unfollowed(service, id);
+            return new { Cancelled = queue.Cancel(service, id) };
         });
 
         admin.MapPost("/games/{id}/dismiss", (string service, string id, PlatformLoader loader, PlatformStore store) =>
@@ -133,13 +139,27 @@ public static class PlatformFeature
             return Results.NoContent();
         });
 
-        admin.MapPut("/games/{id}/settings", (string service, string id, PlatformOverride body, PlatformLoader loader, PlatformStore store) =>
+        admin.MapPut("/games/{id}/settings", async (string service, string id, PlatformOverride body, PlatformLoader loader, PlatformStore store, IPrefillQueue queue,
+            ILogger<PlatformWatcher> log, CancellationToken ct) =>
         {
             loader.Row(service, id);
             if (body.UpdateMode is { } m && !UpdateModes.Valid(m)) throw ApiException.BadRequest("input_invalid");
             if (body.PlayedDays is < 1 or > 365) throw ApiException.BadRequest("input_invalid");
             var empty = body.UpdateMode is null && body.PlayedDays is null && body.Choices is null;
             store.SetOverride(service, id, empty ? null : body);
+            // loading right now: it goes on with the new choice (a language taken out stops loading)
+            if (queue.Cancel(service, id) > 0)
+            {
+                store.SetStage(service, id, null);
+                try
+                {
+                    await loader.LoadAsync(service, id, store.Game(service, id) is { Follow: true } ? PrefillReason.Update : PrefillReason.Manual, null, ct);
+                }
+                catch (ApiException e)
+                {
+                    log.LogInformation("{Service} {Game}: loading with the new choice postponed: {Code}", service, id, e.Code);
+                }
+            }
             return Results.NoContent();
         });
 

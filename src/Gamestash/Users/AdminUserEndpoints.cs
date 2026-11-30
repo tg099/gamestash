@@ -54,11 +54,14 @@ public static class AdminUserEndpoints
             return new { Password = password };
         });
 
-        g.MapDelete("/{id:long}", (long id, HttpContext ctx, UserStore users) =>
+        g.MapDelete("/{id:long}", async (long id, HttpContext ctx, UserStore users, Sessions sessions, IEnumerable<IUserCleanup> cleanups) =>
         {
             var user = users.Get(id) ?? throw ApiException.NotFound();
             if (user.Id == ctx.Account()!.Id) throw ApiException.Forbidden("self");
             users.Delete(user.Id);
+            sessions.DeleteForUser(user.Id);
+            // their linked accounts went with them: connections in memory stop, libraries forget them
+            foreach (var c in cleanups) await c.UserDeletedAsync(user.Id);
             return Results.NoContent();
         });
     }

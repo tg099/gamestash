@@ -49,7 +49,7 @@
 	}
 
 	function deleteAll() {
-		manage.confirmDelete({ service }, name, () => (manage.platformOpen = false));
+		manage.confirmDelete({ service }, name, { started: () => (manage.platformOpen = false) });
 	}
 </script>
 

@@ -180,6 +180,14 @@ public sealed class FakeQueue : IPrefillQueue
     }
 
     public DateTimeOffset? EstimateFinish(long bytes) => DateTimeOffset.FromUnixTimeSeconds(2_000_000_000 + bytes / 5_000_000);
+
+    public readonly List<(string? Service, string? GameId)> Cancelled = [];
+
+    public int Cancel(string? service, string? gameId)
+    {
+        lock (Jobs) Cancelled.Add((service, gameId));
+        return 0;
+    }
 }
 
 public sealed class FakeSignals : IGameModeSignals, INotifier

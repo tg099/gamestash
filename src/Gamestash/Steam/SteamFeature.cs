@@ -119,6 +119,7 @@ public static class SteamFeature
         services.AddSingleton<CacheCheck>();
         services.AddSingleton<CdnRanking>();
         services.AddSingleton<SteamAccounts>();
+        services.AddSingleton<Users.IUserCleanup, SteamUserCleanup>();
         services.AddHostedService(sp => sp.GetRequiredService<SteamAccounts>());
         services.AddSingleton<SteamLogins>();
         services.AddSingleton<LibrarySync>();
@@ -161,5 +162,15 @@ public static class SteamFeature
             ri.End(sid, ctx.Account()!.Id);
             return Results.NoContent();
         });
+    }
+}
+
+/// <summary>A deleted user's Steam accounts (deleted with them by the database) stop and leave the library.</summary>
+internal sealed class SteamUserCleanup(SteamAccounts accounts, SteamLibrary library) : Users.IUserCleanup
+{
+    public async Task UserDeletedAsync(long userId)
+    {
+        await accounts.StopUser(userId);
+        library.Rebuild();
     }
 }

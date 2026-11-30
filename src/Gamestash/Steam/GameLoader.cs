@@ -36,15 +36,20 @@ public sealed class GameLoader(
 
     public static Dictionary<uint, ulong> VersionMap(IEnumerable<SelectedDepot> sel) => sel.ToDictionary(d => d.DepotId, d => d.Manifest.Gid);
 
-    /// <summary>Fast: the last exact check if it is for the current version, else an estimate from bytes per depot.</summary>
+    /// <summary>
+    /// Fast: the last exact check if it is for the current version and nothing left the cache since,
+    /// else an estimate from bytes per depot.
+    /// </summary>
     public CacheState StateOf(AppInfo app, GameRow? row, IReadOnlyList<SelectedDepot>? sel = null)
     {
         sel ??= Selection(app);
         var version = CacheCheck.VersionOf(sel);
-        if (SteamStore.CheckedOf(row) is { } c && c.Version == version && Now - c.CheckedAt < 600) return c;
-        var estimate = CacheCheck.Estimate(version, sel, check.DepotBytes(), Now);
+        var removedAt = cache.RemovedAt;
+        var last = SteamStore.CheckedOf(row) is { } c && c.Version == version && c.CheckedAt > removedAt ? c : null;
+        if (last is not null && Now - last.CheckedAt < 600) return last;
+        var estimate = CacheCheck.Estimate(version, sel, check.DepotBytes(removedAt: removedAt), Now);
         // an older exact check is still the better number while nothing changed in between
-        return SteamStore.CheckedOf(row) is { } old && old.Version == version && old.Cached >= estimate.Cached ? old : estimate;
+        return last is not null && last.Cached >= estimate.Cached ? last : estimate;
     }
 
     private AppInfo App(uint appId) => library.Current.App(appId) ?? throw ApiException.NotFound();
@@ -57,7 +62,8 @@ public sealed class GameLoader(
         var lists = new List<ManifestChunks>();
         foreach (var d in sel) lists.Add(await ManifestAsync(appId, d, ct));
         var cached = new Dictionary<uint, IReadOnlySet<string>>();
-        var (state, missing) = CacheCheck.Diff(CacheCheck.VersionOf(sel), lists, depot => cached.TryGetValue(depot, out var s) ? s : cached[depot] = check.CachedChunks(depot), Now);
+        var shared = sel.Where(d => d.Shared).Select(d => d.DepotId).ToHashSet();
+        var (state, missing) = CacheCheck.Diff(CacheCheck.VersionOf(sel), lists, depot => cached.TryGetValue(depot, out var s) ? s : cached[depot] = check.CachedChunks(depot), Now, shared);
         store.SetChecked(appId, state);
         return (state, missing, sel);
     }

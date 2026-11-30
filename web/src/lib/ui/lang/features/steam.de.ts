@@ -27,6 +27,7 @@ export const steamDe = {
 	// state of a game
 	'steam.st.complete': 'Vollständig',
 	'steam.st.none': 'Nicht im Cache',
+	'steam.st.some': '{size} im Cache',
 	'steam.st.about': (v: V) => `etwa ${v.p}`,
 	'steam.b.playing': 'Läuft',
 	'steam.b.update': 'Update',
@@ -72,6 +73,7 @@ export const steamDe = {
 	'steam.g.alreadyThere': 'Liegt schon vollständig im Cache',
 	'steam.g.queued': (v: V) => `${v.game} wird geladen`,
 	'steam.g.unfollowed': 'Wird nicht mehr aktuell gehalten',
+	'steam.g.unfollowedStopped': 'Wird nicht mehr aktuell gehalten, der laufende Download ist abgebrochen',
 	'steam.g.follow': 'Aktuell halten',
 	'steam.g.followOn': (v: V) => `Updates: ${v.mode}`,
 	'steam.g.followOff': 'Updates lädt erst der erste PC, der spielt.',
@@ -147,6 +149,7 @@ export const steamDe = {
 	'steam.set.quotas': 'Eigene Grenze für einzelne Personen',
 	'steam.set.used': (v: V) => `Belegt ${v.used}`,
 	'steam.set.asDefault': 'wie oben',
+	'steam.set.quotaInvalid': 'Das ist keine Zahl. Gib das Kontingent in GB an.',
 	'steam.set.quotaFor': (v: V) => `Kontingent für ${v.name}`,
 	'steam.set.cdn': 'Steam-Server',
 	'steam.set.cdnUsed': 'Am schnellsten, Gamestash lädt von hier',

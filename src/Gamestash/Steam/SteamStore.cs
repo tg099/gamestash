@@ -266,6 +266,9 @@ public sealed class SteamStore(Db db, Settings settings, TimeProvider time)
     public void SetLoaded(uint appId, IReadOnlyDictionary<uint, ulong> manifests) =>
         Upsert(appId, "loaded = @l, pending = NULL", new { l = JsonSerializer.Serialize(manifests) });
 
+    /// <summary>No longer kept: nothing counts as loaded or waiting, so following it again loads it anew.</summary>
+    public void Unfollowed(uint appId) => Upsert(appId, "follow = 0, loaded = NULL, pending = NULL", new { });
+
     public void SetPending(uint appId, PendingUpdate? p) =>
         Upsert(appId, "pending = @p", new { p = p is null ? null : JsonSerializer.Serialize(p, Json) });
 

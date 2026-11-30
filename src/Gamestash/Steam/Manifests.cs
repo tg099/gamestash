@@ -158,49 +158,69 @@ public sealed class CacheCheck(Db db, TimeProvider time)
             .ToHashSet(StringComparer.Ordinal);
     }
 
-    /// <summary>The exact comparison; returns the state and what is missing.</summary>
-    public static (CacheState State, List<MissingChunk> Missing) Diff(string version, IEnumerable<ManifestChunks> manifests, Func<uint, IReadOnlySet<string>> cached, long now)
+    /// <summary>
+    /// The exact comparison; returns the state and what is missing. Depots in <paramref name="shared"/> (the
+    /// redistributables every game installs) count as cached only once something of the game itself is:
+    /// one game's DirectX in the cache doesn't make every other game "1 %" there.
+    /// </summary>
+    public static (CacheState State, List<MissingChunk> Missing) Diff(string version, IEnumerable<ManifestChunks> manifests, Func<uint, IReadOnlySet<string>> cached, long now,
+        IReadOnlySet<uint>? shared = null)
     {
-        long total = 0, have = 0;
-        int chunks = 0, haveChunks = 0;
+        long total = 0, own = 0, common = 0;
+        int chunks = 0, ownChunks = 0, commonChunks = 0;
         var missing = new List<MissingChunk>();
         foreach (var m in manifests)
         {
             var inCache = cached(m.DepotId);
+            var isShared = shared?.Contains(m.DepotId) == true;
             foreach (var c in m.Chunks)
             {
                 total += c.Compressed;
                 chunks++;
                 if (inCache.Contains(c.Sha))
                 {
-                    have += c.Compressed;
-                    haveChunks++;
+                    if (isShared)
+                    {
+                        common += c.Compressed;
+                        commonChunks++;
+                    }
+                    else
+                    {
+                        own += c.Compressed;
+                        ownChunks++;
+                    }
                 }
                 else missing.Add(new MissingChunk(m.DepotId, c));
             }
         }
-        return (new CacheState(version, total, have, chunks, haveChunks, true, now), missing);
+        var counts = own > 0 || shared is null;
+        return (new CacheState(version, total, own + (counts ? common : 0), chunks, ownChunks + (counts ? commonChunks : 0), true, now), missing);
     }
 
-    /// <summary>Without manifests: bytes stored per depot, capped at the manifest's download size.</summary>
+    /// <summary>Without manifests: bytes stored per depot, capped at the manifest's download size. Shared depots as in <see cref="Diff"/>.</summary>
     public static CacheState Estimate(string version, IEnumerable<SelectedDepot> depots, IReadOnlyDictionary<uint, long> depotBytes, long now)
     {
-        long total = 0, have = 0;
+        long total = 0, own = 0, common = 0;
         foreach (var d in depots)
         {
             total += d.Manifest.Download;
-            have += Math.Min(d.Manifest.Download, depotBytes.GetValueOrDefault(d.DepotId));
+            var have = Math.Min(d.Manifest.Download, depotBytes.GetValueOrDefault(d.DepotId));
+            if (d.Shared) common += have;
+            else own += have;
         }
-        return new CacheState(version, total, have, 0, 0, false, now);
+        return new CacheState(version, total, own > 0 ? own + common : 0, 0, 0, false, now);
     }
 
-    /// <summary>Bytes in the cache per Steam depot; summing millions of rows takes a moment, so it is kept for a minute.</summary>
-    public IReadOnlyDictionary<uint, long> DepotBytes(bool fresh = false)
+    /// <summary>
+    /// Bytes in the cache per Steam depot; summing millions of rows takes a moment, so it is kept for a minute,
+    /// unless something left the cache since (<paramref name="removedAt"/>, unix seconds).
+    /// </summary>
+    public IReadOnlyDictionary<uint, long> DepotBytes(bool fresh = false, long removedAt = 0)
     {
         var now = time.GetUtcNow().ToUnixTimeSeconds();
         lock (_gate)
         {
-            if (!fresh && now - _depotBytes.At < 60) return _depotBytes.Bytes;
+            if (!fresh && now - _depotBytes.At < 60 && removedAt < _depotBytes.At) return _depotBytes.Bytes;
             using var c = db.Open();
             var map = new Dictionary<uint, long>();
             foreach (var (grp, bytes) in c.Query<(string, long)>("SELECT grp, SUM(stored_bytes) FROM cache_objects WHERE service = 'steam' GROUP BY grp"))

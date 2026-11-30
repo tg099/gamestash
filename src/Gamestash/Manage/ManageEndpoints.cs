@@ -1,4 +1,5 @@
 using Gamestash.Auth;
+using Gamestash.Prefill;
 using Gamestash.Proxy;
 using Gamestash.Web;
 using Microsoft.AspNetCore.Mvc;
@@ -68,13 +69,32 @@ public static class ManageEndpoints
             return index.Preview(s, index.Resolve(s, group, game));
         });
 
-        g.MapDelete("/storage", (HttpContext ctx, string? service, [FromQuery] string[]? group, string? game, StorageIndex index, StorageJobs jobs) =>
+        g.MapDelete("/storage", (HttpContext ctx, string? service, [FromQuery] string[]? group, string? game, StorageIndex index, StorageJobs jobs, IPrefillQueue queue) =>
         {
             var s = Service(service);
             var groups = index.Resolve(s, group, game);
             // index rows without bytes (every slice lost) count too: they are worth deleting
             if (index.CountObjects(s, groups) == 0) throw ApiException.BadRequest("manage_nothing_selected");
+            // a download still on its way would bring the game right back: a game's (or the platform's) jobs stop
+            if (!string.IsNullOrEmpty(game)) queue.Cancel(s, game);
+            else if (group is not { Length: > 0 }) queue.Cancel(s, null);
             var job = jobs.Delete(s, groups, string.IsNullOrEmpty(game) ? null : game, ctx.Account()!.Id);
+            return Results.Json(job.View(), statusCode: StatusCodes.Status202Accepted);
+        });
+
+        // the whole cache: every platform, and every download still queued
+        g.MapGet("/preview/all", (CacheStore store, Traffic traffic) =>
+        {
+            var line = traffic.LineBytesPerSecond;
+            var used = store.UsedBytes;
+            return new { Bytes = used, RedownloadSeconds = line > 0 ? used / line : (double?)null, LineSpeed = line };
+        });
+        g.MapDelete("/storage/all", (HttpContext ctx, StorageJobs jobs, IPrefillQueue queue, IServiceProvider services) =>
+        {
+            queue.Cancel(null, null);
+            // a LanCache import still adding rows would refill the index while it is being emptied
+            services.GetService<Import.LanCacheImporter>()?.Cancel();
+            var job = jobs.Delete(null, null, null, ctx.Account()!.Id);
             return Results.Json(job.View(), statusCode: StatusCodes.Status202Accepted);
         });
 

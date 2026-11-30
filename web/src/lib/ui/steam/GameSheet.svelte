@@ -75,6 +75,12 @@
 		steam.load();
 	}
 
+	/** a delete from this sheet is through: its numbers, if it still shows that game, and the library */
+	function deleted(id: number) {
+		if (steam.gameOpen && steam.gameId === id) load(id);
+		steam.load();
+	}
+
 	async function check() {
 		if (!g) return;
 		checking = true;
@@ -126,8 +132,8 @@
 		if (!g) return;
 		if (on) return askPreview('follow');
 		try {
-			await put(`/api/steam/games/${g.app_id}/follow`, { follow: false });
-			ui.say(t('steam.g.unfollowed'));
+			const r = await put<{ cancelled: number }>(`/api/steam/games/${g.app_id}/follow`, { follow: false });
+			ui.say(r?.cancelled ? t('steam.g.unfollowedStopped') : t('steam.g.unfollowed'));
 			await refresh();
 		} catch (e) {
 			ui.fail(e);
@@ -501,7 +507,7 @@
 				<!-- deleting goes through storage management: same preview (space, time to download again) and job -->
 				<div class="section">
 					<div class="group">
-						<button class="cell center" onclick={() => manage.confirmDelete({ service: 'steam', game: String(g.app_id) }, g.name, () => load(g.app_id))}>
+						<button class="cell center" onclick={() => manage.confirmDelete({ service: 'steam', game: String(g.app_id) }, g.name, { done: () => deleted(g.app_id) })}>
 							<span class="grow danger">{t('steam.g.remove')}</span>
 						</button>
 					</div>

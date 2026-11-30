@@ -1,5 +1,6 @@
 // Prefill as the UI sees it: the queue, what the engine is doing, game mode. Polled while something on
 // screen shows it: every 2 s on the Downloads tab, else every 10 s (the game mode button is always there).
+import { untrack } from 'svelte';
 import { api, del, post, put } from '#lib/api.ts';
 import { i18n, t, type Key } from '../i18n.svelte.ts';
 
@@ -62,16 +63,22 @@ class Prefill {
 	#timer = 0;
 	#fast = false;
 
-	/** keep the data fresh while the caller is on screen; returns the cleanup for $effect */
+	/**
+	 * keep the data fresh while the caller is on screen; returns the cleanup for $effect. Reads nothing the
+	 * calling effect could come to depend on: otherwise every poll would run the effect again, which
+	 * subscribes again, which loads again – a loop that also reset forms fed by the same effect.
+	 */
 	use(fast = false): () => void {
-		const id = ++this.#next;
-		this.#subs.set(id, fast);
-		this.#schedule();
-		if (!this.data) this.load();
-		return () => {
-			this.#subs.delete(id);
+		return untrack(() => {
+			const id = ++this.#next;
+			this.#subs.set(id, fast);
 			this.#schedule();
-		};
+			if (!this.data) this.load();
+			return () => {
+				this.#subs.delete(id);
+				this.#schedule();
+			};
+		});
 	}
 
 	#schedule() {

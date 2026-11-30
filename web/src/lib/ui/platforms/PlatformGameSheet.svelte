@@ -104,8 +104,8 @@
 	async function setFollow(on: boolean) {
 		if (on) return askPreview('follow');
 		try {
-			await put(`${base}/follow`, { follow: false });
-			ui.say(t('steam.g.unfollowed'));
+			const r = await put<{ cancelled: number }>(`${base}/follow`, { follow: false });
+			ui.say(r?.cancelled ? t('steam.g.unfollowedStopped') : t('steam.g.unfollowed'));
 			await refresh();
 		} catch (e) {
 			ui.fail(e);
@@ -347,7 +347,7 @@
 				<div class="section">
 					<div class="group">
 						{#if g.cached > 0}
-							<button class="cell center" onclick={() => manage.confirmDelete({ service, game: g.id }, g.name, () => refresh())}>
+							<button class="cell center" onclick={() => manage.confirmDelete({ service, game: g.id }, g.name, { done: () => refresh() })}>
 								<span class="grow danger">{t('steam.g.remove')}</span>
 							</button>
 						{/if}

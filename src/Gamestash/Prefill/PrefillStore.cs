@@ -316,6 +316,29 @@ public sealed class PrefillStore(Db db, TimeProvider time)
         return n > 0;
     }
 
+    /// <summary>
+    /// Stops every open job of a game (<paramref name="gameId"/> null: of the platform, <paramref name="service"/>
+    /// null: all of them), except <paramref name="keep"/>. Returns the ids stopped.
+    /// </summary>
+    public IReadOnlyList<long> CancelOpen(string? service, string? gameId, long? keep = null)
+    {
+        using var c = db.Open();
+        using var tx = c.BeginTransaction();
+        var ids = c.Query<long>(
+            """
+            SELECT id FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused')
+              AND (@service IS NULL OR service = @service) AND (@gameId IS NULL OR game_id = @gameId) AND (@keep IS NULL OR id <> @keep)
+            """,
+            new { service, gameId, keep }, tx).AsList();
+        foreach (var id in ids)
+        {
+            c.Execute("UPDATE prefill_jobs SET state = 'cancelled', finished_at = @now WHERE id = @id", new { id, now = Now }, tx);
+            c.Execute("DELETE FROM prefill_items WHERE job_id = @id", new { id }, tx);
+        }
+        tx.Commit();
+        return ids;
+    }
+
     /// <summary>Removes a finished job from the list.</summary>
     public bool Remove(long id) => Exec("DELETE FROM prefill_jobs WHERE id = @id AND state IN ('done', 'failed', 'cancelled')", id);
 

@@ -102,8 +102,26 @@ public sealed class PlatformWatcher(PlatformLoader loader, PlatformStore store, 
         }
     }
 
-    /// <summary>A followed game has a new version: load it, ask, or leave it, as its update mode says.</summary>
+    /// <summary>A followed game never loaded yet is loaded (following means: once); a new version goes by its rule.</summary>
     internal async Task ApplyRuleAsync(PlatformGameRow row, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(row.Loaded))
+        {
+            try
+            {
+                await loader.LoadAsync(row.Service, row.GameId, PrefillReason.Install, null, ct);
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                log.LogInformation("{Service} {Game}: not loaded yet: {Message}", row.Service, row.GameId, e is ApiException a ? a.Code : e.Message);
+            }
+            return;
+        }
+        await UpdateAsync(row, ct);
+    }
+
+    /// <summary>A followed game has a new version: load it, ask, or leave it, as its update mode says.</summary>
+    private async Task UpdateAsync(PlatformGameRow row, CancellationToken ct)
     {
         var s = loader.SettingsOf(row.Service, row);
         var played = row.LastPlayed is { } lp ? DateTimeOffset.FromUnixTimeSeconds(lp) : (DateTimeOffset?)null;
@@ -126,6 +144,10 @@ public sealed class PlatformWatcher(PlatformLoader loader, PlatformStore store, 
         catch (ApiException e)
         {
             log.LogInformation("{Service} {Game}: update not handled: {Code}", row.Service, row.GameId, e.Code);
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            log.LogWarning(e, "{Service} {Game}: update failed", row.Service, row.GameId);
         }
     }
 

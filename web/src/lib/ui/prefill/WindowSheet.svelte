@@ -2,7 +2,9 @@
 	import Segmented from '../Segmented.svelte';
 	import Sheet from '../Sheet.svelte';
 	import SheetBar from '../SheetBar.svelte';
-	import { t } from '../i18n.svelte.ts';
+	import { untrack } from 'svelte';
+	import { parseDecimal } from '#lib/format.ts';
+	import { i18n, t } from '../i18n.svelte.ts';
 	import { dayShort, minutes, type Mode, type Window } from './prefill.svelte.ts';
 
 	// One time window: which days, from when to when, how fast. Native time pickers, which are the most
@@ -18,27 +20,32 @@
 	let start = $state('01:00');
 	let end = $state('08:00');
 	let mode = $state<Mode>('full');
-	let mbit = $state(8);
+	let mbitText = $state('8');
 
+	// starts from the window each time the sheet opens (not again while it is open)
 	$effect(() => {
 		if (!open) return;
-		days = initial ? [...initial.days] : [1, 2, 3, 4, 5, 6, 7];
-		start = initial?.start ?? '01:00';
-		end = initial?.end ?? '08:00';
-		mode = initial?.mode ?? 'full';
-		mbit = initial?.mbit ?? 8;
+		untrack(() => {
+			days = initial ? [...initial.days] : [1, 2, 3, 4, 5, 6, 7];
+			start = initial?.start ?? '01:00';
+			end = initial?.end ?? '08:00';
+			mode = initial?.mode ?? 'full';
+			mbitText = (initial?.mbit ?? 8).toLocaleString(i18n.locale, { maximumFractionDigits: 1, useGrouping: false });
+		});
 	});
 
-	const valid = $derived(days.length > 0 && /^\d\d:\d\d$/.test(start) && /^\d\d:\d\d$/.test(end) && (mode !== 'limited' || (mbit >= 0.5 && mbit <= 10000)));
+	const mbit = $derived(parseDecimal(mbitText));
+	const mbitOk = $derived(Number.isFinite(mbit) && mbit >= 0.5 && mbit <= 10000);
+	const valid = $derived(days.length > 0 && /^\d\d:\d\d$/.test(start) && /^\d\d:\d\d$/.test(end) && (mode !== 'limited' || mbitOk));
 	const overnight = $derived(minutes(end) <= minutes(start));
 
 	function toggle(d: number) {
-		days = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort();
+		days = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => a - b);
 	}
 
 	function save() {
 		if (!valid) return;
-		onsave({ days: [...days].sort(), start, end, mode, mbit: mode === 'limited' ? mbit : null });
+		onsave({ days: [...days].sort((a, b) => a - b), start, end, mode, mbit: mode === 'limited' ? Math.round(mbit * 10) / 10 : null });
 		open = false;
 	}
 </script>
@@ -100,10 +107,11 @@
 				<div class="group cap">
 					<label class="cell">
 						<span class="grow">{t('prefill.win.atMost')}</span>
-						<input class="num" type="number" inputmode="decimal" min="0.5" max="10000" step="0.5" bind:value={mbit} />
+						<input class="num" class:bad={!mbitOk} type="text" inputmode="decimal" autocomplete="off" bind:value={mbitText} aria-invalid={!mbitOk} />
 						<span class="t-2">Mbit/s</span>
 					</label>
 				</div>
+				{#if !mbitOk}<p class="section-foot warn">{t('err.prefill_mbit_invalid')}</p>{/if}
 			{/if}
 			<p class="section-foot">{t(mode === 'full' ? 'prefill.win.fullHint' : mode === 'limited' ? 'prefill.win.limitedHint' : 'prefill.win.offHint')}</p>
 		</div>
@@ -182,6 +190,9 @@
 	.num {
 		width: 5.5em;
 		text-align: right;
+	}
+	.num.bad {
+		box-shadow: 0 0 0 1.5px var(--red);
 	}
 	.cap {
 		margin-top: 10px;

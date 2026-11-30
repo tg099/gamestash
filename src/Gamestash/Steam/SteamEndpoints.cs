@@ -157,7 +157,8 @@ public static class SteamEndpoints
             };
         });
 
-        admin.MapPut("/games/{id:long}/settings", async (long id, GameOverride body, SteamStore store, SteamLibrary library, SteamWatcher watcher, CancellationToken ct) =>
+        admin.MapPut("/games/{id:long}/settings", async (long id, GameOverride body, SteamStore store, SteamLibrary library, SteamWatcher watcher, GameLoader loader,
+            IPrefillQueue queue, ILogger<SteamWatcher> log, CancellationToken ct) =>
         {
             var appId = (uint)id;
             if (library.Current.App(appId) is null) throw ApiException.NotFound();
@@ -166,6 +167,20 @@ public static class SteamEndpoints
             if (body.Os is { Count: 0 }) throw ApiException.BadRequest("steam_os_empty");
             var empty = body == new GameOverride();
             store.SetOverride(appId, empty ? null : body);
+            // loading right now: it goes on with the new choice (a language taken out stops loading)
+            if (queue.Cancel("steam", appId.ToString()) > 0)
+            {
+                var row = store.Game(appId);
+                try
+                {
+                    await loader.LoadAsync(appId, row is { Follow: true } ? PrefillReason.Update : PrefillReason.Manual, null, ct);
+                }
+                catch (ApiException e) when (e.Code is "steam_offline" or "steam_no_engine" or "steam_manifest")
+                {
+                    log.LogInformation("App {App}: loading with the new choice postponed: {Code}", appId, e.Code);
+                }
+                return Results.NoContent();
+            }
             // other languages or DLC count as a new version: the rule of the game decides about loading
             await watcher.ReconcileAsync(appId, ct);
             return Results.NoContent();
@@ -190,13 +205,18 @@ public static class SteamEndpoints
             }
         });
 
-        admin.MapPut("/games/{id:long}/follow", async (long id, FollowInput req, SteamStore store, SteamWatcher watcher, CancellationToken ct) =>
+        admin.MapPut("/games/{id:long}/follow", async (long id, FollowInput req, SteamStore store, SteamWatcher watcher, IPrefillQueue queue, CancellationToken ct) =>
         {
             var appId = (uint)id;
-            store.SetFollow(appId, req.Follow);
-            if (req.Follow) await watcher.ReconcileAsync(appId, ct);
-            else store.SetPending(appId, null);
-            return Results.NoContent();
+            if (req.Follow)
+            {
+                store.SetFollow(appId, true);
+                await watcher.ReconcileAsync(appId, ct);
+                return new { Cancelled = 0 };
+            }
+            // no longer kept: what is still queued for it stops, and following it again loads it anew
+            store.Unfollowed(appId);
+            return new { Cancelled = queue.Cancel("steam", appId.ToString()) };
         });
 
         admin.MapPost("/games/{id:long}/dismiss", (long id, SteamStore store) =>
@@ -260,7 +280,7 @@ public static class SteamEndpoints
             };
         });
 
-        admin.MapPut("/settings", async (SteamDefaults body, SteamStore store, SteamWatcher watcher, CancellationToken ct) =>
+        admin.MapPut("/settings", (SteamDefaults body, SteamStore store, SteamWatcher watcher) =>
         {
             if (!UpdateModes.Valid(body.UpdateMode) || body.PlayedDays is < 1 or > 3650 || body.DefaultQuota < 0) throw ApiException.BadRequest("input_invalid");
             if (body.Os.Count == 0) throw ApiException.BadRequest("steam_os_empty");
@@ -269,7 +289,7 @@ public static class SteamEndpoints
                 Languages = body.Languages.Select(l => l.Trim().ToLowerInvariant()).Where(l => l.Length > 0).Distinct().ToList(),
                 Os = body.Os.Select(o => o.Trim().ToLowerInvariant()).Distinct().ToList(),
             });
-            await watcher.SweepAsync(ct);
+            watcher.SweepSoon();
             return store.Defaults();
         });
 

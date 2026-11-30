@@ -36,6 +36,10 @@
 	let tried = $state(false);
 	let loadedFor: number | null = null;
 
+	// closed: the next opening starts from the stored values again, even for the same person
+	$effect(() => {
+		if (!ui.userOpen) loadedFor = null;
+	});
 	$effect(() => {
 		if (!ui.userOpen || editing === null || loadedFor === editing) return;
 		loadedFor = editing;

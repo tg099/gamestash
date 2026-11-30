@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { bytes } from '#lib/format.ts';
+	import { bytes, parseDecimal } from '#lib/format.ts';
 	import Field from '../Field.svelte';
 	import Segmented from '../Segmented.svelte';
 	import Sheet from '../Sheet.svelte';
@@ -23,11 +23,11 @@
 			const s = manage.settings;
 			mode = s && s.limit_override > 0 ? 'fixed' : 'auto';
 			const start = s ? s.limit_override || s.env_limit || s.limit_bytes : 0;
-			gb = start ? (Math.round(start / 1e8) / 10).toLocaleString(i18n.locale) : '';
+			gb = start ? (Math.round(start / 1e8) / 10).toLocaleString(i18n.locale, { useGrouping: false }) : '';
 		});
 	});
 
-	const value = $derived(Number(gb.replace(/\s/g, '').replace(',', '.')) * 1e9);
+	const value = $derived(parseDecimal(gb) * 1e9);
 	const valid = $derived(mode === 'auto' || (Number.isFinite(value) && value >= 1e9));
 	const effective = $derived(st ? (mode === 'auto' ? (st.env_limit > 0 ? Math.min(st.env_limit, st.disk_limit) : st.disk_limit) : Math.min(value, st.disk_limit)) : 0);
 	const evicts = $derived(st && valid ? Math.max(0, st.used_bytes - effective * 0.97) : 0);

@@ -77,6 +77,10 @@ public sealed class CacheStore : BackgroundService
     private long _used;
     private long _limitOverride;
     private long _fullNoticeAt;
+    private long _removedAt;
+
+    /// <summary>Settings key: when something last left the cache (unix seconds), see <see cref="RemovedAt"/>.</summary>
+    public const string RemovedKey = "cache.removed_at";
 
     public CacheStore(GamestashConfig config, Db db, Settings settings, TimeProvider time, INotifier notifier, ILogger<CacheStore> log)
     {
@@ -86,6 +90,7 @@ public sealed class CacheStore : BackgroundService
         _time = time;
         _log = log;
         _limitOverride = settings.Get<long>(LimitKey);
+        _removedAt = settings.Get<long>(RemovedKey);
         _notifier = notifier;
         Directory.CreateDirectory(TempDir);
         foreach (var stale in Directory.EnumerateFiles(TempDir)) TryDelete(stale);
@@ -99,6 +104,26 @@ public sealed class CacheStore : BackgroundService
 
     /// <summary>Bytes currently stored.</summary>
     public long UsedBytes => Interlocked.Read(ref _used);
+
+    /// <summary>
+    /// When data last left the cache (deleted, evicted, found missing), in unix seconds. A count of what is
+    /// cached that was made before then (an exact check of a game) no longer holds.
+    /// </summary>
+    public long RemovedAt => Interlocked.Read(ref _removedAt);
+
+    private void Removed()
+    {
+        var now = Now;
+        if (Interlocked.Exchange(ref _removedAt, now) == now) return;
+        try
+        {
+            _settings.Set(RemovedKey, now);
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException e)
+        {
+            _log.LogWarning(e, "Could not note the time of a removal");
+        }
+    }
 
     /// <summary>
     /// How much the cache may hold: the size set in the UI, else the one from the environment, else the disk
@@ -237,6 +262,7 @@ public sealed class CacheStore : BackgroundService
             tx.Commit();
             Interlocked.Add(ref _used, -size.Value);
         }
+        Removed();
     }
 
     /// <summary>
@@ -267,6 +293,7 @@ public sealed class CacheStore : BackgroundService
     public long Delete(IEnumerable<long> objectIds)
     {
         long freed = 0;
+        var any = false;
         lock (_commit)
         {
             using var c = _db.Open();
@@ -280,10 +307,12 @@ public sealed class CacheStore : BackgroundService
                     DeleteSlices(c, tx, id, o.Service);
                     c.Execute("DELETE FROM cache_objects WHERE id = @id", new { id }, tx);
                     freed += o.Stored;
+                    any = true;
                 }
                 tx.Commit();
             }
         }
+        if (any) Removed();
         // _used was already lowered slice by slice in DeleteSlices
         return freed;
     }

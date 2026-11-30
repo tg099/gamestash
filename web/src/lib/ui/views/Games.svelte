@@ -16,10 +16,20 @@
 	import Segmented from '../Segmented.svelte';
 	import PlatformLibrary from '../platforms/PlatformLibrary.svelte';
 	import { platforms } from '../platforms/platforms.svelte.ts';
+	import { manage } from '../manage/index.ts';
 
 	// The library: every game of the linked Steam accounts, what of it is in the cache, what Gamestash
 	// keeps up to date. Filters for the usual questions; a sheet per game.
-	onMount(() => steam.start());
+	onMount(() => {
+		steam.start();
+		// the cache was emptied or a game deleted somewhere: the numbers here follow
+		const reload = () => {
+			steam.load();
+			if (platform !== 'steam') platforms.load(platform);
+		};
+		manage.ondeleted.push(reload);
+		return () => manage.ondeleted.splice(manage.ondeleted.indexOf(reload), 1);
+	});
 	onDestroy(() => steam.stop());
 
 	type Filter = 'all' | 'cache' | 'follow' | 'new' | 'requests';

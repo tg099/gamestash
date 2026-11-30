@@ -118,6 +118,9 @@ public sealed class PlatformStore(Db db, Settings settings, TimeProvider time)
 
     public void SetLoaded(string service, string id, string version) => Set(service, id, "loaded = @version, pending = NULL", new { version });
 
+    /// <summary>No longer kept: nothing counts as loaded or waiting, so following it again loads it anew.</summary>
+    public void Unfollowed(string service, string id) => Set(service, id, "follow = 0, loaded = NULL, pending = NULL, stage_job = NULL", new { });
+
     public void SetPending(string service, string id, PlatformPending? p) =>
         Set(service, id, "pending = @p", new { p = p is null ? null : JsonSerializer.Serialize(p, Json) });
 

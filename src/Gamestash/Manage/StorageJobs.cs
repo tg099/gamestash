@@ -69,9 +69,12 @@ public sealed class StorageJobs(
         return true;
     }
 
-    /// <summary>Deletes the selection (null groups = the whole platform) in the background.</summary>
-    public StorageJob Delete(string service, IReadOnlyList<string>? groups, string? gameId, long? userId) =>
-        Enqueue(_deletes, new StorageJob
+    /// <summary>
+    /// Deletes the selection in the background: null groups = the whole platform, null service = the whole
+    /// cache (asked twice, the job already waiting or running answers).
+    /// </summary>
+    public StorageJob Delete(string? service, IReadOnlyList<string>? groups, string? gameId, long? userId) =>
+        (service is null ? Same("delete", null, null) : null) ?? Enqueue(_deletes, new StorageJob
         {
             Id = Interlocked.Increment(ref _nextId), Kind = "delete", Service = service, Groups = groups, GameId = gameId, UserId = userId,
             CreatedAt = Now, Work = RunDelete,
@@ -164,20 +167,23 @@ public sealed class StorageJobs(
     /// </summary>
     private async Task<object?> RunDelete(StorageJob job, CancellationToken ct)
     {
-        var service = job.Service!;
-        List<(string Group, long Bytes)> groups;
+        List<(string Service, string Group, long Bytes)> groups;
         using (var c = db.Open())
         {
-            groups = job.Groups is null
-                ? c.Query<(string, long)>("SELECT grp, COALESCE(SUM(stored_bytes), 0) FROM cache_objects WHERE service = @service GROUP BY grp", new { service }).AsList()
-                : job.Groups.Chunk(500).SelectMany(chunk => c.Query<(string, long)>(
-                    "SELECT grp, COALESCE(SUM(stored_bytes), 0) FROM cache_objects WHERE service = @service AND grp IN @chunk GROUP BY grp", new { service, chunk })).AsList();
+            groups = job.Service is null
+                ? c.Query<(string, string, long)>("SELECT service, grp, COALESCE(SUM(stored_bytes), 0) FROM cache_objects GROUP BY service, grp").AsList()
+                : job.Groups is null
+                    ? c.Query<(string, string, long)>("SELECT service, grp, COALESCE(SUM(stored_bytes), 0) FROM cache_objects WHERE service = @service GROUP BY grp",
+                        new { service = job.Service }).AsList()
+                    : job.Groups.Chunk(500).SelectMany(chunk => c.Query<(string, string, long)>(
+                        "SELECT service, grp, COALESCE(SUM(stored_bytes), 0) FROM cache_objects WHERE service = @service AND grp IN @chunk GROUP BY grp",
+                        new { service = job.Service, chunk })).AsList();
         }
         Interlocked.Exchange(ref job.Total, groups.Sum(g => g.Bytes));
         long freedAll = 0, objectsAll = 0;
         try
         {
-            foreach (var (group, _) in groups)
+            foreach (var (service, group, _) in groups)
             {
                 List<(long Id, long Slices)> objects;
                 using (var c = db.Open())
@@ -218,7 +224,7 @@ public sealed class StorageJobs(
         {
             index.Invalidate();
         }
-        log.LogInformation("Deleted {Gb:F1} GB of {Service} ({Groups} groups)", freedAll / 1e9, service, groups.Count);
+        log.LogInformation("Deleted {Gb:F1} GB of {Service} ({Groups} groups)", freedAll / 1e9, job.Service ?? "every platform", groups.Count);
         return new { Freed = freedAll, Objects = objectsAll };
     }
 

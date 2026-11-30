@@ -323,7 +323,11 @@ internal sealed class SteamKitSession : ISteamSession
             Licenses = cb.LicenseList.Select(l => new LicenseInfo(l.PackageID, l.AccessToken, l.OwnerAccountID, new DateTimeOffset(DateTime.SpecifyKind(l.TimeCreated, DateTimeKind.Utc)))).ToList();
             LicensesChanged?.Invoke(Licenses);
         });
-        _manager.Subscribe<SteamUser.PlayingSessionStateCallback>(cb => PlayingChanged?.Invoke(cb.PlayingAppID));
+        _manager.Subscribe<SteamUser.PlayingSessionStateCallback>(cb =>
+        {
+            PlayingApp = cb.PlayingAppID;
+            PlayingChanged?.Invoke(cb.PlayingAppID);
+        });
         _ = Task.Run(async () =>
         {
             while (!_stop.IsCancellationRequested)
@@ -339,6 +343,7 @@ internal sealed class SteamKitSession : ISteamSession
     public IReadOnlyList<LicenseInfo>? Licenses { get; private set; }
     public event Action<IReadOnlyList<LicenseInfo>>? LicensesChanged;
     public event Action<uint>? PlayingChanged;
+    public uint PlayingApp { get; private set; }
     public string? RenewedToken { get; private set; }
     public string? CloseReason { get; private set; }
 

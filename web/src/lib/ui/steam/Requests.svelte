@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { bytes } from '#lib/format.ts';
+	import { ui } from '../ui.svelte.ts';
 	import Switch from '../Switch.svelte';
 	import { t } from '../i18n.svelte.ts';
 	import { gb, gbText, steamSettings } from './settings.svelte.ts';
@@ -11,19 +13,33 @@
 
 	let defaultQuota = $state('');
 	let quotaInput = $state<Record<number, string>>({});
+	// filled when the settings are loaded, not each time one of them is saved (that would wipe what is being typed)
+	const loaded = $derived(steamSettings.s);
 	$effect(() => {
-		if (!s) return;
-		defaultQuota = gbText(s.defaults.default_quota);
-		quotaInput = Object.fromEntries(s.users.map((u) => [u.id, u.quota === null ? '' : gbText(u.quota) || '0']));
+		const v = loaded;
+		if (!v) return;
+		untrack(() => {
+			defaultQuota = gbText(v.defaults.default_quota);
+			quotaInput = Object.fromEntries(v.users.map((u) => [u.id, u.quota === null ? '' : gbText(u.quota) || '0']));
+		});
 	});
 
 	function saveDefault() {
 		const v = gb(defaultQuota) ?? 0;
-		if (!Number.isNaN(v) && s && v !== s.defaults.default_quota) steamSettings.save({ default_quota: v });
+		if (Number.isNaN(v)) {
+			defaultQuota = gbText(s?.defaults.default_quota);
+			return ui.say(t('steam.set.quotaInvalid'), 'alert', 'fault');
+		}
+		if (s && v !== s.defaults.default_quota) steamSettings.save({ default_quota: v });
 	}
 	function saveOne(id: number) {
 		const v = gb(quotaInput[id] ?? '');
-		if (v !== null && Number.isNaN(v)) return;
+		const before = s?.users.find((u) => u.id === id)?.quota ?? null;
+		if (v !== null && Number.isNaN(v)) {
+			quotaInput[id] = before === null ? '' : gbText(before) || '0';
+			return ui.say(t('steam.set.quotaInvalid'), 'alert', 'fault');
+		}
+		if (v === before) return;
 		steamSettings.saveQuota(id, v);
 	}
 </script>

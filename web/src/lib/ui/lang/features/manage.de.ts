@@ -72,6 +72,12 @@ export const manageDe = {
 	'manage.delete': 'Löschen',
 	'manage.deleteQ': '{name} löschen?',
 	'manage.deleteMsg': 'Gibt {size} frei. Erneut aus dem Internet laden: {time}',
+	'manage.deleteStops': 'Downloads, die dafür noch in der Warteschlange stehen, werden abgebrochen.',
+	'manage.clear': 'Alles löschen',
+	'manage.clearCell': 'Gesamten Cache leeren',
+	'manage.clearCellText': 'Löscht alle Spieldaten aller Plattformen und bricht die Warteschlange ab.',
+	'manage.clearQ': 'Gesamten Cache leeren?',
+	'manage.clearMsg': 'Alle Spieldaten ({size}) werden gelöscht, die Warteschlange wird abgebrochen. Erneut aus dem Internet laden: {time}. Gefolgte Spiele lädt Gamestash erst mit ihrem nächsten Update wieder, oder wenn du sie im Spiel einmal lädst.',
 	'manage.about': 'ca. {time}',
 	'manage.lineUnknown': 'Dauer noch unbekannt, die Leitung ist noch nicht gemessen.',
 	'manage.again': 'erneut laden {time}',
@@ -80,6 +86,7 @@ export const manageDe = {
 
 	// jobs
 	'manage.job.delete': '{what} wird gelöscht',
+	'manage.job.clear': 'Der gesamte Cache wird geleert',
 	'manage.job.speed': 'Lesetempo wird geprüft',
 	'manage.job.integrity': 'Zustand wird geprüft',
 	'manage.job.clean': 'Fremde Dateien werden entfernt',

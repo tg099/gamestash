@@ -93,8 +93,15 @@ public sealed class SteamAccounts(
 
     public async Task Stop(long accountId)
     {
-        if (_runners.TryRemove(accountId, out var r)) await StopRunner(r);
+        if (!_runners.TryRemove(accountId, out var r)) return;
+        await StopRunner(r);
+        // unlinked or its user deleted: whatever it reported as playing no longer holds
+        gameMode.Report($"steam:{r.Account.SteamId}", false, null);
     }
+
+    /// <summary>Connections of a user's accounts (the user is gone).</summary>
+    public Task StopUser(long userId) =>
+        Task.WhenAll(_runners.Values.Where(r => r.Account.UserId == userId).Select(r => Stop(r.Account.Id)).ToList());
 
     private static async Task StopRunner(Runner r)
     {
@@ -164,6 +171,9 @@ public sealed class SteamAccounts(
                 if (app != 0) store.SetPlayedNow(account.Id, app);
             }
             session.PlayingChanged += Playing;
+            // the state now: game mode is kept across restarts, so a "playing" from before (the server went
+            // down mid-game) ends here instead of pausing downloads for good
+            Playing(session.PlayingApp);
             try
             {
                 if (SessionReady is { } ready)
@@ -179,7 +189,7 @@ public sealed class SteamAccounts(
                 session.PlayingChanged -= Playing;
                 r.Session = null;
                 r.DownSince = Now;
-                if (r.State.PlayingApp != 0) gameMode.Report(source, false, null);
+                gameMode.Report(source, false, null);
                 await session.DisposeAsync();
             }
             if (ct.IsCancellationRequested) return;

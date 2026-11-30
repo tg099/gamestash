@@ -8,6 +8,8 @@ export type Tone = 'good' | 'part' | 'empty';
 export function cacheStatus(g: Pick<Game, 'size' | 'cached' | 'complete' | 'exact'>): { text: string; tone: Tone } {
 	if (g.complete || (g.size > 0 && g.cached >= g.size)) return { text: t('steam.st.complete'), tone: 'good' };
 	if (g.cached <= 0) return { text: t('steam.st.none'), tone: 'empty' };
+	// size not known yet (never checked): how much is there, not a made-up share
+	if (g.size <= 0) return { text: t('steam.st.some', { size: bytes(g.cached) }), tone: 'part' };
 	// never "100 %" for something that isn't complete, never "0 %" for something that has begun
 	const p = `${Math.min(99, Math.max(1, Math.floor((g.cached / g.size) * 100))).toLocaleString(i18n.locale)} %`;
 	return { text: g.exact ? p : t('steam.st.about', { p }), tone: 'part' };

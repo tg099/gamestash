@@ -27,6 +27,7 @@
 	const h = $derived(manage.health);
 	const fill = $derived(st && st.limit_bytes > 0 ? st.used_bytes / st.limit_bytes : 0);
 	const checking = $derived(manage.running.some((j) => j.kind !== 'delete'));
+	const clearing = $derived(manage.running.some((j) => j.kind === 'delete' && !j.service));
 	const stray = $derived(h && !h.cleaned ? h.orphans + h.temp_files : 0);
 
 	const limitMode = $derived(!st ? '' : st.limit_override > 0 ? t('manage.limitFixedShort') : st.env_limit > 0 ? t('manage.limitEnvShort') : t('manage.limitAuto'));
@@ -155,6 +156,18 @@
 						<span class="tile-icon" style:background="var(--tile-blue)"><Glyph name="monitor" size={18} weight={2.2} /></span>
 						<span class="grow">{t('manage.devices')}</span>
 						<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
+					</button>
+				</div>
+			</div>
+
+			<div class="section">
+				<div class="group">
+					<button class="cell" style:--inset="60px" onclick={() => manage.confirmClear()} disabled={clearing || !st?.used_bytes}>
+						<span class="tile-icon" style:background="var(--tile-red)"><Glyph name="trash" size={18} weight={2.2} /></span>
+						<span class="grow">
+							<span class="b danger">{t('manage.clearCell')}</span>
+							<span class="b t-foot t-2">{t('manage.clearCellText')}</span>
+						</span>
 					</button>
 				</div>
 			</div>

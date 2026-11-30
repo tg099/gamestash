@@ -66,6 +66,32 @@ public sealed class ManifestTests
         Assert.False(s.Exact);
         Assert.Equal("11:1,12:2", s.Version);
     }
+
+    [Fact]
+    public void Shared_redistributables_alone_dont_make_a_game_cached()
+    {
+        var sel = new[]
+        {
+            new SelectedDepot(1, 11, new ManifestRef(1, 1000, 900), "public", null, false, null),
+            new SelectedDepot(228980, 228988, new ManifestRef(2, 100, 10), "public", null, true, null),
+        };
+        // another game's DirectX is in the cache, nothing of this one: not "1 %"
+        var none = CacheCheck.Estimate(CacheCheck.VersionOf(sel), sel, new Dictionary<uint, long> { [228988] = 10 }, 5);
+        Assert.Equal(0, none.Cached);
+        // once the game itself is there, the redistributables count too
+        var some = CacheCheck.Estimate(CacheCheck.VersionOf(sel), sel, new Dictionary<uint, long> { [11] = 300, [228988] = 10 }, 5);
+        Assert.Equal(310, some.Cached);
+
+        var own = new ManifestChunks(11, 1, [new ChunkRef(new string('a', 40), 500, 600), new ChunkRef(new string('b', 40), 400, 500)]);
+        var redist = new ManifestChunks(228988, 2, [new ChunkRef(new string('c', 40), 10, 20)]);
+        var shared = new HashSet<uint> { 228988 };
+        var (exactNone, missing) = CacheCheck.Diff("v", [own, redist], d => d == 228988 ? new HashSet<string> { new('c', 40) } : new HashSet<string>(), 5, shared);
+        Assert.Equal(0, exactNone.Cached);
+        Assert.Equal(0, exactNone.CachedChunks);
+        Assert.Equal(2, missing.Count); // the redistributable isn't loaded again
+        var (exactSome, _) = CacheCheck.Diff("v", [own, redist], d => d == 228988 ? new HashSet<string> { new('c', 40) } : new HashSet<string> { new('a', 40) }, 5, shared);
+        Assert.Equal(510, exactSome.Cached);
+    }
 }
 
 public sealed class LibraryTests

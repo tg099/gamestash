@@ -116,13 +116,13 @@ public sealed class PlatformLoader(
         return (new PlatformState(plan.Version, total, Math.Min(cached, total), true, Now), missing);
     }
 
-    /// <summary>Bytes in the cache per (platform, group), kept for a minute.</summary>
+    /// <summary>Bytes in the cache per (platform, group), kept for a minute unless something left the cache since.</summary>
     private Dictionary<(string, string), long> GroupBytes()
     {
         var now = Now;
         lock (_gate)
         {
-            if (now - _groupBytes.At < 60) return _groupBytes.Bytes;
+            if (now - _groupBytes.At < 60 && cache.RemovedAt < _groupBytes.At) return _groupBytes.Bytes;
             using var c = db.Open();
             var map = new Dictionary<(string, string), long>();
             foreach (var (svc, grp, bytes) in c.Query<(string, string, long)>(
@@ -134,13 +134,22 @@ public sealed class PlatformLoader(
         }
     }
 
-    /// <summary>Fast: the last exact check if it is for the current version, else an estimate from the bytes per group.</summary>
+    /// <summary>
+    /// Fast: the last exact check if it is for the current version and nothing left the cache since, else an
+    /// estimate from the bytes per group.
+    /// </summary>
     public PlatformState StateOf(PlatformGameRow row)
     {
         var last = PlatformStore.CheckedOf(row);
-        var bytes = PlatformStore.GroupsOf(row).Sum(g => GroupBytes().GetValueOrDefault((row.Service, g)));
+        var groups = GroupBytes();
+        var bytes = PlatformStore.GroupsOf(row).Sum(g => groups.GetValueOrDefault((row.Service, g)));
         if (last is null) return new PlatformState(row.Version ?? "", 0, bytes, false, 0);
-        if (last.Version == row.Version) return last;
+        if (last.Version == row.Version)
+        {
+            if (last.CheckedAt > cache.RemovedAt) return last;
+            // something was deleted since the check: never more than then, nor more than the groups still hold
+            return last with { Cached = Math.Min(last.Cached, Math.Min(last.Total, bytes)), Exact = false };
+        }
         return new PlatformState(row.Version ?? "", last.Total, Math.Min(last.Total, bytes), false, last.CheckedAt);
     }
 

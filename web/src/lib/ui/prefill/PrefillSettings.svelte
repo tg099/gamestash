@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { cache } from '#lib/cache.svelte.ts';
-	import { mbit, speed } from '#lib/format.ts';
+	import { mbit, parseDecimal, speed } from '#lib/format.ts';
 	import Glyph from '../Glyph.svelte';
 	import Segmented from '../Segmented.svelte';
 	import Switch from '../Switch.svelte';
@@ -18,29 +18,74 @@
 	let editing = $state<number | null>(null); // index, -1 = new
 	let windowOpen = $state(false);
 
+	// the stored settings, once each time the page opens; the engine's state follows along every 2 s
 	$effect(() => {
 		if (!active) return;
-		prefill.settings().then((v) => (s = v), ui.fail);
-		return prefill.use(true);
+		prefill.settings().then(fill, ui.fail);
+	});
+	$effect(() => {
+		if (active) return prefill.use(true);
 	});
 
 	const d = $derived(prefill.data);
 	const lat = $derived(d?.status.latency);
 
-	let timer = 0;
-	function save(now = false) {
-		clearTimeout(timer);
-		const run = async () => {
-			if (!s) return;
+	// the cap outside the windows as typed: kept as text while someone types, saved when they leave the field
+	let mbitText = $state('');
+	let mbitError = $state(false);
+	const mbitShown = (v: number | null) => (v == null ? '' : v.toLocaleString(i18n.locale, { maximumFractionDigits: 1, useGrouping: false }));
+
+	/** the stored settings on screen; `typed` keeps what is being typed into the speed field */
+	function fill(v: Settings, typed = false) {
+		const typing = typed && !!s && mbitText !== mbitShown(s.outside_mbit);
+		s = v;
+		if (typing) return;
+		mbitText = mbitShown(v.outside_mbit);
+		mbitError = false;
+	}
+
+	let busy = Promise.resolve();
+	/** saves the whole settings; one save after the other, so an older answer never overwrites a newer choice */
+	function save() {
+		if (!s) return;
+		const body = $state.snapshot(s);
+		busy = busy.then(async () => {
 			try {
-				s = await prefill.saveSettings($state.snapshot(s));
+				const saved = await prefill.saveSettings(body);
+				// only take the answer if nothing was changed meanwhile
+				if (s && JSON.stringify($state.snapshot(s)) === JSON.stringify(body)) fill(saved, true);
 				prefill.load();
 			} catch (e) {
 				ui.fail(e);
+				// back to what is stored
+				await prefill.settings().then((v) => fill(v, true), () => {});
 			}
-		};
-		if (now) run();
-		else timer = window.setTimeout(run, 500);
+		});
+	}
+
+	function commitMbit() {
+		if (!s) return;
+		const v = parseDecimal(mbitText);
+		if (!Number.isFinite(v) || v < 0.5 || v > 10000) {
+			mbitError = true;
+			return;
+		}
+		mbitError = false;
+		const rounded = Math.round(v * 10) / 10;
+		mbitText = mbitShown(rounded);
+		if (rounded === s.outside_mbit) return;
+		s.outside_mbit = rounded;
+		save();
+	}
+
+	function setOutside(m: Mode) {
+		if (!s || m === s.outside) return;
+		s.outside = m;
+		if (m === 'limited' && !s.outside_mbit) {
+			s.outside_mbit = 8;
+			mbitText = mbitShown(8);
+		}
+		save();
 	}
 
 	function editWindow(i: number) {
@@ -51,31 +96,20 @@
 		if (!s) return;
 		if (editing === null || editing < 0) s.windows = [...s.windows, w];
 		else s.windows = s.windows.map((x, i) => (i === editing ? w : x));
-		save(true);
+		save();
 	}
 	function dropWindow() {
 		if (!s || editing === null || editing < 0) return;
 		const i = editing;
 		const removed = s.windows[i];
 		s.windows = s.windows.filter((_, j) => j !== i);
-		save(true);
+		save();
 		ui.say(t('prefill.win.deleted'), 'trash', 'good', () => {
 			if (!s) return;
 			s.windows = [...s.windows.slice(0, i), removed, ...s.windows.slice(i)];
-			save(true);
+			save();
 		});
 	}
-
-	let outside = $state<Mode>('limited');
-	$effect(() => {
-		if (s) outside = s.outside;
-	});
-	$effect(() => {
-		if (!s || outside === s.outside) return;
-		s.outside = outside;
-		if (outside === 'limited' && !s.outside_mbit) s.outside_mbit = 8;
-		save(true);
-	});
 
 	const phaseKey = $derived(lat ? (d?.status.state === 'running' || lat.phase === 'learning' ? (`prefill.lat.${lat.phase}` as const) : 'prefill.lat.idle') : null);
 	const ms = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v).toLocaleString(i18n.locale)} ms`);
@@ -124,7 +158,7 @@
 		<div class="section-head"><span class="caps">{t('prefill.outside.title')}</span></div>
 		<div class="group pad">
 			<Segmented
-				bind:value={outside}
+				bind:value={() => s!.outside, setOutside}
 				label={t('prefill.outside.title')}
 				options={[
 					{ value: 'off', label: t('prefill.mode.off') },
@@ -135,9 +169,21 @@
 			{#if s.outside === 'limited'}
 				<label class="cell cap">
 					<span class="grow">{t('prefill.win.atMost')}</span>
-					<input class="num" type="number" inputmode="decimal" min="0.5" max="10000" step="0.5" bind:value={s.outside_mbit} oninput={() => save()} />
+					<input
+						class="num"
+						class:bad={mbitError}
+						type="text"
+						inputmode="decimal"
+						autocomplete="off"
+						bind:value={mbitText}
+						oninput={() => (mbitError = false)}
+						onchange={commitMbit}
+						onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+						aria-invalid={mbitError}
+					/>
 					<span class="t-2">Mbit/s</span>
 				</label>
+				{#if mbitError}<p class="t-foot warn-text err">{t('err.prefill_mbit_invalid')}</p>{/if}
 			{/if}
 		</div>
 	</section>
@@ -147,11 +193,11 @@
 		<div class="group">
 			<div class="cell">
 				<span class="grow"><span class="b">{t('prefill.live.switch')}</span><span class="b t-foot t-2">{t('prefill.live.foot')}</span></span>
-				<Switch bind:checked={s.live_first} label={t('prefill.live.switch')} onchange={() => save(true)} />
+				<Switch bind:checked={s.live_first} label={t('prefill.live.switch')} onchange={() => save()} />
 			</div>
 			<div class="cell">
 				<span class="grow"><span class="b">{t('prefill.lat.switch')}</span><span class="b t-foot t-2">{t('prefill.lat.short')}</span></span>
-				<Switch bind:checked={s.latency_control} label={t('prefill.lat.switch')} onchange={() => save(true)} />
+				<Switch bind:checked={s.latency_control} label={t('prefill.lat.switch')} onchange={() => save()} />
 			</div>
 			{#if s.latency_control && lat}
 				<div class="cell">
@@ -202,5 +248,11 @@
 	}
 	.num:focus-visible {
 		box-shadow: 0 0 0 2px var(--accent);
+	}
+	.num.bad {
+		box-shadow: 0 0 0 1.5px var(--red);
+	}
+	.err {
+		padding: 4px 6px 0;
 	}
 </style>

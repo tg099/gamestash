@@ -28,6 +28,7 @@ export const steamEn: Record<keyof typeof steamDe, string | ((v: V) => string)> 
 
 	'steam.st.complete': 'Complete',
 	'steam.st.none': 'Not cached',
+	'steam.st.some': '{size} in the cache',
 	'steam.st.about': (v: V) => `about ${v.p}`,
 	'steam.b.playing': 'Running',
 	'steam.b.update': 'Update',
@@ -72,6 +73,7 @@ export const steamEn: Record<keyof typeof steamDe, string | ((v: V) => string)> 
 	'steam.g.alreadyThere': 'Already completely cached',
 	'steam.g.queued': (v: V) => `Loading ${v.game}`,
 	'steam.g.unfollowed': 'No longer kept up to date',
+	'steam.g.unfollowedStopped': 'No longer kept up to date; its download was cancelled',
 	'steam.g.follow': 'Keep up to date',
 	'steam.g.followOn': (v: V) => `Updates: ${v.mode}`,
 	'steam.g.followOff': 'Updates are loaded by the first PC that plays.',
@@ -144,6 +146,7 @@ export const steamEn: Record<keyof typeof steamDe, string | ((v: V) => string)> 
 	'steam.set.quotas': 'Own limit for single people',
 	'steam.set.used': (v: V) => `Uses ${v.used}`,
 	'steam.set.asDefault': 'as above',
+	'steam.set.quotaInvalid': 'That isn’t a number. Enter the quota in GB.',
 	'steam.set.quotaFor': (v: V) => `Quota for ${v.name}`,
 	'steam.set.cdn': 'Steam servers',
 	'steam.set.cdnUsed': 'Fastest, Gamestash loads from here',

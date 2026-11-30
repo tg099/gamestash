@@ -33,8 +33,10 @@ public sealed class PrefillEngineTests : IAsyncLifetime
         await _cdn.DisposeAsync();
     }
 
-    private static PrefillJob Job(string title, int priority, params (string Path, long Size)[] files) =>
-        new("other", Host, "wow", title, PrefillReason.Update, priority, null, [], files.Select(f => new PrefillItem(Host, f.Path, f.Size)).ToList());
+    private static PrefillJob Job(string title, int priority, params (string Path, long Size)[] files) => GameJob("wow", title, priority, files);
+
+    private static PrefillJob GameJob(string game, string title, int priority, params (string Path, long Size)[] files) =>
+        new("other", Host, game, title, PrefillReason.Update, priority, null, [], files.Select(f => new PrefillItem(Host, f.Path, f.Size)).ToList());
 
     private Task<long> Enqueue(PrefillJob job) => _app.Service<IPrefillQueue>().EnqueueAsync(job, CancellationToken.None);
 
@@ -114,9 +116,9 @@ public sealed class PrefillEngineTests : IAsyncLifetime
     {
         var store = _app.Service<PrefillStore>();
         _app.Service<GameMode>().Set("test", "Test", true, null, null);
-        var a = await Enqueue(Job("A", 0, ("/file/100", 100)));
-        var b = await Enqueue(Job("B", 5, ("/file/200", 200)));
-        var c = await Enqueue(Job("C", 0, ("/file/300", 300)));
+        var a = await Enqueue(GameJob("a", "A", 0, ("/file/100", 100)));
+        var b = await Enqueue(GameJob("b", "B", 5, ("/file/200", 200)));
+        var c = await Enqueue(GameJob("c", "C", 0, ("/file/300", 300)));
         Assert.Equal([b, a, c], store.Open().Select(j => j.Id));
 
         Assert.True(store.Top(c));
@@ -124,7 +126,37 @@ public sealed class PrefillEngineTests : IAsyncLifetime
         Assert.False(store.Top(c)); // already on top
 
         // the same files for the same game again: the open job, not a second one
-        Assert.Equal(a, await Enqueue(Job("A", 0, ("/file/100", 100))));
+        Assert.Equal(a, await Enqueue(GameJob("a", "A", 0, ("/file/100", 100))));
+    }
+
+    [Fact]
+    public async Task A_new_plan_for_a_game_replaces_its_open_job()
+    {
+        var store = _app.Service<PrefillStore>();
+        _app.Service<GameMode>().Set("test", "Test", true, null, null);
+        var old = await Enqueue(GameJob("g", "Game 1.0", 0, ("/file/100", 100), ("/file/150", 150)));
+        var other = await Enqueue(GameJob("h", "Other", 0, ("/file/200", 200)));
+        var next = await Enqueue(GameJob("g", "Game 1.1", 0, ("/file/100", 100), ("/file/160", 160)));
+        Assert.Equal([other, next], store.Open().Select(j => j.Id));
+        Assert.Equal(JobStates.Cancelled, store.Get(old)!.State);
+    }
+
+    [Fact]
+    public async Task Cancel_stops_the_jobs_of_a_game_a_platform_or_all()
+    {
+        var store = _app.Service<PrefillStore>();
+        var queue = _app.Service<IPrefillQueue>();
+        _app.Service<GameMode>().Set("test", "Test", true, null, null);
+        var g = await Enqueue(GameJob("g", "G", 0, ("/file/100", 100)));
+        var h = await Enqueue(GameJob("h", "H", 0, ("/file/200", 200)));
+        var i = await Enqueue(GameJob("i", "I", 0, ("/file/300", 300)));
+
+        Assert.Equal(1, queue.Cancel("other", "g"));
+        Assert.Equal(JobStates.Cancelled, store.Get(g)!.State);
+        Assert.Equal(0, queue.Cancel("steam", null));
+        Assert.Equal([h, i], store.Open().Select(j => j.Id));
+        Assert.Equal(2, queue.Cancel(null, null));
+        Assert.Empty(store.Open());
     }
 
     [Fact]

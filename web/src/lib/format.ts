@@ -62,4 +62,20 @@ export function waited(seconds: number): string {
 	return t('dur.d', { n: nf(seconds / 86400, 1) });
 }
 
+/**
+ * A number as people type it: "1,5" and "1.5" are one and a half; "1.900" in German and "1,900" in English are
+ * a thousand nine hundred; spaces don't count. NaN if it isn't a number.
+ */
+export function parseDecimal(text: string): number {
+	let v = text.replace(/[\s\u00a0\u202f']/g, '');
+	if (!v) return NaN;
+	const dot = v.lastIndexOf('.');
+	const comma = v.lastIndexOf(',');
+	const thousands = (sep: string) => new RegExp(`^-?\\d{1,3}(\\${sep}\\d{3})+$`).test(v);
+	if (dot >= 0 && comma >= 0) v = dot > comma ? v.replace(/,/g, '') : v.replace(/\./g, '').replace(',', '.');
+	else if (comma >= 0) v = !i18n.locale.startsWith('de') && thousands(',') ? v.replace(/,/g, '') : v.replace(',', '.');
+	else if (dot >= 0 && i18n.locale.startsWith('de') && thousands('.')) v = v.replace(/\./g, '');
+	return /^-?\d*\.?\d+$/.test(v) || /^-?\d+\.?$/.test(v) ? Number(v) : NaN;
+}
+
 export const percent = (part: number, whole: number) => (whole > 0 ? `${nf((part / whole) * 100, 0)} %` : '–');
