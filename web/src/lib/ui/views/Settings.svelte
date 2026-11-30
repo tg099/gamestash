@@ -8,6 +8,8 @@
 	import Glyph, { type GlyphName } from '../Glyph.svelte';
 	import Page from '../Page.svelte';
 	import Segmented from '../Segmented.svelte';
+	import AccentPicker from '../AccentPicker.svelte';
+	import LookPicker from '../LookPicker.svelte';
 	import ThemePicker from '../ThemePicker.svelte';
 	import UsersPanel from '../UsersPanel.svelte';
 	import { i18n, t, type Key, type LangPref } from '../i18n.svelte.ts';
@@ -205,6 +207,15 @@
 				<div class="section-head"><span class="caps">{t('account.appearance')}</span></div>
 				<div class="group"><ThemePicker /></div>
 				<p class="section-foot">{t('account.appearanceHint')}</p>
+			</section>
+			<section class="section">
+				<div class="section-head"><span class="caps">{t('account.look')}</span></div>
+				<div class="group"><LookPicker /></div>
+			</section>
+			<section class="section">
+				<div class="section-head"><span class="caps">{t('account.accent')}</span></div>
+				<div class="group"><AccentPicker /></div>
+				{#if ui.look !== 'standard'}<p class="section-foot">{t('account.accentLocked')}</p>{/if}
 			</section>
 			<section class="section">
 				<div class="section-head"><span class="caps">{t('account.language')}</span></div>

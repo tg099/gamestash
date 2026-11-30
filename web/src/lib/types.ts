@@ -1,5 +1,5 @@
 import type { LangPref } from './ui/i18n.svelte.ts';
-import type { Theme } from './ui/ui.svelte.ts';
+import type { Accent, Look, Theme } from './ui/ui.svelte.ts';
 
 /** the signed-in user */
 export interface User {
@@ -9,6 +9,8 @@ export interface User {
 	is_admin: boolean;
 	must_change_password: boolean;
 	theme: Theme;
+	accent: Accent;
+	look: Look;
 	lang: LangPref;
 }
 

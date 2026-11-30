@@ -110,5 +110,10 @@ internal static class Migrations
         UPDATE cache_objects SET grp = substr(uri, 1, 5 + instr(substr(uri, 6), '/') - 1)
         WHERE service = 'blizzard' AND uri LIKE '/tpr/%/%' AND instr(substr(uri, 6), '/') > 1;
         """),
+        // appearance: own accent colour (#rrggbb, empty = the default violet) and a theme
+        new("core-005", """
+        ALTER TABLE users ADD COLUMN accent TEXT NOT NULL DEFAULT '';
+        ALTER TABLE users ADD COLUMN look   TEXT NOT NULL DEFAULT 'standard';
+        """),
     ];
 }

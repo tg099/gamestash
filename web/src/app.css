@@ -276,6 +276,22 @@
 :root[data-theme='light'] {
 	color-scheme: light;
 }
+/* an own accent (html[data-accent], --ac = the picked colour): kept dark enough to read on light
+   and light enough on dark, whatever was picked */
+:root[data-accent] {
+	--accent: oklch(from var(--ac) min(l, 0.6) c h);
+	--accent-text: oklch(from var(--ac) min(l, 0.5) c h);
+}
+:root[data-accent][data-theme='dark'] {
+	--accent: oklch(from var(--ac) max(l, 0.72) c h);
+	--accent-text: oklch(from var(--ac) max(l, 0.8) c h);
+}
+@media (prefers-color-scheme: dark) {
+	:root[data-accent]:not([data-theme='light']) {
+		--accent: oklch(from var(--ac) max(l, 0.72) c h);
+		--accent-text: oklch(from var(--ac) max(l, 0.8) c h);
+	}
+}
 /* a person's avatar: the logo's tile as a disc, the initial in their colour (style:--uh = hue) */
 .uav {
 	background: var(--mark-bg);

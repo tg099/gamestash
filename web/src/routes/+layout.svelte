@@ -1,5 +1,6 @@
 <script lang="ts">
 	import '../app.css';
+	import '#lib/themes/zelda.css';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Logo from '#lib/components/Logo.svelte';

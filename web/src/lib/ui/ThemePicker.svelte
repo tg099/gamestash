@@ -142,7 +142,7 @@
 	.card {
 		aspect-ratio: 2.1;
 		border-radius: 8px;
-		background: #6a5ae0;
+		background: var(--accent);
 	}
 	.trow {
 		display: flex;

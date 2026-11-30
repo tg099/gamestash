@@ -33,7 +33,7 @@ class AppState {
 
 	async signedIn(user: User) {
 		this.user = user;
-		ui.applyPrefs(user.theme, user.lang);
+		ui.applyPrefs(user, user.lang);
 		if (user.must_change_password) return; // nothing else until the start password is replaced
 		this.expired = false;
 		if (user.is_admin) updates.load();

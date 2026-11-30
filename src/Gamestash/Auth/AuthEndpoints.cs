@@ -7,7 +7,7 @@ public static class AuthEndpoints
 {
     public sealed record SetupRequest(string? Username, string? DisplayName, string? Password);
     public sealed record LoginRequest(string? Username, string? Password);
-    public sealed record MeRequest(string? DisplayName, string? Theme, string? Lang);
+    public sealed record MeRequest(string? DisplayName, string? Theme, string? Lang, string? Accent = null, string? Look = null);
     public sealed record PasswordRequest(string? Current, string? New);
 
     public static void MapAuth(this IEndpointRouteBuilder app)
@@ -58,8 +58,12 @@ public static class AuthEndpoints
         {
             var me = ctx.Account()!;
             if (req.DisplayName is not null) users.UpdateDisplayName(me.Id, UserRules.DisplayName(req.DisplayName));
-            if (req.Theme is not null || req.Lang is not null)
-                users.UpdatePrefs(me.Id, req.Theme is null ? null : UserRules.Theme(req.Theme), req.Lang is null ? null : UserRules.Lang(req.Lang));
+            if (req.Theme is not null || req.Lang is not null || req.Accent is not null || req.Look is not null)
+                users.UpdatePrefs(me.Id,
+                    req.Theme is null ? null : UserRules.Theme(req.Theme),
+                    req.Lang is null ? null : UserRules.Lang(req.Lang),
+                    req.Accent is null ? null : UserRules.Accent(req.Accent),
+                    req.Look is null ? null : UserRules.Look(req.Look));
             return new { User = users.Get(me.Id)!.ToSelf() };
         }).RequireSignedIn();
 

@@ -38,7 +38,7 @@ public sealed class Sessions(Db db, TimeProvider time)
         var row = c.QuerySingleOrDefault<SessionRow>(
             """
             SELECT s.last_seen_at AS session_seen, u.id, u.username, u.display_name, u.password_hash, u.is_admin,
-                   u.must_change_password, u.theme, u.lang, u.created_at, u.last_seen_at
+                   u.must_change_password, u.theme, u.lang, u.accent, u.look, u.created_at, u.last_seen_at
             FROM sessions s JOIN users u ON u.id = s.user_id
             WHERE s.token_hash = @h AND s.expires_at > @now
             """,

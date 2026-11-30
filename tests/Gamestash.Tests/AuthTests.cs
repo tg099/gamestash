@@ -86,6 +86,26 @@ public sealed class AuthTests : IDisposable
     }
 
     [Fact]
+    public async Task Accent_and_look_are_saved_and_validated()
+    {
+        var c = await Admin();
+        var me = await (await c.Put("/api/auth/me", new { accent = "#E07A1F", look = "zelda" })).Json();
+        var user = me.GetProperty("user");
+        Assert.Equal("#e07a1f", user.GetProperty("accent").GetString());
+        Assert.Equal("zelda", user.GetProperty("look").GetString());
+        Assert.Equal("system", user.GetProperty("theme").GetString()); // untouched
+
+        // back to the default accent; the session sees what was stored
+        await (await c.Put("/api/auth/me", new { accent = "" })).Json();
+        var state = (await (await c.GetAsync("/api/auth/state")).Json()).GetProperty("user");
+        Assert.Equal("", state.GetProperty("accent").GetString());
+        Assert.Equal("zelda", state.GetProperty("look").GetString());
+
+        Assert.Equal("accent_invalid", await (await c.Put("/api/auth/me", new { accent = "red" })).Error(HttpStatusCode.BadRequest));
+        Assert.Equal("look_invalid", await (await c.Put("/api/auth/me", new { look = "neon" })).Error(HttpStatusCode.BadRequest));
+    }
+
+    [Fact]
     public async Task Changing_the_password_signs_out_other_devices()
     {
         var first = await Admin();

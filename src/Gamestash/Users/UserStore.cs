@@ -8,7 +8,7 @@ namespace Gamestash.Users;
 public sealed class UserStore(Db db, TimeProvider time)
 {
     private const string Columns =
-        "id, username, display_name, password_hash, is_admin, must_change_password, theme, lang, created_at, last_seen_at";
+        "id, username, display_name, password_hash, is_admin, must_change_password, theme, lang, accent, look, created_at, last_seen_at";
 
     private long Now => time.GetUtcNow().ToUnixTimeSeconds();
 
@@ -84,12 +84,15 @@ public sealed class UserStore(Db db, TimeProvider time)
         c.Execute("UPDATE users SET display_name = @displayName WHERE id = @id", new { id, displayName });
     }
 
-    public void UpdatePrefs(long id, string? theme, string? lang)
+    public void UpdatePrefs(long id, string? theme, string? lang, string? accent = null, string? look = null)
     {
         using var c = db.Open();
         c.Execute(
-            "UPDATE users SET theme = COALESCE(@theme, theme), lang = COALESCE(@lang, lang) WHERE id = @id",
-            new { id, theme, lang });
+            """
+            UPDATE users SET theme = COALESCE(@theme, theme), lang = COALESCE(@lang, lang),
+                accent = COALESCE(@accent, accent), look = COALESCE(@look, look) WHERE id = @id
+            """,
+            new { id, theme, lang, accent, look });
     }
 
     public void SetPassword(long id, string passwordHash, bool mustChange)

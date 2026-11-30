@@ -17,22 +17,49 @@ export const TABS: { id: Tab; label: Key; icon: GlyphName; path: string }[] = [
 
 // ---------------------------------------------------------------- appearance
 export type Theme = 'system' | 'light' | 'dark';
-const BG = { light: '#f5f5f7', dark: '#111113' };
-const CACHE = 'gamestash.prefs'; // last known theme/lang, so the first paint is right before the user is loaded
+/** a theme brings its own colours, type and shapes; only "standard" takes an accent */
+export type Look = 'standard' | 'zelda';
+/** the accent: '' = the default violet, else #rrggbb */
+export type Accent = string;
+export interface Appearance {
+	theme: Theme;
+	accent: Accent;
+	look: Look;
+}
+export const DEFAULT_APPEARANCE: Appearance = { theme: 'system', accent: '', look: 'standard' };
 
-/** html[data-theme] forces a scheme; without it the CSS follows prefers-color-scheme */
-export function applyTheme(th: Theme) {
+const BG: Record<Look, { light: string; dark: string }> = {
+	standard: { light: '#f5f5f7', dark: '#111113' },
+	zelda: { light: '#fcd8a8', dark: '#000000' }
+};
+const CACHE = 'gamestash.prefs'; // last known appearance/lang, so the first paint is right before the user is loaded
+
+/** html[data-theme] forces a scheme (without it the CSS follows prefers-color-scheme),
+ *  html[data-look] a theme, --ac an own accent (app.css derives light and dark shades from it) */
+export function applyAppearance(a: Appearance) {
 	const root = document.documentElement;
-	if (th === 'system') delete root.dataset.theme;
-	else root.dataset.theme = th;
+	if (a.theme === 'system') delete root.dataset.theme;
+	else root.dataset.theme = a.theme;
+	if (a.look === 'standard') delete root.dataset.look;
+	else root.dataset.look = a.look;
+	if (a.accent && a.look === 'standard') {
+		root.dataset.accent = '';
+		root.style.setProperty('--ac', a.accent);
+	} else {
+		delete root.dataset.accent;
+		root.style.removeProperty('--ac');
+	}
+	const bg = BG[a.look] ?? BG.standard;
 	for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
-		m.content = th === 'system' ? (m.media.includes('dark') ? BG.dark : BG.light) : BG[th];
+		m.content = a.theme === 'system' ? (m.media.includes('dark') ? bg.dark : bg.light) : bg[a.theme];
 	}
 }
 
 class UI {
 	phone = $state(false);
 	theme = $state<Theme>('system');
+	accent = $state<Accent>('');
+	look = $state<Look>('standard');
 	/** open sheets bottom → top, with their presentation progress 0…1 */
 	sheets = $state<{ id: number; p: number; h?: number }[]>([]);
 	toast = $state<{ id: number; text: string; icon: GlyphName; tone: 'good' | 'info' | 'fault'; undo?: () => void } | null>(null);
@@ -44,40 +71,70 @@ class UI {
 	ask = $state<{ title: string; message?: string; label: string; run: () => void } | null>(null);
 	#toastTimer = 0;
 
-	/** what we knew last time (theme, language), until the signed-in user arrives */
+	get appearance(): Appearance {
+		return { theme: this.theme, accent: this.accent, look: this.look };
+	}
+
+	/** what we knew last time (appearance, language), until the signed-in user arrives */
 	loadCached() {
 		try {
 			const c = JSON.parse(localStorage.getItem(CACHE) ?? '{}');
-			this.applyPrefs(c.theme ?? 'system', c.lang ?? 'system');
+			this.applyPrefs({ ...DEFAULT_APPEARANCE, ...c }, c.lang ?? 'system');
 		} catch {
-			this.applyPrefs('system', 'system');
+			this.applyPrefs(DEFAULT_APPEARANCE, 'system');
 		}
 	}
 
-	applyPrefs(theme: Theme, lang: LangPref) {
-		this.theme = theme;
-		applyTheme(theme);
+	applyPrefs(a: Partial<Appearance>, lang: LangPref) {
+		const next: Appearance = {
+			theme: a.theme || 'system',
+			accent: a.accent ?? '',
+			look: a.look || 'standard'
+		};
+		this.theme = next.theme;
+		this.accent = next.accent;
+		this.look = next.look;
+		applyAppearance(next);
 		i18n.set(lang);
 		try {
-			localStorage.setItem(CACHE, JSON.stringify({ theme, lang }));
+			localStorage.setItem(CACHE, JSON.stringify({ ...next, lang }));
 		} catch {
 			/* only a cache */
 		}
 	}
 
 	/** stored with the user's account, so it follows them to every device */
-	setTheme(th: Theme) {
-		if (th === this.theme) return;
+	#setAppearance(change: Partial<Appearance>) {
+		const next = { ...this.appearance, ...change };
 		const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-		const apply = () => this.applyPrefs(th, i18n.pref);
+		const apply = () => this.applyPrefs(next, i18n.pref);
 		if (!reducedMotion() && doc.startViewTransition) doc.startViewTransition(apply);
 		else apply();
-		put('/api/auth/me', { theme: th }).catch(() => this.say(t('err.notSaved'), 'alert', 'fault'));
+		put('/api/auth/me', change).catch(() => this.say(t('err.notSaved'), 'alert', 'fault'));
+	}
+
+	setTheme(th: Theme) {
+		if (th !== this.theme) this.#setAppearance({ theme: th });
+	}
+
+	setLook(look: Look) {
+		if (look !== this.look) this.#setAppearance({ look });
+	}
+
+	/** live while dragging the colour picker: shown at once, saved by setAccent */
+	previewAccent(accent: Accent) {
+		applyAppearance({ ...this.appearance, accent });
+	}
+
+	setAccent(accent: Accent) {
+		if (accent === this.accent) return this.previewAccent(accent);
+		this.applyPrefs({ ...this.appearance, accent }, i18n.pref);
+		put('/api/auth/me', { accent }).catch(() => this.say(t('err.notSaved'), 'alert', 'fault'));
 	}
 
 	setLang(l: LangPref) {
 		if (l === i18n.pref) return;
-		this.applyPrefs(this.theme, l);
+		this.applyPrefs(this.appearance, l);
 		put('/api/auth/me', { lang: l }).catch(() => this.say(t('err.notSaved'), 'alert', 'fault'));
 	}
 

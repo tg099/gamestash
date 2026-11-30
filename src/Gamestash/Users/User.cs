@@ -10,6 +10,10 @@ public class User
     public bool MustChangePassword { get; set; }
     public string Theme { get; set; } = "system";
     public string Lang { get; set; } = "system";
+    /// <summary>#rrggbb, empty = the default accent</summary>
+    public string Accent { get; set; } = "";
+    /// <summary>the theme: "standard" or a themed look with its own colours</summary>
+    public string Look { get; set; } = "standard";
     public long CreatedAt { get; set; }
     public long? LastSeenAt { get; set; }
 
@@ -23,6 +27,8 @@ public class User
         MustChangePassword,
         Theme,
         Lang,
+        Accent,
+        Look,
     };
 
     /// <summary>What an admin sees in the user list.</summary>

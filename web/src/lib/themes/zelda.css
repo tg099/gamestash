@@ -1,0 +1,464 @@
+/* Theme "Zelda 8-Bit" (html[data-look='zelda']): an old-school 8-bit adventure.
+   Light = the overworld (sand, green, brown rock), dark = the dungeon (black, teal walls).
+   Everything takes the console's palette, two pixel fonts, square corners, hard edges and
+   hard drop shadows; no glass, no blur, no soft gradients. The sidebar and the tab bar are the
+   black status strip at the top of the screen.
+   Fonts: Press Start 2P and Pixelify Sans, both SIL Open Font License 1.1. */
+
+@font-face {
+	font-family: 'Press Start 2P';
+	src: url('/fonts/press-start-2p.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Pixelify Sans';
+	src: url('/fonts/pixelify-sans.woff2') format('woff2');
+	font-weight: 400 700;
+	font-display: swap;
+}
+
+/* ------------------------------------------------------------ overworld (light) */
+:root[data-look='zelda'] {
+	--px-title: 'Press Start 2P', ui-monospace, monospace;
+	--px-body: 'Pixelify Sans', ui-monospace, monospace;
+	--px: 3px; /* one "pixel" of the border */
+
+	/* the palette */
+	--px-sand: #fcd8a8;
+	--px-sand-2: #fce4c0;
+	--px-dither: #f0c890;
+	--px-ink: #000000;
+	--px-line: #000000;
+	--px-drop: #c84c0c;
+	--px-hud: #000000;
+	--px-hud-ink: #fcfcfc;
+	--px-hud-2: #bcbcbc;
+	--px-heart: #d82800;
+	--px-sel: #00a800;
+
+	--accent: #00a800;
+	--accent-text: #005800;
+	--mark-bg: #000000;
+	--mark-rim: #000000;
+	--mark-out: #fcfcfc;
+	--mark-in: #d82800;
+
+	--bg: var(--px-sand);
+	--bg-grouped: var(--px-sand);
+	--cell-grouped: var(--px-sand-2);
+	--sheet: var(--px-sand-2);
+	--sheet-solid: var(--px-sand-2);
+	--sheet-cell: #fff0d8;
+	--elevated: #fff0d8;
+	--scrim: rgb(0 0 0 / 0.55);
+	--glass-bg: var(--px-sand-2);
+	--glass-strong: var(--px-sand-2);
+	--sidebar: var(--px-hud);
+
+	--label: #000000;
+	--label-2: #6c3a10;
+	--label-3: #a87c48;
+	--sep: rgb(0 0 0 / 0.28);
+	--fill: rgb(136 20 0 / 0.2);
+	--fill-2: rgb(136 20 0 / 0.14);
+	--fill-3: rgb(136 20 0 / 0.1);
+	--ctl: #fff0d8;
+	--well: #fff0d8;
+
+	--red: #d82800;
+	--red-text: #a81000;
+	--orange: #e45c10;
+	--orange-text: #881400;
+	--green: #00a800;
+	--green-text: #005800;
+	--tint: #000000;
+	--tint-fill: #000000;
+	--on-tint: #fcfcfc;
+	--chart: #00a800;
+
+	--tile-red: #d82800;
+	--tile-orange: #e45c10;
+	--tile-green: #00a800;
+	--tile-cyan: #0088a8;
+	--tile-blue: #0058f8;
+	--tile-indigo: #3c3cbc;
+	--tile-violet: #6844fc;
+	--tile-pink: #d8007c;
+	--tile-grey: #7c7c7c;
+	--tile-slate: #503000;
+
+	/* hard edges instead of light and glass */
+	--glass-blur: 0px;
+	--glass-shadow: 0 0 0 var(--px) var(--px-line), calc(var(--px) * 2) calc(var(--px) * 2) 0 var(--px) var(--px-drop);
+	--glass-depth: inset 0 0 0 0 transparent;
+	--group-rim: 0 0 0 var(--px) var(--px-line);
+	--group-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 var(--px) var(--px-drop);
+	--rim-edge: transparent;
+	--ctl-shadow: 0 0 0 2px var(--px-line);
+	--well-shadow: inset 0 0 0 2px var(--px-line);
+	--fill-shadow: 0 0 0 0 transparent;
+	--fill-drop: 3px 3px 0 var(--px-drop);
+	--shadow-sheet: 0 0 0 var(--px) var(--px-line), 8px 8px 0 var(--px) rgb(0 0 0 / 0.5);
+	--r-group: 0px;
+
+	/* the pixel fonts run larger per size than system text */
+	--f-large: 1.3rem;
+	--f-t1: 1.1rem;
+	--f-t2: 0.95rem;
+	--f-t3: 0.85rem;
+	--tr-large: 0;
+	--tr-t1: 0;
+	--tr-t2: 0;
+	--tr-t3: 0;
+	--tr-body: 0;
+	--tr-sub: 0;
+	--tr-foot: 0;
+
+	color-scheme: light;
+	/* the overworld floor: a soft 2-tone dither */
+	background-color: var(--bg);
+	background-image:
+		linear-gradient(45deg, var(--px-dither) 25%, transparent 25%, transparent 75%, var(--px-dither) 75%),
+		linear-gradient(45deg, var(--px-dither) 25%, transparent 25%, transparent 75%, var(--px-dither) 75%);
+	background-size: 16px 16px;
+	background-position:
+		0 0,
+		8px 8px;
+}
+
+/* ------------------------------------------------------------ dungeon (dark) */
+:root[data-look='zelda'][data-theme='dark'] {
+	--px-sand: #000000;
+	--px-sand-2: #000000;
+	--px-dither: #001830;
+	--px-line: #00a8a8;
+	--px-drop: #004058;
+	--px-hud: #000000;
+	--px-sel: #58d854;
+
+	--accent: #58d854;
+	--accent-text: #58d854;
+	--mark-bg: #000000;
+	--mark-rim: #00a8a8;
+
+	--bg: #000000;
+	--bg-grouped: #000000;
+	--cell-grouped: #000000;
+	--sheet: #000000;
+	--sheet-solid: #000000;
+	--sheet-cell: #001830;
+	--elevated: #001830;
+	--glass-bg: #000000;
+	--glass-strong: #000000;
+	--scrim: rgb(0 0 0 / 0.75);
+
+	--label: #fcfcfc;
+	--label-2: #bcbcbc;
+	--label-3: #7c7c7c;
+	--sep: rgb(0 168 168 / 0.4);
+	--fill: rgb(0 168 168 / 0.3);
+	--fill-2: rgb(0 168 168 / 0.2);
+	--fill-3: rgb(0 168 168 / 0.14);
+	--ctl: #001830;
+	--well: #001830;
+
+	--red: #f83800;
+	--red-text: #fc7460;
+	--orange: #fca044;
+	--orange-text: #fca044;
+	--green: #58d854;
+	--green-text: #58d854;
+	--tint: #fcfcfc;
+	--tint-fill: #fcfcfc;
+	--on-tint: #000000;
+	--chart: #58d854;
+
+	color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+	:root[data-look='zelda']:not([data-theme='light']) {
+		--px-sand: #000000;
+		--px-sand-2: #000000;
+		--px-dither: #001830;
+		--px-line: #00a8a8;
+		--px-drop: #004058;
+		--px-hud: #000000;
+		--px-sel: #58d854;
+
+		--accent: #58d854;
+		--accent-text: #58d854;
+		--mark-bg: #000000;
+		--mark-rim: #00a8a8;
+
+		--bg: #000000;
+		--bg-grouped: #000000;
+		--cell-grouped: #000000;
+		--sheet: #000000;
+		--sheet-solid: #000000;
+		--sheet-cell: #001830;
+		--elevated: #001830;
+		--glass-bg: #000000;
+		--glass-strong: #000000;
+		--scrim: rgb(0 0 0 / 0.75);
+
+		--label: #fcfcfc;
+		--label-2: #bcbcbc;
+		--label-3: #7c7c7c;
+		--sep: rgb(0 168 168 / 0.4);
+		--fill: rgb(0 168 168 / 0.3);
+		--fill-2: rgb(0 168 168 / 0.2);
+		--fill-3: rgb(0 168 168 / 0.14);
+		--ctl: #001830;
+		--well: #001830;
+
+		--red: #f83800;
+		--red-text: #fc7460;
+		--orange: #fca044;
+		--orange-text: #fca044;
+		--green: #58d854;
+		--green-text: #58d854;
+		--tint: #fcfcfc;
+		--tint-fill: #fcfcfc;
+		--on-tint: #000000;
+		--chart: #58d854;
+
+		color-scheme: dark;
+	}
+}
+/* the dungeon floor: dark bricks */
+:root[data-look='zelda'][data-theme='dark'] {
+	background-image:
+		linear-gradient(var(--px-dither) 2px, transparent 2px),
+		linear-gradient(90deg, var(--px-dither) 2px, transparent 2px);
+	background-size: 32px 16px;
+	background-position: 0 0;
+}
+@media (prefers-color-scheme: dark) {
+	:root[data-look='zelda']:not([data-theme='light']) {
+		background-image:
+			linear-gradient(var(--px-dither) 2px, transparent 2px),
+			linear-gradient(90deg, var(--px-dither) 2px, transparent 2px);
+		background-size: 32px 16px;
+		background-position: 0 0;
+	}
+}
+
+/* ------------------------------------------------------------ shapes: square, hard, no glass */
+:root[data-look='zelda'] *,
+:root[data-look='zelda'] *::before,
+:root[data-look='zelda'] *::after {
+	border-radius: 0 !important;
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+}
+:root[data-look='zelda'] body {
+	background: transparent;
+	font-family: var(--px-body);
+	-webkit-font-smoothing: none;
+}
+:root[data-look='zelda'] :is(input, select, textarea, button) {
+	font-family: inherit;
+}
+:root[data-look='zelda'] .glass::before,
+:root[data-look='zelda'] .glass::after {
+	display: none;
+}
+:root[data-look='zelda'] .glass {
+	background: var(--glass-bg);
+	box-shadow: var(--glass-shadow);
+}
+:root[data-look='zelda'] .group:not(.plain) {
+	box-shadow:
+		var(--group-rim),
+		var(--group-shadow);
+	/* the pixel border and the drop shadow sit outside the box: keep them clear of what follows */
+	margin: var(--px) calc(var(--px) * 3) calc(var(--px) * 6) var(--px);
+}
+:root[data-look='zelda'] .group > .cell + .cell::before,
+:root[data-look='zelda'] .group > li + li > .cell::before,
+:root[data-look='zelda'] .group > li + li > .swipe > .swipe-front > .cell::before {
+	height: 2px;
+	background: repeating-linear-gradient(90deg, var(--sep) 0 6px, transparent 6px 10px);
+	transform: none;
+}
+
+/* ------------------------------------------------------------ type */
+:root[data-look='zelda'] :is(.t-large, .t-title1, .t-title2, .t-title3, .section-head h2, h1, h2) {
+	font-family: var(--px-title);
+	font-weight: 400;
+	line-height: 1.45;
+	text-transform: uppercase;
+}
+:root[data-look='zelda'] .section-head .caps {
+	font-family: var(--px-title);
+	font-size: 0.62rem;
+	font-weight: 400;
+	line-height: 1.6;
+	text-transform: uppercase;
+	color: var(--label-2);
+}
+:root[data-look='zelda'] :is(.pb, .gbtn, .text-btn, .pick, .tag) {
+	font-family: var(--px-title);
+	font-size: 0.62rem;
+	font-weight: 400;
+	text-transform: uppercase;
+	letter-spacing: 0;
+}
+:root[data-look='zelda'] :is(.pb, .gbtn, .pick) {
+	box-shadow:
+		0 0 0 2px var(--px-line),
+		3px 3px 0 2px var(--px-drop);
+}
+:root[data-look='zelda'] :is(.pb, .gbtn, .pick):active {
+	transform: translate(3px, 3px);
+	box-shadow: 0 0 0 2px var(--px-line);
+}
+:root[data-look='zelda'] .pb-fill,
+:root[data-look='zelda'] .pick[aria-checked='true'],
+:root[data-look='zelda'] .pick[aria-pressed='true'] {
+	background: var(--px-sel);
+	color: #fcfcfc;
+	text-shadow: 2px 2px 0 #000;
+}
+:root[data-look='zelda'] .tag {
+	padding: 4px 6px;
+	box-shadow: inset 0 0 0 2px currentColor;
+	background: transparent;
+}
+:root[data-look='zelda'] .tile-icon {
+	box-shadow:
+		inset -3px -3px 0 rgb(0 0 0 / 0.35),
+		inset 3px 3px 0 rgb(255 255 255 / 0.3);
+}
+:root[data-look='zelda'] .mono {
+	font-family: var(--px-body);
+}
+/* the menu cursor: a blinking arrow on the row under the pointer or the keyboard */
+:root[data-look='zelda'] :is(a.cell, button.cell):is(:hover, :focus-visible)::after {
+	content: '';
+	position: absolute;
+	left: 3px;
+	top: 50%;
+	width: 0;
+	height: 0;
+	margin-top: -6px;
+	border: 6px solid transparent;
+	border-left: 7px solid var(--px-heart);
+	animation: px-blink 0.8s steps(1) infinite;
+	pointer-events: none;
+}
+@keyframes px-blink {
+	50% {
+		opacity: 0;
+	}
+}
+:root[data-look='zelda'] :focus-visible {
+	outline: 3px dashed var(--px-heart);
+	outline-offset: 3px;
+}
+
+/* ------------------------------------------------------------ the status strip (sidebar, tab bar) */
+:root[data-look='zelda'] .sidebar.glass,
+:root[data-look='zelda'] .tabs.glass {
+	--label: var(--px-hud-ink);
+	--label-2: var(--px-hud-2);
+	--label-3: #7c7c7c;
+	--fill-3: rgb(252 252 252 / 0.12);
+	--tint: var(--px-hud-ink);
+	--accent-text: #fca044;
+	--ctl: #000000;
+	--px-line: #fcfcfc;
+	--px-drop: #000000;
+	background: var(--px-hud);
+	color: var(--px-hud-ink);
+	box-shadow:
+		0 0 0 var(--px) #000,
+		inset 0 0 0 var(--px) var(--px-hud),
+		inset 0 0 0 calc(var(--px) * 2) #fcfcfc,
+		calc(var(--px) * 2) calc(var(--px) * 2) 0 var(--px) rgb(0 0 0 / 0.45);
+}
+:root[data-look='zelda'] .sidebar .brand {
+	font-family: var(--px-title);
+	font-size: 0.72rem;
+	font-weight: 400;
+	text-transform: uppercase;
+	letter-spacing: 0;
+}
+:root[data-look='zelda'] .side-item {
+	font-family: var(--px-title);
+	font-size: 0.6rem;
+	text-transform: uppercase;
+	letter-spacing: 0;
+}
+/* four tabs on a phone: the wide title font doesn't fit, the body font does */
+:root[data-look='zelda'] .tabs .tb span {
+	font-size: 0.7rem;
+	font-weight: 600;
+	text-transform: uppercase;
+}
+:root[data-look='zelda'] .side-item[aria-current='page'],
+:root[data-look='zelda'] .side-me[aria-current='page'] {
+	background: transparent;
+	color: #fca044;
+}
+:root[data-look='zelda'] .side-item[aria-current='page']::before {
+	content: '';
+	position: absolute;
+	left: 2px;
+	top: 50%;
+	margin-top: -6px;
+	border: 6px solid transparent;
+	border-left: 7px solid var(--px-heart);
+	animation: px-blink 0.8s steps(1) infinite;
+}
+:root[data-look='zelda'] .side-item {
+	position: relative;
+}
+:root[data-look='zelda'] .tabs .lens {
+	background: rgb(252 160 68 / 0.22);
+	box-shadow: inset 0 0 0 2px #fca044;
+}
+:root[data-look='zelda'] .tabs .tb[aria-current='page'] {
+	color: #fca044;
+}
+
+/* ------------------------------------------------------------ switches: a block that jumps */
+:root[data-look='zelda'] .sw[role='switch'] {
+	background: var(--ctl);
+	box-shadow: 0 0 0 2px var(--px-line);
+}
+:root[data-look='zelda'] .sw[role='switch'][aria-checked='true'] {
+	background: var(--px-sel);
+}
+:root[data-look='zelda'] .sw[role='switch'] .knob {
+	top: 3px;
+	left: 3px;
+	width: 24px;
+	height: 24px;
+	background: var(--px-line);
+	box-shadow:
+		inset -3px -3px 0 rgb(0 0 0 / 0.35),
+		inset 3px 3px 0 rgb(255 255 255 / 0.3);
+	transition: transform 120ms steps(3);
+}
+:root[data-look='zelda'] .sw[role='switch'][aria-checked='true'] .knob {
+	transform: translateX(34px);
+	background: #fcfcfc;
+}
+:root[data-look='zelda'] .sw[role='switch']:active .knob {
+	scale: none;
+}
+
+/* ------------------------------------------------------------ meters: blocks, not smooth bars */
+:root[data-look='zelda'] [role='progressbar'],
+:root[data-look='zelda'] progress {
+	image-rendering: pixelated;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root[data-look='zelda'] :is(a.cell, button.cell):is(:hover, :focus-visible)::after,
+	:root[data-look='zelda'] .side-item[aria-current='page']::before {
+		animation: none;
+	}
+}
