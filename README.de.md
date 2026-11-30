@@ -18,7 +18,7 @@ bekommt es dann mit LAN-Tempo statt über eine langsame Leitung.
 2. **Cache-Proxy** für alle Plattformen, die LanCache kennt, HTTPS wird durchgereicht, Live-Dashboard, Ausfallsicherung über Technitium-Failover ✅
 3. **Import ohne Kopie** eines bestehenden LanCache-Caches ✅
 4. **Steam-Store**: Sprachen, Update-Erkennung, Zeitfenster, Drosselung nach Ping, Vorladen ✅; ein Spiel von einem PC übernehmen, auf dem es installiert ist (neu, zuerst mit einem kleinen Spiel ausprobieren) ✅
-5. **Verwaltung**: pro Spiel löschen, alte Versionen aufräumen, Speicherlimit, Kontingent pro Nutzer ✅
+5. **Verwaltung**: pro Spiel löschen, alte Versionen räumt Gamestash selbst weg (täglich und nach jedem Update; was ein PC in den letzten drei Tagen geladen hat, bleibt), Speicherlimit, Kontingent pro Nutzer ✅
 6. **Epic und Battle.net** ✅ (Epic: verknüpfte Konten, optionale Teile; Battle.net: Spiele von Hand gewählt, Sprachen, nur die Archiv-Ausschnitte, die ein Client liest), danach weitere
 7. Benachrichtigungen, Home Assistant über MQTT, DNS-Prüfung über die Technitium-API, Jahresrückblick ✅
 

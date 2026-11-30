@@ -25,7 +25,8 @@ public sealed class SteamWatcher : BackgroundService
     private int _sweepWanted;
     private DateTimeOffset _lastSweep = DateTimeOffset.MinValue, _lastPlayed = DateTimeOffset.MinValue;
 
-    public SteamWatcher(SteamStore store, SteamLibrary library, SteamAccounts accounts, LibrarySync sync, GameLoader loader, CdnRanking cdn, Db db, TimeProvider time, ILogger<SteamWatcher> log)
+    public SteamWatcher(SteamStore store, SteamLibrary library, SteamAccounts accounts, LibrarySync sync, GameLoader loader, CdnRanking cdn, Db db,
+        IPrefillQueue queue, TimeProvider time, ILogger<SteamWatcher> log)
     {
         _store = store;
         _library = library;
@@ -38,6 +39,23 @@ public sealed class SteamWatcher : BackgroundService
         _log = log;
         accounts.SessionReady += OnSession;
         sync.Purchased += (account, apps) => _ = Task.Run(() => OnPurchasedAsync(apps, CancellationToken.None));
+        // a download went through: the game's numbers are counted again at once (the manifests are on disk)
+        queue.JobFinished += job =>
+        {
+            if (job.Service == "steam" && uint.TryParse(job.GameId, out var appId)) _ = Task.Run(() => RecountAsync(appId));
+        };
+    }
+
+    private async Task RecountAsync(uint appId)
+    {
+        try
+        {
+            if (_loader.ManifestsAtHand(appId)) await _loader.CheckAsync(appId, CancellationToken.None);
+        }
+        catch (Exception e)
+        {
+            _log.LogDebug(e, "App {App} not counted again after its download", appId);
+        }
     }
 
     private async Task OnSession(SteamAccount account, ISteamSession session)
@@ -75,6 +93,12 @@ public sealed class SteamWatcher : BackgroundService
         }
     }
 
+    /// <summary>
+    /// When the product info was last known to be current: every change Steam reported up to then has been
+    /// fetched. Tidying up relies on it (what is "old" depends on knowing the current versions).
+    /// </summary>
+    public DateTimeOffset? FreshAt { get; private set; }
+
     /// <summary>PICS: which apps changed since the last change number; refetch the ones we know.</summary>
     internal async Task ChangesAsync(ISteamSession session, CancellationToken ct)
     {
@@ -82,11 +106,24 @@ public sealed class SteamWatcher : BackgroundService
         var changes = await session.ChangesSinceAsync(since, ct);
         if (since == 0 || changes.FullUpdateNeeded)
         {
-            // too far behind for a list: the daily full sync and the sweep cover it
+            if (since != 0)
+            {
+                // too far behind for a list of changes (Gamestash was off for long): every known app again,
+                // the sweep then sees the new versions
+                _log.LogInformation("Steam: too many changes missed, fetching all {Count} apps again", _library.Current.Apps.Count);
+                await _sync.RefreshAppsAsync(session, _library.Current.Apps.Keys.ToList(), onlyChanged: false, ct);
+                _library.Rebuild();
+                _lastSweep = DateTimeOffset.MinValue;
+            }
             _store.SetChangeNumber(changes.Current);
+            FreshAt = _time.GetUtcNow();
             return;
         }
-        if (changes.Current == since) return;
+        if (changes.Current == since)
+        {
+            FreshAt = _time.GetUtcNow();
+            return;
+        }
         var known = _library.Current.Apps;
         var relevant = changes.Apps.Where(known.ContainsKey).ToList();
         if (relevant.Count > 0)
@@ -101,6 +138,7 @@ public sealed class SteamWatcher : BackgroundService
             foreach (var id in games) await ReconcileAsync(id, ct);
         }
         _store.SetChangeNumber(changes.Current);
+        FreshAt = _time.GetUtcNow();
     }
 
     private static bool Touches(AppInfo app, IReadOnlyList<uint> changed) =>

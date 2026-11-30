@@ -6,7 +6,7 @@ using Gamestash.Games;
 namespace Gamestash.Platforms;
 
 /// <summary>Games of Epic, Battle.net & co. in SQLite: one row per game, settings and states as JSON.</summary>
-public sealed class PlatformStore(Db db, Settings settings, TimeProvider time)
+public sealed class PlatformStore(Db db, Settings settings, TimeProvider time, Web.Changes changes)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private long Now => time.GetUtcNow().ToUnixTimeSeconds();
@@ -76,6 +76,7 @@ public sealed class PlatformStore(Db db, Settings settings, TimeProvider time)
         foreach (var id in known.Where(k => !ids.Contains(k)))
             c.Execute("UPDATE platform_games SET gone = 1 WHERE service = @service AND game_id = @id", new { service, id }, tx);
         tx.Commit();
+        changes.Games();
         return added;
     }
 
@@ -90,12 +91,14 @@ public sealed class PlatformStore(Db db, Settings settings, TimeProvider time)
             ON CONFLICT (service, game_id) DO UPDATE SET gone = 0
             """,
             new { service, t.Id, t.Name, t.Image, t.ImageWide, t.Version, now = Now });
+        changes.Games();
     }
 
     public void Remove(string service, string id)
     {
         using var c = db.Open();
         c.Execute("DELETE FROM platform_games WHERE service = @service AND game_id = @id", new { service, id });
+        changes.Games();
         GroupsChanged?.Invoke();
     }
 
@@ -106,6 +109,7 @@ public sealed class PlatformStore(Db db, Settings settings, TimeProvider time)
         p.Add("service", service);
         p.Add("id", id);
         c.Execute($"UPDATE platform_games SET {assignments} WHERE service = @service AND game_id = @id", p);
+        changes.Games();
     }
 
     public void SetFollow(string service, string id, bool follow) =>

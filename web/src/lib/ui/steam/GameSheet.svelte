@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api, del, post, put } from '#lib/api.ts';
+	import { cache } from '#lib/cache.svelte.ts';
 	import { bytes, percent } from '#lib/format.ts';
 	import { app } from '#lib/state.svelte.ts';
 	import Glyph from '../Glyph.svelte';
@@ -11,6 +12,7 @@
 	import Cover from './Cover.svelte';
 	import { manage } from '../manage/index.ts';
 	import ModePicker from './ModePicker.svelte';
+	import DownloadState from '../prefill/DownloadState.svelte';
 	import ReverseSheet from './ReverseSheet.svelte';
 	import { num } from '#lib/format.ts';
 	import { languageName, share, steam, type Detail, type Mode, type Override, type Preview } from './steam.svelte.ts';
@@ -29,14 +31,26 @@
 	let revOpen = $state(false);
 	let rev = $state<{ imported: number; served: number; accepted: number; rejected: number } | null>(null);
 
-	async function load(id: number) {
+	/** `quiet`: a reload in the background, which says nothing when it fails (the next one tries again) */
+	async function load(id: number, quiet = false) {
 		try {
-			d = await api<Detail>(`/api/steam/games/${id}`);
+			const next = await api<Detail>(`/api/steam/games/${id}`);
+			// the sheet moved on to another game meanwhile
+			if (steam.gameId !== id) return;
+			d = next;
 			if (app.user?.is_admin) rev = await api(`/api/steam/games/${id}/reverse`);
 		} catch (e) {
-			ui.fail(e);
+			if (!quiet) ui.fail(e);
 		}
 	}
+
+	// while open, the numbers follow downloads, deletes and new versions as they happen
+	$effect(() => {
+		if (!steam.gameOpen) return;
+		return cache.onChange(['games', 'jobs'], () => {
+			if (steam.gameOpen && steam.gameId !== null) load(steam.gameId, true);
+		});
+	});
 
 	function undoReverse() {
 		if (!g) return;
@@ -279,6 +293,8 @@
 				</div>
 				{#if !g.exact}<p class="section-foot">{t('steam.g.checkHint')}</p>{/if}
 			</div>
+
+			<DownloadState service="steam" gameId={g.app_id} onopen={() => (steam.gameOpen = false)} />
 
 			{#if admin && g.pending && previewFor !== 'pending'}
 				<div class="section">

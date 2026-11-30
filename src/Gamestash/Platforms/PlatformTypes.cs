@@ -47,6 +47,12 @@ public interface IGamePlatform
 
     /// <param name="choices">chosen option ids; null for the platform's default</param>
     Task<PlatformPlan> PlanAsync(PlatformTitle title, IReadOnlyList<string>? choices, CancellationToken ct);
+
+    /// <summary>
+    /// Several games' files can lie in one cache group (Battle.net: WoW and WoW Classic share /tpr/wow).
+    /// Tidying up then only removes files earlier versions of the same game had.
+    /// </summary>
+    bool SharedGroups => false;
 }
 
 /// <summary>The admin's defaults for one platform's games.</summary>

@@ -1,5 +1,6 @@
 // The Steam side as the UI sees it: linked accounts, the merged library, and which sheet is open.
 import { api } from '#lib/api.ts';
+import { cache } from '#lib/cache.svelte.ts';
 import { i18n } from '../i18n.svelte.ts';
 
 export type Owner = { user_id: number; name: string; family: boolean };
@@ -115,7 +116,12 @@ class Steam {
 		}
 	}
 
-	/** while the app is open: library and accounts every 20 s (connection state, new purchases) */
+	#off = () => {};
+
+	/**
+	 * while the library is on screen: library and accounts every 20 s (connection state, new purchases), and
+	 * the library at once when a game's state or the download queue changed (a delete changes games too)
+	 */
 	start() {
 		this.stop();
 		const round = () => {
@@ -125,10 +131,12 @@ class Steam {
 		};
 		round();
 		this.#timer = window.setInterval(round, 20000);
+		this.#off = cache.onChange(['games', 'jobs'], () => this.load());
 	}
 
 	stop() {
 		clearInterval(this.#timer);
+		this.#off();
 	}
 
 	open(id: number) {

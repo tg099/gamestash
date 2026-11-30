@@ -74,6 +74,7 @@ public sealed class CacheStore : BackgroundService
     private readonly ConcurrentDictionary<long, long> _touched = new();
     private readonly Lock _commit = new();
     private readonly Settings _settings;
+    private readonly Web.Changes _changes;
     private long _used;
     private long _limitOverride;
     private long _fullNoticeAt;
@@ -82,9 +83,10 @@ public sealed class CacheStore : BackgroundService
     /// <summary>Settings key: when something last left the cache (unix seconds), see <see cref="RemovedAt"/>.</summary>
     public const string RemovedKey = "cache.removed_at";
 
-    public CacheStore(GamestashConfig config, Db db, Settings settings, TimeProvider time, INotifier notifier, ILogger<CacheStore> log)
+    public CacheStore(GamestashConfig config, Db db, Settings settings, TimeProvider time, INotifier notifier, Web.Changes changes, ILogger<CacheStore> log)
     {
         _config = config;
+        _changes = changes;
         _db = db;
         _settings = settings;
         _time = time;
@@ -113,6 +115,9 @@ public sealed class CacheStore : BackgroundService
 
     private void Removed()
     {
+        // pages showing what is stored, or how much of a game is there, reload
+        _changes.Storage();
+        _changes.Games();
         var now = Now;
         if (Interlocked.Exchange(ref _removedAt, now) == now) return;
         try
@@ -287,6 +292,7 @@ public sealed class CacheStore : BackgroundService
             tx.Commit();
             Interlocked.Add(ref _used, added);
         }
+        _changes.Storage();
     }
 
     /// <summary>Deletes whole objects with their files. Returns the bytes freed.</summary>

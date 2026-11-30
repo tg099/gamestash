@@ -124,7 +124,8 @@ public sealed class ManifestStore(GamestashConfig config, SteamStore store, ILog
 /// <summary>How much of a game's current version is in the cache.</summary>
 /// <param name="Version">the depot manifests the numbers are for (compared to spot a new version)</param>
 /// <param name="Exact">from the manifests' chunk lists; otherwise estimated from the bytes per depot</param>
-public sealed record CacheState(string Version, long Total, long Cached, int Chunks, int CachedChunks, bool Exact, long CheckedAt)
+/// <param name="Stored">bytes the game's own depots held at the check (anything in them, old versions too)</param>
+public sealed record CacheState(string Version, long Total, long Cached, int Chunks, int CachedChunks, bool Exact, long CheckedAt, long? Stored = null)
 {
     public long Missing => Math.Max(0, Total - Cached);
     public bool Complete => Total > 0 && Cached >= Total;
@@ -156,6 +157,15 @@ public sealed class CacheCheck(Db db, TimeProvider time)
             .Where(u => u.StartsWith(prefix, StringComparison.Ordinal))
             .Select(u => u[prefix.Length..].ToLowerInvariant())
             .ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>Bytes stored for these depots right now.</summary>
+    public long StoredBytes(IEnumerable<uint> depots)
+    {
+        var groups = depots.Select(d => d.ToString()).ToList();
+        if (groups.Count == 0) return 0;
+        using var c = db.Open();
+        return c.ExecuteScalar<long>("SELECT COALESCE(SUM(stored_bytes), 0) FROM cache_objects WHERE service = 'steam' AND grp IN @groups", new { groups });
     }
 
     /// <summary>

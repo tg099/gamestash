@@ -65,15 +65,32 @@ public sealed class SteamApiTests : IDisposable
         return (admin, token);
     }
 
-    private void Cache(uint depot, ChunkRef chunk)
+    private void Cache(uint depot, ChunkRef chunk, long lastAccess = 0) =>
+        CacheUri(depot, $"/depot/{depot}/chunk/{chunk.Sha}", chunk.Compressed, lastAccess);
+
+    private void CacheUri(uint depot, string uri, long size, long lastAccess = 0)
     {
         using var c = _app.Get<Db>().Open();
         c.Execute(
             """
             INSERT INTO cache_objects (ident, uri, service, host, grp, total, stored_bytes, slice_count, created_at, last_access)
-            VALUES ('steam', @uri, 'steam', 'cache.example', @grp, @size, @size, 1, 0, 0)
+            VALUES ('steam', @uri, 'steam', 'cache.example', @grp, @size, @size, 1, 0, @lastAccess)
             """,
-            new { uri = $"/depot/{depot}/chunk/{chunk.Sha}", grp = depot.ToString(), size = (long)chunk.Compressed });
+            new { uri, grp = depot.ToString(), size, lastAccess });
+    }
+
+    private bool Cached(string uri)
+    {
+        using var c = _app.Get<Db>().Open();
+        return c.ExecuteScalar<long>("SELECT COUNT(*) FROM cache_objects WHERE uri = @uri", new { uri }) > 0;
+    }
+
+    private async Task<Gamestash.Manage.StorageJob> Tidied()
+    {
+        var job = _app.Get<Gamestash.Manage.Tidy>().Start(1);
+        for (var i = 0; i < 200 && !job.Finished; i++) await Task.Delay(25);
+        Assert.Equal("done", job.State);
+        return job;
     }
 
     [Fact]
@@ -186,6 +203,125 @@ public sealed class SteamApiTests : IDisposable
         _app.Steam.Bump(440, 441);
         await watcher.ChangesAsync(session, default);
         Assert.Equal(jobs + 1, _app.Queue.Jobs.Count);
+    }
+
+    [Fact]
+    public async Task Tidying_up_removes_what_only_earlier_versions_needed()
+    {
+        var (admin, _) = await Linked();
+        var revisions = _app.Get<Gamestash.Web.Changes>().Current;
+        await (await admin.Post("/api/steam/games/440/load", new { follow = true })).Json();
+        // following and loading tells open pages to reload
+        Assert.True(_app.Get<Gamestash.Web.Changes>().Current.Games > revisions.Games);
+        foreach (var item in Assert.Single(_app.Queue.Jobs).Items)
+        {
+            var parts = item.Path.Split('/');
+            Cache(uint.Parse(parts[2]), new ChunkRef(parts[4], (uint)item.Size, 0));
+        }
+        var oldGid = ManifestOf(440, 441);
+        var old = FakeSteam.MakeManifest(441, oldGid);
+        CacheUri(441, $"/depot/441/manifest/{oldGid}/5/1234", 500);
+
+        // a new version: its chunks come in, the old ones stay behind
+        var watcher = _app.Get<SteamWatcher>();
+        var session = _app.Steam.Sessions["tristan_steam"];
+        await watcher.ChangesAsync(session, default);
+        var newGid = _app.Steam.Bump(440, 441);
+        await watcher.ChangesAsync(session, default);
+        var current = FakeSteam.MakeManifest(441, newGid);
+        foreach (var chunk in current.Chunks) Cache(441, chunk);
+        CacheUri(441, $"/depot/441/manifest/{newGid}/5/5678", 500);
+        // a PC read one of the old chunks yesterday (maybe still installing): it stays for now
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        using (var c = _app.Get<Db>().Open())
+            c.Execute("UPDATE cache_objects SET last_access = @now WHERE uri = @uri", new { now = now - 86400, uri = $"/depot/441/chunk/{old.Chunks[2].Sha}" });
+        // something that is neither chunk nor manifest is left alone, as is an entry for another depot
+        CacheUri(441, "/depot/441/patch/1/2", 700);
+        // the old manifest file was fetched long ago
+        var manifests = _app.Get<ManifestStore>();
+        foreach (var f in Directory.EnumerateFiles(Path.Combine(manifests.Dir, "441"), $"{oldGid}.*"))
+            File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddDays(-30));
+
+        // the beta "prerelease" is still on the old version: it is current there, so it stays
+        await Tidied();
+        Assert.True(Cached($"/depot/441/chunk/{old.Chunks[0].Sha}"));
+        Assert.True(Cached($"/depot/441/manifest/{oldGid}/5/1234"));
+
+        // the beta moves on too: now the old version is gone everywhere
+        _app.Steam.Apps[440]["depots"]["441"]["manifests"]["prerelease"]["gid"].Value = newGid.ToString();
+        _app.Steam.ChangeNumber++;
+        await watcher.ChangesAsync(session, default);
+        var job = await Tidied();
+
+        Assert.False(Cached($"/depot/441/chunk/{old.Chunks[0].Sha}"));
+        Assert.False(Cached($"/depot/441/chunk/{old.Chunks[1].Sha}"));
+        Assert.True(Cached($"/depot/441/chunk/{old.Chunks[2].Sha}"));
+        Assert.All(current.Chunks, ch => Assert.True(Cached($"/depot/441/chunk/{ch.Sha}")));
+        Assert.False(Cached($"/depot/441/manifest/{oldGid}/5/1234"));
+        Assert.True(Cached($"/depot/441/manifest/{newGid}/5/5678"));
+        Assert.True(Cached("/depot/441/patch/1/2"));
+        // the other depots are current: untouched
+        var german = FakeSteam.MakeManifest(446, ManifestOf(440, 446));
+        Assert.All(german.Chunks, ch => Assert.True(Cached($"/depot/446/chunk/{ch.Sha}")));
+        Assert.False(manifests.Has(441, oldGid));
+        Assert.True(manifests.Has(441, newGid));
+
+        var result = Assert.IsType<Gamestash.Manage.TidyResult>(job.Result);
+        Assert.Equal(1000 + 2000 + 500, result.Freed);
+        Assert.False(result.Auto);
+        var tidy = await (await admin.GetAsync("/api/manage/tidy")).Json();
+        Assert.True(tidy.GetProperty("auto").GetBoolean());
+        Assert.Equal(3500, tidy.GetProperty("last").GetProperty("freed").GetInt64());
+        var removal = (await (await admin.GetAsync("/api/manage/removals")).Json())[0];
+        Assert.Equal("old", removal.GetProperty("reason").GetString());
+        Assert.Equal("441", removal.GetProperty("group").GetString());
+
+        // the followed game was counted again: exact, the new version complete
+        var game = (await (await admin.GetAsync("/api/steam/games/440")).Json()).GetProperty("game");
+        Assert.True(game.GetProperty("exact").GetBoolean());
+        Assert.True(game.GetProperty("complete").GetBoolean());
+
+        // switched off, it doesn't start on its own
+        await (await admin.Put("/api/manage/tidy", new { auto = false })).Json();
+        Assert.False(_app.Get<Gamestash.Manage.Tidy>().Current.Auto);
+    }
+
+    [Fact]
+    public async Task Without_current_product_info_nothing_is_tidied()
+    {
+        var (admin, _) = await Linked();
+        await (await admin.Post("/api/steam/games/440/check")).Json();
+        // a chunk no current manifest has: old, but only once Gamestash knows the versions are current
+        var stray = new ChunkRef(new string('a', 40), 4000, 0);
+        Cache(441, stray);
+        await Tidied();
+        Assert.True(Cached($"/depot/441/chunk/{stray.Sha}"));
+
+        await _app.Get<SteamWatcher>().ChangesAsync(_app.Steam.Sessions["tristan_steam"], default);
+        await Tidied();
+        Assert.False(Cached($"/depot/441/chunk/{stray.Sha}"));
+    }
+
+    [Fact]
+    public async Task What_comes_in_after_an_exact_check_shows_without_checking_again()
+    {
+        var (admin, _) = await Linked();
+        var german = FakeSteam.MakeManifest(446, ManifestOf(440, 446));
+        Cache(446, german.Chunks[0]);
+        var check = await (await admin.Post("/api/steam/games/440/check")).Json();
+        Assert.Equal(1000, check.GetProperty("cached").GetInt64());
+
+        // a PC loads more of the game through the cache
+        Cache(446, german.Chunks[1]);
+        _app.Get<CacheCheck>().DepotBytes(fresh: true);
+        var tf2 = (await (await admin.GetAsync("/api/steam/games")).Json()).GetProperty("games").EnumerateArray().Single(g => g.GetProperty("app_id").GetInt32() == 440);
+        Assert.Equal(3000, tf2.GetProperty("cached").GetInt64());
+        Assert.False(tf2.GetProperty("exact").GetBoolean());
+
+        // once its download went through, the game is counted exactly again
+        _app.Queue.Finish(new FinishedJob(1, "steam", "440", "done", "manual"));
+        var exact = await Until(async () => (await (await admin.GetAsync("/api/steam/games/440")).Json()).GetProperty("game"), g => g.GetProperty("exact").GetBoolean());
+        Assert.Equal(3000, exact.GetProperty("cached").GetInt64());
     }
 
     private ulong ManifestOf(uint app, uint depot) =>

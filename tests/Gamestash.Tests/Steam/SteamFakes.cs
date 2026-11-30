@@ -183,6 +183,11 @@ public sealed class FakeQueue : IPrefillQueue
 
     public readonly List<(string? Service, string? GameId)> Cancelled = [];
 
+    public event Action<FinishedJob>? JobFinished;
+
+    /// <summary>As if the engine went through a job.</summary>
+    public void Finish(FinishedJob job) => JobFinished?.Invoke(job);
+
     public int Cancel(string? service, string? gameId)
     {
         lock (Jobs) Cancelled.Add((service, gameId));

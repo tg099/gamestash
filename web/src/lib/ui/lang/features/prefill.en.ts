@@ -66,6 +66,8 @@ export const prefillEn: Record<keyof typeof prefillDe, string | ((v: V) => strin
 	'prefill.job.running': 'Loading',
 	'prefill.job.waiting': 'Waiting',
 	'prefill.job.paused': 'Paused',
+	'prefill.game.updateRunning': 'Update loading',
+	'prefill.game.updateWaiting': 'Update waiting',
 	'prefill.job.etaUnknown': 'finish not known yet',
 	'prefill.job.by': (v: V) => `requested by ${v.name}`,
 	'prefill.job.pause': 'Pause',

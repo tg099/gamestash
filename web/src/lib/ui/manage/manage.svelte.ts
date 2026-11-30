@@ -30,7 +30,7 @@ export type Storage = {
 export type Preview = { service: string; groups: string[]; bytes: number; files: number; redownload_seconds: number | null; line_speed: number };
 export type Job = {
 	id: number;
-	kind: 'delete' | 'speed' | 'integrity' | 'clean';
+	kind: 'delete' | 'tidy' | 'speed' | 'integrity' | 'clean';
 	state: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
 	service: string | null;
 	groups: number | null;
@@ -44,7 +44,9 @@ export type Job = {
 	started_at: number | null;
 	finished_at: number | null;
 };
-export type Removal = { at: number; service: string; group: string; bytes: number; objects: number; reason: 'limit' | 'manual'; user_id: number | null; user_name: string | null; game_name: string | null };
+export type Removal = { at: number; service: string; group: string; bytes: number; objects: number; reason: 'limit' | 'manual' | 'old'; user_id: number | null; user_name: string | null; game_name: string | null };
+export type TidyResult = { at: number; freed: number; objects: number; groups: number; other: number; auto: boolean };
+export type Tidy = { auto: boolean; last: TidyResult | null; grace_days: number };
 export type StorageSettings = {
 	cache_dir: string;
 	disk_total: number;
@@ -55,6 +57,7 @@ export type StorageSettings = {
 	env_limit: number;
 	disk_limit: number;
 	removals: Removal[];
+	tidy: Tidy;
 };
 export type Health = {
 	checked_slices: number;
@@ -115,6 +118,8 @@ function jobLabel(j: Job) {
 		case 'delete':
 			if (!j.service) return t('manage.job.clear');
 			return t('manage.job.delete', { what: j.groups ? t('manage.groupsOf', { n: j.groups, platform: p }) : p });
+		case 'tidy':
+			return t('manage.job.tidy');
 		case 'speed':
 			return t('manage.job.speed');
 		case 'clean':
@@ -154,6 +159,7 @@ class Manage {
 	names = $state<Record<string, string>>({});
 
 	#poll = 0;
+	#told = new Set<number>();
 	/** what to do once a delete is through (the game sheet reloads its numbers) */
 	#after = new Map<number, () => void>();
 	/** runs when a delete is through, for screens of other features (game library) */
@@ -244,8 +250,14 @@ class Manage {
 	async loadJobs() {
 		const before = new Map(this.jobs.map((j) => [j.id, j.state]));
 		this.jobs = await api<Job[]>('/api/manage/jobs');
-		const ended = this.jobs.filter((j) => before.has(j.id) && before.get(j.id) !== j.state && (j.state === 'done' || j.state === 'failed' || j.state === 'cancelled'));
-		for (const j of ended) this.#ended(j);
+		const ended = this.jobs.filter(
+			(j) => before.has(j.id) && before.get(j.id) !== j.state && (j.state === 'done' || j.state === 'failed' || j.state === 'cancelled') && !this.#told.has(j.id)
+		);
+		// two loads in flight at once (the poll and a change) would both see the end: it is told once
+		for (const j of ended) {
+			this.#told.add(j.id);
+			this.#ended(j);
+		}
 		if (this.running.length) this.#schedule();
 	}
 
@@ -260,13 +272,18 @@ class Manage {
 	}
 
 	#ended(j: Job) {
-		if (j.kind === 'delete') {
+		if (j.kind === 'delete' || j.kind === 'tidy') {
 			this.#after.get(j.id)?.();
 			this.#after.delete(j.id);
 			for (const f of this.ondeleted) f();
 		}
 		if (j.state === 'failed') ui.say(t('manage.jobFailed', { what: jobLabel(j) }), 'alert', 'fault');
-		else if (j.kind === 'delete') ui.say(t('manage.deleted', { size: bytes(j.result?.freed ?? j.done) }), 'trash');
+		else if (j.state === 'cancelled') {
+			/* stopped on purpose: nothing to say */
+		} else if (j.kind === 'tidy') {
+			const freed = (j.result?.freed ?? 0) + (j.result?.other ?? 0);
+			ui.say(freed > 0 ? t('manage.tidied', { size: bytes(freed) }) : t('manage.tidiedNothing'), 'sparkle', 'good');
+		} else if (j.kind === 'delete') ui.say(t('manage.deleted', { size: bytes(j.result?.freed ?? j.done) }), 'trash');
 		else if (j.kind === 'speed') ui.say(j.result?.slow ? t('manage.speedSlow', { n: j.result.slow }) : t('manage.speedFine', { n: j.result?.groups ?? 0 }), j.result?.slow ? 'alert' : 'check', j.result?.slow ? 'info' : 'good');
 		else ui.say(t('manage.healthDone'), 'shield');
 		this.refresh();
@@ -275,7 +292,7 @@ class Manage {
 	/** after something changed on disk: everything that is open reloads */
 	refresh() {
 		const r: Promise<unknown>[] = [this.loadSuggestions()];
-		if (this.open) r.push(this.loadStorage());
+		if (this.open) r.push(this.loadStorage(), this.loadJobs());
 		if (this.platformOpen && this.platform) r.push(this.loadPlatform(this.platform));
 		Promise.all(r).catch(() => {});
 	}
@@ -331,6 +348,21 @@ class Manage {
 				}
 			}
 		};
+	}
+
+	/** tidying up on its own (once a day, and after downloads) or only when asked */
+	async setTidyAuto(auto: boolean) {
+		const r = await put<Tidy>('/api/manage/tidy', { auto });
+		if (this.settings) this.settings.tidy = r;
+	}
+
+	/** removes what only earlier versions of games needed, now */
+	async tidyNow() {
+		try {
+			this.track(await post<Job>('/api/manage/tidy'));
+		} catch (e) {
+			ui.fail(e);
+		}
 	}
 
 	async speedCheck(service?: string, groups?: string[]) {

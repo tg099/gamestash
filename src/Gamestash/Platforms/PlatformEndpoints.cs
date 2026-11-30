@@ -43,7 +43,10 @@ public static class PlatformFeature
     public static IServiceCollection AddPlatforms(this IServiceCollection services)
     {
         services.AddSingleton<PlatformStore>();
+        services.AddSingleton<PlanHistory>();
         services.AddSingleton<PlatformLoader>();
+        services.AddSingleton<PlatformOldVersions>();
+        services.AddSingleton<Games.IOldVersions>(sp => sp.GetRequiredService<PlatformOldVersions>());
         services.AddSingleton<PlatformWatcher>();
         services.AddHostedService(sp => sp.GetRequiredService<PlatformWatcher>());
         return services;

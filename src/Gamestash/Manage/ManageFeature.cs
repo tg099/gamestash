@@ -49,6 +49,8 @@ public static class ManageFeature
         services.AddSingleton<IntegrityCheck>();
         services.AddSingleton<StorageJobs>();
         services.AddHostedService(sp => sp.GetRequiredService<StorageJobs>());
+        services.AddSingleton<Tidy>();
+        services.AddHostedService(sp => sp.GetRequiredService<Tidy>());
         services.AddSingleton<DeviceBook>();
         services.AddHostedService(sp => sp.GetRequiredService<DeviceBook>());
         return services;

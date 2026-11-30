@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { cache } from '#lib/cache.svelte.ts';
 	import { bytes } from '#lib/format.ts';
 	import { app } from '#lib/state.svelte.ts';
 	import Glyph, { type GlyphName } from '../Glyph.svelte';
@@ -23,7 +24,18 @@
 		};
 		load();
 		const timer = window.setInterval(load, 5 * 60_000);
-		return () => clearInterval(timer);
+		// something left the disk or came in: the card and every open storage view follow at once
+		const off = cache.onChange(
+			['storage'],
+			() => {
+				if (app.user?.is_admin) manage.refresh();
+			},
+			4000
+		);
+		return () => {
+			clearInterval(timer);
+			off();
+		};
 	});
 
 	const ICON: Record<Suggestion['kind'], { icon: GlyphName; tile: string }> = {

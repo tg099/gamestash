@@ -4,6 +4,26 @@
 
 namespace Gamestash.Games
 {
+    /// <summary>Objects of one cache group that only earlier versions of a game needed.</summary>
+    public sealed record OldObjects(string Service, string Group, IReadOnlyList<long> Ids, long Bytes);
+
+    /// <summary>
+    /// What a platform knows about its games' versions, for tidying up: which cached objects belong to
+    /// versions no PC downloads any more (a game updated weekly for a year leaves a lot behind). Steam and
+    /// the other platforms each answer for theirs; storage management deletes what they name.
+    /// </summary>
+    public interface IOldVersions
+    {
+        /// <param name="unusedSince">unix seconds: objects a PC read after this stay, whatever version they belong to</param>
+        Task<IReadOnlyList<OldObjects>> FindAsync(long unusedSince, CancellationToken ct);
+
+        /// <summary>
+        /// After the old objects are gone: the platform's own leftovers of those versions (manifest files
+        /// and the like) and fresh numbers for its games. Returns the bytes freed outside the cache.
+        /// </summary>
+        Task<long> AfterAsync(CancellationToken ct);
+    }
+
     /// <summary>A game as people know it, e.g. Steam app 730 "Counter-Strike 2".</summary>
     public sealed record GameInfo(string Service, string Id, string Name, string? ImageUrl);
 
@@ -125,13 +145,23 @@ namespace Gamestash.Prefill
         /// Returns how many were stopped. What they loaded stays in the cache.
         /// </summary>
         int Cancel(string? service, string? gameId);
+
+        /// <summary>
+        /// Raised after a job went through all its files (state "done", or "failed" if none could be loaded):
+        /// the game's numbers are worth counting again, and earlier versions may now be tidied away.
+        /// </summary>
+        event Action<FinishedJob>? JobFinished;
     }
+
+    /// <summary>A job that went through: which game, and how it ended.</summary>
+    public sealed record FinishedJob(long Id, string Service, string GameId, string State, string Reason);
 
     public sealed class NoPrefillQueue : IPrefillQueue
     {
         public Task<long> EnqueueAsync(PrefillJob job, CancellationToken ct) => throw new NotSupportedException("No prefill engine registered");
         public DateTimeOffset? EstimateFinish(long bytes) => null;
         public int Cancel(string? service, string? gameId) => 0;
+        public event Action<FinishedJob>? JobFinished { add { } remove { } }
     }
 
     /// <summary>Someone is playing (or stopped): downloads from the internet pause while any source says so.</summary>

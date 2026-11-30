@@ -10,7 +10,7 @@ namespace Gamestash.Manage;
 public sealed class StorageJob
 {
     public long Id { get; init; }
-    /// <summary>"delete", "speed", "integrity" or "clean" (integrity check that also removes stray files)</summary>
+    /// <summary>"delete", "tidy" (old versions), "speed", "integrity" or "clean" (integrity check that also removes stray files)</summary>
     public required string Kind { get; init; }
     public string? Service { get; init; }
     public IReadOnlyList<string>? Groups { get; init; }
@@ -45,7 +45,7 @@ public sealed record JobView(long Id, string Kind, string State, string? Service
 /// </summary>
 public sealed class StorageJobs(
     Db db, CacheStore store, StorageIndex index, RemovalLog removals, SpeedCheck speed, IntegrityCheck integrity,
-    TimeProvider time, ILogger<StorageJobs> log) : BackgroundService
+    Web.Changes changes, TimeProvider time, ILogger<StorageJobs> log) : BackgroundService
 {
     /// <summary>Objects and slices per delete batch: small enough that the live cache never waits long for the index.</summary>
     internal const int BatchObjects = 64;
@@ -80,6 +80,13 @@ public sealed class StorageJobs(
             CreatedAt = Now, Work = RunDelete,
         });
 
+    /// <summary>Tidies up in the background (asked twice, the job already waiting or running answers).</summary>
+    public StorageJob Tidy(long? userId, Func<StorageJob, CancellationToken, Task<object?>> work) =>
+        Same("tidy", null, null) ?? Enqueue(_deletes, new StorageJob
+        {
+            Id = Interlocked.Increment(ref _nextId), Kind = "tidy", UserId = userId, CreatedAt = Now, Work = work,
+        });
+
     /// <summary>Measures how fast the groups read from disk (null service = every group).</summary>
     public StorageJob Speed(string? service, IReadOnlyList<string>? groups) =>
         Same("speed", service, groups) ?? Enqueue(_checks, new StorageJob
@@ -106,6 +113,8 @@ public sealed class StorageJobs(
         // finished jobs are kept a while for the UI, then forgotten
         foreach (var old in _jobs.Values.Where(j => j.Finished).OrderByDescending(j => j.Id).Skip(20)) _jobs.TryRemove(old.Id, out _);
         lane.Writer.TryWrite(job);
+        // open storage pages show it running, wherever it was started
+        changes.Storage();
         return job;
     }
 
@@ -159,6 +168,7 @@ public sealed class StorageJobs(
         job.State = state;
         job.Waiting = false;
         job.FinishedAt = Now;
+        changes.Storage();
     }
 
     /// <summary>
@@ -188,36 +198,9 @@ public sealed class StorageJobs(
                 List<(long Id, long Slices)> objects;
                 using (var c = db.Open())
                     objects = c.Query<(long, long)>("SELECT id, slice_count FROM cache_objects WHERE service = @service AND grp = @group ORDER BY id", new { service, group }).AsList();
-                long freed = 0, count = 0;
-                try
-                {
-                    var batch = new List<long>(BatchObjects);
-                    long slices = 0;
-                    foreach (var (id, n) in objects)
-                    {
-                        batch.Add(id);
-                        slices += n;
-                        if (batch.Count < BatchObjects && slices < BatchSlices) continue;
-                        ct.ThrowIfCancellationRequested();
-                        freed += Flush(batch, job);
-                        count += batch.Count;
-                        batch.Clear();
-                        slices = 0;
-                        await Task.Delay(2, ct);
-                    }
-                    if (batch.Count > 0)
-                    {
-                        freed += Flush(batch, job);
-                        count += batch.Count;
-                    }
-                }
-                finally
-                {
-                    freedAll += freed;
-                    objectsAll += count;
-                    removals.Add([(service, group, freed, count)], "manual", job.UserId);
-                    if (count > 0) ForgetSpeed(service, group);
-                }
+                var (freed, count) = await DeleteGroupAsync(job, service, group, objects, "manual", ct);
+                freedAll += freed;
+                objectsAll += count;
             }
         }
         finally
@@ -226,6 +209,70 @@ public sealed class StorageJobs(
         }
         log.LogInformation("Deleted {Gb:F1} GB of {Service} ({Groups} groups)", freedAll / 1e9, job.Service ?? "every platform", groups.Count);
         return new { Freed = freedAll, Objects = objectsAll };
+    }
+
+    /// <summary>
+    /// Deletes objects the platforms named as old (<see cref="Games.IOldVersions"/>), in the same small
+    /// batches as a delete, and notes each group in the history with <paramref name="reason"/>.
+    /// </summary>
+    internal async Task<(long Freed, long Objects)> DeleteObjectsAsync(StorageJob job, IEnumerable<Games.OldObjects> found, string reason, CancellationToken ct)
+    {
+        long freedAll = 0, objectsAll = 0;
+        try
+        {
+            foreach (var g in found)
+            {
+                List<(long Id, long Slices)> objects = [];
+                using (var c = db.Open())
+                    foreach (var chunk in g.Ids.Chunk(500))
+                        objects.AddRange(c.Query<(long, long)>("SELECT id, slice_count FROM cache_objects WHERE id IN @chunk", new { chunk }));
+                var (freed, count) = await DeleteGroupAsync(job, g.Service, g.Group, objects, reason, ct);
+                freedAll += freed;
+                objectsAll += count;
+            }
+        }
+        finally
+        {
+            index.Invalidate();
+        }
+        return (freedAll, objectsAll);
+    }
+
+    /// <summary>
+    /// Deletes objects of one group in small batches through <see cref="CacheStore.Delete"/>, pausing briefly
+    /// in between, and notes what went in the history (groups that only lost empty index entries aren't worth a line).
+    /// </summary>
+    private async Task<(long Freed, long Objects)> DeleteGroupAsync(StorageJob job, string service, string group, List<(long Id, long Slices)> objects, string reason, CancellationToken ct)
+    {
+        long freed = 0, count = 0;
+        try
+        {
+            var batch = new List<long>(BatchObjects);
+            long slices = 0;
+            foreach (var (id, n) in objects)
+            {
+                batch.Add(id);
+                slices += n;
+                if (batch.Count < BatchObjects && slices < BatchSlices) continue;
+                ct.ThrowIfCancellationRequested();
+                freed += Flush(batch, job);
+                count += batch.Count;
+                batch.Clear();
+                slices = 0;
+                await Task.Delay(2, ct);
+            }
+            if (batch.Count > 0)
+            {
+                freed += Flush(batch, job);
+                count += batch.Count;
+            }
+        }
+        finally
+        {
+            if (reason == "manual" || freed > 0) removals.Add([(service, group, freed, count)], reason, job.UserId);
+            if (count > 0) ForgetSpeed(service, group);
+        }
+        return (freed, count);
     }
 
     private long Flush(List<long> batch, StorageJob job)

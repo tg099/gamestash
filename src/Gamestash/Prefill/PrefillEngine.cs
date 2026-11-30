@@ -18,6 +18,9 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
 {
     /// <summary>The live view's "PC" for prefill sessions.</summary>
     public const string Client = "prefill";
+
+    /// <summary>Finished jobs stay in the list this long.</summary>
+    public const int FinishedKeptDays = 30;
     private const int MaxConnections = 8;
     private const int MaxAttempts = 5;
     /// <summary>While paused, slices already on their way finish at this trickle instead of stalling until the server gives up.</summary>
@@ -122,6 +125,8 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         Wake();
         return id;
     }
+
+    public event Action<FinishedJob>? JobFinished;
 
     public int Cancel(string? service, string? gameId)
     {
@@ -428,8 +433,18 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         _partialFetched.TryRemove(job.Id, out _);
         _headers.TryRemove(job.Id, out _);
         if (state is null) return;
+        // the list of finished jobs doesn't grow for ever: after a month they go on their own
+        _store.PruneFinished(_time.GetUtcNow().ToUnixTimeSeconds() - FinishedKeptDays * 86400L);
         var done = _store.Get(job.Id) ?? job;
         _log.LogInformation("Prefill of {Title} {State}: {Gb:F2} GB from the internet", job.Title, state, done.BytesFetched / 1e9);
+        try
+        {
+            JobFinished?.Invoke(new FinishedJob(job.Id, job.Service, job.GameId, state, job.Reason));
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning(e, "Handling the end of job {Id} failed", job.Id);
+        }
         if (state == JobStates.Done)
             _notifier.Notify(
                 job.Reason == "update" ? NoticeKind.UpdateCached : NoticeKind.DownloadFinished,

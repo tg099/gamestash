@@ -124,6 +124,8 @@ public static class SteamFeature
         services.AddSingleton<SteamLogins>();
         services.AddSingleton<LibrarySync>();
         services.AddSingleton<GameLoader>();
+        services.AddSingleton<SteamOldVersions>();
+        services.AddSingleton<IOldVersions>(sp => sp.GetRequiredService<SteamOldVersions>());
         services.AddSingleton<SteamWatcher>();
         services.AddHostedService(sp => sp.GetRequiredService<SteamWatcher>());
         services.AddSingleton<SteamRequests>();

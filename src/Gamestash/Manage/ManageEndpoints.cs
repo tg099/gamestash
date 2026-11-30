@@ -114,14 +114,24 @@ public static class ManageEndpoints
         g.MapGet("/suggestions", (StorageIndex index, IntegrityCheck check, Traffic traffic, TimeProvider time) =>
             new { Suggestions = Suggestions.For(index, check.Last, time.GetUtcNow().ToUnixTimeSeconds()), LineSpeed = traffic.LineBytesPerSecond });
 
-        // ------------------------------------------------------------ settings and history
-        g.MapGet("/settings", (CacheStore store, GamestashConfig config, RemovalLog removals) => Settings(store, config, removals));
+        // ------------------------------------------------------------ tidying up old versions
+        g.MapGet("/tidy", (Tidy tidy) => TidyView(tidy));
+        g.MapPut("/tidy", (TidySettings req, Tidy tidy) =>
+        {
+            tidy.Set(req);
+            return TidyView(tidy);
+        });
+        g.MapPost("/tidy", (HttpContext ctx, Tidy tidy) =>
+            Results.Json(tidy.Start(ctx.Account()!.Id).View(), statusCode: StatusCodes.Status202Accepted));
 
-        g.MapPut("/settings", (LimitRequest req, CacheStore store, GamestashConfig config, RemovalLog removals) =>
+        // ------------------------------------------------------------ settings and history
+        g.MapGet("/settings", (CacheStore store, GamestashConfig config, RemovalLog removals, Tidy tidy) => Settings(store, config, removals, tidy));
+
+        g.MapPut("/settings", (LimitRequest req, CacheStore store, GamestashConfig config, RemovalLog removals, Tidy tidy) =>
         {
             if (req.LimitBytes < 0 || (req.LimitBytes > 0 && req.LimitBytes < MinLimit)) throw ApiException.BadRequest("manage_limit_invalid");
             store.LimitOverride = req.LimitBytes;
-            return Settings(store, config, removals);
+            return Settings(store, config, removals, tidy);
         });
 
         g.MapGet("/removals", (int? limit, RemovalLog removals) => removals.Recent(Math.Clamp(limit ?? 50, 1, 500)));
@@ -146,7 +156,9 @@ public static class ManageEndpoints
     private static string Service(string? service) =>
         string.IsNullOrWhiteSpace(service) ? throw ApiException.BadRequest("manage_service_missing") : service;
 
-    private static object Settings(CacheStore store, GamestashConfig config, RemovalLog removals)
+    private static object TidyView(Tidy tidy) => new { tidy.Current.Auto, tidy.Last, Tidy.GraceDays };
+
+    private static object Settings(CacheStore store, GamestashConfig config, RemovalLog removals, Tidy tidy)
     {
         var (total, free) = store.Disk();
         return new
@@ -161,6 +173,7 @@ public static class ManageEndpoints
             // what the disk alone would allow (5 % kept free)
             DiskLimit = Math.Max(0, store.UsedBytes + free - total / 20),
             Removals = removals.Recent(20),
+            Tidy = TidyView(tidy),
         };
     }
 }

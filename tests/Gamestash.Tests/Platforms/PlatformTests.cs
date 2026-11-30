@@ -32,6 +32,9 @@ public sealed class FakePlatform : IGamePlatform
     }
 
     public Func<string, bool> Cached = _ => true;
+
+    /// <summary>Like Battle.net: other games' files may lie in the same group.</summary>
+    public bool SharedGroups { get; set; }
 }
 
 public sealed class PlatformTests : IAsyncLifetime
@@ -92,6 +95,68 @@ public sealed class PlatformTests : IAsyncLifetime
         // the storage view knows the game by its group
         var item = await (await _admin.GetAsync("/api/manage/storage/riot")).Json();
         Assert.Contains("Game One", item.ToString());
+    }
+
+    private bool Cached(string uri)
+    {
+        using var c = _app.Service<Gamestash.Data.Db>().Open();
+        return Dapper.SqlMapper.ExecuteScalar<long>(c, "SELECT COUNT(*) FROM cache_objects WHERE uri = @uri AND stored_bytes > 0", new { uri }) > 0;
+    }
+
+    /// <summary>Version 1 loaded, then version 2 without the big file and with a new one; nothing read by a PC since.</summary>
+    private async Task Updated()
+    {
+        await Sync();
+        var first = await (await _admin.Post("/api/platforms/riot/games/game1/load", new { follow = true })).Json();
+        await _app.WaitFor(first.GetProperty("job").GetInt64(), j => j.State == JobStates.Done);
+        _platform.Version = "v2";
+        _platform.Files = [new(FakePlatform.Host, "/file/3000", 3000), new(FakePlatform.Host, "/file/4000", 4000)];
+        await Sync();
+        var queue = _app.Service<PrefillStore>();
+        var update = queue.Finished(10).Concat(queue.Open()).Single(j => j.Reason == "update");
+        await _app.WaitFor(update.Id, j => j.State == JobStates.Done);
+        using var c = _app.Service<Gamestash.Data.Db>().Open();
+        Dapper.SqlMapper.Execute(c, "UPDATE cache_objects SET last_access = 0");
+    }
+
+    private async Task<Gamestash.Manage.TidyResult> Tidied()
+    {
+        var job = _app.Service<Gamestash.Manage.Tidy>().Start(null);
+        for (var i = 0; i < 400 && !job.Finished; i++) await Task.Delay(25);
+        Assert.Equal("done", job.State);
+        return Assert.IsType<Gamestash.Manage.TidyResult>(job.Result);
+    }
+
+    [Fact]
+    public async Task Tidying_up_removes_files_no_current_version_has()
+    {
+        await Updated();
+        var result = await Tidied();
+        Assert.Equal(2_500_000, result.Freed);
+        Assert.False(Cached("/file/2500000"));
+        Assert.True(Cached("/file/3000"));
+        Assert.True(Cached("/file/4000"));
+        Assert.True((await Game()).GetProperty("complete").GetBoolean());
+    }
+
+    [Fact]
+    public async Task In_a_shared_folder_only_files_of_earlier_versions_go()
+    {
+        _platform.SharedGroups = true;
+        // another game's file in the same folder, loaded by a PC
+        await Sync();
+        Assert.Equal(200, (await _app.Get(FakePlatform.Host, "/file/7000")).Status);
+        await Updated();
+
+        var result = await Tidied();
+        Assert.Equal(2_500_000, result.Freed);
+        Assert.False(Cached("/file/2500000"));
+        Assert.True(Cached("/file/7000"));
+        Assert.True(Cached("/file/3000"));
+        Assert.True(Cached("/file/4000"));
+        // version 1 is done with: a second round finds nothing more
+        Assert.Equal(0, (await Tidied()).Freed);
+        Assert.True(Cached("/file/7000"));
     }
 
     [Fact]

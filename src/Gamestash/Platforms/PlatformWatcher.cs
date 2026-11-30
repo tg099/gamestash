@@ -12,9 +12,63 @@ public sealed record PlatformStatus(long? SyncedAt, string? Error);
 /// Every few minutes per platform: the current list of games and versions, then the update rules for
 /// followed games (load, ask or leave). Once a minute: plans that waited for index files continue.
 /// </summary>
-public sealed class PlatformWatcher(PlatformLoader loader, PlatformStore store, PrefillStore jobs, TimeProvider time, ILogger<PlatformWatcher> log) : BackgroundService
+public sealed class PlatformWatcher : BackgroundService
 {
     private static readonly TimeSpan Every = TimeSpan.FromMinutes(30);
+    /// <summary>A followed game whose files grew (a PC loads it) is counted again at most this often.</summary>
+    private static readonly TimeSpan RecountEvery = TimeSpan.FromMinutes(2);
+    private readonly PlatformLoader loader;
+    private readonly PlatformStore store;
+    private readonly PrefillStore jobs;
+    private readonly TimeProvider time;
+    private readonly ILogger<PlatformWatcher> log;
+    private readonly ConcurrentDictionary<(string, string), (long Bytes, DateTimeOffset At)> _counted = new();
+
+    public PlatformWatcher(PlatformLoader loader, PlatformStore store, PrefillStore jobs, IPrefillQueue queue, TimeProvider time, ILogger<PlatformWatcher> log)
+    {
+        this.loader = loader;
+        this.store = store;
+        this.jobs = jobs;
+        this.time = time;
+        this.log = log;
+        // a download went through: the game's numbers are counted again at once
+        queue.JobFinished += job =>
+        {
+            if (loader.All.Any(p => p.Service == job.Service)) _ = Task.Run(() => RecountAsync(job.Service, job.GameId));
+        };
+    }
+
+    private async Task RecountAsync(string service, string id)
+    {
+        try
+        {
+            if (store.Game(service, id) is not { } row) return;
+            if (!loader.Recount(row)) await loader.CheckAsync(service, id, CancellationToken.None);
+            _counted[(service, id)] = (loader.BytesOf(row), time.GetUtcNow());
+        }
+        catch (Exception e)
+        {
+            log.LogDebug(e, "{Service} {Game} not counted again after its download", service, id);
+        }
+    }
+
+    /// <summary>Followed games whose files grew since they were counted (a PC is loading them): counted again.</summary>
+    private void RecountGrown(string service)
+    {
+        var now = time.GetUtcNow();
+        foreach (var row in store.Games(service).Where(g => g.Follow && !g.Gone))
+        {
+            var bytes = loader.BytesOf(row);
+            var key = (service, row.GameId);
+            if (!_counted.TryGetValue(key, out var last))
+            {
+                _counted[key] = (bytes, now);
+                continue;
+            }
+            if (bytes == last.Bytes || now - last.At < RecountEvery) continue;
+            if (loader.Recount(row)) _counted[key] = (bytes, now);
+        }
+    }
     private readonly ConcurrentDictionary<string, PlatformStatus> _status = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _due = new();
     private readonly ConcurrentDictionary<(string, string), int> _stages = new();
@@ -68,6 +122,7 @@ public sealed class PlatformWatcher(PlatformLoader loader, PlatformStore store, 
                     await SyncAsync(p, ct);
                 }
                 await StagesAsync(p.Service, ct);
+                RecountGrown(p.Service);
             }
         }
         finally

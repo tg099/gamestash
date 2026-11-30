@@ -15,6 +15,7 @@ namespace Gamestash.Platforms;
 public sealed class PlatformLoader(
     IEnumerable<IGamePlatform> platforms,
     PlatformStore store,
+    PlanHistory history,
     Db db,
     CacheStore cache,
     IPrefillQueue queue,
@@ -67,6 +68,8 @@ public sealed class PlatformLoader(
         }
         _plans[(row.Service, row.GameId)] = (time.GetUtcNow(), key, plan);
         if (plan.Groups.Count > 0) store.SetGroups(row.Service, row.GameId, plan.Groups);
+        // where games share folders, tidying up later needs to know what this version was made of
+        if (plan.Complete && platform.SharedGroups) history.Record(row.Service, row.GameId, plan);
         return plan;
     }
 
@@ -114,6 +117,22 @@ public sealed class PlatformLoader(
             if (lacking.Count > 0) missing.Add(item with { Slices = SliceSpec.Format(lacking), Size = (long)(per * lacking.Count) });
         }
         return (new PlatformState(plan.Version, total, Math.Min(cached, total), true, Now), missing);
+    }
+
+    /// <summary>Counts again what of the known plan is cached, without the line. False if no complete plan is at hand.</summary>
+    public bool Recount(PlatformGameRow row)
+    {
+        if (KnownPlan(row) is not { Complete: true } plan) return false;
+        var (state, _) = Diff(row.Service, plan);
+        store.SetChecked(row.Service, row.GameId, state);
+        return true;
+    }
+
+    /// <summary>Bytes the game's cache groups hold (kept for a minute).</summary>
+    public long BytesOf(PlatformGameRow row)
+    {
+        var groups = GroupBytes();
+        return PlatformStore.GroupsOf(row).Sum(g => groups.GetValueOrDefault((row.Service, g)));
     }
 
     /// <summary>Bytes in the cache per (platform, group), kept for a minute unless something left the cache since.</summary>

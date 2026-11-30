@@ -49,6 +49,9 @@ public sealed class BlizzardPlatform(Settings settings, IHttpClientFactory http,
 
     public string Service => Key;
 
+    // products share their CDN folder (wow, wow_classic and wow_classic_era all use /tpr/wow)
+    public bool SharedGroups => true;
+
     public IReadOnlyList<KeyValuePair<string, string>> Headers { get; } = [];
 
     private static readonly IReadOnlyList<KeyValuePair<string, string[]>> NoHeaders = [];

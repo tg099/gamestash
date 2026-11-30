@@ -67,7 +67,7 @@ public sealed class ItemRow
 /// are inserted with one prepared statement in one transaction, and how much of each is already cached
 /// is worked out in one statement against the cache index, so a big job is queued in about a second.
 /// </summary>
-public sealed class PrefillStore(Db db, TimeProvider time)
+public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
 {
     public const int ItemPending = 0;
     public const int ItemDone = 1;
@@ -148,6 +148,7 @@ public sealed class PrefillStore(Db db, TimeProvider time)
             """,
             new { id }, tx);
         tx.Commit();
+        changes.Jobs();
         return id;
     }
 
@@ -260,8 +261,9 @@ public sealed class PrefillStore(Db db, TimeProvider time)
     public void Started(long id)
     {
         using var c = db.Open();
-        c.Execute("UPDATE prefill_jobs SET state = 'running', started_at = COALESCE(started_at, @now) WHERE id = @id AND state = 'waiting'",
-            new { id, now = Now });
+        if (c.Execute("UPDATE prefill_jobs SET state = 'running', started_at = COALESCE(started_at, @now) WHERE id = @id AND state = 'waiting'",
+                new { id, now = Now }) > 0)
+            changes.Jobs();
     }
 
     /// <summary>
@@ -282,6 +284,7 @@ public sealed class PrefillStore(Db db, TimeProvider time)
             new { id, now = Now }, tx);
         if (state is not null) c.Execute("DELETE FROM prefill_items WHERE job_id = @id", new { id }, tx);
         tx.Commit();
+        if (state is not null) changes.Jobs();
         return state;
     }
 
@@ -313,6 +316,7 @@ public sealed class PrefillStore(Db db, TimeProvider time)
             new { id, now = Now }, tx);
         if (n > 0) c.Execute("DELETE FROM prefill_items WHERE job_id = @id", new { id }, tx);
         tx.Commit();
+        if (n > 0) changes.Jobs();
         return n > 0;
     }
 
@@ -336,6 +340,7 @@ public sealed class PrefillStore(Db db, TimeProvider time)
             c.Execute("DELETE FROM prefill_items WHERE job_id = @id", new { id }, tx);
         }
         tx.Commit();
+        if (ids.Count > 0) changes.Jobs();
         return ids;
     }
 
@@ -345,7 +350,18 @@ public sealed class PrefillStore(Db db, TimeProvider time)
     public int ClearFinished()
     {
         using var c = db.Open();
-        return c.Execute("DELETE FROM prefill_jobs WHERE state IN ('done', 'failed', 'cancelled')");
+        var n = c.Execute("DELETE FROM prefill_jobs WHERE state IN ('done', 'failed', 'cancelled')");
+        if (n > 0) changes.Jobs();
+        return n;
+    }
+
+    /// <summary>Finished jobs older than <paramref name="before"/> (unix seconds) leave the list on their own.</summary>
+    public int PruneFinished(long before)
+    {
+        using var c = db.Open();
+        var n = c.Execute("DELETE FROM prefill_jobs WHERE state IN ('done', 'failed', 'cancelled') AND finished_at < @before", new { before });
+        if (n > 0) changes.Jobs();
+        return n;
     }
 
     /// <summary>Which slices of a cached object are there. Read only: it doesn't count as a use of the object.</summary>
@@ -359,6 +375,8 @@ public sealed class PrefillStore(Db db, TimeProvider time)
     private bool Exec(string sql, long id)
     {
         using var c = db.Open();
-        return c.Execute(sql, new { id }) > 0;
+        if (c.Execute(sql, new { id }) == 0) return false;
+        changes.Jobs();
+        return true;
     }
 }

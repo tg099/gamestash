@@ -50,6 +50,7 @@ builder.WebHost.ConfigureKestrel(k =>
 builder.Services.AddSingleton(sp => GamestashConfig.From(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<Db>();
+builder.Services.AddSingleton<Changes>();
 builder.Services.AddSingleton<Settings>();
 builder.Services.AddSingleton<UserStore>();
 builder.Services.AddSingleton<Sessions>();

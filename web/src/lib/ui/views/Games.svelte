@@ -17,6 +17,7 @@
 	import PlatformLibrary from '../platforms/PlatformLibrary.svelte';
 	import { platforms } from '../platforms/platforms.svelte.ts';
 	import { manage } from '../manage/index.ts';
+	import { jobLine, openJob, prefill, progress } from '../prefill/prefill.svelte.ts';
 
 	// The library: every game of the linked Steam accounts, what of it is in the cache, what Gamestash
 	// keeps up to date. Filters for the usual questions; a sheet per game.
@@ -31,6 +32,10 @@
 		return () => manage.ondeleted.splice(manage.ondeleted.indexOf(reload), 1);
 	});
 	onDestroy(() => steam.stop());
+
+	// the games' downloads: quickly while one runs and the library is on screen, else now and then
+	const running = $derived(!!prefill.data?.jobs.some((j) => j.state === 'running'));
+	$effect(() => prefill.use(nav.tab === 'games' && running));
 
 	type Filter = 'all' | 'cache' | 'follow' | 'new' | 'requests';
 	let filter = $state<Filter>('all');
@@ -245,16 +250,23 @@
 					{#each shown as g (g.app_id)}
 						{@const st = cacheStatus(g)}
 						{@const b = badge(g)}
+						{@const job = openJob('steam', g.app_id)}
 						<li>
-							<button class="card press" onclick={() => steam.open(g.app_id)} aria-label="{g.name}, {statusLine(g)}">
+							<button class="card press" onclick={() => steam.open(g.app_id)} aria-label="{g.name}, {job ? jobLine(job) : statusLine(g)}">
 								<span class="art">
 									<Cover game={g} />
 									{#if b}<span class="tag {b.cls} on-art">{b.text}</span>{/if}
 									{#if g.follow}<span class="kept" title={t('steam.b.follow')}><Glyph name="refresh" size={13} weight={2.6} /></span>{/if}
 								</span>
-								<span class="meter {st.tone}" aria-hidden="true"><span style:width="{share(g) * 100}%"></span></span>
-								<span class="name clip">{g.name}</span>
-								<span class="sub clip" class:quiet={st.tone === 'empty'}>{st.tone === 'empty' && g.size > 0 ? bytes(g.size) : statusLine(g)}</span>
+								{#if job}
+									<span class="meter" class:idle={job.state !== 'running'} aria-hidden="true"><span style:width="{progress(job) * 100}%"></span></span>
+									<span class="name clip">{g.name}</span>
+									<span class="sub clip busy">{jobLine(job)}</span>
+								{:else}
+									<span class="meter {st.tone}" aria-hidden="true"><span style:width="{share(g) * 100}%"></span></span>
+									<span class="name clip">{g.name}</span>
+									<span class="sub clip" class:quiet={st.tone === 'empty'}>{st.tone === 'empty' && g.size > 0 ? bytes(g.size) : statusLine(g)}</span>
+								{/if}
 							</button>
 						</li>
 					{/each}
@@ -266,6 +278,7 @@
 					{#each shown as g (g.app_id)}
 						{@const st = cacheStatus(g)}
 						{@const b = badge(g)}
+						{@const job = openJob('steam', g.app_id)}
 						<li>
 							<button class="cell" style:--inset="126px" onclick={() => steam.open(g.app_id)}>
 								<span class="thumb"><Cover game={g} wide /></span>
@@ -273,11 +286,15 @@
 									<span class="b clip strong">{g.name}</span>
 									<span class="b t-foot t-2 clip">
 										{#if g.follow}<Glyph name="refresh" size={11} weight={2.6} />{/if}
-										{statusLine(g)}
+										{job ? jobLine(job) : statusLine(g)}
 									</span>
 								</span>
 								{#if b}<span class="tag {b.cls}">{b.text}</span>{/if}
-								<span class="ring {st.tone}" style:--p={share(g)} aria-hidden="true"></span>
+								{#if job}
+									<span class="ring" class:idle={job.state !== 'running'} style:--p={progress(job)} aria-hidden="true"></span>
+								{:else}
+									<span class="ring {st.tone}" style:--p={share(g)} aria-hidden="true"></span>
+								{/if}
 							</button>
 						</li>
 					{/each}
@@ -476,6 +493,12 @@
 	.meter.good span {
 		background: var(--green);
 	}
+	.meter.idle span {
+		background: var(--label-3);
+	}
+	.sub.busy {
+		color: var(--accent-text);
+	}
 
 	/* ---------------------------------------------------------------- list */
 	.thumb {
@@ -499,6 +522,9 @@
 	}
 	.ring.good {
 		background: var(--green);
+	}
+	.ring.idle {
+		background: conic-gradient(var(--label-3) calc(var(--p) * 360deg), var(--fill-2) 0);
 	}
 	.quota {
 		margin: -16px 16px 32px;

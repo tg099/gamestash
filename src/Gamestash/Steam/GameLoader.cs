@@ -46,11 +46,23 @@ public sealed class GameLoader(
         var version = CacheCheck.VersionOf(sel);
         var removedAt = cache.RemovedAt;
         var last = SteamStore.CheckedOf(row) is { } c && c.Version == version && c.CheckedAt > removedAt ? c : null;
+        var bytes = check.DepotBytes(removedAt: removedAt);
+        if (last is { Stored: { } stored })
+        {
+            // what came in for the game's own depots since the check: PCs and the engine load the current
+            // version, so it counts, and the numbers follow a download as it happens
+            var grown = sel.Where(d => !d.Shared).Sum(d => bytes.GetValueOrDefault(d.DepotId)) - stored;
+            return grown <= 0 ? last : last with { Cached = Math.Min(last.Total, last.Cached + grown), Exact = false };
+        }
         if (last is not null && Now - last.CheckedAt < 600) return last;
-        var estimate = CacheCheck.Estimate(version, sel, check.DepotBytes(removedAt: removedAt), Now);
+        var estimate = CacheCheck.Estimate(version, sel, bytes, Now);
         // an older exact check is still the better number while nothing changed in between
         return last is not null && last.Cached >= estimate.Cached ? last : estimate;
     }
+
+    /// <summary>Whether every manifest of the game's current version is on disk (an exact check needs no line).</summary>
+    public bool ManifestsAtHand(uint appId) =>
+        library.Current.App(appId) is { } app && Selection(app) is { Count: > 0 } sel && sel.All(d => manifests.Has(d.DepotId, d.Manifest.Gid));
 
     private AppInfo App(uint appId) => library.Current.App(appId) ?? throw ApiException.NotFound();
 
@@ -64,6 +76,8 @@ public sealed class GameLoader(
         var cached = new Dictionary<uint, IReadOnlySet<string>>();
         var shared = sel.Where(d => d.Shared).Select(d => d.DepotId).ToHashSet();
         var (state, missing) = CacheCheck.Diff(CacheCheck.VersionOf(sel), lists, depot => cached.TryGetValue(depot, out var s) ? s : cached[depot] = check.CachedChunks(depot), Now, shared);
+        // what the game's own depots held when counted: what comes in later shows without counting again
+        state = state with { Stored = check.StoredBytes(sel.Where(d => !d.Shared).Select(d => d.DepotId)) };
         store.SetChecked(appId, state);
         return (state, missing, sel);
     }

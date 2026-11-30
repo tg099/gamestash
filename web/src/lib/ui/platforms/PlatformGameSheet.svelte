@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { api, del, post, put } from '#lib/api.ts';
+	import { cache } from '#lib/cache.svelte.ts';
+	import DownloadState from '../prefill/DownloadState.svelte';
 	import { bytes, percent, serviceName } from '#lib/format.ts';
 	import { app } from '#lib/state.svelte.ts';
 	import Glyph from '../Glyph.svelte';
@@ -26,13 +28,26 @@
 	const service = $derived(platforms.service);
 	const base = $derived(`/api/platforms/${service}/games/${encodeURIComponent(platforms.gameId ?? '')}`);
 
-	async function load() {
+	/** `quiet`: a reload in the background, which says nothing when it fails (the next one tries again) */
+	async function load(quiet = false) {
+		const url = base;
 		try {
-			d = await api<PDetail>(base);
+			const next = await api<PDetail>(url);
+			// the sheet moved on to another game meanwhile
+			if (url !== base) return;
+			d = next;
 		} catch (e) {
-			ui.fail(e);
+			if (!quiet) ui.fail(e);
 		}
 	}
+
+	// while open, the numbers follow downloads, deletes and new versions as they happen
+	$effect(() => {
+		if (!platforms.gameOpen) return;
+		return cache.onChange(['games', 'jobs'], () => {
+			if (platforms.gameOpen && platforms.gameId !== null) load(true);
+		});
+	});
 
 	$effect(() => {
 		if (!platforms.gameOpen || platforms.gameId === null) return;
@@ -207,6 +222,8 @@
 					</button>
 				</div>
 			</div>
+
+			<DownloadState {service} gameId={g.id} onopen={() => (platforms.gameOpen = false)} />
 
 			{#if g.staged}
 				<div class="section">

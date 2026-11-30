@@ -2,10 +2,11 @@
 	import { untrack } from 'svelte';
 	import { bytes, num, percent, serviceName } from '#lib/format.ts';
 	import Glyph from '../Glyph.svelte';
+	import Switch from '../Switch.svelte';
 	import { t } from '../i18n.svelte.ts';
 	import { ago, ui } from '../ui.svelte.ts';
 	import JobList from './JobList.svelte';
-	import { diskSpeed, groupLabel, LAN, manage, since, type Health, type Removal } from './manage.svelte.ts';
+	import { diskSpeed, groupLabel, LAN, manage, since, type Health, type Removal, type Tidy } from './manage.svelte.ts';
 
 	let { active }: { active: boolean } = $props();
 
@@ -28,6 +29,7 @@
 	const fill = $derived(st && st.limit_bytes > 0 ? st.used_bytes / st.limit_bytes : 0);
 	const checking = $derived(manage.running.some((j) => j.kind !== 'delete'));
 	const clearing = $derived(manage.running.some((j) => j.kind === 'delete' && !j.service));
+	const tidying = $derived(manage.running.some((j) => j.kind === 'tidy'));
 	const stray = $derived(h && !h.cleaned ? h.orphans + h.temp_files : 0);
 
 	const limitMode = $derived(!st ? '' : st.limit_override > 0 ? t('manage.limitFixedShort') : st.env_limit > 0 ? t('manage.limitEnvShort') : t('manage.limitAuto'));
@@ -47,6 +49,26 @@
 		if (!sp?.measured) return t('manage.speedNever');
 		if (sp.slow) return t('manage.speedSlowSummary', { n: sp.slow, of: sp.measured, ago: ago(sp.last_at) });
 		return t('manage.speedFineSummary', { n: sp.measured, speed: diskSpeed(sp.slowest ?? 0), ago: ago(sp.last_at) });
+	}
+
+	function tidyText(td: Tidy) {
+		const l = td.last;
+		if (!l) return t('manage.tidy.never');
+		const freed = l.freed + l.other;
+		return freed > 0 ? t('manage.tidy.last', { size: bytes(freed), ago: ago(l.at) }) : t('manage.tidy.lastNothing', { ago: ago(l.at) });
+	}
+
+	function setAuto(on: boolean) {
+		manage.setTidyAuto(on).catch((e) => {
+			ui.fail(e);
+			manage.loadStorage().catch(() => {});
+		});
+	}
+
+	function removalWhy(r: Removal) {
+		if (r.reason === 'limit') return t('manage.removedFull');
+		if (r.reason === 'old') return t('manage.removedOld');
+		return r.user_name ? t('manage.removedBy', { name: r.user_name }) : t('manage.removedManual');
 	}
 
 	function removalWhat(r: Removal) {
@@ -96,6 +118,26 @@
 				</div>
 				<p class="section-foot">{t('manage.limitFoot')}</p>
 			</div>
+
+			{#if st.tidy}
+				<div class="section">
+					<div class="section-head"><span class="caps">{t('manage.tidy.head')}</span></div>
+					<div class="group">
+						<div class="cell">
+							<span class="grow">{t('manage.tidy.auto')}</span>
+							<Switch checked={st.tidy.auto} label={t('manage.tidy.auto')} onchange={setAuto} />
+						</div>
+						<button class="cell" onclick={() => manage.tidyNow()} disabled={tidying}>
+							<span class="grow">
+								<span class="b">{t('manage.tidy.now')}</span>
+								<span class="b t-foot t-2">{tidyText(st.tidy)}</span>
+							</span>
+							<span class="cell-pill">{t('manage.start')}</span>
+						</button>
+					</div>
+					<p class="section-foot">{t('manage.tidy.foot', { days: st.tidy.grace_days })}</p>
+				</div>
+			{/if}
 		{/if}
 
 		{#if s}
@@ -183,7 +225,7 @@
 								<span class="grow">
 									<span class="b clip">{removalWhat(r)} <span class="t-2">· {serviceName(r.service)}</span></span>
 									<span class="b t-foot t-2">
-										{bytes(r.bytes)} · {r.reason === 'limit' ? t('manage.removedFull') : r.user_name ? t('manage.removedBy', { name: r.user_name }) : t('manage.removedManual')} · {ago(r.at)}
+										{bytes(r.bytes)} · {removalWhy(r)} · {ago(r.at)}
 									</span>
 								</span>
 							</div>

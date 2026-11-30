@@ -11,6 +11,8 @@
 	import EpicLinkSheet from './EpicLinkSheet.svelte';
 	import PlatformGameSheet from './PlatformGameSheet.svelte';
 	import { coverOf, platforms, pshare, type PGame, type Service } from './platforms.svelte.ts';
+	import { jobLine, openJob, prefill, progress } from '../prefill/prefill.svelte.ts';
+	import { nav } from '../ui.svelte.ts';
 
 	// One platform's games (Epic or Battle.net): what of each is cached, what Gamestash keeps up to
 	// date, and the way games get here (linked Epic accounts, or Battle.net games picked by hand).
@@ -20,6 +22,10 @@
 		platforms.start(service);
 	});
 	onDestroy(() => platforms.stop());
+
+	// the games' downloads: quickly while one runs and the library is on screen, else now and then
+	const running = $derived(!!prefill.data?.jobs.some((j) => j.state === 'running'));
+	$effect(() => prefill.use(nav.tab === 'games' && running));
 
 	type Filter = 'all' | 'cache' | 'follow' | 'new';
 	let filter = $state<Filter>('all');
@@ -143,16 +149,23 @@
 				{#each shown as g (g.id)}
 					{@const st = cacheStatus(g)}
 					{@const b = badge(g)}
+					{@const job = openJob(service, g.id)}
 					<li>
-						<button class="card press" onclick={() => platforms.open(service, g.id)} aria-label="{g.name}, {line(g)}">
+						<button class="card press" onclick={() => platforms.open(service, g.id)} aria-label="{g.name}, {job ? jobLine(job) : line(g)}">
 							<span class="art">
 								<Cover game={coverOf(g)} />
 								{#if b}<span class="tag {b.cls} on-art">{b.text}</span>{/if}
 								{#if g.follow}<span class="kept" title={t('steam.b.follow')}><Glyph name="refresh" size={13} weight={2.6} /></span>{/if}
 							</span>
-							<span class="meter {st.tone}" aria-hidden="true"><span style:width="{pshare(g) * 100}%"></span></span>
-							<span class="name clip">{g.name}</span>
-							<span class="sub clip" class:quiet={g.size <= 0}>{line(g)}</span>
+							{#if job}
+								<span class="meter" class:idle={job.state !== 'running'} aria-hidden="true"><span style:width="{progress(job) * 100}%"></span></span>
+								<span class="name clip">{g.name}</span>
+								<span class="sub clip busy">{jobLine(job)}</span>
+							{:else}
+								<span class="meter {st.tone}" aria-hidden="true"><span style:width="{pshare(g) * 100}%"></span></span>
+								<span class="name clip">{g.name}</span>
+								<span class="sub clip" class:quiet={g.size <= 0}>{line(g)}</span>
+							{/if}
 						</button>
 					</li>
 				{/each}
@@ -164,6 +177,7 @@
 				{#each shown as g (g.id)}
 					{@const st = cacheStatus(g)}
 					{@const b = badge(g)}
+					{@const job = openJob(service, g.id)}
 					<li>
 						<button class="cell" style:--inset="126px" onclick={() => platforms.open(service, g.id)}>
 							<span class="thumb"><Cover game={coverOf(g)} wide /></span>
@@ -171,11 +185,15 @@
 								<span class="b clip strong">{g.name}</span>
 								<span class="b t-foot t-2 clip">
 									{#if g.follow}<Glyph name="refresh" size={11} weight={2.6} />{/if}
-									{line(g)}
+									{job ? jobLine(job) : line(g)}
 								</span>
 							</span>
 							{#if b}<span class="tag {b.cls}">{b.text}</span>{/if}
-							<span class="ring {st.tone}" style:--p={pshare(g)} aria-hidden="true"></span>
+							{#if job}
+								<span class="ring" class:idle={job.state !== 'running'} style:--p={progress(job)} aria-hidden="true"></span>
+							{:else}
+								<span class="ring {st.tone}" style:--p={pshare(g)} aria-hidden="true"></span>
+							{/if}
 						</button>
 					</li>
 				{/each}
@@ -362,6 +380,12 @@
 	.meter.good span {
 		background: var(--green);
 	}
+	.meter.idle span {
+		background: var(--label-3);
+	}
+	.sub.busy {
+		color: var(--accent-text);
+	}
 	.thumb {
 		flex: none;
 		width: 96px;
@@ -383,5 +407,8 @@
 	}
 	.ring.good {
 		background: var(--green);
+	}
+	.ring.idle {
+		background: conic-gradient(var(--label-3) calc(var(--p) * 360deg), var(--fill-2) 0);
 	}
 </style>

@@ -10,7 +10,8 @@
 	function detail(j: Job) {
 		if (j.state === 'queued') return t('manage.queued');
 		if (j.waiting) return t('manage.waiting');
-		if (j.kind === 'delete') return t('manage.progress.delete', { done: bytes(j.done), total: bytes(j.total) });
+		if (j.kind === 'tidy' && j.total === 0) return t('manage.progress.tidyLooking');
+		if (j.kind === 'delete' || j.kind === 'tidy') return t('manage.progress.delete', { done: bytes(j.done), total: bytes(j.total) });
 		if (j.kind === 'speed') return t('manage.progress.speed', { done: bytes(j.done), total: bytes(j.total) });
 		return t('manage.progress.check', { share: percent(j.done, j.total) });
 	}

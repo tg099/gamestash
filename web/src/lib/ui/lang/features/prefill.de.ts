@@ -69,6 +69,8 @@ export const prefillDe = {
 	'prefill.job.running': 'Lädt',
 	'prefill.job.waiting': 'Wartet',
 	'prefill.job.paused': 'Angehalten',
+	'prefill.game.updateRunning': 'Update lädt',
+	'prefill.game.updateWaiting': 'Update wartet',
 	'prefill.job.etaUnknown': 'Ende noch unbekannt',
 	'prefill.job.by': (v: V) => `gewünscht von ${v.name}`,
 	'prefill.job.pause': 'Anhalten',

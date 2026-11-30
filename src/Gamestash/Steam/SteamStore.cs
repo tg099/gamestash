@@ -54,7 +54,7 @@ public sealed class RequestRow
 }
 
 /// <summary>The Steam tables. Small, plain queries; the in-memory view is <see cref="SteamLibrary"/>.</summary>
-public sealed class SteamStore(Db db, Settings settings, TimeProvider time)
+public sealed class SteamStore(Db db, Settings settings, TimeProvider time, Web.Changes changes)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private long Now => time.GetUtcNow().ToUnixTimeSeconds();
@@ -253,6 +253,7 @@ public sealed class SteamStore(Db db, Settings settings, TimeProvider time)
         var p = new DynamicParameters(args);
         p.Add("appId", (long)appId);
         c.Execute($"UPDATE steam_games SET {set} WHERE app_id = @appId", p);
+        changes.Games();
     }
 
     public void SetFollow(uint appId, bool follow) =>
@@ -288,6 +289,16 @@ public sealed class SteamStore(Db db, Settings settings, TimeProvider time)
         c.Execute(
             "INSERT OR REPLACE INTO steam_manifests (depot_id, manifest_id, chunks, download, size, fetched_at) VALUES (@d, @m, @n, @dl, @sz, @now)",
             new { d = (long)m.DepotId, m = unchecked((long)m.ManifestId), n = m.Chunks.Count, dl = m.Download, sz = m.Size, now = Now });
+    }
+
+    /// <summary>Manifests whose files were deleted (versions that are gone).</summary>
+    public void ForgetManifests(IEnumerable<(uint Depot, ulong Manifest)> manifests)
+    {
+        using var c = db.Open();
+        using var tx = c.BeginTransaction();
+        foreach (var (depot, manifest) in manifests)
+            c.Execute("DELETE FROM steam_manifests WHERE depot_id = @d AND manifest_id = @m", new { d = (long)depot, m = unchecked((long)manifest) }, tx);
+        tx.Commit();
     }
 
     // ------------------------------------------------------------------ requests, quotas

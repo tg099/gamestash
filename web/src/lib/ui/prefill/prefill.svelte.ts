@@ -2,6 +2,7 @@
 // screen shows it: every 2 s on the Downloads tab, else every 10 s (the game mode button is always there).
 import { untrack } from 'svelte';
 import { api, del, post, put } from '#lib/api.ts';
+import { cache } from '#lib/cache.svelte.ts';
 import { i18n, t, type Key } from '../i18n.svelte.ts';
 
 export type Reason = 'update' | 'install' | 'preload' | 'purchase' | 'request' | 'manual';
@@ -81,13 +82,19 @@ class Prefill {
 		});
 	}
 
+	#off: (() => void) | null = null;
+
 	#schedule() {
 		const fast = [...this.#subs.values()].some(Boolean);
 		if (this.#subs.size === 0) {
 			clearInterval(this.#timer);
 			this.#timer = 0;
+			this.#off?.();
+			this.#off = null;
 			return;
 		}
+		// a job added, started, finished: shown at once, not with the next poll
+		this.#off ??= cache.onChange(['jobs'], () => this.load());
 		if (this.#timer && fast === this.#fast) return;
 		clearInterval(this.#timer);
 		this.#fast = fast;
@@ -221,6 +228,24 @@ export function statusText(o: Overview, speedText: (bps: number) => string): str
 	}
 }
 
+/** the game's download that is queued or running, if any (a running one first) */
+export function openJob(service: string, gameId: string | number): Job | null {
+	const id = String(gameId);
+	const jobs = (prefill.data?.jobs ?? []).filter((j) => j.service === service && j.game_id === id);
+	return jobs.find((j) => j.state === 'running') ?? jobs.find((j) => j.state === 'waiting') ?? jobs[0] ?? null;
+}
+
 /** progress of a job, 0…1 */
 export const progress = (j: Job) =>
 	j.bytes_total > 0 ? Math.min(1, j.bytes_done / j.bytes_total) : j.items_total > 0 ? j.items_done / j.items_total : 0;
+
+/** a game's download in a few words: "Lädt · 45 %", "Update wartet · 12 %", "Angehalten" */
+export function jobLine(j: Job): string {
+	if (j.state === 'paused') return t('prefill.job.paused');
+	const p = progress(j);
+	const loading = j.state === 'running' && prefill.data?.status.state === 'running';
+	const update = j.reason === 'update' || j.reason === 'preload';
+	const what = t(update ? (loading ? 'prefill.game.updateRunning' : 'prefill.game.updateWaiting') : loading ? 'prefill.job.running' : 'prefill.job.waiting');
+	// never "100 %" while it isn't through, never "0 %" once it has begun
+	return p > 0 ? `${what} · ${Math.min(99, Math.max(1, Math.floor(p * 100))).toLocaleString(i18n.locale)} %` : what;
+}
