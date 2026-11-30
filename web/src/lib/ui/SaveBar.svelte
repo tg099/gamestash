@@ -7,25 +7,32 @@
 </script>
 
 {#if dirty}
-	<div class="bar glass" role="region" aria-label={t('save.unsaved')}>
-		<span class="grow t-sub">{t('save.unsaved')}</span>
-		<button class="pb" onclick={onreset} disabled={busy}>{t('save.discard')}</button>
-		<button class="pb pb-fill" onclick={onsave} disabled={busy}>{busy ? t('save.saving') : t('common.save')}</button>
+	<!-- the dock is the bar's own strip at the bottom: rows scrolling beneath fade into the page
+	     instead of being cut through by a pill lying on top of them -->
+	<div class="dock">
+		<div class="bar glass" role="region" aria-label={t('save.unsaved')}>
+			<span class="grow t-sub">{t('save.unsaved')}</span>
+			<button class="pb" onclick={onreset} disabled={busy}>{t('save.discard')}</button>
+			<button class="pb pb-fill" onclick={onsave} disabled={busy}>{busy ? t('save.saving') : t('common.save')}</button>
+		</div>
 	</div>
 {/if}
 
 <style>
-	.bar {
+	.dock {
 		position: sticky;
 		z-index: 4;
-		bottom: 24px;
+		bottom: 0;
+		order: 99;
+		padding: 32px 0 24px;
+		background: linear-gradient(to bottom, transparent, var(--bg) 32px);
+	}
+	.bar {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		margin: 0 0 24px;
 		padding: 8px 8px 8px 20px;
 		border-radius: 999px;
-		order: 99;
 	}
 	.grow {
 		flex: 1;
@@ -37,8 +44,9 @@
 		padding: 0 18px;
 	}
 	@media (max-width: 720px) {
-		.bar {
-			bottom: calc(var(--safe-bottom) + 92px);
+		/* above the tab bar, which brings its own edge */
+		.dock {
+			bottom: calc(var(--safe-bottom) + 68px);
 		}
 	}
 </style>
