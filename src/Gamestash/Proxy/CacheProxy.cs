@@ -16,6 +16,7 @@ public sealed partial class CacheProxy(
     CacheDomains domains,
     UnknownHosts unknown,
     Traffic traffic,
+    ICacheGuard guard,
     ILogger<CacheProxy> log)
 {
     public const string Name = "gamestash";
@@ -95,6 +96,14 @@ public sealed partial class CacheProxy(
         {
             await passthrough.ForwardAsync(ctx, host, rawTarget, scope.Miss);
             return;
+        }
+
+        // a file Gamestash put together itself that this PC asks for again right away: the PC didn't
+        // take it. It is dropped and comes from the internet like any miss.
+        if (guard.Refetch(key, client) && store.Find(key.Ident, key.Uri) is { } doubted)
+        {
+            log.LogWarning("{Client} asked again for {Uri}, which was rebuilt from a PC's files: loading it from the internet", client, uri);
+            store.Delete([doubted.Id]);
         }
 
         var upstream = new UpstreamRequest(key, rawTarget, ForwardHeaders(req));

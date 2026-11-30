@@ -52,6 +52,9 @@ public sealed class FakeSteam : ISteamConnector, ISteamAuth, ICdnProbe
         return next;
     }
 
+    /// <summary>A fixed key per depot, so tests can encrypt like Steam does.</summary>
+    public static byte[] DepotKey(uint depot) => System.Security.Cryptography.SHA256.HashData(BitConverter.GetBytes(depot));
+
     public static ManifestChunks MakeManifest(uint depot, ulong manifest)
     {
         var chunks = Enumerable.Range(0, 3).Select(i =>
@@ -150,6 +153,8 @@ public sealed class FakeSession(FakeSteam steam, ulong steamId, string name, Lis
         lock (steam.ManifestDownloads) steam.ManifestDownloads.Add((appId, depotId, manifestId));
         return Task.FromResult(new DownloadedManifest(FakeSteam.MakeManifest(depotId, manifestId), null));
     }
+
+    public Task<byte[]> DepotKeyAsync(uint appId, uint depotId, CancellationToken ct) => Task.FromResult(FakeSteam.DepotKey(depotId));
 
     public Task<IReadOnlyList<PlayedGame>> PlayedAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<PlayedGame>>([new PlayedGame(440, DateTimeOffset.UtcNow.AddDays(-3), 120)]);

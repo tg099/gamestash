@@ -1,0 +1,193 @@
+extern alias lzma;
+using System.Buffers.Binary;
+using System.IO.Hashing;
+using System.Security.Cryptography;
+using LzmaEncoder = lzma::SevenZip.Compression.LZMA.Encoder;
+using LzmaProp = lzma::SevenZip.CoderPropID;
+
+namespace Gamestash.Steam;
+
+public enum ChunkFormat { Lzma, Zstd, Zip }
+
+/// <summary>How a depot's chunks are packed, learnt from one real chunk of it.</summary>
+/// <param name="ZstdExtra">the four bytes before "zsv" in a Zstd chunk's footer (meaning unknown; copied)</param>
+public sealed record ChunkTemplate(ChunkFormat Format, byte[] ZstdExtra, string? ContentType);
+
+/// <summary>Why a chunk couldn't be rebuilt.</summary>
+public enum BuildFailure { None, Unsupported, TooLarge, Invalid }
+
+/// <summary>
+/// Rebuilds a Steam depot chunk from the plain bytes on a PC: compressed as the depot's chunks are
+/// (LZMA "VZa" or Zstd "VSZa", see SteamKit's VZipUtil/VZstdUtil), encrypted with the depot key (AES-256:
+/// the IV encrypted with ECB, then CBC with PKCS7) and exactly as long as the CDN's chunk, so a client
+/// that compares lengths sees no difference. Every result is checked by unpacking it with SteamKit's own
+/// <see cref="SteamKit2.CDN.DepotChunk.Process"/> before it is handed out.
+/// </summary>
+public static class ChunkBuilder
+{
+    /// <summary>The bytes a chunk decrypts to.</summary>
+    public static byte[] Decrypt(ReadOnlySpan<byte> data, byte[] key)
+    {
+        using var aes = Aes.Create();
+        aes.Key = key;
+        Span<byte> iv = stackalloc byte[16];
+        aes.DecryptEcb(data[..16], iv, PaddingMode.None);
+        return aes.DecryptCbc(data[16..], iv, PaddingMode.PKCS7);
+    }
+
+    /// <summary>The depot's packing, from one of its real chunks; null if it isn't one Gamestash can make.</summary>
+    public static ChunkTemplate? TemplateOf(ReadOnlySpan<byte> encrypted, byte[] key, string? contentType)
+    {
+        byte[] plain;
+        try
+        {
+            plain = Decrypt(encrypted, key);
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+        if (plain.AsSpan().StartsWith("VSZa"u8) && plain.Length >= 23) return new ChunkTemplate(ChunkFormat.Zstd, plain[^7..^3], contentType);
+        if (plain.AsSpan().StartsWith("VZa"u8)) return new ChunkTemplate(ChunkFormat.Lzma, [], contentType);
+        if (plain.AsSpan().StartsWith("PK\x03\x04"u8)) return new ChunkTemplate(ChunkFormat.Zip, [], contentType);
+        return null;
+    }
+
+    /// <summary>
+    /// The chunk as the CDN would send it, or null with the reason. <paramref name="data"/> must already be
+    /// checked against the chunk id (SHA-1).
+    /// </summary>
+    public static byte[]? Build(ReadOnlySpan<byte> data, SteamKit2.DepotManifest.ChunkData info, ChunkTemplate t, byte[] key, out BuildFailure why)
+    {
+        why = BuildFailure.None;
+        var target = (int)info.CompressedLength;
+        // AES-CBC with PKCS7 adds 1 to 16 bytes, the IV takes 16: the packed chunk must be this long
+        var max = target - 17;
+        var min = target - 32;
+        if (target % 16 != 0 || min < 0)
+        {
+            why = BuildFailure.Invalid;
+            return null;
+        }
+        byte[]? packed = t.Format switch
+        {
+            ChunkFormat.Lzma => PackLzma(data, min, max),
+            ChunkFormat.Zstd => PackZstd(data, t.ZstdExtra, min, max),
+            _ => null,
+        };
+        if (packed is null)
+        {
+            why = t.Format == ChunkFormat.Zip ? BuildFailure.Unsupported : BuildFailure.TooLarge;
+            return null;
+        }
+        var chunk = Encrypt(packed, key);
+        if (chunk.Length != target)
+        {
+            why = BuildFailure.Invalid;
+            return null;
+        }
+        // unpack it exactly like SteamKit does: only what passes is used
+        try
+        {
+            var check = new byte[info.UncompressedLength];
+            var n = SteamKit2.CDN.DepotChunk.Process(info, chunk, check, key);
+            if (n != data.Length || !check.AsSpan(0, n).SequenceEqual(data)) throw new InvalidDataException("different bytes");
+        }
+        catch (Exception e) when (e is InvalidDataException or ArgumentException or CryptographicException)
+        {
+            why = BuildFailure.Invalid;
+            return null;
+        }
+        return chunk;
+    }
+
+    /// <summary>The packed chunk without any padding (for tests: how small Gamestash gets it).</summary>
+    internal static byte[]? Packed(ReadOnlySpan<byte> data, ChunkTemplate t) => t.Format switch
+    {
+        ChunkFormat.Lzma => PackLzma(data, 0, int.MaxValue),
+        ChunkFormat.Zstd => PackZstd(data, t.ZstdExtra, 0, int.MaxValue),
+        _ => null,
+    };
+
+    private static byte[] Encrypt(byte[] plain, byte[] key)
+    {
+        using var aes = Aes.Create();
+        aes.Key = key;
+        var iv = RandomNumberGenerator.GetBytes(16);
+        var head = aes.EncryptEcb(iv, PaddingMode.None);
+        var body = aes.EncryptCbc(plain, iv, PaddingMode.PKCS7);
+        return [.. head, .. body];
+    }
+
+    // ---------------------------------------------------------------- LZMA ("VZa")
+    // Valve's settings as SteamKit uses them for VZip; a second try with the longest matches
+    private static readonly (int FastBytes, string MatchFinder)[] LzmaTries = [(128, "bt4"), (273, "bt4")];
+
+    private static byte[]? PackLzma(ReadOnlySpan<byte> data, int min, int max)
+    {
+        var crc = Crc32.HashToUInt32(data);
+        var input = data.ToArray();
+        foreach (var (fastBytes, finder) in LzmaTries)
+        {
+            using var ms = new MemoryStream(input.Length + 64);
+            ms.Write("VZa"u8);
+            WriteU32(ms, crc);
+            var enc = new LzmaEncoder();
+            enc.SetCoderProperties(
+                [LzmaProp.DictionarySize, LzmaProp.PosStateBits, LzmaProp.LitContextBits, LzmaProp.LitPosBits, LzmaProp.Algorithm, LzmaProp.NumFastBytes, LzmaProp.MatchFinder, LzmaProp.EndMarker],
+                [1 << 23, 2, 3, 0, 2, fastBytes, finder, false]);
+            enc.WriteCoderProperties(ms);
+            using (var src = new MemoryStream(input)) enc.Code(src, ms, -1, -1, null);
+            var bodyLength = ms.Length;
+            var total = bodyLength + 10;
+            if (total > max) continue;
+            // shorter than Valve's: the decoder stops after the size in the footer, padding before it is never read
+            if (total < min) ms.Write(new byte[min - total]);
+            WriteU32(ms, crc);
+            WriteU32(ms, (uint)input.Length);
+            ms.Write("zv"u8);
+            return ms.ToArray();
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- Zstd ("VSZa")
+    private static readonly int[] ZstdLevels = [19, 22];
+
+    private static byte[]? PackZstd(ReadOnlySpan<byte> data, byte[] extra, int min, int max)
+    {
+        var crc = Crc32.HashToUInt32(data);
+        foreach (var level in ZstdLevels)
+        {
+            using var z = new ZstdSharp.Compressor(level);
+            var frame = z.Wrap(data).ToArray();
+            var total = 8 + frame.Length + 15;
+            if (total > max) continue;
+            using var ms = new MemoryStream(Math.Max(total, min) + 16);
+            ms.Write("VSZa"u8);
+            WriteU32(ms, crc);
+            ms.Write(frame);
+            if (total < min)
+            {
+                // a skippable frame (magic 0x184D2A50, length, bytes): every Zstd decoder steps over it
+                var pad = Math.Max(min - total, 8);
+                WriteU32(ms, 0x184D2A50);
+                WriteU32(ms, (uint)(pad - 8));
+                ms.Write(new byte[pad - 8]);
+            }
+            WriteU32(ms, crc);
+            WriteU32(ms, (uint)data.Length);
+            ms.Write(extra.Length == 4 ? extra : new byte[4]);
+            ms.Write("zsv"u8);
+            return ms.ToArray();
+        }
+        return null;
+    }
+
+    private static void WriteU32(Stream s, uint v)
+    {
+        Span<byte> b = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(b, v);
+        s.Write(b);
+    }
+}

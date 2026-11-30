@@ -58,6 +58,8 @@ public sealed class ItemRow
     public long Size { get; set; }
     public long Cached { get; set; }
     public int Attempts { get; set; }
+    /// <summary>Only these slices of the file (<see cref="SliceSpec"/>), or null for all of it.</summary>
+    public string? Slices { get; set; }
 }
 
 /// <summary>
@@ -94,12 +96,13 @@ public sealed class PrefillStore(Db db, TimeProvider time)
         using (var insert = c.CreateCommand())
         {
             insert.Transaction = tx;
-            insert.CommandText = "INSERT OR IGNORE INTO prefill_items (job_id, host, path, uri, size) VALUES ($job, $host, $path, $uri, $size)";
+            insert.CommandText = "INSERT OR IGNORE INTO prefill_items (job_id, host, path, uri, size, slices) VALUES ($job, $host, $path, $uri, $size, $slices)";
             var pJob = insert.Parameters.Add("$job", SqliteType.Integer);
             var pHost = insert.Parameters.Add("$host", SqliteType.Text);
             var pPath = insert.Parameters.Add("$path", SqliteType.Text);
             var pUri = insert.Parameters.Add("$uri", SqliteType.Text);
             var pSize = insert.Parameters.Add("$size", SqliteType.Integer);
+            var pSlices = insert.Parameters.Add("$slices", SqliteType.Text);
             insert.Prepare();
             pJob.Value = id;
             foreach (var item in job.Items)
@@ -110,6 +113,7 @@ public sealed class PrefillStore(Db db, TimeProvider time)
                 pPath.Value = path;
                 pUri.Value = q >= 0 ? path[..q] : path;
                 pSize.Value = Math.Max(0, item.Size);
+                pSlices.Value = (object?)item.Slices ?? DBNull.Value;
                 insert.ExecuteNonQuery();
             }
         }
@@ -123,6 +127,17 @@ public sealed class PrefillStore(Db db, TimeProvider time)
             WHERE job_id = @id
             """,
             new { id, ident = job.Ident }, tx);
+        // parts of files: only the listed slices count
+        foreach (var (itemId, uri, slices) in c.Query<(long, string, string)>(
+                     "SELECT id, uri, slices FROM prefill_items WHERE job_id = @id AND slices IS NOT NULL", new { id }, tx).AsList())
+        {
+            var wanted = SliceSpec.Parse(slices).ToHashSet();
+            var have = c.Query<(long Idx, long Size)>(
+                "SELECT s.idx, s.size FROM cache_objects o JOIN cache_slices s ON s.object_id = o.id WHERE o.ident = @ident AND o.uri = @uri",
+                new { ident = job.Ident, uri }, tx);
+            var cached = have.Where(h => wanted.Contains(h.Idx)).Sum(h => h.Size);
+            c.Execute("UPDATE prefill_items SET cached = @cached WHERE id = @itemId", new { cached, itemId }, tx);
+        }
         c.Execute(
             """
             UPDATE prefill_jobs SET
@@ -178,7 +193,7 @@ public sealed class PrefillStore(Db db, TimeProvider time)
     {
         using var c = db.Open();
         return c.Query<ItemRow>(
-            "SELECT id, job_id, host, path, uri, size, cached, attempts FROM prefill_items WHERE job_id = @jobId AND state = 0 AND id > @afterId ORDER BY id LIMIT @limit",
+            "SELECT id, job_id, host, path, uri, size, cached, attempts, slices FROM prefill_items WHERE job_id = @jobId AND state = 0 AND id > @afterId ORDER BY id LIMIT @limit",
             new { jobId, afterId, limit }).AsList();
     }
 

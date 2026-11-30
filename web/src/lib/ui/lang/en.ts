@@ -5,6 +5,7 @@ import { steamEn } from './features/steam.en.ts';
 import { prefillEn } from './features/prefill.en.ts';
 import { manageEn } from './features/manage.en.ts';
 import { extrasEn } from './features/extras.en.ts';
+import { platformsEn } from './features/platforms.en.ts';
 
 type V = Record<string, string | number>;
 
@@ -232,4 +233,5 @@ export const en: Record<keyof typeof de, string | ((v: V) => string)> = {
 	...prefillEn,
 	...manageEn,
 	...extrasEn,
+	...platformsEn,
 };

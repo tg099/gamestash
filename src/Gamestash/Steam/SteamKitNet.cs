@@ -455,6 +455,14 @@ internal sealed class SteamKitSession : ISteamSession
         return new ManifestChunks(manifest.DepotID, manifest.ManifestGID, chunks);
     }
 
+    public async Task<byte[]> DepotKeyAsync(uint appId, uint depotId, CancellationToken ct)
+    {
+        var r = await _apps.GetDepotDecryptionKey(depotId, appId).ToTask().WaitAsync(TimeSpan.FromMinutes(1), ct);
+        if (r.Result != EResult.OK || r.DepotKey is not { Length: 32 } key)
+            throw new SteamLogonException($"no key for depot {depotId}: {r.Result}", false);
+        return key;
+    }
+
     public async Task<IReadOnlyList<PlayedGame>> PlayedAsync(CancellationToken ct)
     {
         var r = await _player.GetOwnedGames(new CPlayer_GetOwnedGames_Request

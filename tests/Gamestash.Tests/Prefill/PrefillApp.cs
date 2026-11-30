@@ -17,11 +17,14 @@ public sealed class PrefillApp : WebApplicationFactory<Program>
     public const int CachePort = 9080;
     private readonly int _cdnPort;
     private readonly bool _keep;
+    private readonly Action<IServiceCollection>? _extra;
 
     /// <param name="dir">a data folder to reuse (a restart); kept on dispose</param>
-    public PrefillApp(int cdnPort, string? dir = null)
+    /// <param name="extra">more services for the test (e.g. a fake platform)</param>
+    public PrefillApp(int cdnPort, string? dir = null, Action<IServiceCollection>? extra = null)
     {
         _cdnPort = cdnPort;
+        _extra = extra;
         _keep = dir is not null;
         Dir = dir ?? Path.Combine(Path.GetTempPath(), "gamestash-tests", Guid.NewGuid().ToString("N"));
     }
@@ -43,6 +46,7 @@ public sealed class PrefillApp : WebApplicationFactory<Program>
             s.AddSingleton<IUpstreamResolver>(new ToCdn(_cdnPort));
             s.AddSingleton<IRttProbe>(Probe);
             s.AddSingleton<INotifier>(Notices);
+            _extra?.Invoke(s);
         });
     }
 

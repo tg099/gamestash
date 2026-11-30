@@ -11,6 +11,8 @@
 	import Cover from './Cover.svelte';
 	import { manage } from '../manage/index.ts';
 	import ModePicker from './ModePicker.svelte';
+	import ReverseSheet from './ReverseSheet.svelte';
+	import { num } from '#lib/format.ts';
 	import { languageName, share, steam, type Detail, type Mode, type Override, type Preview } from './steam.svelte.ts';
 	import { cacheStatus, when } from './status.ts';
 
@@ -24,12 +26,35 @@
 	let checking = $state(false);
 	const admin = $derived(!!app.user?.is_admin);
 
+	let revOpen = $state(false);
+	let rev = $state<{ imported: number; served: number; accepted: number; rejected: number } | null>(null);
+
 	async function load(id: number) {
 		try {
 			d = await api<Detail>(`/api/steam/games/${id}`);
+			if (app.user?.is_admin) rev = await api(`/api/steam/games/${id}/reverse`);
 		} catch (e) {
 			ui.fail(e);
 		}
+	}
+
+	function undoReverse() {
+		if (!g) return;
+		const id = g.app_id;
+		ui.ask = {
+			title: t('rev.undoQ'),
+			message: t('rev.undoMsg'),
+			label: t('rev.undo'),
+			run: async () => {
+				try {
+					const r = await del<{ removed: number }>(`/api/steam/games/${id}/reverse`);
+					ui.say(t('rev.undone', { n: num(r.removed) }));
+					await refresh();
+				} catch (e) {
+					ui.fail(e);
+				}
+			}
+		};
 	}
 
 	$effect(() => {
@@ -298,6 +323,13 @@
 								<span class="grow tintc">{t('steam.g.loadOnce')}</span>
 								<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
 							</button>
+							<button class="cell" onclick={() => (revOpen = true)}>
+								<span class="grow">
+									<span class="b tintc">{t('rev.cell')}</span>
+									<span class="b t-foot t-2">{t('rev.cellText')}</span>
+								</span>
+								<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
+							</button>
 						{/if}
 						{#if g.mark === 'suggested' || g.mark === 'new'}
 							<button class="cell" onclick={dismiss}>
@@ -454,6 +486,17 @@
 				{#if g.last_played}<p class="section-foot">{t('steam.g.lastPlayed', { ago: ago(g.last_played) })}</p>{/if}
 			</div>
 
+			{#if admin && rev && rev.imported > 0}
+				<div class="section">
+					<div class="section-head"><span class="caps">{t('rev.title')}</span></div>
+					<div class="group pad">
+						<p class="t-sub">{t('rev.stats', { n: num(rev.imported), served: num(rev.served), ok: num(rev.accepted), bad: num(rev.rejected) })}</p>
+						{#if rev.rejected > 0}<p class="t-foot warn-text">{t('rev.rejected')}</p>{/if}
+						<div class="btns"><button class="pb pb-gray pb-small" onclick={undoReverse}>{t('rev.undo')}</button></div>
+					</div>
+				</div>
+			{/if}
+
 			{#if admin && g.cached > 0}
 				<!-- deleting goes through storage management: same preview (space, time to download again) and job -->
 				<div class="section">
@@ -470,6 +513,10 @@
 		<div class="game"><p class="t-sub t-2 wait">{t('steam.loading')}</p></div>
 	{/if}
 </Sheet>
+
+{#if admin && g}
+	<ReverseSheet bind:open={revOpen} appId={g.app_id} game={g.name} ondone={() => refresh()} />
+{/if}
 
 <style>
 	.game {

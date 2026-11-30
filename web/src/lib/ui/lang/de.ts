@@ -4,6 +4,7 @@ import { steamDe } from './features/steam.de.ts';
 import { prefillDe } from './features/prefill.de.ts';
 import { manageDe } from './features/manage.de.ts';
 import { extrasDe } from './features/extras.de.ts';
+import { platformsDe } from './features/platforms.de.ts';
 type V = Record<string, string | number>;
 
 export const de = {
@@ -230,4 +231,5 @@ export const de = {
 	...prefillDe,
 	...manageDe,
 	...extrasDe,
+	...platformsDe,
 };

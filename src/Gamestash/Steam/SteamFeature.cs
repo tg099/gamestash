@@ -1,4 +1,5 @@
 using Gamestash.Data;
+using Gamestash.Auth;
 using Gamestash.Games;
 
 namespace Gamestash.Steam;
@@ -89,6 +90,19 @@ public static class SteamFeature
             max_bytes INTEGER NOT NULL
         );
         """),
+        // reverse import: chunks rebuilt from a PC's game files, and whether PCs accepted them
+        new("steam-002", """
+        CREATE TABLE steam_reverse (
+            uri         TEXT    PRIMARY KEY,
+            app_id      INTEGER NOT NULL,
+            depot_id    INTEGER NOT NULL,
+            state       TEXT    NOT NULL,
+            imported_at INTEGER NOT NULL,
+            served_to   TEXT,
+            served_at   INTEGER
+        );
+        CREATE INDEX steam_reverse_app ON steam_reverse(app_id, state);
+        """),
     ];
 
     public static IServiceCollection AddSteam(this IServiceCollection services)
@@ -100,7 +114,7 @@ public static class SteamFeature
         services.AddSingleton<ICdnProbe>(sp => sp.GetRequiredService<SteamKitNet>());
         services.AddSingleton<SteamStore>();
         services.AddSingleton<SteamLibrary>();
-        services.AddSingleton<IGameCatalog>(sp => sp.GetRequiredService<SteamLibrary>());
+        services.AddSingleton<IGameCatalogSource>(sp => sp.GetRequiredService<SteamLibrary>());
         services.AddSingleton<ManifestStore>();
         services.AddSingleton<CacheCheck>();
         services.AddSingleton<CdnRanking>();
@@ -112,12 +126,40 @@ public static class SteamFeature
         services.AddSingleton<SteamWatcher>();
         services.AddHostedService(sp => sp.GetRequiredService<SteamWatcher>());
         services.AddSingleton<SteamRequests>();
+        services.AddSingleton<ReverseGuard>();
+        services.AddSingleton<Gamestash.Proxy.ICacheGuard>(sp => sp.GetRequiredService<ReverseGuard>());
+        services.AddSingleton<ReverseImport>();
+        services.AddHostedService(sp => sp.GetRequiredService<ReverseImport>());
         return services;
     }
 
     public static IEndpointRouteBuilder MapSteam(this IEndpointRouteBuilder app)
     {
         SteamEndpoints.Map(app);
+        MapReverse(app);
         return app;
+    }
+
+    private static void MapReverse(IEndpointRouteBuilder app)
+    {
+        var admin = app.MapGroup("/api/steam").RequireAccount(admin: true);
+
+        admin.MapPost("/games/{id:long}/reverse", (long id, HttpContext ctx, ReverseImport ri, CancellationToken ct) =>
+            ri.StartAsync((uint)id, ctx.Account()!.Id, ct));
+        admin.MapGet("/games/{id:long}/reverse", (long id, ReverseGuard guard) => guard.Stats((uint)id));
+        // takes the rebuilt chunks out again (what PCs turned down is gone already)
+        admin.MapDelete("/games/{id:long}/reverse", (long id, ReverseGuard guard, Gamestash.Proxy.CacheStore cache) =>
+        {
+            var ids = guard.Forget((uint)id).Select(u => cache.Find("steam", u)?.Id).OfType<long>().ToList();
+            return new { Removed = ids.Count, Bytes = cache.Delete(ids) };
+        });
+        admin.MapGet("/reverse/{sid}", (string sid, HttpContext ctx, ReverseImport ri) => ri.Status(sid, ctx.Account()!.Id));
+        admin.MapPost("/reverse/{sid}/chunks/{sha}", async (string sid, string sha, HttpContext ctx, ReverseImport ri, CancellationToken ct) =>
+            new { Ok = await ri.ReceiveAsync(sid, ctx.Account()!.Id, sha, ctx.Request.Body, ct) });
+        admin.MapDelete("/reverse/{sid}", (string sid, HttpContext ctx, ReverseImport ri) =>
+        {
+            ri.End(sid, ctx.Account()!.Id);
+            return Results.NoContent();
+        });
     }
 }

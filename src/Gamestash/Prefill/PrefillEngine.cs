@@ -430,6 +430,12 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             var meta = _cache.Find(key.Ident, key.Uri);
             var have = meta is null ? new Dictionary<long, long>() : _store.CachedSlices(meta.Id);
             var total = meta?.Total;
+            // parts of the file only (Battle.net archives): the rest is never asked for by a PC
+            var wanted = item.Slices is { } spec ? SliceSpec.Parse(spec).ToHashSet() : null;
+            if (wanted is not null)
+                foreach (var idx in have.Keys.ToList())
+                    if (!wanted.Contains(idx)) have.Remove(idx);
+            var probe = wanted is { Count: > 0 } ? wanted.Min() : 0;
 
             // a slice that is there or arrived: count it for the job's progress
             void Got(StoredSlice s)
@@ -444,15 +450,15 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
 
             if (total is null)
             {
-                // size unknown: the first slice tells
-                var first = await _fetcher.GetAsync(req, meta, 0, _throttle);
+                // size unknown: the first slice tells (the first one wanted, for parts of a file)
+                var first = await _fetcher.GetAsync(req, meta, probe, _throttle);
                 if (first is not StoredSlice s0)
                 {
                     (outcome, status) = Judge(first);
                     return;
                 }
                 Got(s0);
-                have[0] = s0.Location.Size;
+                have[probe] = s0.Location.Size;
                 total = s0.Total ?? _cache.Find(key.Ident, key.Uri)?.Total;
                 if (total is null)
                 {
@@ -462,18 +468,21 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             }
             else
             {
-                foreach (var (_, size) in have)
+                foreach (var (_, got) in have)
                 {
-                    partial += size;
-                    _partial.AddOrUpdate(job.Id, size, (_, v) => v + size);
+                    partial += got;
+                    _partial.AddOrUpdate(job.Id, got, (_, v) => v + got);
                 }
             }
-            _store.LearnSize(item, total.Value, have.Values.Sum());
-
             var count = total == 0 ? 1 : (total.Value + CacheStore.SliceSize - 1) / CacheStore.SliceSize;
+            var size = wanted is null
+                ? total.Value
+                : wanted.Where(i => i < count).Sum(i => Math.Min(CacheStore.SliceSize, total.Value - i * CacheStore.SliceSize));
+            _store.LearnSize(item, size, have.Values.Sum());
+
             for (long idx = 0; idx < count; idx++)
             {
-                if (have.ContainsKey(idx)) continue;
+                if (have.ContainsKey(idx) || (wanted is not null && !wanted.Contains(idx))) continue;
                 // paused meanwhile (game mode, a PC, the window closed, the job paused): this file waits
                 if (!_gate.Open || !_runnable.Contains(job.Id)) return;
                 // looked up again: a PC may have loaded this slice a moment ago, then it isn't fetched twice
@@ -486,7 +495,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 Got(s);
             }
 
-            _store.FinishItem(item, ok: true, total.Value, fetched, null);
+            _store.FinishItem(item, ok: true, size, fetched, null);
             outcome = Outcome.Done;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)

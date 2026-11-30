@@ -3,11 +3,14 @@ using System.Text.Json;
 using Gamestash;
 using Gamestash.Auth;
 using Gamestash.Data;
+using Gamestash.Epic;
+using Gamestash.Blizzard;
 using Gamestash.Extras;
 using Gamestash.Games;
 using Gamestash.Import;
 using Gamestash.Manage;
 using Gamestash.Notify;
+using Gamestash.Platforms;
 using Gamestash.Prefill;
 using Gamestash.Proxy;
 using Gamestash.Steam;
@@ -72,10 +75,14 @@ builder.Services.AddSingleton<UnknownHosts>();
 builder.Services.AddSingleton<SliceFetcher>();
 builder.Services.AddSingleton<Passthrough>();
 builder.Services.AddSingleton<CacheProxy>();
+builder.Services.AddSingleton<CacheFiles>();
 builder.Services.AddHostedService<SniProxy>();
 builder.Services.AddHttpClient(SliceFetcher.ClientName, c => c.Timeout = Timeout.InfiniteTimeSpan)
     .ConfigurePrimaryHttpMessageHandler(sp => UpstreamHandler(sp, followRedirects: true))
     .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
+// the platforms' own APIs (sign-in, libraries, versions): through the upstream DNS like the downloads
+builder.Services.AddHttpClient(PlatformHttp.Name, c => c.Timeout = TimeSpan.FromSeconds(60))
+    .ConfigurePrimaryHttpMessageHandler(sp => UpstreamHandler(sp, followRedirects: true));
 builder.Services.AddHttpClient(Passthrough.ClientName, c => c.Timeout = Timeout.InfiniteTimeSpan)
     .ConfigurePrimaryHttpMessageHandler(sp => UpstreamHandler(sp, followRedirects: false))
     .SetHandlerLifetime(Timeout.InfiniteTimeSpan);
@@ -86,11 +93,15 @@ builder.Services.AddSteam();
 builder.Services.AddPrefill();
 builder.Services.AddManage();
 builder.Services.AddExtras();
+builder.Services.AddPlatforms();
+builder.Services.AddEpic();
+builder.Services.AddBlizzard();
 // contracts between features: do-nothing defaults unless a feature registered the real one
-builder.Services.TryAddSingleton<IGameCatalog, NoGameCatalog>();
+builder.Services.TryAddSingleton<IGameCatalog, GameCatalog>();
 builder.Services.TryAddSingleton<IPrefillQueue, NoPrefillQueue>();
 builder.Services.TryAddSingleton<IGameModeSignals, NoGameModeSignals>();
 builder.Services.TryAddSingleton<INotifier, NoNotifier>();
+builder.Services.TryAddSingleton<ICacheGuard, NoCacheGuard>();
 
 builder.Services.ConfigureHttpJsonOptions(o =>
 {
@@ -150,6 +161,9 @@ app.MapSteam();
 app.MapPrefill();
 app.MapManage();
 app.MapExtras();
+app.MapPlatforms();
+app.MapEpic();
+app.MapBlizzard();
 app.MapFallback("/api/{**path}", () => ApiException.Result(StatusCodes.Status404NotFound, "not_found"));
 
 // the web UI: a static SvelteKit build; unknown paths get index.html so deep links work

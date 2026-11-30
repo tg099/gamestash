@@ -4,18 +4,31 @@
 	import type { Mode } from './steam.svelte.ts';
 
 	// How updates are handled: four choices with what each one means, and the period for "if played".
-	let { mode, days, onchange }: { mode: Mode; days: number; onchange: (mode: Mode, days: number) => void } = $props();
-	const MODES: Mode[] = ['auto', 'played', 'ask', 'never'];
+	let {
+		mode,
+		days,
+		onchange,
+		modes = ['auto', 'played', 'ask', 'never'],
+		textOf = (m: Mode) => `steam.mode.${m}Text` as Key
+	}: {
+		mode: Mode;
+		days: number;
+		onchange: (mode: Mode, days: number) => void;
+		/** the choices offered (a platform that can't tell what was played leaves out "played") */
+		modes?: Mode[];
+		/** the explanation of a choice */
+		textOf?: (m: Mode) => Key;
+	} = $props();
 	const DAYS = [7, 14, 30, 90];
 </script>
 
 <ul class="group" role="radiogroup" aria-label={t('steam.set.updates')}>
-	{#each MODES as m (m)}
+	{#each modes as m (m)}
 		<li>
 			<button class="cell" role="radio" aria-checked={mode === m} onclick={() => onchange(m, days)}>
 				<span class="grow">
 					<span class="b">{t(`steam.mode.${m}` as Key)}</span>
-					<span class="b t-foot t-2">{t(`steam.mode.${m}Text` as Key, { n: days })}</span>
+					<span class="b t-foot t-2">{t(textOf(m), { n: days })}</span>
 				</span>
 				{#if mode === m}<span class="tick"><Glyph name="check" size={18} weight={2.6} /></span>{/if}
 			</button>

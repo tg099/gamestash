@@ -1,0 +1,108 @@
+// Epic, Battle.net & co. as the UI sees them: one library per platform, the open game sheet, and
+// each platform's own way of getting games in (Epic: linked accounts; Battle.net: games picked by hand).
+import { api } from '#lib/api.ts';
+import type { Mode } from '../steam/steam.svelte.ts';
+
+export type Service = 'epicgames' | 'blizzard';
+export const SERVICES: Service[] = ['epicgames', 'blizzard'];
+
+export type PGame = {
+	id: string;
+	name: string;
+	image: string | null;
+	image_wide: string | null;
+	owners: string[];
+	follow: boolean;
+	mark: 'new' | 'dismissed' | null;
+	size: number;
+	cached: number;
+	exact: boolean;
+	complete: boolean;
+	pending: { version: string; bytes: number; detected_at: number } | null;
+	last_played: number | null;
+	staged: boolean;
+	gone: boolean;
+	checked_at: number | null;
+};
+export type PLibrary = { synced_at: number | null; error: string | null; games: PGame[] };
+export type PSettings = { update_mode: Mode; played_days: number; choices: string[] | null };
+export type POverride = Partial<PSettings>;
+export type PDetail = {
+	game: PGame;
+	settings: PSettings;
+	override: POverride | null;
+	options: { id: string; label: string; size: number; selected: boolean }[] | null;
+	parts: { name: string; size: number }[] | null;
+	version: string | null;
+	checked: { version: string; total: number; cached: number; exact: boolean; checked_at: number } | null;
+};
+export type PPreview = { download: number; total: number; cached: number; missing_files: number; finish: number | null; free_after: number; exact: boolean; staged: boolean };
+export type EpicAccount = { id: number; user_id: number; user_name: string | null; mine: boolean; display_name: string; state: 'ok' | 'signin'; synced_at: number | null; games: number };
+export type BlizzardProduct = { code: string; name: string; added: boolean };
+
+/** the cover component's shape */
+export const coverOf = (g: PGame) => ({ name: g.name, capsule: g.image, header_image: g.image_wide });
+
+class Platforms {
+	libraries = $state<Record<string, PLibrary | null>>({ epicgames: null, blizzard: null });
+	epicAccounts = $state<EpicAccount[] | null>(null);
+	blizzardProducts = $state<BlizzardProduct[] | null>(null);
+	/** the game whose sheet is open */
+	service = $state<Service>('epicgames');
+	gameId = $state<string | null>(null);
+	gameOpen = $state(false);
+	linkOpen = $state(false);
+	pickOpen = $state(false);
+	settingsOpen = $state(false);
+	#timer = 0;
+
+	async load(service: Service) {
+		try {
+			this.libraries[service] = await api<PLibrary>(`/api/platforms/${service}/games`);
+		} catch {
+			/* shown as before; the next round tries again */
+		}
+	}
+
+	async loadEpicAccounts() {
+		try {
+			this.epicAccounts = await api<EpicAccount[]>('/api/epic/accounts');
+		} catch {
+			/* idem */
+		}
+	}
+
+	async loadBlizzardProducts() {
+		try {
+			this.blizzardProducts = await api<BlizzardProduct[]>('/api/blizzard/products');
+		} catch {
+			/* idem */
+		}
+	}
+
+	/** while a platform's library is shown: refreshed every 20 s */
+	start(service: Service) {
+		this.stop();
+		const round = () => {
+			this.load(service);
+			if (service === 'epicgames') this.loadEpicAccounts();
+			else this.loadBlizzardProducts();
+		};
+		round();
+		this.#timer = window.setInterval(round, 20000);
+	}
+
+	stop() {
+		clearInterval(this.#timer);
+	}
+
+	open(service: Service, id: string) {
+		this.service = service;
+		this.gameId = id;
+		this.gameOpen = true;
+	}
+}
+export const platforms = new Platforms();
+
+/** share of the current version in the cache, 0…1 */
+export const pshare = (g: { size: number; cached: number }) => (g.size > 0 ? Math.min(1, g.cached / g.size) : 0);

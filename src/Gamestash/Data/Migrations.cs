@@ -15,7 +15,9 @@ internal static class Migrations
             .Concat(Gamestash.Steam.SteamFeature.Migrations)
             .Concat(Gamestash.Prefill.PrefillFeature.Migrations)
             .Concat(Gamestash.Manage.ManageFeature.Migrations)
-            .Concat(Gamestash.Extras.ExtrasFeature.Migrations);
+            .Concat(Gamestash.Extras.ExtrasFeature.Migrations)
+            .Concat(Gamestash.Platforms.PlatformFeature.Migrations)
+            .Concat(Gamestash.Epic.EpicFeature.Migrations);
 
     public static readonly Migration[] Core =
     [
@@ -96,6 +98,17 @@ internal static class Migrations
             WHEN service = 'steam' AND uri LIKE '/depot/%/%' THEN substr(uri, 8, instr(substr(uri, 8), '/') - 1)
             ELSE host END;
         CREATE INDEX cache_objects_group ON cache_objects(service, grp);
+        """),
+        // Epic and Battle.net: grouped by build folder and product instead of host (see CacheGroups.Of)
+        new("core-004", """
+        UPDATE cache_objects SET grp = CASE
+            WHEN instr(uri, '/Chunks') > 1 THEN substr(uri, 1, instr(uri, '/Chunks') - 1)
+            WHEN lower(uri) LIKE '%.manifest' AND length(rtrim(uri, replace(uri, '/', ''))) > 1
+                THEN substr(rtrim(uri, replace(uri, '/', '')), 1, length(rtrim(uri, replace(uri, '/', ''))) - 1)
+            ELSE host END
+        WHERE service = 'epicgames';
+        UPDATE cache_objects SET grp = substr(uri, 1, 5 + instr(substr(uri, 6), '/') - 1)
+        WHERE service = 'blizzard' AND uri LIKE '/tpr/%/%' AND instr(substr(uri, 6), '/') > 1;
         """),
     ];
 }

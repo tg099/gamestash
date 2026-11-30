@@ -25,12 +25,67 @@ namespace Gamestash.Games
         public GameInfo? ForGroup(string service, string group) => null;
         public IReadOnlyList<string> GroupsOf(string service, string gameId) => [];
     }
+
+    /// <summary>One platform's part of the catalog (Steam, Epic, Battle.net); the catalog asks the one for the service.</summary>
+    public interface IGameCatalogSource : IGameCatalog
+    {
+        /// <summary>The cache's platform key ("steam", "epicgames", "blizzard").</summary>
+        string Service { get; }
+    }
+
+    /// <summary>All platforms' catalogs behind one <see cref="IGameCatalog"/>.</summary>
+    public sealed class GameCatalog(IEnumerable<IGameCatalogSource> sources) : IGameCatalog
+    {
+        private readonly Dictionary<string, IGameCatalogSource> _by = sources.ToDictionary(s => s.Service);
+
+        public GameInfo? ForGroup(string service, string group) => _by.GetValueOrDefault(service)?.ForGroup(service, group);
+
+        public IReadOnlyList<string> GroupsOf(string service, string gameId) => _by.GetValueOrDefault(service)?.GroupsOf(service, gameId) ?? [];
+    }
 }
 
 namespace Gamestash.Prefill
 {
-    /// <summary>One file a PC would request: Host and path as on the wire, size if known.</summary>
-    public sealed record PrefillItem(string Host, string Path, long Size);
+    /// <summary>
+    /// One file a PC would request: Host and path as on the wire, size if known. <paramref name="Slices"/>
+    /// limits it to parts of the file, as 1 MiB slice numbers ("0-3,7"): Battle.net clients read only the
+    /// byte ranges they need out of large archives, and only those are worth loading.
+    /// </summary>
+    public sealed record PrefillItem(string Host, string Path, long Size, string? Slices = null);
+
+    /// <summary>Slice numbers written compactly: "0-3,7,9-12".</summary>
+    public static class SliceSpec
+    {
+        public static string Format(IEnumerable<long> slices)
+        {
+            var sorted = slices.Distinct().Order().ToList();
+            var parts = new List<string>();
+            for (var i = 0; i < sorted.Count;)
+            {
+                var j = i;
+                while (j + 1 < sorted.Count && sorted[j + 1] == sorted[j] + 1) j++;
+                parts.Add(i == j ? sorted[i].ToString() : $"{sorted[i]}-{sorted[j]}");
+                i = j + 1;
+            }
+            return string.Join(',', parts);
+        }
+
+        public static IEnumerable<long> Parse(string spec)
+        {
+            foreach (var part in spec.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var dash = part.IndexOf('-');
+                if (dash < 0)
+                {
+                    yield return long.Parse(part);
+                    continue;
+                }
+                var from = long.Parse(part[..dash]);
+                var to = long.Parse(part[(dash + 1)..]);
+                for (var i = from; i <= to; i++) yield return i;
+            }
+        }
+    }
 
     public enum PrefillReason { Update, Install, Preload, Purchase, Request, Manual }
 

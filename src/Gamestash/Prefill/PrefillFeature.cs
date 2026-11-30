@@ -55,6 +55,8 @@ public static class PrefillFeature
             last_used_at INTEGER
         );
         """),
+        // parts of a file only (Battle.net archives): the slice numbers to load, NULL for the whole file
+        new("prefill-002", "ALTER TABLE prefill_items ADD COLUMN slices TEXT;"),
     ];
 
     public static IServiceCollection AddPrefill(this IServiceCollection services)

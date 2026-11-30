@@ -15,6 +15,9 @@
   <ItemGroup>
     <PackageReference Include="Dapper" Version="2.1.100" />
     <PackageReference Include="DnsClient" Version="1.8.0" />
+    <!-- 7-Zip's LZMA encoder (public domain), to rebuild Steam chunks from a PC's game files; aliased
+         because SteamKit2 carries public types of the same names -->
+    <PackageReference Include="LZMA-SDK" Version="22.1.1" Aliases="lzma" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
     <PackageReference Include="QRCoder" Version="1.8.1" />

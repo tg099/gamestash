@@ -5,8 +5,10 @@ LanCache-Erweiterung für Technitium DNS) und speichert jedes Spiel, das im Haus
 bekommt es dann mit LAN-Tempo statt über eine langsame Leitung.
 
 > **Stand:** frühe Entwicklung. Es funktionieren: der Cache für alle Plattformen der LanCache-Liste,
-> das Durchreichen von HTTPS, die Live-Ansicht, die Statistik, Anmeldung und Benutzer sowie eine
-> Ausfallsicherung über Technitium. Als Nächstes kommt der Import eines bestehenden LanCache-Caches.
+> das Durchreichen von HTTPS, die Live-Ansicht, die Statistik, Anmeldung und Benutzer, eine
+> Ausfallsicherung über Technitium, die Übernahme eines LanCache-Caches ohne Kopie, die Bibliotheken von
+> Steam, Epic und Battle.net mit Vorladen und Updates, die Speicherverwaltung, Benachrichtigungen und
+> Home Assistant.
 
 [English](README.md)
 
@@ -14,11 +16,11 @@ bekommt es dann mit LAN-Tempo statt über eine langsame Leitung.
 
 1. **Grundgerüst**: Docker-Image, Benutzer und Anmeldung, Weboberfläche ✅
 2. **Cache-Proxy** für alle Plattformen, die LanCache kennt, HTTPS wird durchgereicht, Live-Dashboard, Ausfallsicherung über Technitium-Failover ✅
-3. **Import ohne Kopie** eines bestehenden LanCache-Caches
-4. **Steam-Store**: Sprachen, Update-Erkennung, Zeitfenster, Drosselung nach Ping, Vorladen, Koffer-Modus
-5. **Verwaltung**: pro Spiel löschen, alte Versionen aufräumen, Speicherlimit, Kontingent pro Nutzer
-6. **Epic und Battle.net**, danach weitere
-7. Benachrichtigungen, Home Assistant über MQTT, DNS-Prüfung über die Technitium-API, Jahresrückblick
+3. **Import ohne Kopie** eines bestehenden LanCache-Caches ✅
+4. **Steam-Store**: Sprachen, Update-Erkennung, Zeitfenster, Drosselung nach Ping, Vorladen ✅; ein Spiel von einem PC übernehmen, auf dem es installiert ist (neu, zuerst mit einem kleinen Spiel ausprobieren) ✅
+5. **Verwaltung**: pro Spiel löschen, alte Versionen aufräumen, Speicherlimit, Kontingent pro Nutzer ✅
+6. **Epic und Battle.net** ✅ (Epic: verknüpfte Konten, optionale Teile; Battle.net: Spiele von Hand gewählt, Sprachen, nur die Archiv-Ausschnitte, die ein Client liest), danach weitere
+7. Benachrichtigungen, Home Assistant über MQTT, DNS-Prüfung über die Technitium-API, Jahresrückblick ✅
 
 ## Starten
 

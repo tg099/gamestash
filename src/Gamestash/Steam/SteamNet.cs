@@ -62,6 +62,9 @@ public interface ISteamSession : IAsyncDisposable
     Task<IReadOnlyList<CdnHost>> CdnHostsAsync(CancellationToken ct);
     Task<DownloadedManifest> ManifestAsync(uint appId, uint depotId, ulong manifestId, string branch, string host, CancellationToken ct);
     Task<IReadOnlyList<PlayedGame>> PlayedAsync(CancellationToken ct);
+
+    /// <summary>The AES key of a depot the account owns (to rebuild chunks from a PC's game files).</summary>
+    Task<byte[]> DepotKeyAsync(uint appId, uint depotId, CancellationToken ct);
 }
 
 /// <summary>Opens sessions.</summary>

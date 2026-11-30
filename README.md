@@ -5,8 +5,9 @@ LanCache app for Technitium DNS) and keeps every game that is downloaded in your
 at LAN speed instead of over a slow internet line.
 
 > **Status:** early development. Working: the cache for every platform on the LanCache list, HTTPS
-> passthrough, live view, statistics, sign-in and users, and a fail-safe through Technitium. Next: importing
-> an existing LanCache cache.
+> passthrough, live view, statistics, sign-in and users, a fail-safe through Technitium, taking over a
+> LanCache cache without copying, Steam, Epic and Battle.net libraries with preloading and updates, storage
+> management, notifications and Home Assistant.
 
 [Deutsch](README.de.md)
 
@@ -14,11 +15,11 @@ at LAN speed instead of over a slow internet line.
 
 1. **Foundation**: Docker image, users and sign-in, web UI ✅
 2. **Cache proxy** for every platform LanCache supports, HTTPS passed through, live dashboard, fail-safe via Technitium Failover ✅
-3. **Zero-copy import** of an existing LanCache cache
-4. **Steam store**: languages, update detection, time windows, latency-based throttling, preloading, the "suitcase" mode
-5. **Management**: delete per game, version clean-up, storage limits, per-user quotas
-6. **Epic and Battle.net**, then more
-7. Notifications, Home Assistant via MQTT, DNS check via the Technitium API, year in review
+3. **Zero-copy import** of an existing LanCache cache ✅
+4. **Steam store**: languages, update detection, time windows, latency-based throttling, preloading ✅; taking a game over from a PC where it is installed (new, try it with a small game first) ✅
+5. **Management**: delete per game, version clean-up, storage limits, per-user quotas ✅
+6. **Epic and Battle.net** ✅ (Epic: linked accounts, optional parts; Battle.net: games picked by hand, languages, only the archive ranges a client reads), then more
+7. Notifications, Home Assistant via MQTT, DNS check via the Technitium API, year in review ✅
 
 ## Running
 

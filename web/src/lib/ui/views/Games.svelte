@@ -15,6 +15,9 @@
 	import SettingsSheet from '../steam/SettingsSheet.svelte';
 	import { share, steam, type Game } from '../steam/steam.svelte.ts';
 	import { cacheStatus, statusLine } from '../steam/status.ts';
+	import Segmented from '../Segmented.svelte';
+	import PlatformLibrary from '../platforms/PlatformLibrary.svelte';
+	import { platforms } from '../platforms/platforms.svelte.ts';
 
 	// The library: every game of the linked Steam accounts, what of it is in the cache, what Gamestash
 	// keeps up to date. Filters for the usual questions; a sheet per game.
@@ -25,6 +28,29 @@
 	let filter = $state<Filter>('all');
 	let query = $state('');
 	let layout = $state<'grid' | 'list'>(readLayout());
+	type Platform = 'steam' | 'epicgames' | 'blizzard';
+	let platform = $state<Platform>(readPlatform());
+	const PLATFORMS: { value: Platform; label: string }[] = $derived([
+		{ value: 'steam', label: t('plat.name.steam') },
+		{ value: 'epicgames', label: t('plat.name.epicgames') },
+		{ value: 'blizzard', label: t('plat.name.blizzard') }
+	]);
+
+	function readPlatform(): Platform {
+		try {
+			const v = localStorage.getItem('gamestash.games.platform');
+			return v === 'epicgames' || v === 'blizzard' ? v : 'steam';
+		} catch {
+			return 'steam';
+		}
+	}
+	$effect(() => {
+		try {
+			localStorage.setItem('gamestash.games.platform', platform);
+		} catch {
+			/* only a convenience */
+		}
+	});
 
 	function readLayout(): 'grid' | 'list' {
 		try {
@@ -96,14 +122,39 @@
 
 <Page title={t('tab.games')} avatar inline>
 	{#snippet actions()}
-		{#if admin && lib && lib.accounts > 0}
-			<button class="gbtn round glass lq" onclick={() => (steam.settingsOpen = true)} aria-label={t('steam.set.title')} title={t('steam.set.title')}>
-				<Glyph name="sliders" size={20} weight={2.2} />
-			</button>
+		{#if platform === 'steam'}
+			{#if admin && lib && lib.accounts > 0}
+				<button class="gbtn round glass lq" onclick={() => (steam.settingsOpen = true)} aria-label={t('steam.set.title')} title={t('steam.set.title')}>
+					<Glyph name="sliders" size={20} weight={2.2} />
+				</button>
+			{/if}
+		{:else}
+			{#if platform === 'epicgames'}
+				<button class="gbtn round glass lq" onclick={() => (platforms.linkOpen = true)} aria-label={t('plat.epic.accountsBtn')} title={t('plat.epic.accountsBtn')}>
+					<Glyph name="link" size={20} weight={2.2} />
+				</button>
+			{:else if admin}
+				<button class="gbtn round glass lq" onclick={() => (platforms.pickOpen = true)} aria-label={t('plat.bnet.pick')} title={t('plat.bnet.pick')}>
+					<Glyph name="plus" size={20} weight={2.4} />
+				</button>
+			{/if}
+			{#if admin}
+				<button class="gbtn round glass lq" onclick={() => (platforms.settingsOpen = true)} aria-label={t('steam.set.title')} title={t('steam.set.title')}>
+					<Glyph name="sliders" size={20} weight={2.2} />
+				</button>
+			{/if}
 		{/if}
 	{/snippet}
 
-	{#if !lib}
+	<div class="section switch">
+		<Segmented bind:value={platform} options={PLATFORMS} label={t('plat.switch')} />
+	</div>
+
+	{#if platform !== 'steam'}
+		{#key platform}
+			<PlatformLibrary service={platform} bind:layout onlayout={setLayout} />
+		{/key}
+	{:else if !lib}
 		<div class="section"><p class="t-sub t-2 loading">{t('steam.loading')}</p></div>
 	{:else if lib.accounts === 0}
 		<EmptyState icon="games" title={t('steam.empty.title')} text={t('steam.empty.text')}>
@@ -232,6 +283,9 @@
 	.loading,
 	.nothing {
 		padding: 8px 2px;
+	}
+	.switch {
+		max-width: 420px;
 	}
 	.start {
 		margin-top: 16px;

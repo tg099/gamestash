@@ -9,7 +9,7 @@ public sealed record Owner(long AccountId, long UserId, string Name, bool Family
 /// The merged library of all linked accounts, in memory: rebuilt from the tables after every sync, read
 /// by the UI, the update watcher and the cache view (<see cref="IGameCatalog"/>).
 /// </summary>
-public sealed class SteamLibrary(SteamStore store) : IGameCatalog
+public sealed class SteamLibrary(SteamStore store) : IGameCatalogSource
 {
     public sealed class Snapshot
     {
@@ -112,6 +112,8 @@ public sealed class SteamLibrary(SteamStore store) : IGameCatalog
     }
 
     // ------------------------------------------------------------------ IGameCatalog
+    public string Service => "steam";
+
     public GameInfo? ForGroup(string service, string group)
     {
         if (service != "steam" || !uint.TryParse(group, out var depot)) return null;

@@ -18,10 +18,27 @@ public static partial class CacheGroups
     [System.Text.RegularExpressions.GeneratedRegex(@"^/depot/(\d+)/", System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
     private static partial System.Text.RegularExpressions.Regex SteamDepot();
 
+    /// <summary>
+    /// Steam: the depot. Epic: the build's folder on the CDN, which holds its manifests and chunks and stays
+    /// the same across versions ("/Builds/Org/o-…/…/default"). Battle.net: the product's CDN folder
+    /// ("/tpr/wow"). Everything else: the host. Mirrored in the core-004 migration.
+    /// </summary>
     public static string Of(string service, string host, string uri)
     {
-        if (service == "steam" && SteamDepot().Match(uri) is { Success: true } m) return m.Groups[1].Value;
-        return host;
+        switch (service)
+        {
+            case "steam" when SteamDepot().Match(uri) is { Success: true } m:
+                return m.Groups[1].Value;
+            case "epicgames":
+                var chunks = uri.IndexOf("/Chunks", StringComparison.Ordinal);
+                if (chunks > 0) return uri[..chunks];
+                if (uri.EndsWith(".manifest", StringComparison.OrdinalIgnoreCase) && uri.LastIndexOf('/') is > 0 and var slash) return uri[..slash];
+                return host;
+            case "blizzard" when uri.StartsWith("/tpr/", StringComparison.Ordinal) && uri.IndexOf('/', 5) is > 5 and var end:
+                return uri[..end];
+            default:
+                return host;
+        }
     }
 }
 
@@ -130,7 +147,8 @@ public sealed class CacheStore : BackgroundService
             new { ident, uri });
     }
 
-    public SliceLocation? FindSlice(long objectId, long idx)
+    /// <param name="touch">counts as a use (for "least recently used"); Gamestash's own reads don't</param>
+    public SliceLocation? FindSlice(long objectId, long idx, bool touch = true)
     {
         using var c = _db.Open();
         var row = c.QuerySingleOrDefault<(string? File, long Offset, long Size, string Service)>(
@@ -140,7 +158,7 @@ public sealed class CacheStore : BackgroundService
             """,
             new { objectId, idx });
         if (row == default) return null;
-        _touched[objectId] = Now;
+        if (touch) _touched[objectId] = Now;
         return new SliceLocation(row.File ?? PathOf(row.Service, objectId, idx), row.Offset, (int)row.Size);
     }
 

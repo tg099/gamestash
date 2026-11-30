@@ -1,0 +1,113 @@
+using System.Text.Json.Serialization;
+using Gamestash.Prefill;
+
+namespace Gamestash.Platforms;
+
+// Epic and Battle.net work the same way from Gamestash's side: a list of games with a current version,
+// and for each version the files a PC downloads. Everything around that (library, checking against the
+// cache, preview, loading, keeping up to date, update modes) is shared and lives in this folder; each
+// platform only answers the questions in IGamePlatform.
+
+/// <summary>A game as a platform lists it right now.</summary>
+/// <param name="Id">the platform's id (Epic app name, Battle.net product code)</param>
+/// <param name="Version">changes with every new build; compared to spot updates</param>
+/// <param name="Owners">who in the household has it (display names)</param>
+/// <param name="LastPlayed">unix seconds, if the platform knows</param>
+public sealed record PlatformTitle(string Id, string Name, string? Image, string? ImageWide, string Version, IReadOnlyList<string> Owners, long? LastPlayed);
+
+/// <summary>Something to choose per game: an Epic install tag, a Battle.net language.</summary>
+public sealed record PlanOption(string Id, string Label, long Size, bool Default);
+
+/// <summary>A part of a game shown in its sheet (base game, DLC, language).</summary>
+public sealed record PlanPart(string Name, long Size);
+
+/// <summary>
+/// What a PC downloads for the current version with these choices. If <paramref name="Complete"/> is
+/// false, <paramref name="Items"/> are files needed first to work out the rest (Battle.net's archive
+/// indexes): they are loaded, then the plan is made again.
+/// </summary>
+/// <param name="Groups">the cache groups the files fall into (for lookups and for the storage view)</param>
+public sealed record PlatformPlan(string Version, bool Complete, IReadOnlyList<PrefillItem> Items, IReadOnlyList<string> Groups,
+    IReadOnlyList<PlanOption> Options, IReadOnlyList<PlanPart> Parts, long Size)
+{
+    public long Download => Items.Sum(i => i.Size);
+}
+
+/// <summary>The questions each platform answers.</summary>
+public interface IGamePlatform
+{
+    /// <summary>The cache's platform key, also the first part of the cache key ("epicgames", "blizzard").</summary>
+    string Service { get; }
+
+    /// <summary>Headers a PC sends with its downloads.</summary>
+    IReadOnlyList<KeyValuePair<string, string>> Headers { get; }
+
+    /// <summary>All games known now. Throws if the platform can't be reached.</summary>
+    Task<IReadOnlyList<PlatformTitle>> TitlesAsync(CancellationToken ct);
+
+    /// <param name="choices">chosen option ids; null for the platform's default</param>
+    Task<PlatformPlan> PlanAsync(PlatformTitle title, IReadOnlyList<string>? choices, CancellationToken ct);
+}
+
+/// <summary>The admin's defaults for one platform's games.</summary>
+public sealed record PlatformDefaults
+{
+    public string UpdateMode { get; init; } = "auto";
+    public int PlayedDays { get; init; } = 30;
+    /// <summary>Default choices (Battle.net: languages); null: the platform decides</summary>
+    public IReadOnlyList<string>? Choices { get; init; }
+}
+
+/// <summary>A game's own settings; null fields follow the defaults.</summary>
+public sealed record PlatformOverride
+{
+    public string? UpdateMode { get; init; }
+    public int? PlayedDays { get; init; }
+    public IReadOnlyList<string>? Choices { get; init; }
+}
+
+public sealed record PlatformSettings(string UpdateMode, int PlayedDays, IReadOnlyList<string>? Choices)
+{
+    public static PlatformSettings Of(PlatformDefaults d, PlatformOverride? o) => new(
+        o?.UpdateMode is { } m && Steam.UpdateModes.Valid(m) ? m : d.UpdateMode,
+        o?.PlayedDays ?? d.PlayedDays,
+        o?.Choices ?? d.Choices);
+}
+
+/// <summary>How much of a game's version is in the cache.</summary>
+public sealed record PlatformState(string Version, long Total, long Cached, bool Exact, long CheckedAt)
+{
+    [JsonIgnore] public long Missing => Math.Max(0, Total - Cached);
+    [JsonIgnore] public bool Complete => Total > 0 && Cached >= Total;
+}
+
+/// <summary>An update waiting for the admin (update mode "ask").</summary>
+public sealed record PlatformPending(string Version, long Bytes, long DetectedAt);
+
+/// <summary>What loading would mean right now.</summary>
+public sealed record PlatformPreview(long Download, long Total, long Cached, int MissingFiles, long? Finish, long FreeAfter, bool Exact, bool Staged);
+
+/// <summary>One stored game row.</summary>
+public sealed class PlatformGameRow
+{
+    public string Service { get; set; } = "";
+    public string GameId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Image { get; set; }
+    public string? ImageWide { get; set; }
+    public string? Version { get; set; }
+    public string? Owners { get; set; }
+    public bool Follow { get; set; }
+    public string? Settings { get; set; }
+    public string Mark { get; set; } = "";
+    public string? Loaded { get; set; }
+    public string? Pending { get; set; }
+    public string? Checked { get; set; }
+    public string? Groups { get; set; }
+    public long? StageJob { get; set; }
+    public long? LastJob { get; set; }
+    public long? LastJobAt { get; set; }
+    public long? LastPlayed { get; set; }
+    public long SeenAt { get; set; }
+    public bool Gone { get; set; }
+}
