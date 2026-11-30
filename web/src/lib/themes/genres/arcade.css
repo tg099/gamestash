@@ -1,0 +1,70 @@
+/* Arcade (retro arcade). Light: cabinet art, a slowly turning yellow sunburst, red and blue,
+   chunky shadows. Dark: the screen in a dark arcade, maze-blue double walls, pellets, CRT lines. */
+:root[data-look='arcade'] {
+	--z-body: 'Pixelify Sans', ui-monospace, monospace;
+	--z-title: 'Press Start 2P', ui-monospace, monospace;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-smooth: none;
+	--f-large: 1.35rem;
+	--f-t1: 1.1rem;
+	--f-t2: 0.95rem;
+	--f-t3: 0.85rem;
+	--z-caps: 'Press Start 2P', ui-monospace, monospace;
+	--z-caps-size: 0.6rem;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-color: #111111;
+	--z-foot-color: #111111;
+	--z-bg: #ffd400;
+	--z-ink: #111111;
+	--z-line: #111111;
+	--z-panel: #fffdf5;
+	--z-raised: #fff3c8;
+	--accent: #1c3fd8;
+	--z-accent-ink: #ffffff;
+	--z-radius: 4px;
+	--z-frame: 0 0 0 3px #111111, 6px 6px 0 3px #e4222c;
+	--z-title-color: #e4222c;
+	--z-title-shadow: 3px 3px 0 #111111;
+	--z-hud-bg: #111111;
+	--z-hud-ink: #fffdf5;
+	--z-hud-ink-2: #c8c8c8;
+	--z-hud-hover: rgb(255 212 0 / 0.12);
+	--z-hud-frame: 0 0 0 3px #111111, 6px 6px 0 3px #1c3fd8;
+	--z-sel-bg: #ffd400;
+	--z-sel-ink: #111111;
+	--z-btn-bg: #e4222c;
+	--z-btn-frame: 0 0 0 2px #111111, 3px 3px 0 2px #111111;
+	--z-backdrop: #ffd400;
+	--z-scene: repeating-conic-gradient(from 0deg at 50% 50%, #ffd400 0 6deg, #ffbf00 6deg 12deg);
+	--z-scene-inset: -60%;
+	--z-scene-anim: z-spin 90s linear infinite;
+}
+:root[data-look='arcade'][data-scheme='dark'] {
+	--z-caps-color: #ff8ad8;
+	--z-foot-color: #c8c8e8;
+	--z-bg: #000000;
+	--z-ink: #ffffff;
+	--z-line: #2121ff;
+	--z-panel: #0a0a12;
+	--z-raised: #14142a;
+	--accent: #ffd400;
+	--z-accent-ink: #000000;
+	--z-radius: 10px;
+	--z-frame: inset 0 0 0 3px #2121ff, inset 0 0 0 6px #0a0a12, inset 0 0 0 8px #2121ff, 0 0 18px rgb(33 33 255 / 0.45);
+	--z-title-color: #ffd400;
+	--z-title-shadow: 3px 3px 0 #e4222c;
+	--z-hud-bg: #000000;
+	--z-hud-ink: #ffffff;
+	--z-hud-frame: inset 0 0 0 3px #2121ff, inset 0 0 0 6px #000000, inset 0 0 0 8px #2121ff;
+	--z-sel-bg: rgb(255 212 0 / 0.15);
+	--z-sel-ink: #ffd400;
+	--z-btn-bg: #ffd400;
+	--z-btn-ink: #000000;
+	--z-btn-frame: none;
+	--z-backdrop: radial-gradient(circle, rgb(255 200 150 / 0.4) 0 2px, transparent 2.5px) 0 0 / 36px 36px, #000000;
+	--z-scene: none;
+	--z-scene-anim: none;
+	--z-overlay: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.28) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 62%, rgb(0 0 0 / 0.6) 100%);
+}

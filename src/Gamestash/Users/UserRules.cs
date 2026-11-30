@@ -10,7 +10,10 @@ public static partial class UserRules
     public const int MaxPassword = 256;
     public static readonly string[] Themes = ["system", "light", "dark"];
     public static readonly string[] Langs = ["system", "de", "en"];
-    public static readonly string[] Looks = ["standard", "zelda", "alttp", "la", "oot", "ww", "tp"];
+
+    /// <summary>a theme id; the web app knows which exist and falls back to "standard"</summary>
+    [GeneratedRegex("^[a-z0-9]{2,24}$")]
+    private static partial Regex LookPattern();
 
     [GeneratedRegex("^#[0-9a-f]{6}$")]
     private static partial Regex AccentPattern();
@@ -43,7 +46,7 @@ public static partial class UserRules
         Themes.Contains(value) ? value : throw ApiException.BadRequest("theme_invalid");
 
     public static string Look(string value) =>
-        Looks.Contains(value) ? value : throw ApiException.BadRequest("look_invalid");
+        LookPattern().IsMatch(value) ? value : throw ApiException.BadRequest("look_invalid");
 
     /// <summary>#rrggbb, or empty for the default</summary>
     public static string Accent(string value)

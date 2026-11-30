@@ -1,0 +1,80 @@
+/* Terminal (text adventure). Light: green-bar printer paper with tractor holes, a teletype.
+   Dark: green phosphor on black, glowing text, a blinking block cursor, scan lines. */
+:root[data-look='terminal'] {
+	--z-body: 'Share Tech Mono', ui-monospace, monospace;
+	--z-title: 'Share Tech Mono', ui-monospace, monospace;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-caps: 'Share Tech Mono', ui-monospace, monospace;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.1em;
+	--z-caps-prefix: '## ';
+	--z-caps-color: #c0392b;
+	--z-bg: #f4efe1;
+	--z-ink: #1d1d1d;
+	--z-line: #1d1d1d;
+	--z-panel: rgb(255 253 246 / 0.88);
+	--z-tone: #fffdf6;
+	--z-raised: #fffdf6;
+	--accent: #c0392b;
+	--z-accent-ink: #ffffff;
+	--z-radius: 0px;
+	--z-frame: inset 0 0 0 1px #1d1d1d, 3px 3px 0 rgb(29 29 29 / 0.15);
+	--z-title-prefix: '$ ';
+	--z-title-suffix: '_';
+	--z-title-color: #1d1d1d;
+	--z-hud-bg: #1d1d1d;
+	--z-hud-ink: #f4efe1;
+	--z-hud-ink-2: #a8a49a;
+	--z-hud-hover: rgb(244 239 225 / 0.1);
+	--z-hud-frame: none;
+	--z-sel-bg: #f4efe1;
+	--z-sel-ink: #1d1d1d;
+	--z-btn-bg: #1d1d1d;
+	--z-btn-ink: #f4efe1;
+	--z-backdrop:
+		radial-gradient(circle, #d4ccb6 0 5px, transparent 5.5px) 8px 0 / 16px 28px repeat-y,
+		radial-gradient(circle, #d4ccb6 0 5px, transparent 5.5px) calc(100% - 8px) 0 / 16px 28px repeat-y,
+		repeating-linear-gradient(#f4efe1 0 56px, #e1ecd9 56px 112px);
+}
+:root[data-look='terminal'][data-scheme='dark'] {
+	--z-body: 'VT323', ui-monospace, monospace;
+	--z-title: 'VT323', ui-monospace, monospace;
+	--z-caps: 'VT323', ui-monospace, monospace;
+	--f-body: 1.2rem;
+	--f-callout: 1.15rem;
+	--f-sub: 1.1rem;
+	--f-foot: 0.98rem;
+	--f-cap: 0.9rem;
+	--z-caps-size: 1rem;
+	--z-caps-prefix: '>> ';
+	--z-caps-color: #7dff9a;
+	--z-bg: #020a04;
+	--z-ink: #33ff66;
+	--z-line: #33ff66;
+	--z-panel: rgb(0 20 8 / 0.6);
+	--z-tone: #03140a;
+	--z-raised: rgb(51 255 102 / 0.08);
+	--accent: #33ff66;
+	--z-accent-ink: #021a08;
+	--z-accent-text: #7dff9a;
+	--z-frame: inset 0 0 0 1px rgb(51 255 102 / 0.55), 0 0 18px -6px rgb(51 255 102 / 0.5);
+	--z-title-prefix: '> ';
+	--z-title-suffix: '\2588';
+	--z-title-color: #66ff8a;
+	--z-title-shadow: 0 0 12px rgb(51 255 102 / 0.8);
+	--z-body-glow: 0 0 6px rgb(51 255 102 / 0.55);
+	--z-hud-bg: rgb(0 14 6 / 0.92);
+	--z-hud-ink: #33ff66;
+	--z-hud-ink-2: #1fae48;
+	--z-hud-hover: rgb(51 255 102 / 0.08);
+	--z-hud-frame: inset 0 0 0 1px rgb(51 255 102 / 0.5);
+	--z-sel-bg: #33ff66;
+	--z-sel-ink: #021a08;
+	--z-btn-bg: #33ff66;
+	--z-btn-ink: #021a08;
+	--z-backdrop: radial-gradient(ellipse at center, #062a12, #020a04 75%);
+	--z-overlay: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.3) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 60%, rgb(0 0 0 / 0.55) 100%);
+	--z-overlay-anim: z-flicker 7s infinite;
+}

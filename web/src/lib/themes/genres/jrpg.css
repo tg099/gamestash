@@ -1,0 +1,55 @@
+/* Crystal Menu (JRPG). Every box is the classic blue menu window with a white edge; text is white
+   with a hard shadow. Light: over sky and green fields; dark: a starry night over the world map. */
+:root[data-look='jrpg'] {
+	--z-body: 'DotGothic16', system-ui, sans-serif;
+	--z-title: 'DotGothic16', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-caps: 'DotGothic16', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-color: #ffffff;
+	--z-caps-shadow: 2px 2px 0 #10184a;
+	--z-foot-color: #ffffff;
+	--z-foot-shadow: 1px 1px 0 #10184a;
+	--z-head-color: #ffffff;
+	--z-bg: #8fc8ff;
+	--z-ink: #ffffff;
+	--z-line: #e8ecff;
+	--z-panel: #2a4fc8;
+	--z-tone: #1f3fa8;
+	--z-raised: rgb(255 255 255 / 0.12);
+	--z-panel-bg: linear-gradient(180deg, #3a6ae0 0%, #1f3fa8 100%);
+	--accent: #ffe066;
+	--z-accent-ink: #10184a;
+	--z-radius: 8px;
+	--z-frame: inset 0 0 0 2px #e8ecff, inset 0 0 0 3px #7080c8, 0 4px 0 rgb(16 24 74 / 0.35);
+	--z-body-glow: 2px 2px 0 rgb(0 0 0 / 0.45);
+	--z-title-color: #ffffff;
+	--z-title-shadow: 3px 3px 0 #10184a;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #c8d4ff;
+	--z-sel-bg: rgb(255 255 255 / 0.18);
+	--z-sel-ink: #ffe066;
+	--z-sel-frame: inset 0 0 0 1px rgb(255 224 102 / 0.6);
+	--z-btn-bg: #ffe066;
+	--z-btn-ink: #10184a;
+	--z-btn-frame: inset 0 0 0 2px #ffffff;
+	--z-backdrop:
+		radial-gradient(60px 22px at 18% 22%, #ffffff 98%, transparent 100%),
+		radial-gradient(44px 18px at 22% 19%, #ffffff 98%, transparent 100%),
+		radial-gradient(70px 24px at 78% 14%, #ffffff 98%, transparent 100%),
+		linear-gradient(#8fc8ff 0%, #c8e8ff 58%, #9ad07a 58.5%, #6ab04a 100%);
+}
+:root[data-look='jrpg'][data-scheme='dark'] {
+	--z-bg: #05081a;
+	--z-panel: #1a2890;
+	--z-tone: #101a6a;
+	--z-panel-bg: linear-gradient(180deg, #2a3fbf 0%, #101a6a 100%);
+	--z-backdrop:
+		radial-gradient(circle, #ffffff 0 1px, transparent 1.5px) 0 0 / 89px 71px,
+		radial-gradient(circle, rgb(255 240 180 / 0.8) 0 1.5px, transparent 2px) 30px 40px / 157px 131px,
+		radial-gradient(circle at 82% 16%, #fff8d8 0 34px, rgb(255 248 216 / 0.2) 38px, transparent 90px),
+		linear-gradient(#05081a 0%, #101a40 60%, #1a1040 100%);
+	--z-scene: radial-gradient(circle, #ffffff 0 1.5px, transparent 2.5px) 0 0 / 211px 173px;
+	--z-pulse-low: 0.1;
+	--z-scene-anim: z-pulse 2.6s ease-in-out infinite;
+}

@@ -50,11 +50,24 @@
 	--z-hud-ink: var(--label);
 	--z-hud-ink-2: var(--label-2);
 	--z-hud-hover: var(--fill-3);
-	--z-sel-bg: var(--fill-2);
+	--z-sel-bg: color-mix(in srgb, var(--accent) 18%, transparent);
 	--z-sel-ink: var(--accent-text);
 	--z-sel-frame: none;
 	--z-btn-bg: var(--accent);
-	--z-btn-ink: #ffffff;
+	--z-btn-ink: var(--z-accent-ink, #ffffff);
+	--z-frame: inset 0 0 0 1px var(--sep);
+	--z-hud-bg: var(--z-panel-bg, var(--z-panel));
+	--z-title-fill: none;
+	--z-title-filter: none;
+	--z-title-anim: none;
+	--z-title-prefix: none;
+	--z-title-suffix: none;
+	--z-caps-prefix: none;
+	--z-body-glow: none;
+	--z-clip: none;
+	--z-scene: none;
+	--z-scene2: none;
+	--z-overlay: none;
 	--z-btn-frame: none;
 	--z-btn-shadow: none;
 	--z-ctl-frame: inset 0 0 0 1px var(--sep);
@@ -108,6 +121,7 @@
 	background: transparent;
 	font-family: var(--z-body);
 	-webkit-font-smoothing: var(--z-smooth);
+	text-shadow: var(--z-body-glow);
 }
 :root[data-look]:not([data-look='zelda']) :is(input, select, textarea, button) {
 	font-family: inherit;
@@ -128,13 +142,14 @@
 	display: none;
 }
 :root[data-look]:not([data-look='zelda']) .glass {
-	background: var(--glass-bg);
+	background: var(--z-panel-bg, var(--glass-bg));
 	box-shadow: var(--z-frame);
 	-webkit-backdrop-filter: none;
 	backdrop-filter: none;
 }
 :root[data-look]:not([data-look='zelda']) .group:not(.plain) {
-	background: var(--z-panel);
+	background: var(--z-panel-bg, var(--z-panel));
+	clip-path: var(--z-clip);
 	box-shadow: var(--z-frame);
 	-webkit-backdrop-filter: none;
 	backdrop-filter: none;
@@ -150,6 +165,19 @@
 	text-shadow: var(--z-title-shadow);
 	-webkit-text-stroke: var(--z-title-stroke) var(--z-title-stroke-color);
 	paint-order: stroke fill;
+	/* a theme can fill titles with a gradient (--z-title-fill + a transparent colour) */
+	background: var(--z-title-fill);
+	-webkit-background-clip: text;
+	background-clip: text;
+	filter: var(--z-title-filter);
+	animation: var(--z-title-anim);
+}
+:root[data-look]:not([data-look='zelda']) .t-large::before {
+	content: var(--z-title-prefix);
+}
+:root[data-look]:not([data-look='zelda']) .t-large::after {
+	content: var(--z-title-suffix);
+	animation: z-blink 1.05s steps(1) infinite;
 }
 :root[data-look]:not([data-look='zelda']) :is(.t-title2, .t-title3, .section-head h2, h1, h2) {
 	font-family: var(--z-title);
@@ -169,6 +197,9 @@
 	letter-spacing: var(--z-caps-spacing);
 	color: var(--z-caps-color);
 	text-shadow: var(--z-caps-shadow);
+}
+:root[data-look]:not([data-look='zelda']) .section-head .caps::before {
+	content: var(--z-caps-prefix);
 }
 :root[data-look]:not([data-look='zelda']) .section-foot {
 	color: var(--z-foot-color);
@@ -195,6 +226,7 @@
 	background: var(--z-hud-bg);
 	color: var(--z-hud-ink);
 	box-shadow: var(--z-hud-frame, var(--z-frame));
+	clip-path: var(--z-clip);
 }
 :root[data-look]:not([data-look='zelda']) .sidebar .brand {
 	font-family: var(--z-title);
@@ -223,4 +255,151 @@
 :root:is([data-look='la']) *::before,
 :root:is([data-look='la']) *::after {
 	border-radius: 0 !important;
+}
+
+/* ------------------------------------------------------------ scenes and overlays
+   Two layers behind the content (.shell::before/::after: --z-scene*, e.g. a moving grid, stars,
+   a turning gear) and one in front of everything (body::after: --z-overlay, e.g. scan lines,
+   film grain). They never take a click. */
+:root[data-look] .shell {
+	isolation: isolate;
+}
+:root[data-look]:not([data-look='zelda']) .shell::before,
+:root[data-look]:not([data-look='zelda']) .shell::after {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	pointer-events: none;
+}
+:root[data-look]:not([data-look='zelda']) .shell::before {
+	inset: var(--z-scene-inset, 0);
+	background: var(--z-scene);
+	transform: var(--z-scene-transform, none);
+	transform-origin: var(--z-scene-origin, 50% 50%);
+	opacity: var(--z-scene-opacity, 1);
+	-webkit-mask: var(--z-scene-mask, none);
+	mask: var(--z-scene-mask, none);
+	animation: var(--z-scene-anim, none);
+}
+:root[data-look]:not([data-look='zelda']) .shell::after {
+	inset: var(--z-scene2-inset, 0);
+	background: var(--z-scene2);
+	transform: var(--z-scene2-transform, none);
+	transform-origin: var(--z-scene2-origin, 50% 50%);
+	opacity: var(--z-scene2-opacity, 1);
+	-webkit-mask: var(--z-scene2-mask, none);
+	mask: var(--z-scene2-mask, none);
+	-webkit-mask-composite: var(--z-scene2-wcomposite, source-over);
+	mask-composite: var(--z-scene2-composite, add);
+	animation: var(--z-scene2-anim, none);
+}
+:root[data-look]:not([data-look='zelda']) body::after {
+	content: '';
+	position: fixed;
+	inset: 0;
+	z-index: 2147483000;
+	pointer-events: none;
+	background: var(--z-overlay);
+	mix-blend-mode: var(--z-overlay-blend, normal);
+	animation: var(--z-overlay-anim, none);
+}
+
+/* shared motion; a theme names them in its --z-*-anim */
+@keyframes z-blink {
+	50% {
+		opacity: 0;
+	}
+}
+@keyframes z-scroll {
+	to {
+		background-position: var(--z-scroll);
+	}
+}
+@keyframes z-scroll2 {
+	to {
+		background-position: var(--z-scroll2);
+	}
+}
+@keyframes z-spin {
+	to {
+		rotate: 360deg;
+	}
+}
+@keyframes z-pulse {
+	50% {
+		opacity: var(--z-pulse-low, 0.45);
+	}
+}
+@keyframes z-beat {
+	0%,
+	100% {
+		scale: 1 0.35;
+	}
+	50% {
+		scale: 1 1;
+	}
+}
+@keyframes z-flicker {
+	0%,
+	18%,
+	22%,
+	54%,
+	58%,
+	100% {
+		opacity: var(--z-scene-opacity, 1);
+	}
+	20%,
+	56% {
+		opacity: 0.45;
+	}
+	21% {
+		opacity: 0.8;
+	}
+}
+@keyframes z-grain {
+	0% {
+		background-position: 0 0;
+	}
+	25% {
+		background-position: -47px 31px;
+	}
+	50% {
+		background-position: 23px -62px;
+	}
+	75% {
+		background-position: -71px -13px;
+	}
+}
+@keyframes z-glitch {
+	0%,
+	90%,
+	100% {
+		translate: 0 0;
+	}
+	91% {
+		translate: 3px 0;
+		text-shadow: -3px 0 #ff2bd6, 3px 0 #00f0ff;
+	}
+	93% {
+		translate: -2px 1px;
+		text-shadow: 3px 0 #ff2bd6, -3px 0 #00f0ff;
+	}
+	95% {
+		translate: 1px -1px;
+	}
+}
+@keyframes z-glow {
+	50% {
+		filter: var(--z-glow-peak, brightness(1.35));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root[data-look] .shell::before,
+	:root[data-look] .shell::after,
+	:root[data-look] body::after,
+	:root[data-look] :is(.t-large, .t-title1),
+	:root[data-look] .t-large::after {
+		animation: none !important;
+	}
 }

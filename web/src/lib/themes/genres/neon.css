@@ -1,0 +1,81 @@
+/* Neon City (cyberpunk). Light: a corporate tower by day, black on paper with hazard yellow.
+   Dark: a rainy megacity at night, cyan and magenta neon over a skyline, scan lines, a glitching
+   title. Boxes have cut corners. */
+:root[data-look='neon'] {
+	--z-body: 'Chakra Petch', system-ui, sans-serif;
+	--z-title: 'Chakra Petch', system-ui, sans-serif;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.06em;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.14em;
+	--z-caps-size: 0.72rem;
+	--z-caps-weight: 700;
+	--z-caps-prefix: '// ';
+	--z-bg: #f2f0e6;
+	--z-ink: #0b0b10;
+	--z-line: #0b0b10;
+	--z-panel: #ffffff;
+	--z-raised: #f4f4ee;
+	--accent: #e6007e;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #b0005f;
+	--z-radius: 0px;
+	--z-clip: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+	--z-frame: inset 4px 0 0 #fcee0a, inset 0 0 0 1.5px #0b0b10;
+	--z-title-color: #0b0b10;
+	--z-title-shadow: 3px 3px 0 #fcee0a;
+	--z-caps-color: #0b0b10;
+	--z-hud-bg: #0b0b10;
+	--z-hud-ink: #f2f0e6;
+	--z-hud-ink-2: #a8a69c;
+	--z-hud-hover: rgb(252 238 10 / 0.1);
+	--z-hud-frame: inset 0 0 0 1px #fcee0a;
+	--z-sel-bg: #fcee0a;
+	--z-sel-ink: #0b0b10;
+	--z-btn-bg: #fcee0a;
+	--z-btn-ink: #0b0b10;
+	--z-btn-frame: inset 0 0 0 1.5px #0b0b10;
+	--z-backdrop:
+		linear-gradient(135deg, #fcee0a 0 180px, #0b0b10 180px 186px, transparent 186px),
+		repeating-linear-gradient(135deg, transparent 0 22px, rgb(11 11 16 / 0.035) 22px 24px),
+		radial-gradient(circle, rgb(11 11 16 / 0.12) 1px, transparent 1.5px) 0 0 / 18px 18px,
+		#f2f0e6;
+}
+:root[data-look='neon'][data-scheme='dark'] {
+	--z-bg: #07060d;
+	--z-ink: #e8f7ff;
+	--z-line: #00f0ff;
+	--z-panel: rgb(12 10 24 / 0.86);
+	--z-tone: #0c0a18;
+	--z-raised: #16132a;
+	--accent: #ff2bd6;
+	--z-accent-ink: #12001a;
+	--z-accent-text: #ff6be6;
+	--z-frame: inset 0 0 0 1px rgb(0 240 255 / 0.55), inset 0 0 28px -10px rgb(0 240 255 / 0.55);
+	--z-title-color: #00f0ff;
+	--z-title-shadow: 0 0 14px rgb(0 240 255 / 0.7), 2px 0 0 rgb(255 43 214 / 0.7);
+	--z-title-anim: z-glitch 4.5s infinite;
+	--z-caps-color: #ff6be6;
+	--z-body-glow: 0 0 8px rgb(0 240 255 / 0.22);
+	--z-hud-bg: rgb(8 6 18 / 0.92);
+	--z-hud-ink: #e8f7ff;
+	--z-hud-ink-2: #8aa0b8;
+	--z-hud-hover: rgb(0 240 255 / 0.08);
+	--z-hud-frame: inset 0 0 0 1px rgb(255 43 214 / 0.6);
+	--z-sel-bg: rgb(255 43 214 / 0.16);
+	--z-sel-ink: #ff6be6;
+	--z-sel-frame: inset 3px 0 0 #ff2bd6;
+	--z-btn-bg: #fcee0a;
+	--z-btn-ink: #07060d;
+	--z-btn-frame: none;
+	--z-backdrop:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='240'%3E%3Cg fill='%23120e24'%3E%3Crect x='0' y='110' width='70' height='130'/%3E%3Crect x='75' y='50' width='50' height='190'/%3E%3Crect x='130' y='140' width='60' height='100'/%3E%3Crect x='195' y='70' width='40' height='170'/%3E%3Crect x='240' y='120' width='80' height='120'/%3E%3Crect x='325' y='20' width='45' height='220'/%3E%3Crect x='375' y='95' width='70' height='145'/%3E%3Crect x='450' y='150' width='50' height='90'/%3E%3Crect x='505' y='60' width='95' height='180'/%3E%3C/g%3E%3Cg fill='%23ff2bd6' opacity='.75'%3E%3Crect x='85' y='70' width='5' height='3'/%3E%3Crect x='100' y='92' width='5' height='3'/%3E%3Crect x='335' y='40' width='5' height='3'/%3E%3Crect x='350' y='76' width='5' height='3'/%3E%3Crect x='520' y='80' width='5' height='3'/%3E%3Crect x='560' y='120' width='5' height='3'/%3E%3C/g%3E%3Cg fill='%2300f0ff' opacity='.75'%3E%3Crect x='205' y='90' width='5' height='3'/%3E%3Crect x='255' y='140' width='5' height='3'/%3E%3Crect x='390' y='115' width='5' height='3'/%3E%3Crect x='420' y='160' width='5' height='3'/%3E%3Crect x='540' y='150' width='5' height='3'/%3E%3Crect x='15' y='130' width='5' height='3'/%3E%3C/g%3E%3C/svg%3E") 0 100% / 600px 240px repeat-x,
+		radial-gradient(ellipse at 0% 100%, rgb(255 43 214 / 0.35), transparent 55%),
+		radial-gradient(ellipse at 100% 0%, rgb(0 240 255 / 0.22), transparent 50%),
+		#07060d;
+	/* rain */
+	--z-scene: repeating-linear-gradient(100deg, transparent 0 22px, rgb(0 240 255 / 0.09) 22px 23px, transparent 23px 47px, rgb(255 43 214 / 0.06) 47px 48px);
+	--z-scroll: -60px 400px;
+	--z-scene-anim: z-scroll 0.7s linear infinite;
+	--z-overlay: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.2) 0 1px, transparent 1px 3px);
+}

@@ -1,0 +1,81 @@
+/* Outrun (synthwave racer). A sun on the horizon and a neon grid floor that rushes towards you.
+   Light: Miami afternoon in pastel; dark: purple night with a striped sun and chrome titles. */
+:root[data-look='outrun'] {
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-title: 'Audiowide', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Audiowide', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.1em;
+	--z-caps-size: 0.7rem;
+	--z-caps-color: #7a1a6a;
+	--z-foot-color: #5a1a5a;
+	--z-bg: #ffe3f1;
+	--z-ink: #3a0a4a;
+	--z-line: #ff4fa3;
+	--z-panel: rgb(255 255 255 / 0.82);
+	--z-tone: #fff5fb;
+	--z-raised: #ffffff;
+	--accent: #ff3c8e;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #c8106a;
+	--z-radius: 10px;
+	--z-frame: inset 0 0 0 1.5px rgb(255 79 163 / 0.7), 0 10px 30px -12px rgb(255 60 142 / 0.5);
+	--z-title-color: transparent;
+	--z-title-fill: linear-gradient(180deg, #ff3c8e 20%, #ff9a3c 90%);
+	--z-title-filter: drop-shadow(2px 2px 0 #3a0a4a);
+	--z-hud-bg: rgb(255 255 255 / 0.85);
+	--z-hud-ink: #3a0a4a;
+	--z-sel-bg: linear-gradient(90deg, #ff3c8e, #ff9a3c);
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: linear-gradient(90deg, #ff3c8e, #ff9a3c);
+	--z-backdrop:
+		radial-gradient(circle at 50% 58%, rgb(255 246 160 / 0.9) 0 40px, rgb(255 179 106 / 0.5) 140px, transparent 260px),
+		linear-gradient(#7fe3ff 0%, #ffd1ec 46%, #ffb38a 58%, #ffe0f0 58.2%);
+	--z-scene: linear-gradient(rgb(0 170 200 / 0.6) 2px, transparent 2px) 0 0 / 100% 46px, linear-gradient(90deg, rgb(0 170 200 / 0.6) 2px, transparent 2px) 0 0 / 64px 100%, #ffe0f0;
+	--z-scene-inset: 58% -60% -20% -60%;
+	--z-scene-transform: perspective(260px) rotateX(62deg);
+	--z-scene-origin: 50% 0;
+	--z-scene-mask: linear-gradient(transparent, #000 22%);
+	--z-scroll: 0 46px, 0 0;
+	--z-scene-anim: z-scroll 0.9s linear infinite;
+	/* the sun, cut into stripes towards the horizon */
+	--z-scene2: linear-gradient(#fff6a0, #ff9ac8);
+	--z-scene2-inset: calc(58% - 240px) calc(50% - 120px) 42% calc(50% - 120px);
+	--z-scene2-mask: radial-gradient(circle closest-side, #000 99%, transparent 100%), linear-gradient(#000 0 52%, transparent 52% 56%, #000 56% 66%, transparent 66% 70%, #000 70% 78%, transparent 78% 82%, #000 82% 88%, transparent 88% 92%, #000 92%);
+	--z-scene2-composite: intersect;
+	--z-scene2-wcomposite: source-in;
+}
+:root[data-look='outrun'][data-scheme='dark'] {
+	--z-caps-color: #ff9ef0;
+	--z-foot-color: #d8b8e8;
+	--z-bg: #12002a;
+	--z-ink: #fdf0ff;
+	--z-line: #ff3cc8;
+	--z-panel: rgb(20 4 40 / 0.82);
+	--z-tone: #14042a;
+	--z-raised: #2a0d52;
+	--accent: #00e5ff;
+	--z-accent-ink: #12002a;
+	--z-accent-text: #7ff2ff;
+	--z-frame: inset 0 0 0 1.5px rgb(255 60 200 / 0.65), 0 0 28px -6px rgb(255 60 200 / 0.55);
+	--z-title-fill: linear-gradient(180deg, #ffffff 0%, #a6f0ff 44%, #ff4fd8 56%, #ffd23f 100%);
+	--z-title-filter: drop-shadow(0 0 10px rgb(255 60 200 / 0.7));
+	--z-hud-bg: rgb(16 2 34 / 0.88);
+	--z-hud-ink: #fdf0ff;
+	--z-hud-ink-2: #c8a8e0;
+	--z-hud-frame: inset 0 0 0 1px rgb(255 60 200 / 0.5);
+	--z-sel-bg: linear-gradient(90deg, rgb(255 60 200 / 0.4), rgb(0 229 255 / 0.22));
+	--z-btn-bg: linear-gradient(90deg, #ff3cc8, #00e5ff);
+	--z-btn-ink: #12002a;
+	--z-backdrop:
+		radial-gradient(circle at 50% 58%, rgb(255 60 140 / 0.45) 0 120px, transparent 300px),
+		radial-gradient(circle, rgb(255 255 255 / 0.7) 0 1px, transparent 1.5px) 0 0 / 97px 61px,
+		radial-gradient(circle, rgb(255 255 255 / 0.45) 0 1px, transparent 1.5px) 40px 25px / 131px 83px,
+		linear-gradient(#0d0221 0%, #2a0845 40%, #6a0f5a 56%, #12002a 58%);
+	--z-scene: linear-gradient(rgb(255 60 200 / 0.9) 2px, transparent 2px) 0 0 / 100% 46px, linear-gradient(90deg, rgb(255 60 200 / 0.9) 2px, transparent 2px) 0 0 / 64px 100%, #12002a;
+	--z-scene2: linear-gradient(#ffd23f, #ff6a3d 45%, #ff2a8a);
+}

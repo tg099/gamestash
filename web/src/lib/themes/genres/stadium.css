@@ -1,0 +1,75 @@
+/* Stadium (sports). The pitch is the page: mowed stripes and white lines; the sidebar is a
+   scoreboard with LED yellow. Light: a match day; dark: under the floodlights. */
+:root[data-look='stadium'] {
+	--lines: rgb(255 255 255 / 0.75);
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-title: 'Bebas Neue', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-spacing: 0.04em;
+	--f-large: 2.7rem;
+	--f-t1: 2.1rem;
+	--f-t2: 1.55rem;
+	--f-t3: 1.35rem;
+	--z-caps: 'Bebas Neue', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-size: 1.1rem;
+	--z-caps-spacing: 0.08em;
+	--z-caps-color: #ffffff;
+	--z-caps-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+	--z-head-color: #ffffff;
+	--z-foot-color: #f0fff0;
+	--z-foot-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+	--z-bg: #3f9a3f;
+	--z-ink: #10161a;
+	--z-line: #9aa4ac;
+	--z-panel: #ffffff;
+	--z-raised: #f2f5f8;
+	--accent: #0050d8;
+	--z-accent-ink: #ffffff;
+	--z-radius: 12px;
+	--z-frame: inset 0 0 0 1px rgb(0 0 0 / 0.06), 0 10px 24px -10px rgb(0 40 0 / 0.55);
+	--z-title-color: #ffffff;
+	--z-title-shadow: 0 3px 0 rgb(0 0 0 / 0.35);
+	--z-hud-bg: radial-gradient(circle, rgb(255 255 255 / 0.07) 1px, transparent 1.5px) 0 0 / 4px 4px, #0b0b0b;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #9a9a9a;
+	--z-hud-hover: rgb(255 204 0 / 0.08);
+	--z-hud-frame: inset 0 0 0 2px #2a2a2a, 0 10px 24px -10px rgb(0 0 0 / 0.6);
+	--z-sel-bg: rgb(255 204 0 / 0.14);
+	--z-sel-ink: #ffcc00;
+	--z-sel-frame: inset 0 0 0 1px rgb(255 204 0 / 0.5);
+	--z-backdrop:
+		linear-gradient(var(--lines), var(--lines)) 50% 4% / 92% 3px no-repeat,
+		linear-gradient(var(--lines), var(--lines)) 50% 96% / 92% 3px no-repeat,
+		linear-gradient(var(--lines), var(--lines)) 4% 50% / 3px 92% no-repeat,
+		linear-gradient(var(--lines), var(--lines)) 96% 50% / 3px 92% no-repeat,
+		linear-gradient(var(--lines), var(--lines)) 50% 50% / 3px 92% no-repeat,
+		radial-gradient(circle at 50% 50%, transparent 0 128px, var(--lines) 129px 132px, transparent 133px),
+		radial-gradient(circle at 50% 50%, var(--lines) 0 5px, transparent 6px),
+		repeating-linear-gradient(90deg, #3f9a3f 0 90px, #47a647 90px 180px);
+}
+:root[data-look='stadium'] body {
+	font-weight: 600;
+}
+:root[data-look='stadium'][data-scheme='dark'] {
+	--lines: rgb(255 255 255 / 0.45);
+	--z-bg: #163a16;
+	--z-ink: #eef2ff;
+	--z-line: #3a4a5a;
+	--z-panel: #11161c;
+	--z-raised: #1a212a;
+	--accent: #ffcc00;
+	--z-accent-ink: #11161c;
+	--z-frame: inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 10px 28px -10px #000000;
+	--z-title-shadow: 0 0 18px rgb(255 255 230 / 0.35), 0 3px 0 rgb(0 0 0 / 0.5);
+	--z-backdrop:
+		radial-gradient(ellipse at 6% -12%, rgb(255 255 230 / 0.45), transparent 45%),
+		radial-gradient(ellipse at 94% -12%, rgb(255 255 230 / 0.45), transparent 45%),
+		linear-gradient(var(--lines), var(--lines)) 50% 4% / 92% 3px no-repeat,
+		linear-gradient(var(--lines), var(--lines)) 50% 96% / 92% 3px no-repeat,
+		linear-gradient(var(--lines), var(--lines)) 4% 50% / 3px 92% no-repeat,
+		linear-gradient(var(--lines), var(--lines)) 96% 50% / 3px 92% no-repeat,
+		linear-gradient(var(--lines), var(--lines)) 50% 50% / 3px 92% no-repeat,
+		radial-gradient(circle at 50% 50%, transparent 0 128px, var(--lines) 129px 132px, transparent 133px),
+		repeating-linear-gradient(90deg, #1d4a1d 0 90px, #215221 90px 180px);
+}

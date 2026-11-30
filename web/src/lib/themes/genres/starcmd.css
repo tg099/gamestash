@@ -1,0 +1,72 @@
+/* Star Command (sci-fi shooter). Boxes are HUD readouts with corner brackets.
+   Light: the clean white bridge of a starship; dark: deep space with drifting, twinkling stars. */
+:root[data-look='starcmd'] {
+	--br: #0a84c6;
+	--brackets:
+		linear-gradient(var(--br), var(--br)) 0 0 / 16px 2px no-repeat,
+		linear-gradient(var(--br), var(--br)) 0 0 / 2px 16px no-repeat,
+		linear-gradient(var(--br), var(--br)) 100% 0 / 16px 2px no-repeat,
+		linear-gradient(var(--br), var(--br)) 100% 0 / 2px 16px no-repeat,
+		linear-gradient(var(--br), var(--br)) 0 100% / 16px 2px no-repeat,
+		linear-gradient(var(--br), var(--br)) 0 100% / 2px 16px no-repeat,
+		linear-gradient(var(--br), var(--br)) 100% 100% / 16px 2px no-repeat,
+		linear-gradient(var(--br), var(--br)) 100% 100% / 2px 16px no-repeat;
+	--z-body: 'Rajdhani', system-ui, sans-serif;
+	--z-title: 'Orbitron', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.08em;
+	--z-caps: 'Orbitron', system-ui, sans-serif;
+	--z-caps-size: 0.62rem;
+	--z-caps-spacing: 0.22em;
+	--z-caps-case: uppercase;
+	--z-caps-color: #0a84c6;
+	--z-bg: #e9eef3;
+	--z-ink: #0b1a26;
+	--z-line: #0a84c6;
+	--z-panel: #ffffff;
+	--z-raised: #f2f6fa;
+	--z-panel-bg: var(--brackets), var(--z-panel);
+	--accent: #0a84c6;
+	--z-accent-ink: #ffffff;
+	--z-radius: 2px;
+	--z-frame: inset 0 0 0 1px rgb(10 132 198 / 0.22), 0 8px 24px -14px rgb(10 40 70 / 0.35);
+	--z-title-color: #0b1a26;
+	--z-hud-bg: var(--brackets), #ffffff;
+	--z-hud-ink: #0b1a26;
+	--z-sel-frame: inset 2px 0 0 #0a84c6;
+	--z-backdrop:
+		radial-gradient(circle, rgb(20 60 90 / 0.13) 1px, transparent 1.5px) 0 0 / 22px 22px,
+		linear-gradient(#f4f7fa, #dfe6ee);
+}
+:root[data-look='starcmd'][data-scheme='dark'] {
+	--br: #3ad6ff;
+	--z-bg: #02040a;
+	--z-ink: #d8f6ff;
+	--z-line: #3ad6ff;
+	--z-panel: rgb(4 14 26 / 0.8);
+	--z-tone: #040e1a;
+	--z-raised: rgb(58 214 255 / 0.08);
+	--accent: #3ad6ff;
+	--z-accent-ink: #001018;
+	--z-frame: inset 0 0 0 1px rgb(58 214 255 / 0.18), 0 0 30px -10px rgb(58 214 255 / 0.35);
+	--z-title-color: #bff2ff;
+	--z-title-shadow: 0 0 14px rgb(58 214 255 / 0.6);
+	--z-caps-color: #3ad6ff;
+	--z-hud-bg: var(--brackets), rgb(2 8 16 / 0.88);
+	--z-hud-ink: #d8f6ff;
+	--z-hud-ink-2: #7fa8c0;
+	--z-backdrop:
+		radial-gradient(circle, #ffffff 0 1px, transparent 1.5px) 0 0 / 97px 89px,
+		radial-gradient(circle, rgb(255 255 255 / 0.6) 0 1px, transparent 1.5px) 31px 47px / 61px 73px,
+		radial-gradient(circle, rgb(160 220 255 / 0.8) 0 1.5px, transparent 2px) 13px 7px / 173px 151px,
+		radial-gradient(ellipse at 75% 25%, rgb(80 60 200 / 0.35), transparent 50%),
+		radial-gradient(ellipse at 15% 85%, rgb(0 150 200 / 0.25), transparent 50%),
+		#02040a;
+	--z-scene: radial-gradient(circle, #ffffff 0 1.5px, transparent 2.5px) 0 0 / 211px 197px, radial-gradient(circle, #bff2ff 0 1.5px, transparent 2.5px) 90px 60px / 263px 241px;
+	--z-pulse-low: 0.12;
+	--z-scene-anim: z-pulse 3.2s ease-in-out infinite;
+	--z-scene2: radial-gradient(circle, rgb(255 255 255 / 0.75) 0 1px, transparent 1.5px) 0 0 / 140px 120px, radial-gradient(circle, rgb(190 230 255 / 0.55) 0 1px, transparent 1.5px) 70px 30px / 190px 170px;
+	--z-scroll2: -140px 0, -190px 0;
+	--z-scene2-anim: z-scroll2 24s linear infinite;
+}

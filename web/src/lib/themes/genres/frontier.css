@@ -1,0 +1,63 @@
+/* Frontier (western). Boxes are wanted posters with a double rule, the sidebar is a wall of
+   planks, titles in a woodcut slab. Light: a desert sunset with mesas; dark: a starry night,
+   black mesas, a campfire flickering below. */
+:root[data-look='frontier'] {
+	--z-body: Georgia, 'Times New Roman', serif;
+	--z-title: 'Rye', Georgia, serif;
+	--z-title-weight: 400;
+	--z-title-spacing: 0.02em;
+	--z-caps: 'Cormorant Garamond', Georgia, serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.2em;
+	--z-caps-size: 0.8rem;
+	--z-caps-color: #4a2410;
+	--z-foot-color: #4a2410;
+	--z-bg: #e9c99a;
+	--z-ink: #2a1608;
+	--z-line: #5a3518;
+	--z-panel: #f3e2b8;
+	--z-raised: #f8ecd0;
+	--z-panel-bg: radial-gradient(ellipse at 92% 8%, rgb(160 110 40 / 0.2), transparent 40%), radial-gradient(ellipse at 8% 92%, rgb(160 110 40 / 0.16), transparent 35%), var(--z-panel);
+	--accent: #a0291b;
+	--z-accent-ink: #fff3dc;
+	--z-radius: 2px;
+	--z-frame: inset 0 0 0 2px #5a3518, inset 0 0 0 6px var(--z-panel), inset 0 0 0 7px #8a5a2a, 3px 5px 14px -6px rgb(60 30 10 / 0.5);
+	--z-title-color: #3a1c0a;
+	--z-title-shadow: 2px 2px 0 rgb(255 240 200 / 0.6);
+	--z-hud-bg: repeating-linear-gradient(rgb(0 0 0 / 0.06) 0 1px, transparent 1px 6px), repeating-linear-gradient(90deg, #5a3518 0 34px, #3a2008 34px 36px);
+	--z-hud-ink: #f3e2b8;
+	--z-hud-ink-2: #c8a878;
+	--z-hud-hover: rgb(243 226 184 / 0.08);
+	--z-hud-frame: inset 0 0 0 2px #2a1608;
+	--z-sel-bg: rgb(243 226 184 / 0.16);
+	--z-sel-ink: #ffd890;
+	--z-sel-frame: inset 0 0 0 1px rgb(255 216 144 / 0.5);
+	--z-backdrop:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='200'%3E%3Cpath d='M0 200V120h60l20-30h120l18 30h40l10 20h90l30-60h80l25 60h60l15-25h90l20 25h42v80z' fill='%23a0522d' opacity='.6'/%3E%3C/svg%3E") 0 62% / 600px 200px repeat-x,
+		radial-gradient(circle at 72% 40%, #fff0c0 0 50px, rgb(255 240 192 / 0.4) 56px, transparent 140px),
+		linear-gradient(#f6a65a 0%, #f7d08a 60%, #e0b070 60%, #d49a5a 100%);
+}
+:root[data-look='frontier'][data-scheme='dark'] {
+	--z-caps-color: #c8884a;
+	--z-foot-color: #c8a878;
+	--z-bg: #120a10;
+	--z-ink: #f3e2b8;
+	--z-line: #8a5a2a;
+	--z-panel: #24160c;
+	--z-raised: #2e1e12;
+	--z-panel-bg: var(--z-panel);
+	--accent: #ff9a3a;
+	--z-accent-ink: #24160c;
+	--z-frame: inset 0 0 0 2px #8a5a2a, inset 0 0 0 6px var(--z-panel), inset 0 0 0 7px rgb(138 90 42 / 0.6), 0 14px 30px -14px #000000;
+	--z-title-color: #ffb060;
+	--z-title-shadow: 0 0 16px rgb(255 120 30 / 0.4);
+	--z-backdrop:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='200'%3E%3Cpath d='M0 200V120h60l20-30h120l18 30h40l10 20h90l30-60h80l25 60h60l15-25h90l20 25h42v80z' fill='%23000' opacity='.9'/%3E%3C/svg%3E") 0 62% / 600px 200px repeat-x,
+		radial-gradient(circle at 80% 18%, #f0e6c8 0 26px, rgb(240 230 200 / 0.15) 30px, transparent 70px),
+		radial-gradient(circle, rgb(255 255 255 / 0.8) 0 1px, transparent 1.5px) 0 0 / 83px 67px,
+		radial-gradient(circle, rgb(255 255 255 / 0.5) 0 1px, transparent 1.5px) 30px 20px / 121px 97px,
+		linear-gradient(#0a0a1e 0%, #2a1430 60%, #120a10 60%);
+	--z-scene: radial-gradient(ellipse at 50% 112%, rgb(255 120 30 / 0.45), transparent 42%);
+	--z-scene-anim: z-flicker 2.2s infinite;
+}

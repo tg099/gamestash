@@ -1,0 +1,72 @@
+/* Blockfall (puzzle). Square, bevelled blocks; coloured pieces keep falling behind the page;
+   rainbow titles. Light: a white playfield grid; dark: the neon playfield at night. */
+:root[data-look='blocks'] {
+	--pieces: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cg stroke='%23000' stroke-opacity='.3' stroke-width='2'%3E%3Cg fill='%23a04bff'%3E%3Crect x='40' y='40' width='20' height='20'/%3E%3Crect x='60' y='40' width='20' height='20'/%3E%3Crect x='80' y='40' width='20' height='20'/%3E%3Crect x='60' y='60' width='20' height='20'/%3E%3C/g%3E%3Cg fill='%2300c8ff'%3E%3Crect x='220' y='20' width='20' height='20'/%3E%3Crect x='220' y='40' width='20' height='20'/%3E%3Crect x='220' y='60' width='20' height='20'/%3E%3Crect x='220' y='80' width='20' height='20'/%3E%3C/g%3E%3Cg fill='%23ff9a1f'%3E%3Crect x='120' y='180' width='20' height='20'/%3E%3Crect x='120' y='200' width='20' height='20'/%3E%3Crect x='120' y='220' width='20' height='20'/%3E%3Crect x='140' y='220' width='20' height='20'/%3E%3C/g%3E%3Cg fill='%232fbf5f'%3E%3Crect x='260' y='200' width='20' height='20'/%3E%3Crect x='280' y='200' width='20' height='20'/%3E%3Crect x='240' y='220' width='20' height='20'/%3E%3Crect x='260' y='220' width='20' height='20'/%3E%3C/g%3E%3Cg fill='%23f5c400'%3E%3Crect x='40' y='240' width='20' height='20'/%3E%3Crect x='60' y='240' width='20' height='20'/%3E%3Crect x='40' y='260' width='20' height='20'/%3E%3Crect x='60' y='260' width='20' height='20'/%3E%3C/g%3E%3Cg fill='%23ff3b3b'%3E%3Crect x='160' y='100' width='20' height='20'/%3E%3Crect x='180' y='100' width='20' height='20'/%3E%3Crect x='180' y='120' width='20' height='20'/%3E%3Crect x='200' y='120' width='20' height='20'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-title: 'Russo One', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Russo One', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-size: 0.75rem;
+	--z-caps-spacing: 0.08em;
+	--z-caps-color: #1c1c3a;
+	--z-bg: #f4f6fb;
+	--z-ink: #1c1c3a;
+	--z-line: #1c1c3a;
+	--z-panel: #ffffff;
+	--z-raised: #f0f2fa;
+	--accent: #00a0e0;
+	--z-accent-ink: #ffffff;
+	--z-radius: 0px;
+	--z-frame: inset 0 0 0 2px #1c1c3a, 5px 5px 0 #1c1c3a;
+	--z-title-color: transparent;
+	--z-title-fill: linear-gradient(90deg, #ff3b3b, #ff9a1f, #f5c400, #2fbf5f, #00a0e0, #3b5bff, #a04bff);
+	--z-title-filter: drop-shadow(3px 3px 0 #1c1c3a);
+	--z-hud-bg: #1c1c3a;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #a8a8c8;
+	--z-hud-hover: rgb(255 255 255 / 0.08);
+	--z-hud-frame: 5px 5px 0 #00a0e0;
+	--z-sel-bg: #00a0e0;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #3b5bff;
+	--z-btn-frame: inset 0 3px 0 rgb(255 255 255 / 0.35), inset 0 -3px 0 rgb(0 0 0 / 0.25);
+	--z-backdrop:
+		linear-gradient(rgb(0 0 40 / 0.06) 1px, transparent 1px) 0 0 / 32px 32px,
+		linear-gradient(90deg, rgb(0 0 40 / 0.06) 1px, transparent 1px) 0 0 / 32px 32px,
+		#f4f6fb;
+	--z-scene: var(--pieces) 0 0 / 320px 320px;
+	--z-scene-opacity: 0.4;
+	--z-scroll: 0 320px;
+	--z-scene-anim: z-scroll 22s linear infinite;
+}
+:root[data-look='blocks'] *,
+:root[data-look='blocks'] *::before,
+:root[data-look='blocks'] *::after {
+	border-radius: 0 !important;
+}
+:root[data-look='blocks'] .tile-icon {
+	box-shadow: inset 3px 3px 0 rgb(255 255 255 / 0.4), inset -3px -3px 0 rgb(0 0 0 / 0.25);
+}
+:root[data-look='blocks'][data-scheme='dark'] {
+	--z-caps-color: #00c8ff;
+	--z-bg: #05050c;
+	--z-ink: #ffffff;
+	--z-line: #3a3a6a;
+	--z-panel: #0d0d1a;
+	--z-raised: #16162a;
+	--accent: #00c8ff;
+	--z-accent-ink: #05050c;
+	--z-frame: inset 0 0 0 2px #3a3a6a, 5px 5px 0 #00c8ff;
+	--z-title-filter: drop-shadow(0 0 10px rgb(0 200 255 / 0.5));
+	--z-hud-bg: #0d0d1a;
+	--z-hud-frame: inset 0 0 0 2px #3a3a6a, 5px 5px 0 #b04bff;
+	--z-backdrop:
+		linear-gradient(rgb(120 120 255 / 0.08) 1px, transparent 1px) 0 0 / 32px 32px,
+		linear-gradient(90deg, rgb(120 120 255 / 0.08) 1px, transparent 1px) 0 0 / 32px 32px,
+		#05050c;
+	--z-scene-opacity: 0.5;
+}

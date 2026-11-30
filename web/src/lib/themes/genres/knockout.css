@@ -1,0 +1,71 @@
+/* Knockout (fighting game). Comic panels with thick black outlines and hard shadows, a sunburst
+   behind halftone dots, huge outlined titles. Light: a comic page; dark: the arena at night. */
+:root[data-look='knockout'] {
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-title: 'Bangers', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-spacing: 0.05em;
+	--f-large: 2.7rem;
+	--f-t1: 2.1rem;
+	--f-t2: 1.6rem;
+	--f-t3: 1.35rem;
+	--z-caps: 'Bangers', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-size: 1.1rem;
+	--z-caps-spacing: 0.08em;
+	--z-caps-color: #111111;
+	--z-head-color: #111111;
+	--z-foot-color: #111111;
+	--z-bg: #ffd23f;
+	--z-ink: #111111;
+	--z-line: #111111;
+	--z-panel: #ffffff;
+	--z-raised: #fff8dc;
+	--accent: #e4222c;
+	--z-accent-ink: #ffffff;
+	--z-radius: 3px;
+	--z-frame: 0 0 0 3px #111111, 7px 7px 0 3px #111111;
+	--z-title-color: #ffe14a;
+	--z-title-stroke: 8px;
+	--z-title-stroke-color: #111111;
+	--z-title-shadow: 6px 6px 0 #e4222c;
+	--z-hud-bg: #111111;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #bbbbbb;
+	--z-hud-hover: rgb(255 210 63 / 0.12);
+	--z-hud-frame: 0 0 0 3px #111111, 7px 7px 0 3px #e4222c;
+	--z-sel-bg: #ffd23f;
+	--z-sel-ink: #111111;
+	--z-sel-frame: inset 0 0 0 2px #111111;
+	--z-btn-frame: 0 0 0 2px #111111, 3px 3px 0 2px #111111;
+	--z-backdrop:
+		radial-gradient(circle, rgb(228 34 44 / 0.28) 2.2px, transparent 2.8px) 0 0 / 12px 12px,
+		repeating-conic-gradient(from 0deg at 25% 35%, #ffe066 0 7deg, #ffd23f 7deg 14deg);
+}
+:root[data-look='knockout'] body {
+	font-weight: 600;
+}
+:root[data-look='knockout'][data-scheme='dark'] {
+	--z-caps-color: #ffd23f;
+	--z-head-color: #ffd23f;
+	--z-foot-color: #e8d8b8;
+	--z-bg: #1a0505;
+	--z-ink: #ffffff;
+	--z-line: #ffd23f;
+	--z-panel: #140808;
+	--z-raised: #221010;
+	--accent: #ffd23f;
+	--z-accent-ink: #111111;
+	--z-frame: 0 0 0 3px #ffd23f, 7px 7px 0 3px #e4222c;
+	--z-title-color: #ffd23f;
+	--z-hud-bg: #0a0202;
+	--z-hud-frame: 0 0 0 3px #ffd23f, 7px 7px 0 3px #e4222c;
+	--z-sel-bg: #e4222c;
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: none;
+	--z-btn-frame: 0 0 0 2px #111111, 3px 3px 0 2px #e4222c;
+	--z-backdrop:
+		radial-gradient(circle, rgb(255 210 63 / 0.12) 2.2px, transparent 2.8px) 0 0 / 12px 12px,
+		radial-gradient(ellipse at 25% 35%, rgb(228 34 44 / 0.35), transparent 60%),
+		repeating-conic-gradient(from 0deg at 25% 35%, #3a0808 0 7deg, #1a0505 7deg 14deg);
+}

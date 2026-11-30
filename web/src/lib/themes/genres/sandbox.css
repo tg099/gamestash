@@ -1,0 +1,85 @@
+/* Sandbox (survival crafting). Everything is blocks: plank boxes, a stone sidebar, pixel type.
+   Light: sky, a strip of grass and dirt below. Dark: a cave with glinting ore lit by torches. */
+:root[data-look='sandbox'] {
+	--z-body: 'Pixelify Sans', ui-monospace, monospace;
+	--z-title: 'Pixelify Sans', ui-monospace, monospace;
+	--z-title-weight: 700;
+	--z-smooth: none;
+	--z-caps: 'Pixelify Sans', ui-monospace, monospace;
+	--z-caps-weight: 600;
+	--z-caps-color: #ffffff;
+	--z-caps-shadow: 2px 2px 0 #3a3a3a;
+	--z-head-color: #ffffff;
+	--z-foot-color: #ffffff;
+	--z-foot-shadow: 1px 1px 0 #2a2a2a;
+	--z-bg: #7ec0ff;
+	--z-ink: #2a1a08;
+	--z-line: #4a2f14;
+	--z-panel: #c89a5e;
+	--z-raised: #d8ae74;
+	--z-panel-bg:
+		repeating-linear-gradient(rgb(255 255 255 / 0.05) 0 1px, transparent 1px 6px),
+		repeating-linear-gradient(#c89a5e 0 68px, rgb(120 80 40 / 0.45) 68px 70px);
+	--accent: #5aa83c;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #2a6a1a;
+	--z-radius: 0px;
+	--z-frame: 0 0 0 3px #2b1a0a, inset 0 3px 0 rgb(255 255 255 / 0.25), inset 0 -3px 0 rgb(0 0 0 / 0.2);
+	--z-title-color: #ffffff;
+	--z-title-shadow: 3px 3px 0 #3a3a3a;
+	--z-hud-bg:
+		radial-gradient(circle at 30% 40%, #8a8a8a 0 4px, transparent 5px) 0 0 / 22px 22px,
+		radial-gradient(circle at 70% 70%, #6a6a6a 0 5px, transparent 6px) 0 0 / 26px 26px,
+		#7a7a7a;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #e8e8e8;
+	--z-hud-hover: rgb(255 255 255 / 0.12);
+	--z-hud-frame: 0 0 0 3px #2a2a2a, inset 0 3px 0 rgb(255 255 255 / 0.2);
+	--z-sel-bg: rgb(255 255 255 / 0.25);
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: inset 0 0 0 2px #ffffff;
+	--z-btn-frame: inset 0 3px 0 rgb(255 255 255 / 0.3), inset 0 -3px 0 rgb(0 0 0 / 0.25), 0 0 0 2px #2b1a0a;
+	--z-backdrop:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='220'%3E%3Cg fill='%23ffffff' opacity='.92'%3E%3Crect x='40' y='40' width='120' height='24'/%3E%3Crect x='64' y='16' width='72' height='24'/%3E%3Crect x='300' y='100' width='96' height='24'/%3E%3Crect x='324' y='76' width='48' height='24'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 480px 220px repeat-x,
+		linear-gradient(#7ec0ff 0 78%, transparent 78%),
+		linear-gradient(transparent 0 78%, #5aa83c 78% 81%, transparent 81%),
+		linear-gradient(transparent 0 81%, #4a8a30 81% 82%, transparent 82%),
+		radial-gradient(circle, #6a4420 0 3px, transparent 3.5px) 0 0 / 18px 18px,
+		radial-gradient(circle, #a07040 0 2px, transparent 2.5px) 9px 9px / 18px 18px,
+		#8a5a2b;
+}
+:root[data-look='sandbox'] *,
+:root[data-look='sandbox'] *::before,
+:root[data-look='sandbox'] *::after {
+	border-radius: 0 !important;
+}
+:root[data-look='sandbox'][data-scheme='dark'] {
+	--z-caps-color: #f0f0f0;
+	--z-caps-shadow: 2px 2px 0 #000000;
+	--z-foot-color: #dddddd;
+	--z-foot-shadow: 1px 1px 0 #000000;
+	--z-bg: #1e1e22;
+	--z-ink: #f0f0f0;
+	--z-line: #111111;
+	--z-panel: #3a3a3e;
+	--z-raised: #4a4a50;
+	--z-panel-bg:
+		radial-gradient(circle at 30% 35%, #46464c 0 7px, transparent 8px) 0 0 / 24px 24px,
+		radial-gradient(circle at 75% 70%, #2e2e32 0 8px, transparent 9px) 0 0 / 28px 28px,
+		#3a3a3e;
+	--accent: #3ee6e6;
+	--z-accent-ink: #0a2a2a;
+	--z-accent-text: #7ff0f0;
+	--z-frame: 0 0 0 3px #111111, inset 0 3px 0 rgb(255 255 255 / 0.08);
+	--z-title-shadow: 3px 3px 0 #000000;
+	--z-hud-bg: repeating-linear-gradient(#5a3a1e 0 30px, #3a2412 30px 32px);
+	--z-hud-frame: 0 0 0 3px #111111;
+	--z-backdrop:
+		radial-gradient(circle, #3ee6e6 0 2px, transparent 3px) 13px 17px / 97px 83px,
+		radial-gradient(circle, #ffcc33 0 2px, transparent 3px) 51px 41px / 131px 107px,
+		radial-gradient(circle, #ff4a4a 0 2px, transparent 3px) 77px 9px / 173px 151px,
+		radial-gradient(circle at 30% 40%, #2a2a2e 0 14px, transparent 15px) 0 0 / 46px 46px,
+		#1e1e22;
+	--z-scene: radial-gradient(circle at 12% 30%, rgb(255 160 60 / 0.3), transparent 30%), radial-gradient(circle at 88% 75%, rgb(255 160 60 / 0.25), transparent 28%);
+	--z-scene-anim: z-flicker 2.6s infinite;
+}

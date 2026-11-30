@@ -1,0 +1,72 @@
+/* Sugar Rush (platformer). Candy stripes and polka dots, chunky rounded boxes with a pink
+   outline and a drop, bouncy type, bubbles floating up. Light: daytime candy land; dark: candy
+   land at night with mint glow. */
+:root[data-look='sugar'] {
+	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-title: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-title-weight: 800;
+	--z-caps: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-size: 0.98rem;
+	--z-caps-color: #e0559a;
+	--z-head-color: #e0559a;
+	--z-foot-color: #8a3a6a;
+	--z-bg: #ffe6f2;
+	--z-ink: #5a1a4a;
+	--z-line: #ff6fb5;
+	--z-panel: #ffffff;
+	--z-raised: #fff4fa;
+	--accent: #22c3a6;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #12907a;
+	--z-radius: 26px;
+	--z-frame: 0 0 0 4px #ff6fb5, 0 8px 0 4px #e0559a;
+	--z-title-color: #ff4fa3;
+	--z-title-stroke: 9px;
+	--z-title-stroke-color: #ffffff;
+	--z-title-shadow: 0 6px 0 #e0559a;
+	--z-hud-bg: #ffffff;
+	--z-hud-ink: #5a1a4a;
+	--z-hud-frame: 0 0 0 4px #ff6fb5, 0 8px 0 4px #e0559a;
+	--z-sel-bg: #ff6fb5;
+	--z-sel-ink: #ffffff;
+	--z-btn-frame: 0 4px 0 #13907a;
+	--z-backdrop:
+		radial-gradient(circle, #ffffff 0 6px, transparent 7px) 0 0 / 60px 60px,
+		radial-gradient(circle, #ffc2e0 0 6px, transparent 7px) 30px 30px / 60px 60px,
+		repeating-linear-gradient(-45deg, #ffd6ea 0 22px, #fff0f7 22px 44px);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='420'%3E%3Ccircle cx='309' cy='336' r='7.9' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.55'/%3E%3Ccircle cx='305.8' cy='332.8' r='2.0' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='15' cy='273' r='7.7' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.75'/%3E%3Ccircle cx='12.5' cy='270.8' r='1.9' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='153' cy='315' r='5.7' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.77'/%3E%3Ccircle cx='151.1' cy='313.4' r='1.4' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='285' cy='176' r='8.4' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.72'/%3E%3Ccircle cx='282.1' cy='173.5' r='2.1' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='86' cy='231' r='11.1' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.56'/%3E%3Ccircle cx='82.5' cy='227.0' r='2.8' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='312' cy='282' r='11.4' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.58'/%3E%3Ccircle cx='308.2' cy='278.4' r='2.9' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='49' cy='327' r='11.0' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.63'/%3E%3Ccircle cx='45.6' cy='323.2' r='2.8' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='50' cy='92' r='9.3' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.57'/%3E%3Ccircle cx='46.4' cy='88.6' r='2.3' fill='%23ff6fb5' opacity='.8'/%3E%3C/svg%3E") 0 0 / 400px 420px, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='420'%3E%3Ccircle cx='103' cy='227' r='6.7' fill='none' stroke='white' stroke-width='1.5' opacity='0.69'/%3E%3Ccircle cx='100.7' cy='224.9' r='1.7' fill='white' opacity='.8'/%3E%3Ccircle cx='247' cy='41' r='3.1' fill='none' stroke='white' stroke-width='1.5' opacity='0.78'/%3E%3Ccircle cx='245.4' cy='39.5' r='1.0' fill='white' opacity='.8'/%3E%3Ccircle cx='111' cy='106' r='13.0' fill='none' stroke='white' stroke-width='1.5' opacity='0.64'/%3E%3Ccircle cx='106.4' cy='101.9' r='3.2' fill='white' opacity='.8'/%3E%3Ccircle cx='324' cy='201' r='9.4' fill='none' stroke='white' stroke-width='1.5' opacity='0.51'/%3E%3Ccircle cx='321.2' cy='197.5' r='2.3' fill='white' opacity='.8'/%3E%3Ccircle cx='250' cy='354' r='8.2' fill='none' stroke='white' stroke-width='1.5' opacity='0.75'/%3E%3Ccircle cx='247.0' cy='350.7' r='2.1' fill='white' opacity='.8'/%3E%3Ccircle cx='263' cy='40' r='10.6' fill='none' stroke='white' stroke-width='1.5' opacity='0.69'/%3E%3Ccircle cx='259.7' cy='36.3' r='2.6' fill='white' opacity='.8'/%3E%3Ccircle cx='126' cy='27' r='11.7' fill='none' stroke='white' stroke-width='1.5' opacity='0.64'/%3E%3Ccircle cx='122.4' cy='23.0' r='2.9' fill='white' opacity='.8'/%3E%3Ccircle cx='281' cy='358' r='10.1' fill='none' stroke='white' stroke-width='1.5' opacity='0.82'/%3E%3Ccircle cx='277.4' cy='354.2' r='2.5' fill='white' opacity='.8'/%3E%3Ccircle cx='161' cy='327' r='7.4' fill='none' stroke='white' stroke-width='1.5' opacity='0.82'/%3E%3Ccircle cx='158.5' cy='324.7' r='1.9' fill='white' opacity='.8'/%3E%3C/svg%3E") 160px 90px / 300px 315px;
+	--z-scroll: 0 -420px, 0 -315px;
+	--z-scene-anim: z-scroll 16s linear infinite;
+}
+:root[data-look='sugar'] body {
+	font-weight: 500;
+}
+:root[data-look='sugar'][data-scheme='dark'] {
+	--z-caps-color: #ff8fd0;
+	--z-head-color: #ff8fd0;
+	--z-foot-color: #e0b8d8;
+	--z-bg: #2a1240;
+	--z-ink: #fff0fa;
+	--z-line: #ff8fd0;
+	--z-panel: #3a1d5a;
+	--z-raised: #4a2870;
+	--accent: #5ef0d0;
+	--z-accent-ink: #2a1240;
+	--z-accent-text: #8ff8e0;
+	--z-frame: 0 0 0 4px #ff8fd0, 0 8px 0 4px #a03a80;
+	--z-title-color: #ff8fd0;
+	--z-title-stroke-color: #2a1240;
+	--z-title-shadow: 0 6px 0 #a03a80, 0 0 24px rgb(255 143 208 / 0.5);
+	--z-hud-bg: #3a1d5a;
+	--z-hud-ink: #fff0fa;
+	--z-hud-frame: 0 0 0 4px #ff8fd0, 0 8px 0 4px #a03a80;
+	--z-sel-bg: #ff8fd0;
+	--z-sel-ink: #2a1240;
+	--z-btn-frame: 0 4px 0 #2aa890;
+	--z-backdrop:
+		radial-gradient(circle, rgb(255 143 208 / 0.3) 0 6px, transparent 7px) 0 0 / 60px 60px,
+		radial-gradient(circle, rgb(94 240 208 / 0.2) 0 6px, transparent 7px) 30px 30px / 60px 60px,
+		repeating-linear-gradient(-45deg, #321650 0 22px, #2a1240 22px 44px);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='420'%3E%3Ccircle cx='245' cy='304' r='11.0' fill='none' stroke='%235ef0d0' stroke-width='1.5' opacity='0.83'/%3E%3Ccircle cx='241.6' cy='300.5' r='2.7' fill='%235ef0d0' opacity='.8'/%3E%3Ccircle cx='289' cy='375' r='3.3' fill='none' stroke='%235ef0d0' stroke-width='1.5' opacity='0.64'/%3E%3Ccircle cx='287.6' cy='373.6' r='1.0' fill='%235ef0d0' opacity='.8'/%3E%3Ccircle cx='364' cy='268' r='12.0' fill='none' stroke='%235ef0d0' stroke-width='1.5' opacity='0.50'/%3E%3Ccircle cx='359.8' cy='263.9' r='3.0' fill='%235ef0d0' opacity='.8'/%3E%3Ccircle cx='189' cy='111' r='8.4' fill='none' stroke='%235ef0d0' stroke-width='1.5' opacity='0.68'/%3E%3Ccircle cx='185.6' cy='108.2' r='2.1' fill='%235ef0d0' opacity='.8'/%3E%3Ccircle cx='20' cy='100' r='5.8' fill='none' stroke='%235ef0d0' stroke-width='1.5' opacity='0.82'/%3E%3Ccircle cx='17.8' cy='97.5' r='1.4' fill='%235ef0d0' opacity='.8'/%3E%3Ccircle cx='298' cy='77' r='11.0' fill='none' stroke='%235ef0d0' stroke-width='1.5' opacity='0.51'/%3E%3Ccircle cx='294.5' cy='73.4' r='2.7' fill='%235ef0d0' opacity='.8'/%3E%3Ccircle cx='243' cy='64' r='3.0' fill='none' stroke='%235ef0d0' stroke-width='1.5' opacity='0.80'/%3E%3Ccircle cx='242.4' cy='63.4' r='1.0' fill='%235ef0d0' opacity='.8'/%3E%3Ccircle cx='92' cy='99' r='12.8' fill='none' stroke='%235ef0d0' stroke-width='1.5' opacity='0.80'/%3E%3Ccircle cx='88.0' cy='94.5' r='3.2' fill='%235ef0d0' opacity='.8'/%3E%3C/svg%3E") 0 0 / 400px 420px, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='420'%3E%3Ccircle cx='309' cy='336' r='7.9' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.55'/%3E%3Ccircle cx='305.8' cy='332.8' r='2.0' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='15' cy='273' r='7.7' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.75'/%3E%3Ccircle cx='12.5' cy='270.8' r='1.9' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='153' cy='315' r='5.7' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.77'/%3E%3Ccircle cx='151.1' cy='313.4' r='1.4' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='285' cy='176' r='8.4' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.72'/%3E%3Ccircle cx='282.1' cy='173.5' r='2.1' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='86' cy='231' r='11.1' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.56'/%3E%3Ccircle cx='82.5' cy='227.0' r='2.8' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='312' cy='282' r='11.4' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.58'/%3E%3Ccircle cx='308.2' cy='278.4' r='2.9' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='49' cy='327' r='11.0' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.63'/%3E%3Ccircle cx='45.6' cy='323.2' r='2.8' fill='%23ff6fb5' opacity='.8'/%3E%3Ccircle cx='50' cy='92' r='9.3' fill='none' stroke='%23ff6fb5' stroke-width='1.5' opacity='0.57'/%3E%3Ccircle cx='46.4' cy='88.6' r='2.3' fill='%23ff6fb5' opacity='.8'/%3E%3C/svg%3E") 160px 90px / 300px 315px;
+}

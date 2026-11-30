@@ -1,0 +1,79 @@
+/* Wasteland (post-apocalypse). Riveted scrap-metal boxes and stencil type. Light: a sun-bleached
+   desert under a white-hot sun with drifting dust. Dark: night in the fallout, a toxic green glow. */
+:root[data-look='wasteland'] {
+	--rivet: #8a5a2a;
+	--rivets:
+		radial-gradient(circle at 10px 10px, var(--rivet) 0 3px, transparent 3.5px),
+		radial-gradient(circle at calc(100% - 10px) 10px, var(--rivet) 0 3px, transparent 3.5px),
+		radial-gradient(circle at 10px calc(100% - 10px), var(--rivet) 0 3px, transparent 3.5px),
+		radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), var(--rivet) 0 3px, transparent 3.5px);
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-title: 'Black Ops One', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.03em;
+	--z-caps: 'Black Ops One', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.08em;
+	--z-caps-size: 0.78rem;
+	--z-caps-color: #4a2410;
+	--z-foot-color: #4a2a14;
+	--z-bg: #e8b878;
+	--z-ink: #2a1a0c;
+	--z-line: #6b3a1c;
+	--z-panel: #e8d2a8;
+	--z-raised: #f2e2c0;
+	--z-panel-bg: var(--rivets), repeating-linear-gradient(90deg, rgb(120 60 20 / 0.05) 0 2px, transparent 2px 9px), var(--z-panel);
+	--accent: #c2410c;
+	--z-accent-ink: #ffffff;
+	--z-radius: 3px;
+	--z-frame: inset 0 0 0 2px #6b3a1c, 4px 4px 0 rgb(60 30 10 / 0.35);
+	--z-title-color: #3a1c08;
+	--z-title-shadow: 2px 2px 0 rgb(255 230 180 / 0.6);
+	--z-hud-bg: var(--rivets), repeating-linear-gradient(90deg, rgb(0 0 0 / 0.08) 0 2px, transparent 2px 9px), #3a2412;
+	--z-hud-ink: #f2e2c0;
+	--z-hud-ink-2: #c8a878;
+	--z-hud-hover: rgb(242 226 192 / 0.08);
+	--z-hud-frame: inset 0 0 0 2px #1a0c04, 4px 4px 0 rgb(60 30 10 / 0.35);
+	--z-sel-bg: #c2410c;
+	--z-sel-ink: #ffffff;
+	--z-btn-frame: inset 0 -3px 0 rgb(0 0 0 / 0.25);
+	--z-backdrop:
+		radial-gradient(circle at 82% 12%, #fff8dc 0 46px, rgb(255 236 180 / 0.6) 56px, transparent 220px),
+		radial-gradient(140% 40% at 30% 100%, #c98d4e 60%, transparent 61%),
+		radial-gradient(120% 34% at 85% 100%, #b87a3e 60%, transparent 61%),
+		linear-gradient(#f6d79c 0%, #e8b878 60%, #c98d4e 100%);
+	--z-scene: repeating-linear-gradient(100deg, transparent 0 70px, rgb(255 240 210 / 0.13) 70px 140px, transparent 140px 260px);
+	--z-scroll: 260px 0;
+	--z-scene-anim: z-scroll 14s linear infinite;
+}
+:root[data-look='wasteland'][data-scheme='dark'] {
+	--rivet: #5a5a48;
+	--z-caps-color: #9cff3a;
+	--z-foot-color: #a8b090;
+	--z-bg: #0f120c;
+	--z-ink: #e0e6c8;
+	--z-line: #6a7050;
+	--z-panel: #1a1c14;
+	--z-raised: #24271c;
+	--accent: #9cff3a;
+	--z-accent-ink: #0f120c;
+	--z-frame: inset 0 0 0 2px #3a3e2c, 0 0 0 1px rgb(156 255 58 / 0.15);
+	--z-title-color: #c8ff8a;
+	--z-title-shadow: 0 0 14px rgb(156 255 58 / 0.55);
+	--z-hud-bg: var(--rivets), #121410;
+	--z-hud-ink: #e0e6c8;
+	--z-hud-ink-2: #8a9070;
+	--z-hud-frame: inset 0 0 0 2px #2a2e20;
+	--z-sel-bg: rgb(156 255 58 / 0.18);
+	--z-sel-ink: #c8ff8a;
+	--z-sel-frame: inset 3px 0 0 #9cff3a;
+	--z-backdrop:
+		radial-gradient(circle at 85% 15%, rgb(220 255 180 / 0.25) 0 26px, transparent 60px),
+		radial-gradient(140% 40% at 30% 100%, #161a10 60%, transparent 61%),
+		radial-gradient(circle at 30% 100%, rgb(120 255 60 / 0.2), transparent 60%),
+		#0f120c;
+	--z-scene: radial-gradient(circle at 30% 100%, rgb(156 255 58 / 0.22), transparent 55%);
+	--z-scene-anim: z-pulse 4s ease-in-out infinite;
+}

@@ -1,0 +1,66 @@
+/* Pit Lane (racing). Slanted boxes with a red livery stripe, a chequered flag atop the sidebar.
+   Light: white livery with red and blue speed stripes. Dark: carbon fibre. */
+:root[data-look='pitlane'] {
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-title: 'Racing Sans One', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-caps: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.14em;
+	--z-caps-size: 0.72rem;
+	--z-caps-color: #e10600;
+	--z-bg: #f2f2f2;
+	--z-ink: #111111;
+	--z-line: #888888;
+	--z-panel: #ffffff;
+	--z-raised: #f6f6f6;
+	--z-panel-bg: linear-gradient(90deg, #e10600 0 5px, transparent 5px), var(--z-panel);
+	--accent: #e10600;
+	--z-accent-ink: #ffffff;
+	--z-radius: 4px;
+	--z-clip: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+	--z-frame: inset 0 0 0 1px #d6d6d6, 0 10px 24px -14px rgb(0 0 0 / 0.3);
+	--z-title-color: #111111;
+	--z-title-shadow: 3px 3px 0 #e10600;
+	--z-hud-bg: linear-gradient(#ffffff, #ffffff) 0 14px / 100% 100% no-repeat, repeating-conic-gradient(#111111 0 25%, #ffffff 0 50%) 0 0 / 14px 14px;
+	--z-hud-ink: #111111;
+	--z-hud-frame: inset 0 0 0 1px #d6d6d6, 0 10px 24px -14px rgb(0 0 0 / 0.3);
+	--z-sel-bg: #e10600;
+	--z-sel-ink: #ffffff;
+	--z-backdrop:
+		linear-gradient(115deg, transparent 0 64%, #e10600 64% 67%, transparent 67% 68.5%, #0a3cff 68.5% 71.5%, transparent 71.5%),
+		repeating-linear-gradient(115deg, transparent 0 40px, rgb(0 0 0 / 0.02) 40px 80px),
+		#f2f2f2;
+	--z-scene: repeating-linear-gradient(90deg, transparent 0 200px, rgb(225 6 0 / 0.07) 200px 320px, transparent 320px 520px);
+	--z-scene-inset: 30% 0 30% 0;
+	--z-scene-mask: repeating-linear-gradient(transparent 0 26px, #000 26px 28px);
+	--z-scroll: -520px 0;
+	--z-scene-anim: z-scroll 0.9s linear infinite;
+}
+:root[data-look='pitlane'] .t-large {
+	font-style: italic;
+}
+:root[data-look='pitlane'][data-scheme='dark'] {
+	--z-bg: #151515;
+	--z-ink: #ffffff;
+	--z-line: #555555;
+	--z-panel: #141414;
+	--z-raised: #1e1e1e;
+	--z-frame: inset 0 0 0 1px #2c2c2c, 0 14px 30px -14px #000000;
+	--z-title-color: #ffffff;
+	--z-hud-bg: linear-gradient(#111111, #111111) 0 14px / 100% 100% no-repeat, repeating-conic-gradient(#ffffff 0 25%, #111111 0 50%) 0 0 / 14px 14px;
+	--z-hud-ink: #ffffff;
+	--z-hud-frame: inset 0 0 0 1px #2c2c2c;
+	--z-backdrop:
+		radial-gradient(ellipse at 100% 0%, rgb(225 6 0 / 0.25), transparent 50%),
+		linear-gradient(27deg, #151515 5px, transparent 5px) 0 5px / 20px 20px,
+		linear-gradient(207deg, #151515 5px, transparent 5px) 10px 0 / 20px 20px,
+		linear-gradient(27deg, #222222 5px, transparent 5px) 0 10px / 20px 20px,
+		linear-gradient(207deg, #222222 5px, transparent 5px) 10px 5px / 20px 20px,
+		linear-gradient(90deg, #1b1b1b 10px, transparent 10px) 0 0 / 20px 20px,
+		linear-gradient(#1d1d1d 25%, #1a1a1a 25%, #1a1a1a 50%, transparent 50%, transparent 75%, #242424 75%, #242424) 0 0 / 20px 20px,
+		#131313;
+	--z-scene: repeating-linear-gradient(90deg, transparent 0 200px, rgb(225 6 0 / 0.16) 200px 320px, transparent 320px 520px);
+}

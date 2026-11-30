@@ -1,0 +1,90 @@
+/* Steamworks (steampunk). Brass-framed boxes with rivets, engraved serif type, big gears turning
+   slowly behind the page. Light: brass and parchment; dark: a furnace room, copper glowing. */
+:root[data-look='steam'] {
+	--rivet: #b08a3a;
+	--rivets:
+		radial-gradient(circle at 11px 11px, var(--rivet) 0 3.5px, transparent 4px),
+		radial-gradient(circle at calc(100% - 11px) 11px, var(--rivet) 0 3.5px, transparent 4px),
+		radial-gradient(circle at 11px calc(100% - 11px), var(--rivet) 0 3.5px, transparent 4px),
+		radial-gradient(circle at calc(100% - 11px) calc(100% - 11px), var(--rivet) 0 3.5px, transparent 4px);
+	--z-body: 'Cormorant Garamond', Georgia, serif;
+	--z-title: 'Cormorant Garamond', Georgia, serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.08em;
+	--z-caps: 'Cormorant Garamond', Georgia, serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.18em;
+	--z-caps-size: 0.8rem;
+	--z-caps-color: #7a4a1a;
+	--z-foot-color: #5a3a1a;
+	--f-body: 1.06rem;
+	--z-bg: #e6d3a8;
+	--z-ink: #2a1c0a;
+	--z-line: #8a6a2a;
+	--z-panel: #f3e6c6;
+	--z-raised: #faf1dc;
+	--z-panel-bg: var(--rivets), var(--z-panel);
+	--accent: #b5562a;
+	--z-accent-ink: #fff3dc;
+	--z-radius: 6px;
+	--z-frame: inset 0 0 0 3px #b08a3a, inset 0 0 0 4px #6a4a1a, 0 10px 24px -14px rgb(60 30 0 / 0.55);
+	--z-title-color: #4a2c0a;
+	--z-title-shadow: 0 1px 0 #fff3dc;
+	--z-hud-bg: var(--rivets), radial-gradient(circle at 30% 20%, #4a2e16, #2a1a0c);
+	--z-hud-ink: #f3dcb0;
+	--z-hud-ink-2: #c0a070;
+	--z-hud-hover: rgb(243 220 176 / 0.08);
+	--z-hud-frame: inset 0 0 0 3px #b08a3a, inset 0 0 0 4px #1a0e04;
+	--z-sel-bg: rgb(176 138 58 / 0.25);
+	--z-sel-ink: #f0c870;
+	--z-sel-frame: inset 0 0 0 1px #b08a3a;
+	--z-btn-bg: linear-gradient(#d8aa58, #9a7028);
+	--z-btn-ink: #2a1c0a;
+	--z-btn-frame: inset 0 1px 0 rgb(255 240 200 / 0.6), 0 2px 0 #6a4a1a;
+	--z-backdrop:
+		repeating-linear-gradient(0deg, rgb(120 90 40 / 0.05) 0 1px, transparent 1px 6px),
+		radial-gradient(ellipse at 30% 20%, #f2e4c0, #d8c08a 120%);
+	--z-scene: radial-gradient(circle, #e6d3a8 0 13%, #b08a3a 13.5% 22%, #9a7830 22.5% 62%, transparent 62.5%), repeating-conic-gradient(#b08a3a 0 9deg, transparent 9deg 18deg);
+	--z-scene-mask: radial-gradient(circle, #000 0 70%, transparent 70.5%);
+	--z-scene-inset: calc(100% - 320px) -170px -170px calc(100% - 320px);
+	--z-scene-opacity: 0.35;
+	--z-scene-anim: z-spin 50s linear infinite;
+	--z-scene2: radial-gradient(circle, #e6d3a8 0 13%, #b08a3a 13.5% 22%, #9a7830 22.5% 62%, transparent 62.5%), repeating-conic-gradient(#b08a3a 0 9deg, transparent 9deg 18deg);
+	--z-scene2-mask: radial-gradient(circle, #000 0 70%, transparent 70.5%);
+	--z-scene2-inset: -130px -130px calc(100% - 190px) calc(100% - 190px);
+	--z-scene2-opacity: 0.3;
+	--z-scene2-anim: z-spin 32s linear infinite reverse;
+}
+:root[data-look='steam'] body {
+	font-weight: 600;
+}
+:root[data-look='steam'][data-scheme='dark'] {
+	--rivet: #c87a3a;
+	--z-caps-color: #e08a3a;
+	--z-foot-color: #c0a080;
+	--z-bg: #140c06;
+	--z-ink: #f3dcb0;
+	--z-line: #b5562a;
+	--z-panel: #20150c;
+	--z-raised: #2c1e12;
+	--accent: #ff8a2a;
+	--z-accent-ink: #140c06;
+	--z-frame: inset 0 0 0 3px #8a4a1a, inset 0 0 0 4px #3a1c08, 0 14px 30px -14px #000000;
+	--z-title-color: #ffb060;
+	--z-title-shadow: 0 0 16px rgb(255 120 30 / 0.5);
+	--z-hud-bg: var(--rivets), #1a100a;
+	--z-hud-frame: inset 0 0 0 3px #8a4a1a, inset 0 0 0 4px #0a0602;
+	--z-btn-bg: linear-gradient(#ff9a3a, #b8561a);
+	--z-btn-ink: #140c06;
+	--z-btn-frame: 0 2px 0 #5a2a08;
+	--z-backdrop:
+		radial-gradient(ellipse at 50% 120%, rgb(255 100 20 / 0.35), transparent 60%),
+		repeating-linear-gradient(0deg, rgb(255 140 60 / 0.03) 0 1px, transparent 1px 6px),
+		#140c06;
+	--z-scene: radial-gradient(circle, #140c06 0 13%, #8a4a1a 13.5% 22%, #6a3612 22.5% 62%, transparent 62.5%), repeating-conic-gradient(#8a4a1a 0 9deg, transparent 9deg 18deg);
+	--z-scene2: radial-gradient(circle, #140c06 0 13%, #8a4a1a 13.5% 22%, #6a3612 22.5% 62%, transparent 62.5%), repeating-conic-gradient(#8a4a1a 0 9deg, transparent 9deg 18deg);
+	--z-scene-opacity: 0.55;
+	--z-scene2-opacity: 0.45;
+}

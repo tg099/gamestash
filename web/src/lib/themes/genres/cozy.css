@@ -1,0 +1,83 @@
+/* Cozy Farm (farming life). Warm wooden frames, round friendly type, a meadow full of flowers
+   under drifting clouds. Dark: a summer evening, fireflies blinking over the fields. */
+:root[data-look='cozy'] {
+	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-title: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-title-weight: 800;
+	--z-caps: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-size: 0.98rem;
+	--z-caps-color: #7a4a2a;
+	--z-head-color: #7a4a2a;
+	--z-foot-color: #5a3a20;
+	--z-bg: #cfe9f5;
+	--z-ink: #4a3020;
+	--z-line: #8a5a3a;
+	--z-panel: #fffaf0;
+	--z-raised: #fff4e0;
+	--accent: #5aa84a;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #3a7a2a;
+	--z-radius: 16px;
+	--z-frame: 0 0 0 3px #8a5a3a, 0 6px 0 3px #6a4228;
+	--z-title-color: #7a4a2a;
+	--z-title-shadow: 0 3px 0 rgb(255 255 255 / 0.7);
+	--z-hud-bg: repeating-linear-gradient(#c8925a 0 28px, #b07a44 28px 30px);
+	--z-hud-ink: #3a2010;
+	--z-hud-ink-2: #6a4a2a;
+	--z-hud-hover: rgb(255 255 255 / 0.15);
+	--z-hud-frame: 0 0 0 3px #8a5a3a, 0 6px 0 3px #6a4228;
+	--z-sel-bg: #fffaf0;
+	--z-sel-ink: #4a3020;
+	--z-sel-frame: inset 0 0 0 2px #5aa84a;
+	--z-btn-frame: 0 4px 0 #3a7a2a;
+	--z-backdrop:
+		radial-gradient(60% 24% at 18% 62%, #a8d888 99%, transparent 100%),
+		radial-gradient(55% 22% at 80% 60%, #b4e094 99%, transparent 100%),
+		linear-gradient(#bfe4f6 0%, #e6f5fb 58%, transparent 58%),
+		radial-gradient(circle, #ff9ec0 0 3px, transparent 3.5px) 0 0 / 46px 40px,
+		radial-gradient(circle, #fff27a 0 3px, transparent 3.5px) 23px 20px / 46px 40px,
+		#bfe3a0;
+	--z-scene: radial-gradient(70px 26px at 100px 60px, rgb(255 255 255 / 0.95) 98%, transparent 100%) 0 0 / 520px 300px repeat-x, radial-gradient(50px 20px at 330px 130px, rgb(255 255 255 / 0.9) 98%, transparent 100%) 0 0 / 520px 300px repeat-x;
+	--z-scene-inset: 0 0 50% 0;
+	--z-scroll: 520px 0, 520px 0;
+	--z-scene-anim: z-scroll 70s linear infinite;
+}
+:root[data-look='cozy'] body {
+	font-weight: 500;
+}
+:root[data-look='cozy'][data-scheme='dark'] {
+	--z-caps-color: #ffcf8a;
+	--z-head-color: #ffcf8a;
+	--z-foot-color: #e8d8c0;
+	--z-bg: #1a2236;
+	--z-ink: #fff4e0;
+	--z-line: #5a4030;
+	--z-panel: #2a2438;
+	--z-raised: #352e46;
+	--accent: #ffd36a;
+	--z-accent-ink: #2a2438;
+	--z-accent-text: #ffd36a;
+	--z-frame: 0 0 0 3px #5a4030, 0 6px 0 3px #3a2818;
+	--z-title-color: #ffd36a;
+	--z-title-shadow: 0 0 14px rgb(255 211 106 / 0.45);
+	--z-hud-bg: repeating-linear-gradient(#4a3020 0 28px, #3a2416 28px 30px);
+	--z-hud-ink: #fff4e0;
+	--z-hud-ink-2: #c8a888;
+	--z-hud-frame: 0 0 0 3px #5a4030, 0 6px 0 3px #3a2818;
+	--z-sel-bg: #2a2438;
+	--z-sel-ink: #ffd36a;
+	--z-sel-frame: inset 0 0 0 2px #ffd36a;
+	--z-btn-frame: 0 4px 0 #b8902a;
+	--z-backdrop:
+		radial-gradient(60% 24% at 18% 62%, #22301f 99%, transparent 100%),
+		radial-gradient(55% 22% at 80% 60%, #283826 99%, transparent 100%),
+		radial-gradient(circle at 82% 16%, #fff4d0 0 24px, rgb(255 244 208 / 0.15) 28px, transparent 70px),
+		radial-gradient(circle, rgb(255 255 255 / 0.7) 0 1px, transparent 1.5px) 0 0 / 89px 61px,
+		linear-gradient(#141a2e 0%, #4a3a5a 58%, transparent 58%),
+		#2a3a2a;
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='205' cy='164' r='6.5' fill='%23ffe678' opacity='.18'/%3E%3Ccircle cx='205' cy='164' r='2.2' fill='%23ffe678' opacity='0.79'/%3E%3Ccircle cx='177' cy='108' r='7.2' fill='%23ffe678' opacity='.18'/%3E%3Ccircle cx='177' cy='108' r='2.4' fill='%23ffe678' opacity='0.81'/%3E%3Ccircle cx='120' cy='97' r='7.7' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='120' cy='97' r='2.6' fill='%23fff2b0' opacity='0.62'/%3E%3Ccircle cx='306' cy='228' r='5.9' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='306' cy='228' r='2.0' fill='%23fff2b0' opacity='0.93'/%3E%3Ccircle cx='97' cy='70' r='5.7' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='97' cy='70' r='1.9' fill='%23fff2b0' opacity='0.65'/%3E%3Ccircle cx='274' cy='368' r='7.7' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='274' cy='368' r='2.6' fill='%23fff2b0' opacity='0.62'/%3E%3Ccircle cx='6' cy='55' r='7.6' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='6' cy='55' r='2.5' fill='%23fff2b0' opacity='0.81'/%3E%3Ccircle cx='275' cy='94' r='6.8' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='275' cy='94' r='2.3' fill='%23fff2b0' opacity='0.77'/%3E%3Ccircle cx='28' cy='221' r='7.3' fill='%23ffe678' opacity='.18'/%3E%3Ccircle cx='28' cy='221' r='2.4' fill='%23ffe678' opacity='0.94'/%3E%3Ccircle cx='344' cy='93' r='4.9' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='344' cy='93' r='1.6' fill='%23fff2b0' opacity='0.93'/%3E%3C/svg%3E") 0 0 / 360px 380px, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='205' cy='164' r='6.5' fill='%23ffe678' opacity='.18'/%3E%3Ccircle cx='205' cy='164' r='2.2' fill='%23ffe678' opacity='0.79'/%3E%3Ccircle cx='177' cy='108' r='7.2' fill='%23ffe678' opacity='.18'/%3E%3Ccircle cx='177' cy='108' r='2.4' fill='%23ffe678' opacity='0.81'/%3E%3Ccircle cx='120' cy='97' r='7.7' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='120' cy='97' r='2.6' fill='%23fff2b0' opacity='0.62'/%3E%3Ccircle cx='306' cy='228' r='5.9' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='306' cy='228' r='2.0' fill='%23fff2b0' opacity='0.93'/%3E%3Ccircle cx='97' cy='70' r='5.7' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='97' cy='70' r='1.9' fill='%23fff2b0' opacity='0.65'/%3E%3Ccircle cx='274' cy='368' r='7.7' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='274' cy='368' r='2.6' fill='%23fff2b0' opacity='0.62'/%3E%3Ccircle cx='6' cy='55' r='7.6' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='6' cy='55' r='2.5' fill='%23fff2b0' opacity='0.81'/%3E%3Ccircle cx='275' cy='94' r='6.8' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='275' cy='94' r='2.3' fill='%23fff2b0' opacity='0.77'/%3E%3Ccircle cx='28' cy='221' r='7.3' fill='%23ffe678' opacity='.18'/%3E%3Ccircle cx='28' cy='221' r='2.4' fill='%23ffe678' opacity='0.94'/%3E%3Ccircle cx='344' cy='93' r='4.9' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='344' cy='93' r='1.6' fill='%23fff2b0' opacity='0.93'/%3E%3C/svg%3E") 150px 120px / 270px 285px;
+	--z-scene-inset: 0;
+	--z-scroll: 360px -380px, -270px -285px;
+	--z-scene-anim: z-scroll 30s linear infinite, z-pulse 2.2s ease-in-out infinite;
+}

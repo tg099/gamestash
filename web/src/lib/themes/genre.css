@@ -1,0 +1,197 @@
+/* Shared part of the genre themes (html[data-kit='genre'], one file each in genres/).
+   A genre theme sets a few colours per side and gets the rest of the app's palette from them:
+     --z-bg (page), --z-ink (text), --z-line (edges, separators), --z-panel / --z-raised (boxes),
+     --accent, --z-accent-ink (text on the accent), optional --z-accent-text and --z-tone (a solid
+     colour close to the boxes when they are see-through).
+   Everything else (fonts, frames, backdrop, scenes) comes from the --z-* values in base.css.
+   All fonts: SIL Open Font License 1.1. */
+
+@font-face {
+	font-family: 'Chakra Petch';
+	src: url('/fonts/chakra-petch-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Chakra Petch';
+	src: url('/fonts/chakra-petch-700.woff2') format('woff2');
+	font-weight: 700;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Audiowide';
+	src: url('/fonts/audiowide-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Orbitron';
+	src: url('/fonts/orbitron.woff2') format('woff2');
+	font-weight: 400 900;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'VT323';
+	src: url('/fonts/vt323-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'MedievalSharp';
+	src: url('/fonts/medievalsharp-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'DotGothic16';
+	src: url('/fonts/dotgothic16-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Special Elite';
+	src: url('/fonts/special-elite-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Black Ops One';
+	src: url('/fonts/black-ops-one-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Share Tech Mono';
+	src: url('/fonts/share-tech-mono-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Racing Sans One';
+	src: url('/fonts/racing-sans-one-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Titillium Web';
+	src: url('/fonts/titillium-web-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Titillium Web';
+	src: url('/fonts/titillium-web-700.woff2') format('woff2');
+	font-weight: 700;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Bebas Neue';
+	src: url('/fonts/bebas-neue-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Bangers';
+	src: url('/fonts/bangers-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Baloo 2';
+	src: url('/fonts/baloo-2.woff2') format('woff2');
+	font-weight: 400 800;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Russo One';
+	src: url('/fonts/russo-one-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Saira Condensed';
+	src: url('/fonts/saira-condensed-500.woff2') format('woff2');
+	font-weight: 500;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Saira Condensed';
+	src: url('/fonts/saira-condensed-700.woff2') format('woff2');
+	font-weight: 700;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Righteous';
+	src: url('/fonts/righteous-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Shippori Mincho';
+	src: url('/fonts/shippori-mincho-500.woff2') format('woff2');
+	font-weight: 500;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Shippori Mincho';
+	src: url('/fonts/shippori-mincho-800.woff2') format('woff2');
+	font-weight: 800;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Rye';
+	src: url('/fonts/rye-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Rajdhani';
+	src: url('/fonts/rajdhani-500.woff2') format('woff2');
+	font-weight: 500;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Rajdhani';
+	src: url('/fonts/rajdhani-700.woff2') format('woff2');
+	font-weight: 700;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Teko';
+	src: url('/fonts/teko.woff2') format('woff2');
+	font-weight: 300 700;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Cormorant Garamond';
+	src: url('/fonts/cormorant-garamond.woff2') format('woff2');
+	font-weight: 300 700;
+	font-display: swap;
+}
+
+:root[data-kit='genre'] {
+	--z-tone: var(--z-panel);
+	--bg: var(--z-bg);
+	--label: var(--z-ink);
+	--label-2: color-mix(in oklab, var(--z-ink) 70%, var(--z-tone));
+	--label-3: color-mix(in oklab, var(--z-ink) 42%, var(--z-tone));
+	--sep: color-mix(in srgb, var(--z-line) 38%, transparent);
+	--fill: color-mix(in srgb, var(--z-ink) 18%, transparent);
+	--fill-2: color-mix(in srgb, var(--z-ink) 12%, transparent);
+	--fill-3: color-mix(in srgb, var(--z-ink) 7%, transparent);
+	--ctl: var(--z-raised);
+	--well: var(--z-raised);
+	--accent-text: var(--z-accent-text, var(--accent));
+	--tint: var(--z-ink);
+	--tint-fill: var(--z-ink);
+	--on-tint: var(--z-tone);
+	--green: color-mix(in oklab, #30a46c 80%, var(--z-ink));
+	--green-text: color-mix(in oklab, #30a46c 70%, var(--z-ink));
+	--red-text: color-mix(in oklab, #e5484d 75%, var(--z-ink));
+	--orange-text: color-mix(in oklab, #f29b26 65%, var(--z-ink));
+	--scrim: rgb(0 0 0 / 0.55);
+	color-scheme: light;
+}
+:root[data-kit='genre'][data-scheme='dark'] {
+	color-scheme: dark;
+}

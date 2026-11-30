@@ -1,0 +1,66 @@
+/* Arena (esports / MOBA). Octagonal cut corners, a gold top edge, gold gradient titles and a hex
+   pattern. Light: a bright stage; dark: the arena with blue light from above, pulsing. */
+:root[data-look='arena'] {
+	--z-body: 'Rajdhani', system-ui, sans-serif;
+	--z-title: 'Rajdhani', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.08em;
+	--z-caps: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.2em;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #8a6a2a;
+	--z-bg: #eef1f6;
+	--z-ink: #0a1428;
+	--z-line: #c8aa6e;
+	--z-panel: #ffffff;
+	--z-raised: #f4f6fa;
+	--accent: #0a7cc8;
+	--z-accent-ink: #ffffff;
+	--z-radius: 0px;
+	--z-clip: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+	--z-frame: inset 0 0 0 1px rgb(200 170 110 / 0.7), inset 0 2px 0 #c8aa6e;
+	--z-title-color: transparent;
+	--z-title-fill: linear-gradient(180deg, #d8b870, #8a6a2a);
+	--z-title-filter: drop-shadow(0 1px 0 rgb(10 20 40 / 0.25));
+	--z-hud-bg: #0a1428;
+	--z-hud-ink: #e8ecf4;
+	--z-hud-ink-2: #8a96b0;
+	--z-hud-hover: rgb(200 170 110 / 0.08);
+	--z-hud-frame: inset 0 0 0 1px rgb(200 170 110 / 0.6), inset 0 2px 0 #c8aa6e;
+	--z-sel-bg: rgb(10 200 185 / 0.14);
+	--z-sel-ink: #0ac8b9;
+	--z-sel-frame: inset 3px 0 0 #0ac8b9;
+	--z-btn-bg: linear-gradient(180deg, #1a96e0, #0a5ca8);
+	--z-btn-frame: inset 0 0 0 1px #c8aa6e;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100' fill='none' stroke='%23c8aa6e' stroke-opacity='.35'/%3E%3Cpath d='M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34' fill='none' stroke='%23c8aa6e' stroke-opacity='.25'/%3E%3C/svg%3E") 0 0 / 56px 100px, radial-gradient(circle at 50% 0, #ffffff, #e0e6f0);
+}
+:root[data-look='arena'] body {
+	font-weight: 500;
+}
+:root[data-look='arena'][data-scheme='dark'] {
+	--z-caps-color: #c8aa6e;
+	--z-bg: #070b14;
+	--z-ink: #e8ecf4;
+	--z-line: #c8aa6e;
+	--z-panel: rgb(10 16 28 / 0.92);
+	--z-tone: #0a101c;
+	--z-raised: rgb(200 170 110 / 0.08);
+	--accent: #c8aa6e;
+	--z-accent-ink: #0a0e18;
+	--z-frame: inset 0 0 0 1px rgb(200 170 110 / 0.55), inset 0 2px 0 #c8aa6e;
+	--z-title-fill: linear-gradient(180deg, #f0e0b0, #b08a3a);
+	--z-title-filter: drop-shadow(0 0 12px rgb(200 170 110 / 0.35));
+	--z-hud-bg: #060a12;
+	--z-btn-bg: linear-gradient(180deg, #1e2d4a, #0e1628);
+	--z-btn-ink: #e8d4a0;
+	--z-backdrop:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100' fill='none' stroke='%23c8aa6e' stroke-opacity='.35'/%3E%3Cpath d='M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34' fill='none' stroke='%23c8aa6e' stroke-opacity='.25'/%3E%3C/svg%3E") 0 0 / 56px 100px,
+		radial-gradient(ellipse at 50% 120%, rgb(200 170 110 / 0.15), transparent 55%),
+		#070b14;
+	--z-scene: radial-gradient(ellipse at 50% -10%, rgb(10 140 220 / 0.45), transparent 55%);
+	--z-pulse-low: 0.5;
+	--z-scene-anim: z-pulse 4s ease-in-out infinite;
+}

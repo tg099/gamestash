@@ -102,8 +102,8 @@ public sealed class AuthTests : IDisposable
         Assert.Equal("zelda", state.GetProperty("look").GetString());
 
         Assert.Equal("accent_invalid", await (await c.Put("/api/auth/me", new { accent = "red" })).Error(HttpStatusCode.BadRequest));
-        Assert.Equal("look_invalid", await (await c.Put("/api/auth/me", new { look = "neon" })).Error(HttpStatusCode.BadRequest));
-        foreach (var look in new[] { "alttp", "la", "oot", "ww", "tp", "standard" })
+        Assert.Equal("look_invalid", await (await c.Put("/api/auth/me", new { look = "Neon City!" })).Error(HttpStatusCode.BadRequest));
+        foreach (var look in new[] { "alttp", "neon", "outrun", "standard" })
             Assert.Equal(look, (await (await c.Put("/api/auth/me", new { look })).Json()).GetProperty("user").GetProperty("look").GetString());
     }
 

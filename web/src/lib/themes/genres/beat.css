@@ -1,0 +1,80 @@
+/* Beat Drop (rhythm). An equaliser pumps at the bottom of the page in two alternating banks,
+   titles pulse on the beat (120 bpm). Light: a festival in the sun; dark: the club. */
+:root[data-look='beat'] {
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-title: 'Righteous', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Righteous', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.1em;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #c0108a;
+	--z-bg: #fff4e8;
+	--z-ink: #2a0a3a;
+	--z-line: #ff2bd6;
+	--z-panel: rgb(255 255 255 / 0.86);
+	--z-tone: #ffffff;
+	--z-raised: #ffffff;
+	--accent: #ff2bd6;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #c0108a;
+	--z-radius: 14px;
+	--z-frame: inset 0 0 0 1.5px rgb(255 43 214 / 0.35), 0 12px 30px -14px rgb(255 43 214 / 0.55);
+	--z-title-color: transparent;
+	--z-title-fill: linear-gradient(90deg, #ff2bd6, #ff8a00, #ffd400);
+	--z-title-filter: drop-shadow(0 3px 0 rgb(42 10 58 / 0.25));
+	--z-glow-peak: drop-shadow(0 0 14px rgb(255 43 214 / 0.8)) brightness(1.15);
+	--z-title-anim: z-glow 0.5s ease-in-out infinite;
+	--z-hud-bg: rgb(255 255 255 / 0.9);
+	--z-hud-ink: #2a0a3a;
+	--z-sel-bg: linear-gradient(90deg, #ff2bd6, #ff8a00);
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: linear-gradient(90deg, #ff2bd6, #ff8a00);
+	--z-backdrop:
+		repeating-radial-gradient(circle at 50% 120%, transparent 0 40px, rgb(255 255 255 / 0.25) 40px 44px),
+		linear-gradient(#ff9ec8 0%, #ffc8a0 40%, #fff4e8 75%);
+	--z-scene: linear-gradient(90deg, #ff2bd6, #ff8a00, #ffd400, #2bd6ff, #b44bff);
+	--z-scene-inset: 74% 0 0 0;
+	--z-scene-origin: 50% 100%;
+	--z-scene-mask: repeating-linear-gradient(90deg, #000 0 18px, transparent 18px 52px);
+	--z-scene-opacity: 0.4;
+	--z-scene-anim: z-beat 0.5s ease-in-out infinite;
+	--z-scene2: linear-gradient(90deg, #b44bff, #2bd6ff, #ffd400, #ff8a00, #ff2bd6);
+	--z-scene2-inset: 82% 0 0 0;
+	--z-scene2-origin: 50% 100%;
+	--z-scene2-mask: repeating-linear-gradient(90deg, transparent 0 26px, #000 26px 44px, transparent 44px 52px);
+	--z-scene2-opacity: 0.4;
+	--z-scene2-anim: z-beat 0.5s ease-in-out -0.25s infinite;
+}
+:root[data-look='beat'][data-scheme='dark'] {
+	--z-caps-color: #ff7ae8;
+	--z-bg: #06010f;
+	--z-ink: #ffffff;
+	--z-line: #ff2bd6;
+	--z-panel: rgb(14 6 30 / 0.85);
+	--z-tone: #0e061e;
+	--z-raised: rgb(255 255 255 / 0.06);
+	--accent: #00e5ff;
+	--z-accent-ink: #06010f;
+	--z-accent-text: #7ff2ff;
+	--z-frame: inset 0 0 0 1px rgb(255 43 214 / 0.55), 0 0 30px -8px rgb(255 43 214 / 0.6);
+	--z-title-fill: linear-gradient(90deg, #ff2bd6, #b44bff, #00e5ff);
+	--z-title-filter: drop-shadow(0 0 12px rgb(255 43 214 / 0.7));
+	--z-hud-bg: rgb(10 3 22 / 0.9);
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #b8a8d0;
+	--z-hud-frame: inset 0 0 0 1px rgb(255 43 214 / 0.45);
+	--z-sel-bg: linear-gradient(90deg, rgb(255 43 214 / 0.45), rgb(0 229 255 / 0.3));
+	--z-btn-bg: linear-gradient(90deg, #ff2bd6, #00e5ff);
+	--z-btn-ink: #06010f;
+	--z-backdrop:
+		radial-gradient(ellipse at 50% 120%, rgb(255 43 214 / 0.35), transparent 60%),
+		radial-gradient(ellipse at 50% -20%, rgb(0 229 255 / 0.2), transparent 55%),
+		repeating-radial-gradient(circle at 50% 120%, transparent 0 46px, rgb(255 43 214 / 0.08) 46px 48px),
+		#06010f;
+	--z-scene-opacity: 0.6;
+	--z-scene2-opacity: 0.6;
+}

@@ -5,6 +5,7 @@ import { put } from '#lib/api.ts';
 import type { GlyphName } from './Glyph.svelte';
 import { i18n, t, type Key, type LangPref } from './i18n.svelte.ts';
 import { reducedMotion } from './motion.ts';
+import { LOOKS as LOOK_INFO } from '#lib/themes/looks.ts';
 
 export type Tab = 'home' | 'games' | 'downloads' | 'settings';
 
@@ -17,10 +18,9 @@ export const TABS: { id: Tab; label: Key; icon: GlyphName; path: string }[] = [
 
 // ---------------------------------------------------------------- appearance
 export type Theme = 'system' | 'light' | 'dark';
-/** a theme brings its own colours, type and shapes; only "standard" takes an accent.
- *  'zelda' is the NES one (kept under its first id) */
-export type Look = 'standard' | 'zelda' | 'alttp' | 'la' | 'oot' | 'ww' | 'tp';
-export const LOOKS: Look[] = ['standard', 'zelda', 'alttp', 'la', 'oot', 'ww', 'tp'];
+/** a theme brings its own colours, type and shapes; only "standard" takes an accent (see themes/looks.ts) */
+export type Look = string;
+export { LOOK_IDS as LOOKS } from '#lib/themes/looks.ts';
 /** the accent: '' = the default violet, else #rrggbb */
 export type Accent = string;
 export interface Appearance {
@@ -30,16 +30,6 @@ export interface Appearance {
 }
 export const DEFAULT_APPEARANCE: Appearance = { theme: 'system', accent: '', look: 'standard' };
 
-/** the browser bar's colour per theme */
-const BG: Record<Look, { light: string; dark: string }> = {
-	standard: { light: '#f5f5f7', dark: '#111113' },
-	zelda: { light: '#fcd8a8', dark: '#000000' },
-	alttp: { light: '#3c8a3c', dark: '#3a2448' },
-	la: { light: '#9bbc0f', dark: '#0f380f' },
-	oot: { light: '#dfeec2', dark: '#0b0a16' },
-	ww: { light: '#5ec0f0', dark: '#0b1d3a' },
-	tp: { light: '#e4dbc2', dark: '#0a0f10' }
-};
 const darkQuery = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-color-scheme: dark)');
 let shown: Appearance | null = null;
 /** the scheme in effect: html[data-scheme] lets the themes pick their light or dark side in one rule */
@@ -57,8 +47,11 @@ export function applyAppearance(a: Appearance) {
 	if (a.theme === 'system') delete root.dataset.theme;
 	else root.dataset.theme = a.theme;
 	root.dataset.scheme = schemeOf(a.theme);
-	if (a.look === 'standard') delete root.dataset.look;
-	else root.dataset.look = a.look;
+	const info = LOOK_INFO[a.look] ?? LOOK_INFO.standard;
+	if (info.id === 'standard') delete root.dataset.look;
+	else root.dataset.look = info.id;
+	if (info.family === 'genre') root.dataset.kit = 'genre';
+	else delete root.dataset.kit;
 	if (a.accent && a.look === 'standard') {
 		root.dataset.accent = '';
 		root.style.setProperty('--ac', a.accent);
@@ -66,7 +59,7 @@ export function applyAppearance(a: Appearance) {
 		delete root.dataset.accent;
 		root.style.removeProperty('--ac');
 	}
-	const bg = BG[a.look] ?? BG.standard;
+	const bg = info.bar;
 	for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
 		m.content = a.theme === 'system' ? (m.media.includes('dark') ? bg.dark : bg.light) : bg[a.theme];
 	}
@@ -106,7 +99,7 @@ class UI {
 		const next: Appearance = {
 			theme: a.theme || 'system',
 			accent: a.accent ?? '',
-			look: a.look && LOOKS.includes(a.look) ? a.look : 'standard'
+			look: a.look && a.look in LOOK_INFO ? a.look : 'standard'
 		};
 		this.theme = next.theme;
 		this.accent = next.accent;
