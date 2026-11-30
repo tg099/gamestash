@@ -65,7 +65,6 @@ export const extrasEn: Record<keyof typeof extrasDe, string | ((v: V) => string)
 	'extras.h.prefixFoot': 'The discovery prefix of the MQTT integration. Only change it if you changed it in Home Assistant.',
 	'extras.h.connFoot': 'With the Mosquitto add-on: user and password of a Home Assistant account. Port 1883, with TLS 8883.',
 	'extras.h.status.off': 'Not connected',
-	'extras.h.status.offText': 'Switch the connection on and enter the broker.',
 	'extras.h.status.connecting': 'Connecting …',
 	'extras.h.status.connected': 'Connected',
 	'extras.h.status.connectedText': (v: V) => `${v.broker} · connected ${v.since} · ${v.n} messages sent`,

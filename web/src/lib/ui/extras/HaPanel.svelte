@@ -78,6 +78,8 @@
 
 	<div class="wrap">
 		{#if st && status}
+			<!-- switched off, the switch below says it all -->
+			{#if status.status !== 'off'}
 			<div class="section">
 				<div class="state group" data-s={status.status} role="status">
 					<span class="dot" aria-hidden="true"></span>
@@ -88,8 +90,6 @@
 								{t('extras.h.status.connectedText', { broker, since: ago(status.since), n: num(status.messages) })}
 							{:else if status.status === 'error'}
 								{t(`extras.h.err.${status.error ?? 'other'}` as Key)} {t('extras.h.retry')}
-							{:else if status.status === 'off'}
-								{t('extras.h.status.offText')}
 							{:else}
 								{broker}
 							{/if}
@@ -98,6 +98,7 @@
 					</span>
 				</div>
 			</div>
+			{/if}
 
 
 			<div class="section">

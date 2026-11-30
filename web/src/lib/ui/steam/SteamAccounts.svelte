@@ -84,7 +84,8 @@
 {/snippet}
 
 <section class="section">
-	<div class="section-head"><span class="caps">{t('steam.acc.mine')}</span></div>
+	<!-- a heading only when it has to tell mine from the others -->
+	{#if others.length}<div class="section-head"><span class="caps">{t('steam.acc.mine')}</span></div>{/if}
 	<ul class="group">
 		{#each mine as a (a.id)}{@render row(a)}{/each}
 		<li>

@@ -63,7 +63,6 @@ export const extrasDe = {
 	'extras.h.prefixFoot': 'Das Discovery-Präfix der MQTT-Integration. Ändere es nur, wenn du es in Home Assistant geändert hast.',
 	'extras.h.connFoot': 'Mit dem Mosquitto-Add-on: Benutzer und Passwort eines Home-Assistant-Kontos. Port 1883, mit TLS 8883.',
 	'extras.h.status.off': 'Nicht verbunden',
-	'extras.h.status.offText': 'Schalte die Verbindung ein und trag den Broker ein.',
 	'extras.h.status.connecting': 'Verbinde …',
 	'extras.h.status.connected': 'Verbunden',
 	'extras.h.status.connectedText': (v: V) => `${v.broker} · verbunden ${v.since} · ${v.n} Nachrichten gesendet`,

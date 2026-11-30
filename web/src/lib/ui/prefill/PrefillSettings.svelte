@@ -115,7 +115,8 @@
 	const ms = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v).toLocaleString(i18n.locale)} ms`);
 </script>
 
-{#if d}
+<!-- only while there is something to say: "nothing to preload" is no news -->
+{#if d && d.status.state !== 'idle'}
 	<section class="section">
 		<div class="group">
 			<div class="cell">

@@ -81,6 +81,26 @@
 		shownId = id;
 	});
 
+	// Desktop: an area's first box sits level with the list's first box, and a heading it starts with
+	// level with the list's first heading. What comes first only shows once a panel has loaded.
+	let pane: HTMLElement | undefined = $state();
+	let listEl: HTMLElement | undefined = $state();
+	let headRoom = $state(0);
+	$effect(() => {
+		const p = pane;
+		const l = listEl;
+		if (!p || !l) return;
+		const fit = () => {
+			const first = p.querySelector('.section-head, .group, .plat');
+			const box = l.querySelector('.group');
+			headRoom = first && !first.matches('.section-head') && box ? box.getBoundingClientRect().top - l.getBoundingClientRect().top : 0;
+		};
+		fit();
+		const mo = new MutationObserver(fit);
+		mo.observe(p, { childList: true, subtree: true });
+		return () => mo.disconnect();
+	});
+
 	// small hints in the list: what needs a look
 	const steamWarn = $derived((steam.accounts ?? []).some((a) => a.mine && a.state === 'signin'));
 	const badge = (id: string) => (id === 'accounts' && steamWarn) || (id === 'about' && admin && updates.fresh);
@@ -298,9 +318,9 @@
 			{/if}
 		{:else}
 			<div class="split">
-				<nav class="list" aria-label={t('tab.settings')}>{@render list()}</nav>
+				<nav class="list" aria-label={t('tab.settings')} bind:this={listEl}>{@render list()}</nav>
 				{#if current}
-					<div class="pane">
+					<div class="pane" bind:this={pane} style:padding-top="{headRoom}px">
 						{#key current.id}{@render area(current)}{/key}
 					</div>
 				{/if}
@@ -373,7 +393,7 @@
 	}
 	@media (max-width: 720px) {
 		.pane {
-			margin: 0 16px;
+			margin: 8px 16px 0;
 		}
 	}
 
