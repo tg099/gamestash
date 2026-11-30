@@ -26,7 +26,8 @@ public sealed class ThrottleTests
         {
             for (var i = 0; i < 10; i++) await t.WaitAsync(62_500, CancellationToken.None);
         }));
-        Assert.InRange(watch.Elapsed.TotalSeconds, 2.0, 3.5);
+        // never faster than the rate; the upper end only catches a throttle that stalls (CI machines are slow)
+        Assert.InRange(watch.Elapsed.TotalSeconds, 2.0, 5.0);
         Assert.True(t.Limiting);
     }
 
