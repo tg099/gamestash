@@ -118,6 +118,12 @@ class Prefill {
 		await this.load();
 	}
 
+	/** the open jobs in a new order, top first (admins) */
+	async reorder(ids: number[]) {
+		await put('/api/prefill/order', { ids });
+		await this.load();
+	}
+
 	async clearFinished() {
 		await post('/api/prefill/clear');
 		await this.load();

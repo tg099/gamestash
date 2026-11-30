@@ -307,6 +307,32 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
           AND priority <= (SELECT MAX(priority) FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused') AND id <> @id)
         """, id);
 
+    /// <summary>
+    /// Puts the open jobs in this order (ids not listed keep their place after the listed ones). Priorities
+    /// stay close to what they were, just strictly falling from top to bottom, so jobs queued later still
+    /// land where their reason puts them. A job that was running and is no longer first waits again.
+    /// </summary>
+    public void Reorder(IReadOnlyList<long> ids)
+    {
+        using var c = db.Open();
+        using var tx = c.BeginTransaction();
+        var open = c.Query<(long Id, int Priority, string State)>(
+            "SELECT id, priority, state FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused') ORDER BY priority DESC, id", transaction: tx).AsList();
+        var known = open.Select(j => j.Id).ToHashSet();
+        var order = ids.Distinct().Where(known.Contains).ToList();
+        order.AddRange(open.Select(j => j.Id).Where(id => !order.Contains(id)));
+        var values = open.Select(j => j.Priority).OrderDescending().ToList();
+        var priority = new int[order.Count];
+        for (var i = order.Count - 1; i >= 0; i--)
+            priority[i] = i == order.Count - 1 ? values[i] : Math.Max(values[i], priority[i + 1] + 1);
+        for (var i = 0; i < order.Count; i++)
+            c.Execute("UPDATE prefill_jobs SET priority = @p WHERE id = @id", new { p = priority[i], id = order[i] }, tx);
+        var first = order.FirstOrDefault(id => open.First(j => j.Id == id).State != JobStates.Paused);
+        c.Execute("UPDATE prefill_jobs SET state = 'waiting' WHERE state = 'running' AND id <> @first", new { first }, tx);
+        tx.Commit();
+        changes.Jobs();
+    }
+
     /// <summary>Stops a job for good. Its file list goes (it can be large); what was loaded stays in the cache.</summary>
     public bool Cancel(long id)
     {

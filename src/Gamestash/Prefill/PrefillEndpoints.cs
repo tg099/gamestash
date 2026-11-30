@@ -13,6 +13,7 @@ public static class PrefillEndpoints
     public sealed record ManualRequest(string? Title, string? Urls);
     public sealed record GameModeRequest(bool Active, string? Reason, int? Minutes, bool All = false);
     public sealed record KeyRequest(string? Name);
+    public sealed record OrderRequest(long[]? Ids);
 
     public static void MapPrefillApi(this IEndpointRouteBuilder app)
     {
@@ -74,6 +75,15 @@ public static class PrefillEndpoints
 
         var admin = app.MapGroup("/api/prefill").RequireAccount(admin: true);
         admin.MapPost("/clear", (PrefillStore store) => new { Removed = store.ClearFinished() });
+
+        // the queue in a new order (dragged in the Downloads tab): top first
+        admin.MapPut("/order", (OrderRequest req, PrefillStore store, PrefillEngine engine) =>
+        {
+            if (req.Ids is not { Length: > 0 }) throw ApiException.BadRequest("prefill_order_empty");
+            store.Reorder(req.Ids);
+            engine.Wake();
+            return Results.NoContent();
+        });
 
         // admins can queue any files on a cached domain, e.g. to try the engine or to load something ahead
         admin.MapPost("/manual", async (ManualRequest req, HttpContext ctx, IPrefillQueue queue, CacheDomains domains, UnknownHosts unknown) =>

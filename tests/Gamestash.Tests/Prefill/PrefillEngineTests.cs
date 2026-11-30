@@ -130,6 +130,29 @@ public sealed class PrefillEngineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_queue_can_be_put_in_any_order()
+    {
+        var store = _app.Service<PrefillStore>();
+        _app.Service<GameMode>().Set("test", "Test", true, null, null);
+        var a = await Enqueue(GameJob("a", "A", 0, ("/file/100", 100)));
+        var b = await Enqueue(GameJob("b", "B", 50, ("/file/200", 200)));
+        var c = await Enqueue(GameJob("c", "C", 0, ("/file/300", 300)));
+        var d = await Enqueue(GameJob("d", "D", 0, ("/file/400", 400)));
+        Assert.Equal([b, a, c, d], store.Open().Select(j => j.Id));
+
+        var admin = await _app.Admin();
+        Assert.Equal(System.Net.HttpStatusCode.NoContent, (await admin.PutAsJsonAsync("/api/prefill/order", new { ids = new[] { c, a, d, b } })).StatusCode);
+        Assert.Equal([c, a, d, b], store.Open().Select(j => j.Id));
+        // the lowest keeps its priority: a job queued later with the usual priority lands after it
+        Assert.Equal(0, store.Get(b)!.Priority);
+
+        // a job the page didn't know yet keeps a place after the listed ones
+        var e = await Enqueue(GameJob("e", "E", -5, ("/file/500", 500)));
+        store.Reorder([d, c]);
+        Assert.Equal([d, c, a, b, e], store.Open().Select(j => j.Id));
+    }
+
+    [Fact]
     public async Task A_new_plan_for_a_game_replaces_its_open_job()
     {
         var store = _app.Service<PrefillStore>();

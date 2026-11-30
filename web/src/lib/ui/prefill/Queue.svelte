@@ -11,7 +11,15 @@
 	// Downloads tab, top: what Gamestash loads ahead from the internet, in the order it does it.
 	$effect(() => prefill.use(nav.tab === 'downloads'));
 	const d = $derived(prefill.data);
-	const jobs = $derived(d?.jobs ?? []);
+	const served = $derived(d?.jobs ?? []);
+	// after a drop the new order shows at once, until the server's list has caught up
+	let pending = $state<number[] | null>(null);
+	const jobs = $derived.by(() => {
+		if (!pending) return served;
+		const by = new Map(served.map((j) => [j.id, j]));
+		const list = pending.map((id) => by.get(id)).filter((j): j is Job => !!j);
+		return [...list, ...served.filter((j) => !pending!.includes(j.id))];
+	});
 	const finished = $derived(d?.finished ?? []);
 	const admin = $derived(!!app.user?.is_admin);
 	let manualOpen = $state(false);
@@ -55,6 +63,74 @@
 			if (what === 'top') ui.say(t('prefill.job.topToast', { title: j.title }), 'arrowUp');
 		} catch (e) {
 			ui.fail(e);
+		}
+	}
+
+	// ---------------------------------------------------------------- reordering
+	// Admins drag a job by its handle (mouse or finger); the others make room as it passes. Arrow keys on
+	// the handle move it one place.
+	const canOrder = $derived(admin && jobs.length > 1);
+	let rows = $state<HTMLElement[]>([]);
+	let drag = $state<{ id: number; from: number; to: number; dy: number; startY: number; rects: DOMRect[] } | null>(null);
+
+	function grab(e: PointerEvent, i: number) {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		drag = { id: jobs[i].id, from: i, to: i, dy: 0, startY: e.clientY, rects: jobs.map((_, k) => rows[k].getBoundingClientRect()) };
+	}
+
+	function move(e: PointerEvent) {
+		if (!drag) return;
+		const r = drag.rects;
+		const top = r[0].top - r[drag.from].top;
+		const bottom = r[r.length - 1].bottom - r[drag.from].bottom;
+		const dy = Math.max(top, Math.min(bottom, e.clientY - drag.startY));
+		const center = r[drag.from].top + r[drag.from].height / 2 + dy;
+		let to = drag.from;
+		for (let k = drag.from + 1; k < r.length; k++) if (center > r[k].top + r[k].height / 2) to = k;
+		for (let k = drag.from - 1; k >= 0; k--) if (center < r[k].top + r[k].height / 2) to = k;
+		drag.dy = dy;
+		drag.to = to;
+	}
+
+	function drop() {
+		if (!drag) return;
+		const { from, to } = drag;
+		drag = null;
+		if (from !== to) place(from, to);
+	}
+
+	/** how far a row moves aside while another is dragged past it */
+	function shift(k: number): number {
+		if (!drag || k === drag.from) return 0;
+		const h = drag.rects[drag.from].height;
+		if (drag.from < drag.to && k > drag.from && k <= drag.to) return -h;
+		if (drag.to < drag.from && k >= drag.to && k < drag.from) return h;
+		return 0;
+	}
+
+	function key(e: KeyboardEvent, i: number) {
+		const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1;
+		if (to < 0 || to >= jobs.length) return;
+		e.preventDefault();
+		place(i, to);
+		// the handle keeps the focus where the job went
+		requestAnimationFrame(() => rows[to]?.querySelector<HTMLElement>('.grip')?.focus());
+	}
+
+	async function place(from: number, to: number) {
+		const ids = jobs.map((j) => j.id);
+		const [id] = ids.splice(from, 1);
+		ids.splice(to, 0, id);
+		pending = ids;
+		try {
+			await prefill.reorder(ids);
+		} catch (e) {
+			ui.fail(e);
+		} finally {
+			// the server's list counts from here on (unless another move is already on its way)
+			if (pending === ids) pending = null;
 		}
 	}
 
@@ -106,8 +182,28 @@
 			</li>
 			{#each jobs as j, i (j.id)}
 				{@const p = progress(j)}
-				<li>
-					<div class="cell job" class:paused={j.state === 'paused'} style:--inset="16px">
+				<li
+					bind:this={rows[i]}
+					class="row"
+					class:lifted={drag?.id === j.id}
+					class:moving={!!drag}
+					style:transform={drag ? `translateY(${drag.id === j.id ? drag.dy : shift(i)}px)` : undefined}
+				>
+					<div class="cell job" class:paused={j.state === 'paused'} style:--inset={canOrder ? '52px' : '16px'}>
+						{#if canOrder}
+							<button
+								class="grip"
+								aria-label={t('prefill.job.drag', { title: j.title })}
+								title={t('prefill.job.drag', { title: j.title })}
+								onpointerdown={(e) => grab(e, i)}
+								onpointermove={move}
+								onpointerup={drop}
+								onpointercancel={drop}
+								onkeydown={(e) => key(e, i)}
+							>
+								<Glyph name="grip" size={20} weight={2.2} />
+							</button>
+						{/if}
 						<span class="grow">
 							<span class="b head">
 								<span class="strong clip">{j.title}</span>
@@ -144,7 +240,7 @@
 				</li>
 			{/each}
 		</ul>
-		{#if jobs.length > 1}<p class="section-foot">{t('prefill.queue.foot')}</p>{/if}
+		{#if jobs.length > 1}<p class="section-foot">{canOrder ? t('prefill.queue.footDrag') : t('prefill.queue.foot')}</p>{/if}
 	</div>
 
 	{#if finished.length}
@@ -201,6 +297,37 @@
 	.head .tag {
 		flex: none;
 	}
+	.row {
+		position: relative;
+	}
+	.row.moving:not(.lifted) {
+		transition: transform 200ms var(--ease);
+	}
+	.row.lifted {
+		z-index: 2;
+		background: var(--sheet-solid);
+		box-shadow: 0 10px 28px -10px rgb(0 0 0 / 0.35);
+	}
+	/* the hairline above a row would travel with it */
+	.row.moving > .cell::before {
+		opacity: 0;
+	}
+	.grip {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 44px;
+		margin: -4px 0 -4px -4px;
+		border-radius: 8px;
+		color: var(--label-3);
+		cursor: grab;
+		touch-action: none;
+	}
+	.row.lifted .grip {
+		cursor: grabbing;
+		color: var(--label-2);
+	}
 	.job {
 		align-items: center;
 		padding-top: 12px;
@@ -244,7 +371,8 @@
 		gap: 4px;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.bar span {
+		.bar span,
+		.row.moving:not(.lifted) {
 			transition: none;
 		}
 	}
