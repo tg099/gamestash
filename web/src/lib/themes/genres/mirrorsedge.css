@@ -1,0 +1,43 @@
+/* Mirror's Edge. White rooftops and sky, nothing but whitespace and one red runner line; light, ultra-thin wide capitals, red selections. */
+:root[data-look='mirrorsedge'] {
+	--z-title: 'Titillium Web', system-ui, sans-serif;
+	--z-title-weight: 300;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.24em;
+	--z-caps: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.24em;
+	--z-caps-size: 0.72rem;
+	--z-caps-color: #e8281a;
+	--z-bg: #f8f8f8;
+	--z-ink: #1a1c20;
+	--z-line: #c8ccd0;
+	--z-panel: #ffffff;
+	--z-raised: #f6f8fa;
+	--accent: #e8281a;
+	--z-radius: 0px;
+	--z-frame: 0 12px 30px -18px rgb(26 28 32 / 0.25);
+	--z-title-color: #1a1c20;
+	--z-hud-bg: #ffffff;
+	--z-hud-ink: #1a1c20;
+	--z-hud-ink-2: #8a9096;
+	--z-hud-frame: 0 12px 30px -18px rgb(26 28 32 / 0.25);
+	--z-sel-bg: #e8281a;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #e8281a;
+	--z-backdrop: linear-gradient(115deg, transparent 0 62%, #e8281a 62% 63%, transparent 63%), linear-gradient(#bfe0f8 0 40%, transparent 40%), linear-gradient(90deg, #f0f2f4 0 18%, #ffffff 18% 34%, #e8ecef 34% 52%, #ffffff 52% 70%, #eef0f2 70% 86%, #ffffff 86%);
+}
+:root[data-look='mirrorsedge'][data-scheme='dark'] {
+	--z-bg: #1a1c20;
+	--z-ink: #f0f2f4;
+	--z-line: #3a3e44;
+	--z-panel: #22252a;
+	--z-raised: #2a2e34;
+	--z-frame: 0 14px 30px -16px #000000;
+	--z-title-color: #f0f2f4;
+	--z-hud-bg: #22252a;
+	--z-hud-ink: #f0f2f4;
+	--z-hud-frame: 0 14px 30px -16px #000000;
+	--z-backdrop: linear-gradient(115deg, transparent 0 62%, #e8281a 62% 63%, transparent 63%), linear-gradient(#2a3a5a 0 40%, transparent 40%), linear-gradient(90deg, #1e2024 0 18%, #24272c 18% 34%, #1a1c20 34% 52%, #24272c 52% 70%, #1e2024 70% 86%, #24272c 86%);
+}

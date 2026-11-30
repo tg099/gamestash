@@ -1,0 +1,51 @@
+/* Resident Evil. A save room: wainscoted walls, typewriter labels, herb green and blood red; at night the attaché-case inventory grid in the dark. */
+:root[data-look='residentevil'] {
+	--z-title: 'Cinzel', Georgia, serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.08em;
+	--z-caps: 'Special Elite', 'Courier New', monospace;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.12em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-size: 0.8rem;
+	--z-caps-color: #4a8a3a;
+	--z-bg: #d8d4c8;
+	--z-ink: #1a1a16;
+	--z-line: #4a4a40;
+	--z-panel: #ece8dc;
+	--z-raised: #f6f2e8;
+	--accent: #b81818;
+	--z-radius: 0px;
+	--z-frame: inset 0 0 0 2px #4a4a40, 0 10px 24px -14px rgb(0 0 0 / 0.4);
+	--z-title-color: #1a1a16;
+	--z-title-shadow: 2px 2px 0 rgb(184 24 24 / 0.35);
+	--z-hud-bg: #1a1a16;
+	--z-hud-ink: #ece8dc;
+	--z-hud-ink-2: #9a9888;
+	--z-sel-bg: rgb(74 138 58 / 0.3);
+	--z-sel-ink: #a8e098;
+	--z-sel-frame: inset 0 0 0 1px #4a8a3a;
+	--z-btn-bg: #b81818;
+	--z-backdrop: repeating-linear-gradient(90deg, #c8c2b0 0 2px, transparent 2px 96px), linear-gradient(#d8d4c8 0 70%, #8a3a2a 70% 71%, #b8a888 71%);
+	--z-overlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.1'/%3E%3C/svg%3E") 0 0 / 180px 180px;
+}
+:root[data-look='residentevil'] body {
+	font-weight: 500;
+}
+:root[data-look='residentevil'][data-scheme='dark'] {
+	--z-bg: #0a0a0a;
+	--z-ink: #d8d0b8;
+	--z-line: #4a8a3a;
+	--z-panel: rgb(14 16 12 / 0.92);
+	--z-tone: #0e100c;
+	--z-raised: #181a14;
+	--accent: #c81818;
+	--z-frame: inset 0 0 0 1px rgb(74 138 58 / 0.6), 0 14px 30px -14px #000000;
+	--z-title-color: #d8d0b8;
+	--z-title-shadow: 0 0 16px rgb(200 24 24 / 0.5);
+	--z-hud-bg: #060606;
+	--z-backdrop: linear-gradient(rgb(74 138 58 / 0.12) 1px, transparent 1px) 0 0 / 64px 64px, linear-gradient(90deg, rgb(74 138 58 / 0.12) 1px, transparent 1px) 0 0 / 64px 64px, radial-gradient(ellipse at center, #141810, #050505 75%);
+	--z-overlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E") 0 0 / 180px 180px, radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .6) 100%);
+}

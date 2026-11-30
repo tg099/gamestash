@@ -1,0 +1,65 @@
+/* Amiga Workbench. Bevelled grey windows with a striped title bar on blue (light), the classic blue-white-orange Workbench at night. */
+:root[data-look='amiga'] {
+	--z-title: 'Pixelify Sans', ui-monospace, monospace;
+	--z-title-weight: 700;
+	--z-title-case: none;
+	--z-title-spacing: 0;
+	--z-caps: 'Pixelify Sans', ui-monospace, monospace;
+	--z-caps-weight: 600;
+	--z-caps-case: none;
+	--z-caps-spacing: 0.02em;
+	--z-caps-size: 0.95rem;
+	--z-bg: #aaaaaa;
+	--z-ink: #000000;
+	--z-line: #000000;
+	--z-panel: #aaaaaa;
+	--z-raised: #bbbbbb;
+	--accent: #5577aa;
+	--z-radius: 0px;
+	--z-frame: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #000000, inset 2px 2px 0 #dddddd, inset -2px -2px 0 #666666;
+	--z-panel-bg: repeating-linear-gradient(#ffffff 0 2px, #5577aa 2px 4px) 0 0 / 100% 18px no-repeat, var(--z-panel);
+	--z-title-color: #000000;
+	--z-caps-color: #000000;
+	--z-hud-bg: repeating-linear-gradient(#ffffff 0 2px, #5577aa 2px 4px) 0 0 / 100% 18px no-repeat, #aaaaaa;
+	--z-hud-ink: #000000;
+	--z-hud-ink-2: #444444;
+	--z-hud-frame: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #000000;
+	--z-sel-bg: #5577aa;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #aaaaaa;
+	--z-btn-ink: #000000;
+	--z-btn-frame: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #000000;
+	--z-backdrop: #5577aa;
+	--z-smooth: none;
+}
+:root[data-look='amiga'] *,
+:root[data-look='amiga'] *::before,
+:root[data-look='amiga'] *::after {
+	border-radius: 0 !important;
+}
+:root[data-look='amiga'] .group:not(.plain) {
+	padding-top: 18px;
+}
+:root[data-look='amiga'][data-scheme='dark'] {
+	--z-bg: #0055aa;
+	--z-ink: #ffffff;
+	--z-line: #000000;
+	--z-panel: #0055aa;
+	--z-raised: #1166bb;
+	--accent: #ff8800;
+	--z-accent-ink: #000000;
+	--z-frame: inset 0 0 0 2px #ffffff, inset 0 0 0 4px #0055aa, inset 0 0 0 5px #000000;
+	--z-panel-bg: repeating-linear-gradient(#ffffff 0 2px, #0055aa 2px 4px) 0 0 / 100% 18px no-repeat, var(--z-panel);
+	--z-title-color: #ffffff;
+	--z-caps-color: #ff8800;
+	--z-hud-bg: repeating-linear-gradient(#ffffff 0 2px, #0055aa 2px 4px) 0 0 / 100% 18px no-repeat, #0055aa;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #bbccdd;
+	--z-hud-frame: inset 0 0 0 2px #ffffff;
+	--z-sel-bg: #ff8800;
+	--z-sel-ink: #000000;
+	--z-btn-bg: #ff8800;
+	--z-btn-ink: #000000;
+	--z-btn-frame: inset 0 0 0 2px #000000;
+	--z-backdrop: #0055aa;
+}

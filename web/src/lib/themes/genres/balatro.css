@@ -1,0 +1,57 @@
+/* Balatro. Pixel type on chunky card-like boxes; light: a green felt table, dark: the slowly swirling psychedelic red and blue background behind a CRT. */
+:root[data-look='balatro'] {
+	--z-title: 'Pixelify Sans', ui-monospace, monospace;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Pixelify Sans', ui-monospace, monospace;
+	--z-caps-weight: 600;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.08em;
+	--z-caps-size: 0.9rem;
+	--z-caps-color: #ffffff;
+	--z-bg: #2a6a4a;
+	--z-ink: #1a1a1a;
+	--z-line: #1a1a1a;
+	--z-panel: #fdf6e8;
+	--z-raised: #ffffff;
+	--accent: #e8403a;
+	--z-radius: 10px;
+	--z-frame: 0 0 0 2px #1a1a1a, 0 5px 0 2px #1a1a1a;
+	--z-title-color: #ffffff;
+	--z-title-shadow: 3px 3px 0 #1a1a1a;
+	--z-caps-shadow: 2px 2px 0 #1a1a1a;
+	--z-head-color: #ffffff;
+	--z-foot-color: #e8f8f0;
+	--z-hud-bg: #3a4a52;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #c0ccd2;
+	--z-hud-frame: 0 0 0 2px #1a1a1a, 0 5px 0 2px #1a1a1a;
+	--z-sel-bg: #2a8af0;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #e8403a;
+	--z-btn-frame: 0 0 0 2px #1a1a1a, 0 4px 0 2px #1a1a1a;
+	--z-backdrop: radial-gradient(ellipse at 50% 40%, #3a8a60, #1e4a34 80%);
+	--z-overlay: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.12) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .45) 100%);
+	--z-smooth: none;
+}
+:root[data-look='balatro'] body {
+	font-weight: 600;
+}
+:root[data-look='balatro'][data-scheme='dark'] {
+	--z-bg: #141a22;
+	--z-ink: #ffffff;
+	--z-line: #000000;
+	--z-panel: #26323a;
+	--z-raised: #33414a;
+	--accent: #ff9a2a;
+	--z-accent-ink: #141a22;
+	--z-frame: 0 0 0 2px #0a0e12, 0 5px 0 2px #0a0e12;
+	--z-backdrop: #140e1e;
+	--z-scene: conic-gradient(from 0deg at 50% 50%, #c82a3a, #3a2ac8, #c82a3a, #2a7ac8, #c82a3a);
+	--z-scene-inset: -80%;
+	--z-scene-opacity: 0.55;
+	--z-scene-anim: z-spin 40s linear infinite;
+	--z-scene2: radial-gradient(circle at 50% 50%, transparent 0 30%, rgb(10 6 20 / 0.85) 75%);
+	--z-overlay: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.2) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .55) 100%);
+}

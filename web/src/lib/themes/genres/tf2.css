@@ -1,0 +1,56 @@
+/* Team Fortress 2. A 1960s spy-movie poster: sunburst, condensed caps, offset outlines. Light is team RED, dark is team BLU. */
+:root[data-look='tf2'] {
+	--z-title: 'Bebas Neue', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: none;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Bebas Neue', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.08em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-size: 1.1rem;
+	--z-caps-color: #b8383b;
+	--f-large: 2.6rem;
+	--f-t1: 2rem;
+	--f-t2: 1.55rem;
+	--f-t3: 1.35rem;
+	--z-bg: #e8dcc0;
+	--z-ink: #3a2a1a;
+	--z-line: #3a2a1a;
+	--z-panel: #f4ecd8;
+	--z-raised: #faf4e6;
+	--accent: #b8383b;
+	--z-radius: 4px;
+	--z-frame: 0 0 0 2px #3a2a1a, 4px 4px 0 2px #b8383b;
+	--z-title-color: #b8383b;
+	--z-title-shadow: 3px 3px 0 #3a2a1a;
+	--z-hud-bg: #5a2a1a;
+	--z-hud-ink: #f4ecd8;
+	--z-hud-ink-2: #d8b8a0;
+	--z-sel-bg: #b8383b;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #b8383b;
+	--z-backdrop: repeating-conic-gradient(from 0deg at 50% 120%, #ecdcbc 0 6deg, #e2d0ae 6deg 12deg);
+	--z-overlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E") 0 0 / 180px 180px;
+}
+:root[data-look='tf2'] body {
+	font-weight: 600;
+}
+:root[data-look='tf2'][data-scheme='dark'] {
+	--z-bg: #1e2a34;
+	--z-ink: #e8dcc0;
+	--z-panel: #2a3844;
+	--z-raised: #34444f;
+	--z-line: #0a1218;
+	--accent: #5885a2;
+	--z-accent-ink: #ffffff;
+	--z-frame: 0 0 0 2px #0a1218, 4px 4px 0 2px #5885a2;
+	--z-title-color: #8ab8d8;
+	--z-title-shadow: 3px 3px 0 #0a1218;
+	--z-caps-color: #8ab8d8;
+	--z-hud-bg: #0e161c;
+	--z-sel-bg: #5885a2;
+	--z-backdrop: repeating-conic-gradient(from 0deg at 50% 120%, #22303a 0 6deg, #1e2a34 6deg 12deg);
+	--z-overlay: none;
+}

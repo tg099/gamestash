@@ -1,0 +1,48 @@
+/* Starfield. NASA-punk: clean white panels topped with the red, orange, yellow and blue stripes, wide-tracked caps; at night a planet rising over the stars. */
+:root[data-look='starfield'] {
+	--z-title: 'Titillium Web', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.3em;
+	--z-caps: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-weight: 600;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.3em;
+	--z-caps-size: 0.72rem;
+	--z-caps-color: #2a5ab8;
+	--z-bg: #eef0f0;
+	--z-ink: #1a1a1a;
+	--z-line: #1a1a1a;
+	--z-panel: #ffffff;
+	--z-raised: #f6f6f6;
+	--accent: #2a5ab8;
+	--z-radius: 0px;
+	--z-frame: inset 0 0 0 1px rgb(26 26 26 / 0.2);
+	--z-panel-bg: linear-gradient(90deg, #e8501a 0 25%, #f0a01a 25% 50%, #f8d01a 50% 75%, #2a5ab8 75%) 0 0 / 100% 4px no-repeat, var(--z-panel);
+	--z-title-color: #1a1a1a;
+	--z-hud-bg: #1a1a1a;
+	--z-hud-ink: #eef0f0;
+	--z-hud-ink-2: #9a9a9a;
+	--z-sel-bg: #2a5ab8;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #e8501a;
+	--z-backdrop: linear-gradient(transparent 0 10px, #e8501a 10px 16px, #f0a01a 16px 22px, #f8d01a 22px 28px, #2a5ab8 28px 34px, transparent 34px) 0 0 / 100% 40px repeat-x, radial-gradient(ellipse 160% 50% at 50% 130%, #c8ccd0 60%, transparent 61%), linear-gradient(#f8f8f6, #dfe2e4);
+}
+:root[data-look='starfield'] body {
+	font-weight: 500;
+}
+:root[data-look='starfield'][data-scheme='dark'] {
+	--z-bg: #06070a;
+	--z-ink: #eef0f0;
+	--z-line: #eef0f0;
+	--z-panel: rgb(14 16 20 / 0.88);
+	--z-tone: #0e1014;
+	--z-raised: #181b20;
+	--accent: #f0a01a;
+	--z-accent-ink: #06070a;
+	--z-frame: inset 0 0 0 1px rgb(238 240 240 / 0.2);
+	--z-title-color: #ffffff;
+	--z-hud-bg: #0a0b0e;
+	--z-hud-ink: #eef0f0;
+	--z-backdrop: linear-gradient(transparent 0 10px, #e8501a 10px 16px, #f0a01a 16px 22px, #f8d01a 22px 28px, #2a5ab8 28px 34px, transparent 34px) 0 0 / 100% 40px repeat-x, radial-gradient(ellipse 160% 50% at 50% 135%, #2a3a5a 60%, rgb(120 160 255 / 0.4) 60.4%, transparent 62%), radial-gradient(circle, rgb(255 255 255 / 0.8) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.48) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, #06070a;
+}

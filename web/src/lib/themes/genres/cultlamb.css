@@ -1,0 +1,54 @@
+/* Cult of the Lamb. Cute and occult: round cards with thick ink, blood-red capitals; at night a glowing ritual ring turning slowly. */
+:root[data-look='cultlamb'] {
+	--z-title: 'Cinzel', Georgia, serif;
+	--z-title-weight: 900;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.06em;
+	--z-caps: 'Cinzel', Georgia, serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.18em;
+	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #c81e32;
+	--z-bg: #f2e6d8;
+	--z-ink: #1a0a10;
+	--z-line: #1a0a10;
+	--z-panel: #fffaf2;
+	--z-raised: #ffffff;
+	--accent: #c81e32;
+	--z-radius: 14px;
+	--z-frame: 0 0 0 3px #1a0a10, 0 4px 0 3px #1a0a10;
+	--z-title-color: #c81e32;
+	--z-title-shadow: 3px 3px 0 #1a0a10;
+	--z-hud-bg: #1a0a10;
+	--z-hud-ink: #f2e6d8;
+	--z-hud-ink-2: #b8a090;
+	--z-sel-bg: #c81e32;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #c81e32;
+	--z-btn-frame: 0 0 0 2px #1a0a10, 0 3px 0 2px #1a0a10;
+	--z-backdrop: repeating-radial-gradient(circle at 50% 60%, transparent 0 110px, rgb(200 30 50 / 0.15) 110px 113px, transparent 113px 150px), radial-gradient(circle at 50% 60%, rgb(200 30 50 / 0.12), transparent 50%), #f2e6d8;
+}
+:root[data-look='cultlamb'] body {
+	font-weight: 600;
+}
+:root[data-look='cultlamb'][data-scheme='dark'] {
+	--z-bg: #120608;
+	--z-ink: #f2e6d8;
+	--z-line: #c81e32;
+	--z-panel: #1e0c10;
+	--z-raised: #2a1218;
+	--accent: #ff3a50;
+	--z-frame: 0 0 0 3px #000000, 0 4px 0 3px #c81e32;
+	--z-title-color: #ff3a50;
+	--z-title-shadow: 0 0 18px rgb(255 58 80 / 0.7);
+	--z-hud-bg: #0a0204;
+	--z-backdrop: radial-gradient(circle at 50% 60%, rgb(200 30 50 / 0.3), transparent 45%), #120608;
+	--z-scene: repeating-conic-gradient(from 0deg at 50% 50%, rgb(255 58 80 / 0.22) 0 2deg, transparent 2deg 30deg);
+	--z-scene-inset: -60%;
+	--z-scene-mask: radial-gradient(circle, transparent 0 14%, #000 15% 26%, transparent 27%);
+	--z-scene-anim: z-spin 30s linear infinite;
+	--z-scene2: radial-gradient(circle at 50% 50%, transparent 0 25%, rgb(255 58 80 / 0.35) 25.3% 25.8%, transparent 26%);
+	--z-scene2-anim: z-pulse 2.6s ease-in-out infinite;
+}

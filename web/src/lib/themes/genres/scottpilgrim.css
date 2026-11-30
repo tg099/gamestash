@@ -1,0 +1,60 @@
+/* Scott Pilgrim. Comic book meets video game: screen tones, doodles, pixel headlines and offset blue shadows; at night the star highway of Subspace. */
+:root[data-look='scottpilgrim'] {
+	--z-title: 'Press Start 2P', ui-monospace, monospace;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0;
+	--z-caps: 'Bangers', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.06em;
+	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-size: 1.1rem;
+	--z-caps-color: #1a1a1a;
+	--f-large: 1.35rem;
+	--f-t1: 1.1rem;
+	--f-t2: 0.95rem;
+	--f-t3: 0.85rem;
+	--z-smooth: none;
+	--z-bg: #ffffff;
+	--z-ink: #1a1a1a;
+	--z-line: #1a1a1a;
+	--z-panel: #ffffff;
+	--z-raised: #f6f6f6;
+	--accent: #ff3a7a;
+	--z-radius: 2px;
+	--z-frame: 0 0 0 3px #1a1a1a, 5px 5px 0 3px #3ab8ff;
+	--z-title-color: #ff3a7a;
+	--z-title-shadow: 3px 3px 0 #1a1a1a;
+	--z-hud-bg: #1a1a1a;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #aaaaaa;
+	--z-sel-bg: #ffe03a;
+	--z-sel-ink: #1a1a1a;
+	--z-btn-bg: #ff3a7a;
+	--z-btn-frame: 0 0 0 2px #1a1a1a, 3px 3px 0 2px #1a1a1a;
+	--z-backdrop: radial-gradient(circle, rgb(26 26 26 / 0.12) 1.6px, transparent 2.2px) 0 0 / 9px 9px, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cg opacity='.55'%3E%3Cg fill='none' stroke='%23ffe03a' stroke-width='3'%3E%3Ccircle cx='233' cy='297' r='10'/%3E%3Ccircle cx='246' cy='293' r='12'/%3E%3Ccircle cx='260' cy='297' r='9'/%3E%3C/g%3E%3Cpath d='M223 228L246 251M246 228L223 251' stroke='%233ab8ff' stroke-width='4' stroke-linecap='round' transform='rotate(9 235 240)'/%3E%3Cpath d='M295 329l10 -12l10 12l10 -12l10 12l10 -12l10 12' fill='none' stroke='%23ffe03a' stroke-width='3.5' stroke-linejoin='round' transform='rotate(10 325 329)'/%3E%3Cg fill='none' stroke='%23ff3a7a' stroke-width='3'%3E%3Ccircle cx='163' cy='279' r='10'/%3E%3Ccircle cx='176' cy='275' r='12'/%3E%3Ccircle cx='190' cy='279' r='9'/%3E%3C/g%3E%3Cpath d='M194 355l10 -12l10 12l10 -12l10 12l10 -12l10 12' fill='none' stroke='%23ff3a7a' stroke-width='3.5' stroke-linejoin='round' transform='rotate(-22 224 355)'/%3E%3Cpath d='M277 249L297 269M297 249L277 269' stroke='%23ff3a7a' stroke-width='4' stroke-linecap='round' transform='rotate(1 287 259)'/%3E%3Cg fill='none' stroke='%23ffe03a' stroke-width='3'%3E%3Ccircle cx='55' cy='167' r='10'/%3E%3Ccircle cx='68' cy='163' r='12'/%3E%3Ccircle cx='82' cy='167' r='9'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 0 0 / 420px 420px, #f8f8f8;
+}
+:root[data-look='scottpilgrim'] body {
+	font-weight: 600;
+}
+:root[data-look='scottpilgrim'][data-scheme='dark'] {
+	--z-bg: #120a28;
+	--z-ink: #ffffff;
+	--z-panel: #1e1240;
+	--z-raised: #2a1a52;
+	--z-line: #000000;
+	--accent: #ff3a7a;
+	--z-frame: 0 0 0 3px #000000, 5px 5px 0 3px #ff3a7a;
+	--z-hud-bg: #0a0618;
+	--z-hud-frame: 5px 5px 0 #3ab8ff;
+	--z-caps-color: #ffe03a;
+	--z-backdrop: radial-gradient(circle, rgb(255 255 255 / 0.9) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.54) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, linear-gradient(#120a28, #3a1a6a);
+	--z-scene: repeating-linear-gradient(90deg, transparent 0 120px, rgb(255 58 122 / 0.35) 120px 124px, transparent 124px 240px, rgb(58 184 255 / 0.35) 240px 244px, transparent 244px 360px);
+	--z-scene-inset: 62% -60% -20% -60%;
+	--z-scene-transform: perspective(260px) rotateX(62deg);
+	--z-scene-origin: 50% 0;
+	--z-scene-mask: linear-gradient(transparent, #000 20%);
+	--z-scroll: 0 360px;
+	--z-scene-anim: z-scroll 1.4s linear infinite;
+}

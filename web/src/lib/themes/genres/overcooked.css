@@ -1,0 +1,55 @@
+/* Overcooked. A kitchen floor of chequered tiles, cartoon-outlined cards and orange headlines; at night the stoves are burning. */
+:root[data-look='overcooked'] {
+	--z-title: 'Luckiest Guy', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: none;
+	--z-title-spacing: 0;
+	--z-caps: 'Luckiest Guy', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: none;
+	--z-caps-spacing: 0.04em;
+	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-size: 1.05rem;
+	--z-caps-color: #1a1a1a;
+	--z-bg: #f4f0e6;
+	--z-ink: #1a1a1a;
+	--z-line: #1a1a1a;
+	--z-panel: #ffffff;
+	--z-raised: #fff8ec;
+	--accent: #ff7a1a;
+	--z-radius: 12px;
+	--z-frame: 0 0 0 3px #1a1a1a, 0 5px 0 3px #1a1a1a;
+	--z-title-color: #ff7a1a;
+	--z-title-stroke: 7px;
+	--z-title-stroke-color: #1a1a1a;
+	--z-title-shadow: 0 5px 0 #1a1a1a;
+	--z-hud-bg: #3a7ac8;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #c8dcf0;
+	--z-hud-frame: 0 0 0 3px #1a1a1a, 0 5px 0 3px #1a1a1a;
+	--z-sel-bg: #ffd23a;
+	--z-sel-ink: #1a1a1a;
+	--z-btn-bg: #e8281a;
+	--z-btn-frame: 0 0 0 2px #1a1a1a, 0 3px 0 2px #1a1a1a;
+	--z-backdrop: repeating-conic-gradient(#ffffff 0 25%, #e8e4da 0 50%) 0 0 / 64px 64px;
+}
+:root[data-look='overcooked'] body {
+	font-weight: 600;
+}
+:root[data-look='overcooked'][data-scheme='dark'] {
+	--z-bg: #141a22;
+	--z-ink: #ffffff;
+	--z-panel: #222a34;
+	--z-raised: #2c3642;
+	--z-line: #000000;
+	--accent: #ffd23a;
+	--z-accent-ink: #1a1a1a;
+	--z-frame: 0 0 0 3px #000000, 0 5px 0 3px #000000;
+	--z-title-stroke: 7px;
+	--z-title-stroke-color: #000000;
+	--z-caps-color: #ffd23a;
+	--z-hud-bg: #1a3a6a;
+	--z-backdrop: radial-gradient(ellipse at 50% 120%, rgb(255 120 30 / 0.35), transparent 50%), repeating-conic-gradient(#1e2630 0 25%, #161c24 0 50%) 0 0 / 64px 64px;
+	--z-scene: radial-gradient(ellipse at 50% 115%, rgb(255 90 20 / 0.3), transparent 40%);
+	--z-scene-anim: z-flicker 1.4s infinite;
+}

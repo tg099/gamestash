@@ -1,0 +1,57 @@
+/* NFS Underground. Light: a chrome tuning garage; dark: the night city with green and blue underglow pulsing on the street below. */
+:root[data-look='nfsu'] {
+	--z-title: 'Racing Sans One', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.18em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-size: 0.74rem;
+	--z-caps-color: #2ae86a;
+	--z-bg: #d0d4d8;
+	--z-ink: #0e1014;
+	--z-line: #5a6068;
+	--z-panel: #f4f6f8;
+	--z-raised: #ffffff;
+	--accent: #1ab85a;
+	--z-radius: 4px;
+	--z-clip: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+	--z-frame: inset 0 0 0 1px #8a9098, inset 0 -3px 0 #1ab85a;
+	--z-title-color: #0e1014;
+	--z-title-shadow: 3px 3px 0 #1ab85a;
+	--z-hud-bg: #0e1014;
+	--z-hud-ink: #e8f0f0;
+	--z-hud-ink-2: #8a9096;
+	--z-sel-bg: #1ab85a;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #0e1014;
+	--z-btn-ink: #2ae86a;
+	--z-backdrop: repeating-linear-gradient(115deg, transparent 0 60px, rgb(255 255 255 / 0.4) 60px 64px, transparent 64px 140px), linear-gradient(#e8ecef, #a8b0b8);
+}
+:root[data-look='nfsu'] :is(.t-large, .t-title1, .section-head .caps) {
+	font-style: italic;
+}
+:root[data-look='nfsu'] body {
+	font-weight: 500;
+}
+:root[data-look='nfsu'][data-scheme='dark'] {
+	--z-bg: #04080a;
+	--z-ink: #e8fff0;
+	--z-line: #2ae86a;
+	--z-panel: rgb(6 12 12 / 0.88);
+	--z-tone: #060c0c;
+	--z-raised: #0e1816;
+	--accent: #2ae86a;
+	--z-accent-ink: #04080a;
+	--z-frame: inset 0 0 0 1px rgb(42 232 106 / 0.45), inset 0 -3px 0 #2ae86a, 0 14px 30px -10px rgb(42 232 106 / 0.35);
+	--z-title-color: #e8fff0;
+	--z-title-shadow: 3px 3px 0 #2a6ae8, 0 0 18px rgb(42 232 106 / 0.6);
+	--z-hud-bg: #020404;
+	--z-backdrop: radial-gradient(ellipse 60% 14% at 50% 100%, rgb(42 232 106 / 0.5), transparent 70%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='300'%3E%3Cpath d='M0 300V174H10V160H20V146H63V160H73V174H83V300Z M97 300V156H109V142H189V156H201V300Z M217 300V121H228V107H239V93H288V107H299V121H310V300Z M326 300V197H335V183H344V169H384V183H393V197H402V300Z M361 169L364 121L367 169Z M415 300V224H427V210H440V196H452V182H481V196H493V210H506V224H518V300Z M522 300V143H534V129H608V143H620V300Z M635 300V154H648V140H732V154H745V300Z M687 140L690 99L693 140Z M750 300V147H761V133H773V119H821V133H833V147H844V300Z M854 300V167H864V153H927V167H937V300Z M955 300V166H967V152H980V138H992V124H1021V138H1033V152H1046V166H1058V300Z M1004 124L1006 64L1010 124Z M1065 300V229H1078V215H1091V201H1105V187H1135V201H1149V215H1162V229H1175V300Z M1192 300V187H1205V173H1218V159H1273V173H1286V187H1299V300Z' fill='%23020606' opacity='.95'/%3E%3Crect x='19' y='253' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='50' y='180' width='4' height='6' fill='%232ae86a'/%3E%3Crect x='24' y='267' width='4' height='6' fill='%232a6ae8'/%3E%3Crect x='24' y='228' width='4' height='6' fill='%232a6ae8'/%3E%3Crect x='117' y='263' width='4' height='6' fill='%232ae86a'/%3E%3Crect x='118' y='252' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='248' y='127' width='4' height='6' fill='%232a6ae8'/%3E%3Crect x='272' y='219' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='337' y='265' width='4' height='6' fill='%232a6ae8'/%3E%3Crect x='337' y='237' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='377' y='277' width='4' height='6' fill='%232ae86a'/%3E%3Crect x='341' y='211' width='4' height='6' fill='%232ae86a'/%3E%3Crect x='364' y='225' width='4' height='6' fill='%232a6ae8'/%3E%3Crect x='338' y='217' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='444' y='229' width='4' height='6' fill='%232a6ae8'/%3E%3Crect x='449' y='231' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='471' y='226' width='4' height='6' fill='%232ae86a'/%3E%3Crect x='567' y='157' width='4' height='6' fill='%232ae86a'/%3E%3Crect x='554' y='160' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='601' y='152' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='571' y='169' width='4' height='6' fill='%232a6ae8'/%3E%3Crect x='704' y='278' width='4' height='6' fill='%232ae86a'/%3E%3Crect x='719' y='230' width='4' height='6' fill='%232a6ae8'/%3E%3Crect x='716' y='166' width='4' height='6' fill='%232a6ae8'/%3E%3Crect x='794' y='221' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='805' y='175' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='829' y='226' width='4' height='6' fill='%232a6ae8'/%3E%3Crect x='762' y='273' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='787' y='212' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='876' y='210' width='4' height='6' fill='%232ae86a'/%3E%3Crect x='923' y='243' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='898' y='234' width='4' height='6' fill='%232ae86a'/%3E%3Crect x='1014' y='198' width='4' height='6' fill='%232ae86a'/%3E%3Crect x='988' y='196' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='971' y='159' width='4' height='6' fill='%232ae86a'/%3E%3Crect x='1113' y='244' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='1085' y='253' width='4' height='6' fill='%232a6ae8'/%3E%3Crect x='1074' y='229' width='4' height='6' fill='%232ae86a'/%3E%3Crect x='1205' y='190' width='4' height='6' fill='%23ffe02a'/%3E%3Crect x='1261' y='182' width='4' height='6' fill='%232a6ae8'/%3E%3Crect x='1262' y='212' width='4' height='6' fill='%232ae86a'/%3E%3C/svg%3E") 0 100% / 1200px 300px repeat-x, linear-gradient(#04080a, #0a1a2a);
+	--z-scene: radial-gradient(ellipse 60% 14% at 50% 100%, rgb(42 120 232 / 0.45), transparent 70%);
+	--z-scene-anim: z-pulse 1.6s ease-in-out infinite;
+	--z-overlay: repeating-linear-gradient(115deg, transparent 0 220px, rgb(255 255 255 / 0.03) 220px 222px);
+}

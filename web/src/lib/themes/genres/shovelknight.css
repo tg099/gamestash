@@ -1,0 +1,58 @@
+/* Shovel Knight. NES-era pixel adventure: chunky outlined boxes, gold headlines, a blue sky with blocky clouds, grass and dirt. */
+:root[data-look='shovelknight'] {
+	--z-title: 'Press Start 2P', ui-monospace, monospace;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0;
+	--z-caps: 'Press Start 2P', ui-monospace, monospace;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.04em;
+	--z-body: 'Pixelify Sans', ui-monospace, monospace;
+	--z-caps-size: 0.6rem;
+	--z-caps-color: #ffffff;
+	--f-large: 1.35rem;
+	--f-t1: 1.1rem;
+	--f-t2: 0.95rem;
+	--f-t3: 0.85rem;
+	--z-smooth: none;
+	--z-bg: #5ab0f8;
+	--z-ink: #10184a;
+	--z-line: #10184a;
+	--z-panel: #fff8e0;
+	--z-raised: #ffffff;
+	--accent: #2a6af8;
+	--z-radius: 0px;
+	--z-frame: 0 0 0 3px #10184a, 0 4px 0 3px #10184a;
+	--z-title-color: #ffd23a;
+	--z-title-shadow: 3px 3px 0 #10184a;
+	--z-caps-shadow: 2px 2px 0 #10184a;
+	--z-head-color: #ffffff;
+	--z-foot-color: #ffffff;
+	--z-foot-shadow: 1px 1px 0 #10184a;
+	--z-hud-bg: #10184a;
+	--z-hud-ink: #fff8e0;
+	--z-hud-ink-2: #a8b8e8;
+	--z-sel-bg: #ffd23a;
+	--z-sel-ink: #10184a;
+	--z-btn-bg: #2a6af8;
+	--z-btn-frame: 0 0 0 2px #10184a, 0 3px 0 2px #10184a;
+	--z-backdrop: radial-gradient(56px 18px at 18% 18%, #ffffff 98%, transparent 100%), radial-gradient(40px 14px at 72% 12%, #ffffff 98%, transparent 100%), linear-gradient(#5ab0f8 0 72%, #3a9a3a 72% 75%, #8a5a2a 75%);
+}
+:root[data-look='shovelknight'] *,
+:root[data-look='shovelknight'] *::before,
+:root[data-look='shovelknight'] *::after {
+	border-radius: 0 !important;
+}
+:root[data-look='shovelknight'][data-scheme='dark'] {
+	--z-bg: #0a0a2a;
+	--z-ink: #fff8e0;
+	--z-panel: #16164a;
+	--z-raised: #22225a;
+	--z-line: #ffd23a;
+	--accent: #ffd23a;
+	--z-accent-ink: #10184a;
+	--z-frame: 0 0 0 3px #000000, 0 4px 0 3px #ffd23a;
+	--z-hud-bg: #05051a;
+	--z-backdrop: radial-gradient(circle, rgb(255 255 255 / 0.8) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.48) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, linear-gradient(#0a0a2a 0 72%, #1a2a1a 72%);
+}

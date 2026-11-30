@@ -1,0 +1,59 @@
+/* Cyberpunk: Edgerunners. Anime pop: screen-tone dots, yellow with hot pink and cyan slashes, a glitching headline; at night a huge moon over neon rain. */
+:root[data-look='edgerunners'] {
+	--z-title: 'Chakra Petch', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.06em;
+	--z-caps: 'Chakra Petch', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.16em;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #ff2a8a;
+	--z-bg: #fcee0a;
+	--z-ink: #0a0a14;
+	--z-line: #0a0a14;
+	--z-panel: #ffffff;
+	--z-raised: #fffbd0;
+	--accent: #ff2a8a;
+	--z-radius: 0px;
+	--z-clip: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+	--z-frame: inset 0 0 0 2px #0a0a14, 6px 0 0 #2ae8f8 inset;
+	--z-title-color: #ff2a8a;
+	--z-title-shadow: 3px 3px 0 #0a0a14, -2px 0 0 #2ae8f8;
+	--z-title-anim: z-glitch 3s infinite;
+	--z-head-color: #0a0a14;
+	--z-hud-bg: #0a0a14;
+	--z-hud-ink: #fcee0a;
+	--z-hud-ink-2: #c8bc08;
+	--z-sel-bg: #ff2a8a;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #0a0a14;
+	--z-btn-ink: #fcee0a;
+	--z-backdrop: radial-gradient(circle, rgb(10 10 20 / 0.2) 1.8px, transparent 2.4px) 0 0 / 10px 10px, linear-gradient(150deg, transparent 0 60%, #ff2a8a 60% 64%, transparent 64% 66%, #2ae8f8 66% 68%, transparent 68%), #fcee0a;
+}
+:root[data-look='edgerunners'] body {
+	font-weight: 500;
+}
+:root[data-look='edgerunners'][data-scheme='dark'] {
+	--z-bg: #0a0a14;
+	--z-ink: #f8f0ff;
+	--z-panel: rgb(16 12 28 / 0.88);
+	--z-tone: #100c1c;
+	--z-raised: #1a1430;
+	--z-line: #ff2a8a;
+	--accent: #fcee0a;
+	--z-accent-ink: #0a0a14;
+	--z-frame: inset 0 0 0 1px rgb(255 42 138 / 0.6), inset 6px 0 0 #2ae8f8, 0 0 24px -8px rgb(255 42 138 / 0.5);
+	--z-title-shadow: 3px 3px 0 #2ae8f8, 0 0 20px rgb(255 42 138 / 0.7);
+	--z-head-color: #fcee0a;
+	--z-caps-color: #2ae8f8;
+	--z-hud-bg: #06060e;
+	--z-hud-ink: #f8f0ff;
+	--z-sel-bg: #fcee0a;
+	--z-sel-ink: #0a0a14;
+	--z-backdrop: radial-gradient(circle at 80% 15%, #f8f0ff 0 70px, rgb(255 42 138 / 0.3) 76px, transparent 180px), radial-gradient(circle, rgb(255 42 138 / 0.15) 1.8px, transparent 2.4px) 0 0 / 10px 10px, linear-gradient(#0a0a14, #2a0a3a);
+	--z-scene: repeating-linear-gradient(100deg, transparent 0 22px, rgb(42 232 248 / 0.08) 22px 23px, transparent 23px 47px);
+	--z-scroll: -60px 400px;
+	--z-scene-anim: z-scroll 0.8s linear infinite;
+}

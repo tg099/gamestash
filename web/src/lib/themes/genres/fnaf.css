@@ -1,0 +1,67 @@
+/* Five Nights at Freddy's. Light: the pizzeria's chequered floor and party balloons; dark: a grainy security-camera feed, a blinking red REC dot, CAM 01 in front of every title. */
+:root[data-look='fnaf'] {
+	--z-title: 'VT323', ui-monospace, monospace;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.06em;
+	--z-caps: 'VT323', ui-monospace, monospace;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.1em;
+	--z-caps-size: 1.1rem;
+	--z-caps-color: #ffffff;
+	--z-bg: #e8e0d0;
+	--z-ink: #1a1a1a;
+	--z-line: #1a1a1a;
+	--z-panel: #fffaf0;
+	--z-raised: #ffffff;
+	--accent: #d8281a;
+	--z-radius: 0px;
+	--z-frame: 0 0 0 2px #1a1a1a, 0 4px 0 2px #1a1a1a;
+	--z-title-color: #ffffff;
+	--z-title-shadow: 3px 3px 0 #1a1a1a;
+	--z-caps-shadow: 2px 2px 0 #1a1a1a;
+	--z-head-color: #ffffff;
+	--z-foot-color: #1a1a1a;
+	--z-hud-bg: #1a1a1a;
+	--z-hud-ink: #fffaf0;
+	--z-hud-ink-2: #aaaaaa;
+	--z-sel-bg: #d8281a;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #2a5ad8;
+	--z-backdrop: radial-gradient(circle at 15% 20%, #e83a3a 0 26px, transparent 27px), radial-gradient(circle at 25% 28%, #3a6ae8 0 22px, transparent 23px), radial-gradient(circle at 85% 18%, #f0c020 0 24px, transparent 25px), linear-gradient(#e8e0d0 0 calc(100% - 150px), transparent calc(100% - 150px)), repeating-conic-gradient(#1a1a1a 0 25%, #f4f0e6 0 50%) 0 100% / 60px 60px;
+	--f-body: 1.2rem;
+	--f-callout: 1.15rem;
+	--f-sub: 1.1rem;
+	--f-foot: 0.98rem;
+	--f-cap: 0.9rem;
+}
+:root[data-look='fnaf'][data-scheme='dark'] {
+	--z-bg: #000000;
+	--z-ink: #c8e8c8;
+	--z-line: #c8e8c8;
+	--z-panel: rgb(4 10 6 / 0.8);
+	--z-tone: #040a06;
+	--z-raised: rgb(200 232 200 / 0.06);
+	--accent: #ff2a2a;
+	--z-frame: inset 0 0 0 1px rgb(200 232 200 / 0.4);
+	--z-title-color: #ffffff;
+	--z-title-shadow: 0 0 8px rgb(200 232 200 / 0.6);
+	--z-head-color: #ffffff;
+	--z-caps-color: #c8e8c8;
+	--z-foot-color: #a8c8a8;
+	--z-hud-bg: #000000;
+	--z-hud-ink: #c8e8c8;
+	--z-hud-ink-2: #6a8a6a;
+	--z-hud-frame: inset 0 0 0 1px rgb(200 232 200 / 0.3);
+	--z-sel-bg: #c8e8c8;
+	--z-sel-ink: #000000;
+	--z-btn-bg: #ff2a2a;
+	--z-title-prefix: 'CAM 01 \25B8  ';
+	--z-body-glow: 0 0 5px rgb(200 232 200 / 0.4);
+	--z-backdrop: radial-gradient(ellipse at 50% 50%, #142014, #000000 80%);
+	--z-scene: radial-gradient(circle at 96% 5%, #ff2a2a 0 7px, transparent 8px);
+	--z-scene-anim: z-blink 1.2s steps(1) infinite;
+	--z-overlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.28'/%3E%3C/svg%3E") 0 0 / 180px 180px, repeating-linear-gradient(0deg, rgb(0 0 0 / 0.3) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .6) 100%);
+	--z-overlay-anim: z-grain 0.15s steps(1) infinite;
+}

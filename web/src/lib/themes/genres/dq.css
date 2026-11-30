@@ -1,0 +1,43 @@
+/* Dragon Quest. The classic black menu windows with a white rounded border and pixel type, over a blue sky and green fields; at night in the dungeon. */
+:root[data-look='dq'] {
+	--z-title: 'DotGothic16', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: none;
+	--z-title-spacing: 0;
+	--z-caps: 'DotGothic16', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: none;
+	--z-caps-spacing: 0.04em;
+	--z-caps-size: 1rem;
+	--z-caps-color: #ffffff;
+	--z-bg: #58b0f0;
+	--z-ink: #ffffff;
+	--z-line: #ffffff;
+	--z-panel: #000000;
+	--z-raised: #1a1a1a;
+	--accent: #3a8af8;
+	--z-radius: 10px;
+	--z-frame: inset 0 0 0 3px #ffffff, 0 0 0 2px #000000;
+	--z-title-color: #ffffff;
+	--z-title-shadow: 3px 3px 0 #000000;
+	--z-caps-shadow: 2px 2px 0 #000000;
+	--z-head-color: #ffffff;
+	--z-foot-color: #ffffff;
+	--z-foot-shadow: 1px 1px 0 #000000;
+	--z-hud-bg: #000000;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #bbbbbb;
+	--z-hud-frame: inset 0 0 0 3px #ffffff, 0 0 0 2px #000000;
+	--z-sel-bg: transparent;
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: inset 3px 0 0 #ffffff;
+	--z-btn-bg: #000000;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 0 0 0 2px #ffffff;
+	--z-backdrop: radial-gradient(70px 24px at 24% 20%, #ffffff 98%, transparent 100%), linear-gradient(#58b0f0 0 60%, #3aa83a 60%);
+	--z-caps-prefix: '\25B6  ';
+}
+:root[data-look='dq'][data-scheme='dark'] {
+	--z-bg: #0a0a14;
+	--z-backdrop: linear-gradient(#0a0a14 3px, transparent 3px) 0 0 / 48px 24px, linear-gradient(90deg, #0a0a14 3px, transparent 3px) 0 0 / 48px 48px, linear-gradient(90deg, #0a0a14 3px, transparent 3px) 24px 24px / 48px 48px, #1a1a2a;
+}

@@ -1,0 +1,54 @@
+/* Kingdom Hearts. Dreamy: a bright sky with drifting sparkles, white rounded cards with a gold rim; at night a starry sky and a big glowing moon. */
+:root[data-look='kh'] {
+	--z-title: 'Cinzel', Georgia, serif;
+	--z-title-weight: 700;
+	--z-title-case: none;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: none;
+	--z-caps-spacing: 0.02em;
+	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-size: 0.98rem;
+	--z-caps-color: #2a4a8a;
+	--z-bg: #a8d8f8;
+	--z-ink: #1a2a4a;
+	--z-line: #e0c060;
+	--z-panel: #ffffff;
+	--z-raised: #f4f8ff;
+	--accent: #f0c020;
+	--z-accent-ink: #1a2a4a;
+	--z-radius: 16px;
+	--z-frame: inset 0 0 0 2px #e0c060, 0 10px 26px -12px rgb(26 42 74 / 0.4);
+	--z-title-color: #2a4a8a;
+	--z-title-shadow: 0 2px 0 #ffffff, 0 0 18px rgb(255 240 160 / 0.8);
+	--z-hud-bg: linear-gradient(180deg, #2a4ab8, #1a2a6a);
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #c8d4f0;
+	--z-hud-frame: inset 0 0 0 2px #e0c060;
+	--z-sel-bg: #f0c020;
+	--z-sel-ink: #1a2a4a;
+	--z-backdrop: radial-gradient(90px 30px at 20% 22%, #ffffff 98%, transparent 100%), radial-gradient(70px 24px at 76% 14%, #ffffff 98%, transparent 100%), linear-gradient(#78b8f0, #e0f0ff);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='101' cy='51' r='5.7' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='101' cy='51' r='1.9' fill='%23ffffff' opacity='0.74'/%3E%3Ccircle cx='258' cy='96' r='5.9' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='258' cy='96' r='2.0' fill='%23ffffff' opacity='0.91'/%3E%3Ccircle cx='238' cy='161' r='4.1' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='238' cy='161' r='1.4' fill='%23ffffff' opacity='0.99'/%3E%3Ccircle cx='327' cy='345' r='3.2' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='327' cy='345' r='1.1' fill='%23ffffff' opacity='0.68'/%3E%3Ccircle cx='35' cy='83' r='4.8' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='35' cy='83' r='1.6' fill='%23ffffff' opacity='1.00'/%3E%3Ccircle cx='287' cy='132' r='4.2' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='287' cy='132' r='1.4' fill='%23ffffff' opacity='0.97'/%3E%3Ccircle cx='299' cy='74' r='7.4' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='299' cy='74' r='2.5' fill='%23ffffff' opacity='0.70'/%3E%3Ccircle cx='32' cy='143' r='7.8' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='32' cy='143' r='2.6' fill='%23ffffff' opacity='0.71'/%3E%3Ccircle cx='202' cy='133' r='6.3' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='202' cy='133' r='2.1' fill='%23ffffff' opacity='0.79'/%3E%3Ccircle cx='107' cy='57' r='3.7' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='107' cy='57' r='1.2' fill='%23ffffff' opacity='0.86'/%3E%3Ccircle cx='135' cy='119' r='5.6' fill='%23fff0a0' opacity='.18'/%3E%3Ccircle cx='135' cy='119' r='1.9' fill='%23fff0a0' opacity='0.91'/%3E%3Ccircle cx='256' cy='102' r='6.0' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='256' cy='102' r='2.0' fill='%23ffffff' opacity='0.79'/%3E%3C/svg%3E") 0 0 / 360px 380px;
+	--z-scroll: 0 -380px;
+	--z-scene-anim: z-scroll 30s linear infinite;
+}
+:root[data-look='kh'] body {
+	font-weight: 600;
+}
+:root[data-look='kh'][data-scheme='dark'] {
+	--z-bg: #0a1440;
+	--z-ink: #eef2ff;
+	--z-line: #e0c060;
+	--z-panel: #142060;
+	--z-raised: #1c2a74;
+	--accent: #f0c020;
+	--z-frame: inset 0 0 0 2px #e0c060, 0 0 30px -8px rgb(240 192 32 / 0.4);
+	--z-title-color: #fff0b0;
+	--z-title-shadow: 0 0 20px rgb(240 192 32 / 0.6);
+	--z-caps-color: #f0d060;
+	--z-backdrop: radial-gradient(circle, rgb(255 255 255 / 0.9) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.54) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, radial-gradient(circle at 80% 20%, #fff8d8 0 40px, rgb(255 248 216 / 0.2) 46px, transparent 120px), linear-gradient(#060c2a, #1a2a6a);
+	--z-scene: radial-gradient(circle, #ffffff 0 1.5px, transparent 2.5px) 0 0 / 211px 173px;
+	--z-pulse-low: 0.1;
+	--z-scene-anim: z-pulse 2.6s ease-in-out infinite;
+}

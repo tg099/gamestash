@@ -1,0 +1,59 @@
+/* Street Fighter. Arcade versus energy: fiery gradient headlines, a sunset stage behind mountains; at night a neon street. */
+:root[data-look='streetfighter'] {
+	--z-title: 'Bebas Neue', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Bebas Neue', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.1em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-size: 1.1rem;
+	--z-caps-color: #ffffff;
+	--f-large: 2.6rem;
+	--f-t1: 2rem;
+	--f-t2: 1.55rem;
+	--f-t3: 1.35rem;
+	--z-bg: #ff9a5a;
+	--z-ink: #1a1020;
+	--z-line: #1a1020;
+	--z-panel: #fff8f0;
+	--z-raised: #ffffff;
+	--accent: #e8281a;
+	--z-radius: 2px;
+	--z-frame: 0 0 0 2px #1a1020, 5px 5px 0 2px #f0b020;
+	--z-title-fill: linear-gradient(180deg, #fff8a0 0%, #ffc020 45%, #ff5a1a 100%);
+	--z-title-color: transparent;
+	--z-title-filter: drop-shadow(3px 3px 0 #1a1020);
+	--z-caps-shadow: 2px 2px 0 #1a1020;
+	--z-head-color: #ffffff;
+	--z-foot-color: #1a1020;
+	--z-hud-bg: #1a1020;
+	--z-hud-ink: #fff8f0;
+	--z-hud-ink-2: #c0b0c0;
+	--z-hud-frame: inset 0 4px 0 #f0b020;
+	--z-sel-bg: #f0b020;
+	--z-sel-ink: #1a1020;
+	--z-btn-bg: #e8281a;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 52 L100 77 L200 28 L300 129 L400 74 L500 36 L600 35 L700 123 L800 26 L900 105 L1000 123 L1100 127 L1200 36 L1200 260Z' fill='%235a1a3a' opacity='.75'/%3E%3Cpath d='M0 260 L0 154 L100 145 L200 156 L300 161 L400 173 L500 206 L600 213 L700 216 L800 177 L900 149 L1000 196 L1100 176 L1200 155 L1200 260Z' fill='%235a1a3a' opacity='.95'/%3E%3C/svg%3E") 0 100% / 1200px 200px repeat-x, radial-gradient(circle at 50% 70%, #fff4a0 0 70px, transparent 72px), linear-gradient(#ff5a5a 0%, #ff9a5a 55%, #ffd08a 100%);
+}
+:root[data-look='streetfighter'] :is(.t-large, .t-title1, .section-head .caps) {
+	font-style: italic;
+}
+:root[data-look='streetfighter'] body {
+	font-weight: 600;
+}
+:root[data-look='streetfighter'][data-scheme='dark'] {
+	--z-bg: #120a1e;
+	--z-ink: #fff8f0;
+	--z-panel: #1e142c;
+	--z-raised: #2a1c3a;
+	--z-line: #000000;
+	--accent: #f0b020;
+	--z-accent-ink: #120a1e;
+	--z-frame: 0 0 0 2px #000000, 5px 5px 0 2px #e8281a;
+	--z-hud-bg: #0a0612;
+	--z-caps-color: #f0b020;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='300'%3E%3Cpath d='M0 300V211H9V197H19V183H59V197H69V211H78V300Z M91 300V189H97V175H135V189H141V300Z M113 175L116 138L119 175Z M155 300V199H162V185H168V171H175V157H190V171H197V185H203V199H210V300Z M180 157L182 97L186 157Z M226 300V156H233V142H275V156H282V300Z M290 300V71H299V57H307V43H344V57H352V71H361V300Z M375 300V116H385V102H395V88H440V102H450V116H460V300Z M468 300V59H481V45H561V59H574V300Z M518 45L521 14L524 45Z M584 300V73H590V59H632V73H638V300Z M608 59L611 19L614 59Z M644 300V152H657V138H736V152H749V300Z M753 300V81H760V67H802V81H809V300Z M821 300V86H832V72H843V58H890V72H901V86H912V300Z M864 58L866 20L870 58Z M924 300V87H934V73H1000V87H1010V300Z M1025 300V135H1033V121H1086V135H1094V300Z M1100 300V155H1112V141H1124V127H1176V141H1188V155H1200V300Z M1147 127L1150 72L1153 127Z' fill='%2306030c' opacity='.95'/%3E%3Crect x='19' y='273' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='45' y='272' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='34' y='215' width='4' height='6' fill='%23f0b020'/%3E%3Crect x='55' y='263' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='43' y='237' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='46' y='257' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='117' y='269' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='112' y='275' width='4' height='6' fill='%23f0b020'/%3E%3Crect x='106' y='223' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='188' y='213' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='181' y='180' width='4' height='6' fill='%23f0b020'/%3E%3Crect x='236' y='164' width='4' height='6' fill='%23f0b020'/%3E%3Crect x='234' y='189' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='251' y='287' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='249' y='234' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='262' y='197' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='305' y='223' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='301' y='244' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='410' y='178' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='410' y='147' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='439' y='285' width='4' height='6' fill='%23f0b020'/%3E%3Crect x='561' y='113' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='477' y='202' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='612' y='157' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='596' y='203' width='4' height='6' fill='%23f0b020'/%3E%3Crect x='729' y='266' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='714' y='179' width='4' height='6' fill='%23f0b020'/%3E%3Crect x='732' y='184' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='727' y='238' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='770' y='230' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='776' y='271' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='772' y='123' width='4' height='6' fill='%23f0b020'/%3E%3Crect x='796' y='113' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='834' y='165' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='833' y='115' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='997' y='222' width='4' height='6' fill='%23f0b020'/%3E%3Crect x='966' y='280' width='4' height='6' fill='%23f0b020'/%3E%3Crect x='934' y='97' width='4' height='6' fill='%233ae8ff'/%3E%3Crect x='978' y='283' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='971' y='108' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='1055' y='196' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='1077' y='251' width='4' height='6' fill='%23f0b020'/%3E%3Crect x='1178' y='207' width='4' height='6' fill='%23ff3a8a'/%3E%3Crect x='1177' y='229' width='4' height='6' fill='%23f0b020'/%3E%3C/svg%3E") 0 100% / 1200px 300px repeat-x, radial-gradient(ellipse at 50% 100%, rgb(255 58 138 / 0.3), transparent 55%), linear-gradient(#120a1e, #3a1a4a);
+}

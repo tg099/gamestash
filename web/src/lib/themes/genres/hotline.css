@@ -1,0 +1,56 @@
+/* Hotline Miami. Hot 80s neon: stripes rushing diagonally, a twitching headline split into pink, cyan and yellow, VHS lines at night. */
+:root[data-look='hotline'] {
+	--z-title: 'Righteous', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Righteous', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.12em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-size: 0.85rem;
+	--z-caps-color: #ff2a8a;
+	--z-bg: #ffb88a;
+	--z-ink: #2a0a2a;
+	--z-line: #ff2a8a;
+	--z-panel: #fff0f4;
+	--z-raised: #ffffff;
+	--accent: #ff2a8a;
+	--z-radius: 0px;
+	--z-frame: 0 0 0 2px #2a0a2a, 6px 6px 0 2px #2ae8e8;
+	--z-title-color: #ff2a8a;
+	--z-title-shadow: 3px 0 0 #2ae8e8, -3px 0 0 #ffe02a;
+	--z-title-anim: z-glitch 2.8s infinite;
+	--z-hud-bg: #2a0a2a;
+	--z-hud-ink: #fff0f4;
+	--z-hud-ink-2: #e0a8c8;
+	--z-sel-bg: #2ae8e8;
+	--z-sel-ink: #2a0a2a;
+	--z-backdrop: linear-gradient(#ff5a9a 0%, #ffa86a 50%, #ffe07a 100%);
+	--z-scene: repeating-linear-gradient(45deg, rgb(255 255 255 / 0.18) 0 30px, transparent 30px 60px);
+	--z-scroll: 85px 0;
+	--z-scene-anim: z-scroll 1.2s linear infinite;
+}
+:root[data-look='hotline'] :is(.t-large, .t-title1, .section-head .caps) {
+	font-style: italic;
+}
+:root[data-look='hotline'][data-scheme='dark'] {
+	--z-bg: #1a0420;
+	--z-ink: #ffffff;
+	--z-line: #ff2a8a;
+	--z-panel: #240a2c;
+	--z-raised: #300e3a;
+	--accent: #2ae8e8;
+	--z-accent-ink: #1a0420;
+	--z-frame: 0 0 0 2px #ff2a8a, 6px 6px 0 2px #2ae8e8;
+	--z-title-color: #ff2a8a;
+	--z-title-shadow: 3px 0 0 #2ae8e8, -3px 0 0 #ffe02a, 0 0 20px rgb(255 42 138 / 0.6);
+	--z-hud-bg: #12021a;
+	--z-hud-ink: #ffffff;
+	--z-backdrop: linear-gradient(#2a0640, #6a0a5a);
+	--z-scene: repeating-linear-gradient(45deg, rgb(255 42 138 / 0.14) 0 30px, transparent 30px 60px);
+	--z-scroll: 85px 0;
+	--z-scene-anim: z-scroll 1.2s linear infinite;
+	--z-overlay: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.25) 0 1px, transparent 1px 3px);
+}

@@ -1,0 +1,73 @@
+/* Commodore 64. Light: the beige computer case with a rainbow stripe; dark: the famous blue screen in light blue, READY. and a blinking cursor. */
+:root[data-look='c64'] {
+	--z-title: 'Press Start 2P', ui-monospace, monospace;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0;
+	--z-caps: 'VT323', ui-monospace, monospace;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.06em;
+	--z-body: 'VT323', ui-monospace, monospace;
+	--z-caps-size: 1.05rem;
+	--z-bg: #e8e0c8;
+	--z-ink: #3a2a1a;
+	--z-line: #3a2a1a;
+	--z-panel: #f4eedc;
+	--z-raised: #fbf6ea;
+	--accent: #4040e0;
+	--z-radius: 6px;
+	--z-frame: 0 0 0 2px #6a5a48, 0 4px 0 2px #6a5a48;
+	--z-title-color: #3a2a1a;
+	--z-title-shadow: 3px 3px 0 #c8b898;
+	--z-caps-color: #6a5a48;
+	--z-hud-bg: #5a4a3a;
+	--z-hud-ink: #f4eedc;
+	--z-hud-ink-2: #c8b8a0;
+	--z-sel-bg: #4040e0;
+	--z-sel-ink: #a0a0ff;
+	--z-btn-bg: #4040e0;
+	--z-btn-ink: #a0a0ff;
+	--z-backdrop: linear-gradient(transparent 0 calc(100% - 46px), #b81818 calc(100% - 46px) calc(100% - 38px), #e8801a calc(100% - 38px) calc(100% - 30px), #e8d01a calc(100% - 30px) calc(100% - 22px), #3a9a3a calc(100% - 22px) calc(100% - 14px), #2a5ab8 calc(100% - 14px) calc(100% - 6px), transparent calc(100% - 6px)), repeating-linear-gradient(90deg, rgb(58 42 26 / 0.05) 0 2px, transparent 2px 6px), #e8e0c8;
+	--f-body: 1.2rem;
+	--f-callout: 1.15rem;
+	--f-sub: 1.1rem;
+	--f-foot: 0.98rem;
+	--f-cap: 0.9rem;
+	--f-large: 1.35rem;
+	--f-t1: 1.1rem;
+	--f-t2: 0.95rem;
+	--f-t3: 0.85rem;
+	--z-smooth: none;
+}
+:root[data-look='c64'] *,
+:root[data-look='c64'] *::before,
+:root[data-look='c64'] *::after {
+	border-radius: 0 !important;
+}
+:root[data-look='c64'][data-scheme='dark'] {
+	--z-bg: #4040e0;
+	--z-ink: #a0a0ff;
+	--z-line: #a0a0ff;
+	--z-panel: #4040e0;
+	--z-raised: #5050f0;
+	--accent: #a0a0ff;
+	--z-accent-ink: #4040e0;
+	--z-frame: inset 0 0 0 2px #a0a0ff;
+	--z-title-color: #a0a0ff;
+	--z-title-shadow: none;
+	--z-caps-color: #a0a0ff;
+	--z-foot-color: #a0a0ff;
+	--z-head-color: #a0a0ff;
+	--z-hud-bg: #4040e0;
+	--z-hud-ink: #a0a0ff;
+	--z-hud-ink-2: #8080e8;
+	--z-hud-frame: inset 0 0 0 2px #a0a0ff;
+	--z-sel-bg: #a0a0ff;
+	--z-sel-ink: #4040e0;
+	--z-btn-bg: #a0a0ff;
+	--z-btn-ink: #4040e0;
+	--z-title-suffix: '\2588';
+	--z-title-prefix: 'READY. ';
+	--z-backdrop: linear-gradient(#a0a0ff, #a0a0ff) 0 0 / 100% 22px no-repeat, linear-gradient(#a0a0ff, #a0a0ff) 0 100% / 100% 22px no-repeat, #4040e0;
+}

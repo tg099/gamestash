@@ -1,0 +1,61 @@
+/* Dead Space. Light: a sterile medical deck with red emergency strips; dark: the holographic cyan interface on a dead ship, a scan line sweeping down. */
+:root[data-look='deadspace'] {
+	--z-title: 'Rajdhani', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.16em;
+	--z-caps: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.22em;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #2a8aa8;
+	--z-bg: #dde4e8;
+	--z-ink: #141c20;
+	--z-line: #5a7a88;
+	--z-panel: rgb(244 248 250 / 0.92);
+	--z-tone: #f4f8fa;
+	--z-raised: #ffffff;
+	--accent: #c82020;
+	--z-radius: 0px;
+	--z-clip: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+	--z-frame: inset 0 0 0 1px rgb(42 138 168 / 0.4);
+	--z-title-color: #141c20;
+	--z-title-shadow: 0 0 14px rgb(42 138 168 / 0.5);
+	--z-hud-bg: #1a2226;
+	--z-hud-ink: #dde4e8;
+	--z-hud-ink-2: #8a9aa2;
+	--z-sel-bg: rgb(88 216 255 / 0.18);
+	--z-sel-ink: #8ae8ff;
+	--z-sel-frame: inset 3px 0 0 #58d8ff;
+	--z-btn-bg: #141c20;
+	--z-btn-ink: #8ae8ff;
+	--z-backdrop: repeating-linear-gradient(0deg, transparent 0 46px, rgb(200 32 32 / 0.35) 46px 48px, transparent 48px 280px), linear-gradient(90deg, rgb(20 28 32 / 0.06) 2px, transparent 2px) 0 0 / 120px 100%, linear-gradient(#eef2f4, #c4ced4);
+}
+:root[data-look='deadspace'] body {
+	font-weight: 500;
+}
+:root[data-look='deadspace'][data-scheme='dark'] {
+	--z-bg: #06090c;
+	--z-ink: #c8f0ff;
+	--z-line: #58d8ff;
+	--z-panel: rgb(6 14 20 / 0.84);
+	--z-tone: #060e14;
+	--z-raised: rgb(88 216 255 / 0.07);
+	--accent: #58d8ff;
+	--z-accent-ink: #06090c;
+	--z-frame: inset 0 0 0 1px rgb(88 216 255 / 0.4), 0 0 28px -8px rgb(88 216 255 / 0.50);
+	--z-title-color: #c8f8ff;
+	--z-title-shadow: 0 0 16px rgb(88 216 255 / 0.75);
+	--z-hud-bg: rgb(4 8 12 / 0.92);
+	--z-hud-ink: #c8f0ff;
+	--z-hud-ink-2: #5a8aa0;
+	--z-sel-bg: rgb(88 216 255 / 0.15);
+	--z-btn-bg: #58d8ff;
+	--z-btn-ink: #06090c;
+	--z-backdrop: repeating-linear-gradient(0deg, transparent 0 46px, rgb(88 216 255 / 0.05) 46px 48px), linear-gradient(90deg, rgb(88 216 255 / 0.04) 2px, transparent 2px) 0 0 / 120px 100%, radial-gradient(ellipse at 50% 120%, rgb(200 32 32 / 0.25), transparent 55%), #06090c;
+	--z-scene: linear-gradient(transparent 0 49%, rgb(88 216 255 / 0.25) 50%, transparent 51%) 0 0 / 100% 300%;
+	--z-scroll: 0 300%;
+	--z-scene-anim: z-scroll 6s linear infinite;
+	--z-overlay: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .6) 100%);
+}

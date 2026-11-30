@@ -1,0 +1,58 @@
+/* Squid Game. Circle, triangle, square: guard pink and tracksuit teal on a pastel playground; at night the shapes glow pink in the dark. */
+:root[data-look='squidgame'] {
+	--z-title: 'Bebas Neue', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.06em;
+	--z-caps: 'Bebas Neue', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.12em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-size: 1.1rem;
+	--z-caps-color: #037a76;
+	--f-large: 2.6rem;
+	--f-t1: 2rem;
+	--f-t2: 1.55rem;
+	--f-t3: 1.35rem;
+	--z-bg: #f8e0e8;
+	--z-ink: #1a1418;
+	--z-line: #ed1b76;
+	--z-panel: #ffffff;
+	--z-raised: #fff4f8;
+	--accent: #ed1b76;
+	--z-radius: 0px;
+	--z-frame: inset 0 0 0 2px #1a1418, 5px 5px 0 #037a76;
+	--z-title-color: #ed1b76;
+	--z-title-shadow: 3px 3px 0 #1a1418;
+	--z-hud-bg: #037a76;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #a8e0dc;
+	--z-hud-frame: 5px 5px 0 #ed1b76;
+	--z-sel-bg: #ed1b76;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #037a76;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='none' stroke-width='6' opacity='0.25'%3E%3Ccircle cx='50' cy='50' r='26' stroke='%23ed1b76'/%3E%3Cpath d='M150 30 L178 80 L122 80 Z' stroke='%23037a76' stroke-linejoin='round'/%3E%3Crect x='70' y='130' width='52' height='52' stroke='%231a1418'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 220px 220px, linear-gradient(transparent 0 70%, rgb(240 200 120 / 0.5) 70%), #f8e0e8;
+}
+:root[data-look='squidgame'] body {
+	font-weight: 600;
+}
+:root[data-look='squidgame'][data-scheme='dark'] {
+	--z-bg: #0c0a0e;
+	--z-ink: #f8f0f4;
+	--z-panel: #16121a;
+	--z-raised: #201a26;
+	--z-line: #ed1b76;
+	--accent: #ed1b76;
+	--z-frame: inset 0 0 0 2px #ed1b76, 5px 5px 0 #037a76;
+	--z-title-color: #ffffff;
+	--z-title-shadow: 0 0 18px rgb(237 27 118 / 0.8);
+	--z-caps-color: #3ae0d8;
+	--z-hud-bg: #08060a;
+	--z-hud-frame: inset 0 0 0 2px #ed1b76;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='none' stroke-width='6' opacity='0.2'%3E%3Ccircle cx='50' cy='50' r='26' stroke='%23ed1b76'/%3E%3Cpath d='M150 30 L178 80 L122 80 Z' stroke='%23ed1b76' stroke-linejoin='round'/%3E%3Crect x='70' y='130' width='52' height='52' stroke='%23ed1b76'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 220px 220px, radial-gradient(ellipse at 50% 0%, rgb(237 27 118 / 0.2), transparent 55%), #0c0a0e;
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cg fill='none' stroke-width='6' opacity='0.5'%3E%3Ccircle cx='50' cy='50' r='26' stroke='%23ff5aa0'/%3E%3Cpath d='M150 30 L178 80 L122 80 Z' stroke='%23ff5aa0' stroke-linejoin='round'/%3E%3Crect x='70' y='130' width='52' height='52' stroke='%23ff5aa0'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 220px 220px;
+	--z-scene-opacity: 0.6;
+	--z-scene-anim: z-pulse 2.4s ease-in-out infinite;
+	--z-pulse-low: 0.15;
+}

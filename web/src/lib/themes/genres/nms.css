@@ -1,0 +1,52 @@
+/* No Man's Sky. Vivid pastel worlds: a candy-coloured sky with a ringed planet and moons over teal hills; at night the same planets in a nebula. */
+:root[data-look='nms'] {
+	--z-title: 'Orbitron', system-ui, sans-serif;
+	--z-title-weight: 600;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.16em;
+	--z-caps: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.22em;
+	--z-body: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #5a1040;
+	--z-bg: #ffb8a0;
+	--z-ink: #2a1030;
+	--z-line: #c83a5a;
+	--z-panel: rgb(255 250 246 / 0.96);
+	--z-tone: #fffaf6;
+	--z-raised: #ffffff;
+	--accent: #ff5a3a;
+	--z-radius: 4px;
+	--z-frame: inset 0 0 0 1px rgb(200 58 90 / 0.4), 0 10px 26px -14px rgb(0 0 0 / 0.35);
+	--z-title-color: #ffffff;
+	--z-title-shadow: 0 2px 12px rgb(200 58 90 / 0.6);
+	--z-head-color: #2a1030;
+	--z-hud-bg: rgb(42 16 48 / 0.9);
+	--z-hud-ink: #fff0ea;
+	--z-hud-ink-2: #d8a8c0;
+	--z-sel-bg: #ff5a3a;
+	--z-sel-ink: #ffffff;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='700'%3E%3Ccircle cx='960' cy='140' r='90' fill='%237ad8c8'/%3E%3Cellipse cx='960' cy='140' rx='162' ry='31' fill='none' stroke='%237ad8c8' stroke-width='4' opacity='.7'/%3E%3Ccircle cx='240' cy='98' r='30' fill='%23ffe08a'/%3E%3Ccircle cx='720' cy='224' r='14' fill='%23c8a0ff'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 46 L150 118 L300 33 L450 85 L600 96 L750 71 L900 123 L1050 120 L1200 94 L1200 260Z' fill='%232a8a8a' opacity='.7'/%3E%3Cpath d='M0 260 L0 203 L150 169 L300 189 L450 191 L600 199 L750 204 L900 165 L1050 151 L1200 194 L1200 260Z' fill='%232a8a8a' opacity='.9'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, linear-gradient(#ff9ab0 0%, #ffc890 55%, #ffe0a0 100%);
+}
+:root[data-look='nms'] body {
+	font-weight: 500;
+}
+:root[data-look='nms'][data-scheme='dark'] {
+	--z-bg: #120a2a;
+	--z-ink: #f4eeff;
+	--z-line: #7a5aff;
+	--z-panel: rgb(20 12 44 / 0.95);
+	--z-tone: #140c2c;
+	--z-raised: #20164a;
+	--accent: #ffb84a;
+	--z-accent-ink: #120a2a;
+	--z-frame: inset 0 0 0 1px rgb(122 90 255 / 0.4), 0 0 28px -8px rgb(122 90 255 / 0.50);
+	--z-title-color: #ffd8f0;
+	--z-title-shadow: 0 0 18px rgb(255 120 200 / 0.6);
+	--z-head-color: #f4eeff;
+	--z-caps-color: #ff8ac8;
+	--z-hud-bg: rgb(12 6 30 / 0.92);
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='700'%3E%3Ccircle cx='960' cy='140' r='90' fill='%233a8a9a'/%3E%3Cellipse cx='960' cy='140' rx='162' ry='31' fill='none' stroke='%233a8a9a' stroke-width='4' opacity='.7'/%3E%3Ccircle cx='240' cy='98' r='30' fill='%23c86a3a'/%3E%3Ccircle cx='720' cy='224' r='14' fill='%238a5ad8'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat, radial-gradient(circle, rgb(255 255 255 / 0.9) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.54) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, radial-gradient(ellipse at 30% 60%, rgb(200 60 160 / 0.3), transparent 50%), #120a2a;
+}

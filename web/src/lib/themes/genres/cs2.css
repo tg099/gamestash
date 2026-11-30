@@ -1,0 +1,51 @@
+/* Counter-Strike 2. Light: sun-baked sand-coloured walls with CT blue; dark: the slate-grey menu with T orange, blue and orange light in opposite corners. */
+:root[data-look='cs2'] {
+	--z-title: 'Saira Condensed', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.06em;
+	--z-caps: 'Saira Condensed', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.16em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #5a7a9a;
+	--z-bg: #e0cfa8;
+	--z-ink: #1c2028;
+	--z-line: #8a7a5a;
+	--z-panel: rgb(250 246 236 / 0.94);
+	--z-tone: #faf6ec;
+	--z-raised: #ffffff;
+	--accent: #4a7ab8;
+	--z-radius: 2px;
+	--z-frame: inset 0 0 0 1px rgb(28 32 40 / 0.18), inset 0 2px 0 #4a7ab8;
+	--z-title-color: #1c2028;
+	--z-hud-bg: #1c2028;
+	--z-hud-ink: #e8ecf0;
+	--z-hud-ink-2: #8a96a4;
+	--z-sel-bg: #de9b35;
+	--z-sel-ink: #1c2028;
+	--z-btn-bg: #4a7ab8;
+	--z-backdrop: linear-gradient(90deg, rgb(120 90 50 / 0.1) 2px, transparent 2px) 0 0 / 140px 100%, repeating-linear-gradient(0deg, rgb(120 90 50 / 0.06) 0 2px, transparent 2px 46px), radial-gradient(ellipse at 70% 10%, #fff4d8, #d8c498 90%);
+}
+:root[data-look='cs2'] body {
+	font-weight: 500;
+}
+:root[data-look='cs2'][data-scheme='dark'] {
+	--z-bg: #14181e;
+	--z-ink: #e8ecf0;
+	--z-line: #3a4450;
+	--z-panel: #1c2028;
+	--z-raised: #262b34;
+	--accent: #de9b35;
+	--z-accent-ink: #14181e;
+	--z-frame: inset 0 0 0 1px #2e3540, inset 0 2px 0 #de9b35;
+	--z-title-color: #e8ecf0;
+	--z-caps-color: #de9b35;
+	--z-hud-bg: #101318;
+	--z-sel-bg: #de9b35;
+	--z-btn-bg: #de9b35;
+	--z-btn-ink: #14181e;
+	--z-backdrop: radial-gradient(ellipse at 0% 0%, rgb(74 122 184 / 0.25), transparent 50%), radial-gradient(ellipse at 100% 100%, rgb(222 155 53 / 0.2), transparent 50%), linear-gradient(rgb(232 236 240 / 0.03) 1px, transparent 1px) 0 0 / 40px 40px, #14181e;
+}

@@ -1,0 +1,51 @@
+/* Warframe. Elegant ancient sci-fi: gold filigree lines in a triangular lattice, ultra-wide thin capitals, cut corners, gold on white or deep space. */
+:root[data-look='warframe'] {
+	--z-title: 'Rajdhani', system-ui, sans-serif;
+	--z-title-weight: 500;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.3em;
+	--z-caps: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-weight: 600;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.3em;
+	--z-caps-size: 0.72rem;
+	--z-caps-color: #a8884a;
+	--z-bg: #eef0f4;
+	--z-ink: #1a1c24;
+	--z-line: #c8a86a;
+	--z-panel: rgb(255 255 255 / 0.9);
+	--z-tone: #ffffff;
+	--z-raised: #f8f8fa;
+	--accent: #a8884a;
+	--z-radius: 0px;
+	--z-clip: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+	--z-frame: inset 0 0 0 1px rgb(200 168 106 / 0.6);
+	--z-title-color: #1a1c24;
+	--z-title-shadow: 0 0 16px rgb(200 168 106 / 0.5);
+	--z-hud-bg: #1a1c24;
+	--z-hud-ink: #eef0f4;
+	--z-hud-ink-2: #9aa0ae;
+	--z-hud-frame: inset 0 0 0 1px #c8a86a;
+	--z-sel-bg: rgb(200 168 106 / 0.2);
+	--z-sel-ink: #e8d098;
+	--z-btn-bg: #1a1c24;
+	--z-btn-ink: #e8d098;
+	--z-backdrop: repeating-linear-gradient(60deg, transparent 0 80px, rgb(200 168 106 / 0.12) 80px 81px), repeating-linear-gradient(-60deg, transparent 0 80px, rgb(200 168 106 / 0.12) 80px 81px), radial-gradient(ellipse at 50% 0, #ffffff, #dde2ea 90%);
+}
+:root[data-look='warframe'] body {
+	font-weight: 500;
+}
+:root[data-look='warframe'][data-scheme='dark'] {
+	--z-bg: #0a0c14;
+	--z-ink: #e8ecf4;
+	--z-line: #c8a86a;
+	--z-panel: rgb(12 14 22 / 0.88);
+	--z-tone: #0c0e16;
+	--z-raised: #161a26;
+	--accent: #e8c880;
+	--z-accent-ink: #0a0c14;
+	--z-frame: inset 0 0 0 1px rgb(200 168 106 / 0.45), 0 0 26px -10px rgb(200 168 106 / 0.4);
+	--z-title-color: #f0e0b8;
+	--z-hud-bg: #06080e;
+	--z-backdrop: repeating-linear-gradient(60deg, transparent 0 80px, rgb(200 168 106 / 0.07) 80px 81px), repeating-linear-gradient(-60deg, transparent 0 80px, rgb(200 168 106 / 0.07) 80px 81px), radial-gradient(ellipse at 50% 0, rgb(80 120 200 / 0.3), transparent 60%), #0a0c14;
+}

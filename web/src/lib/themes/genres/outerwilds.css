@@ -1,0 +1,54 @@
+/* Outer Wilds. Light: a pine-forest planet under a warm sun; dark: deep space with planets and a ringed giant, the campfire glow below. */
+:root[data-look='outerwilds'] {
+	--z-title: 'Fredoka', ui-rounded, system-ui, sans-serif;
+	--z-title-weight: 600;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.08em;
+	--z-caps: 'Fredoka', ui-rounded, system-ui, sans-serif;
+	--z-caps-weight: 600;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.14em;
+	--z-caps-size: 0.78rem;
+	--z-caps-color: #1a2430;
+	--z-bg: #a8d0e8;
+	--z-ink: #1a2430;
+	--z-line: #3a5a3a;
+	--z-panel: #fff8ec;
+	--z-raised: #ffffff;
+	--accent: #e86a2a;
+	--z-radius: 12px;
+	--z-frame: inset 0 0 0 1px rgb(58 90 58 / 0.4), 0 10px 26px -14px rgb(0 0 0 / 0.35);
+	--z-title-color: #ffffff;
+	--z-title-shadow: 0 2px 0 #3a5a3a;
+	--z-head-color: #1a2430;
+	--z-hud-bg: #2a3a2a;
+	--z-hud-ink: #fff8ec;
+	--z-hud-ink-2: #b8c8b0;
+	--z-sel-bg: #e86a2a;
+	--z-sel-ink: #ffffff;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 85 L55 78 L109 48 L164 105 L218 105 L273 62 L327 86 L382 101 L436 96 L491 104 L545 123 L600 69 L655 38 L709 62 L764 69 L818 104 L873 92 L927 126 L982 58 L1036 108 L1091 109 L1145 28 L1200 103 L1200 260Z' fill='%232a4a2a' opacity='.55'/%3E%3Cpath d='M0 260 L0 145 L55 173 L109 162 L164 172 L218 207 L273 165 L327 201 L382 189 L436 211 L491 216 L545 192 L600 220 L655 191 L709 155 L764 143 L818 188 L873 213 L927 194 L982 216 L1036 204 L1091 173 L1145 173 L1200 219 L1200 260Z' fill='%232a4a2a' opacity='.85'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, radial-gradient(circle at 80% 18%, #ffe8a0 0 36px, transparent 40px), linear-gradient(#78b8e8, #d8eef8);
+}
+:root[data-look='outerwilds'] body {
+	font-weight: 500;
+}
+:root[data-look='outerwilds'][data-scheme='dark'] {
+	--z-bg: #0a0c24;
+	--z-ink: #f0ecff;
+	--z-line: #5a5aa8;
+	--z-panel: rgb(14 18 40 / 0.88);
+	--z-tone: #0e1228;
+	--z-raised: #1a2048;
+	--accent: #ff8a3a;
+	--z-accent-ink: #0a0c24;
+	--z-frame: inset 0 0 0 1px rgb(255 138 58 / 0.3), 0 0 28px -8px rgb(255 138 58 / 0.40);
+	--z-title-color: #ffd8a0;
+	--z-title-shadow: 0 0 18px rgb(255 138 58 / 0.6);
+	--z-caps-color: #ffa060;
+	--z-head-color: #f0ecff;
+	--z-hud-bg: rgb(8 10 28 / 0.92);
+	--z-hud-ink: #f0ecff;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='700'%3E%3Ccircle cx='936' cy='154' r='60' fill='%233a4a8a'/%3E%3Cellipse cx='936' cy='154' rx='108' ry='21' fill='none' stroke='%233a4a8a' stroke-width='4' opacity='.7'/%3E%3Ccircle cx='168' cy='490' r='26' fill='%238a5a3a'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat, radial-gradient(circle, rgb(255 255 255 / 0.8) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.48) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, radial-gradient(circle at 50% 120%, rgb(255 140 60 / 0.45), transparent 45%), #0a0c24;
+	--z-scene: radial-gradient(circle, #ffffff 0 1.5px, transparent 2.5px) 0 0 / 211px 173px;
+	--z-pulse-low: 0.1;
+	--z-scene-anim: z-pulse 3s ease-in-out infinite;
+}

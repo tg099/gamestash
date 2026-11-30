@@ -1,0 +1,66 @@
+/* Mario Kart. Light: chequered flags, green hills and a cartoon sky; dark: a rainbow road racing towards you through space. */
+:root[data-look='mariokart'] {
+	--z-title: 'Luckiest Guy', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: none;
+	--z-title-spacing: 0;
+	--z-caps: 'Luckiest Guy', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: none;
+	--z-caps-spacing: 0.04em;
+	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-size: 1.05rem;
+	--z-caps-color: #ffffff;
+	--z-bg: #5ab0f8;
+	--z-ink: #1a1a1a;
+	--z-line: #1a1a1a;
+	--z-panel: #ffffff;
+	--z-raised: #f6f6f6;
+	--accent: #e8281a;
+	--z-radius: 14px;
+	--z-frame: 0 0 0 3px #1a1a1a, 0 5px 0 3px #1a1a1a;
+	--z-title-color: #ffd23a;
+	--z-title-stroke: 8px;
+	--z-title-stroke-color: #1a1a1a;
+	--z-title-shadow: 0 5px 0 #1a1a1a;
+	--z-caps-shadow: 2px 2px 0 #1a1a1a;
+	--z-head-color: #ffffff;
+	--z-foot-color: #ffffff;
+	--z-foot-shadow: 1px 1px 0 #1a1a1a;
+	--z-hud-bg: linear-gradient(#ffffff, #ffffff) 0 16px / 100% 100% no-repeat, repeating-conic-gradient(#1a1a1a 0 25%, #ffffff 0 50%) 0 0 / 16px 16px;
+	--z-hud-ink: #1a1a1a;
+	--z-hud-ink-2: #444444;
+	--z-hud-frame: 0 0 0 3px #1a1a1a, 0 5px 0 3px #1a1a1a;
+	--z-sel-bg: #ffd23a;
+	--z-sel-ink: #1a1a1a;
+	--z-sel-frame: inset 0 0 0 2px #1a1a1a;
+	--z-btn-bg: #e8281a;
+	--z-btn-frame: 0 0 0 2px #1a1a1a, 0 3px 0 2px #1a1a1a;
+	--z-backdrop: repeating-conic-gradient(#1a1a1a 0 25%, #ffffff 0 50%) 0 100% / 30px 30px repeat-x, radial-gradient(60% 24% at 20% 100%, #3ab03a 98%, transparent 100%), radial-gradient(50% 20% at 80% 100%, #5ac85a 98%, transparent 100%), linear-gradient(#5ab0f8, #c8e8ff);
+}
+:root[data-look='mariokart'] body {
+	font-weight: 600;
+}
+:root[data-look='mariokart'][data-scheme='dark'] {
+	--z-bg: #06041a;
+	--z-ink: #ffffff;
+	--z-panel: #14102e;
+	--z-raised: #1e183e;
+	--z-line: #000000;
+	--accent: #ffd23a;
+	--z-accent-ink: #1a1a1a;
+	--z-frame: 0 0 0 3px #000000, 0 5px 0 3px #ff3ac8;
+	--z-hud-bg: #14102e;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #a8a0c8;
+	--z-hud-frame: 0 0 0 3px #000000, 0 5px 0 3px #3ae8ff;
+	--z-backdrop: radial-gradient(circle, rgb(255 255 255 / 0.9) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.54) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, #06041a;
+	--z-scene: linear-gradient(90deg, #ff3a3a, #ff9a3a, #ffe03a, #3ae86a, #3ab8ff, #a03aff, #ff3ac8, #ff3a3a);
+	--z-scene-inset: 62% -60% -20% -60%;
+	--z-scene-transform: perspective(260px) rotateX(62deg);
+	--z-scene-origin: 50% 0;
+	--z-scene-mask: repeating-linear-gradient(#000 0 30px, transparent 30px 36px), linear-gradient(transparent, #000 20%);
+	--z-scene-opacity: 0.85;
+	--z-scroll: 600px 0;
+	--z-scene-anim: z-scroll 3s linear infinite;
+}

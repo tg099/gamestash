@@ -1,0 +1,50 @@
+/* Apex Legends. Bold condensed capitals, a sharp red slash through the background, boxes with one clipped corner and a red top edge. */
+:root[data-look='apex'] {
+	--z-title: 'Teko', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.03em;
+	--z-caps: 'Teko', system-ui, sans-serif;
+	--z-caps-weight: 600;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.16em;
+	--z-body: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-size: 1rem;
+	--z-caps-color: #da292a;
+	--f-large: 2.6rem;
+	--f-t1: 2rem;
+	--f-t2: 1.55rem;
+	--f-t3: 1.35rem;
+	--z-bg: #f0ece6;
+	--z-ink: #121416;
+	--z-line: #121416;
+	--z-panel: #ffffff;
+	--z-raised: #f6f4f0;
+	--accent: #da292a;
+	--z-radius: 0px;
+	--z-clip: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+	--z-frame: inset 0 0 0 1px rgb(18 20 22 / 0.2), inset 0 3px 0 #da292a;
+	--z-title-color: #121416;
+	--z-title-shadow: 3px 3px 0 rgb(218 41 42 / 0.45);
+	--z-hud-bg: #121416;
+	--z-hud-ink: #f0ece6;
+	--z-hud-ink-2: #8a8e92;
+	--z-sel-bg: #da292a;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #da292a;
+	--z-backdrop: linear-gradient(110deg, transparent 0 58%, rgb(218 41 42 / 0.9) 58% 59%, transparent 59% 61%, rgb(218 41 42 / 0.25) 61% 75%, transparent 75%), radial-gradient(ellipse at 30% 0, #ffffff, #dcd6ce 90%);
+}
+:root[data-look='apex'] body {
+	font-weight: 500;
+}
+:root[data-look='apex'][data-scheme='dark'] {
+	--z-bg: #121416;
+	--z-ink: #f0ece6;
+	--z-line: #3a3e42;
+	--z-panel: #1c1f22;
+	--z-raised: #26292c;
+	--z-frame: inset 0 0 0 1px #34383c, inset 0 3px 0 #da292a;
+	--z-title-color: #f0ece6;
+	--z-hud-bg: #0c0e10;
+	--z-backdrop: linear-gradient(110deg, transparent 0 58%, rgb(218 41 42 / 0.8) 58% 59%, transparent 59% 61%, rgb(218 41 42 / 0.18) 61% 75%, transparent 75%), #121416;
+}

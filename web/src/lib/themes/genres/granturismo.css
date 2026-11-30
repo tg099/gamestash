@@ -1,0 +1,47 @@
+/* Gran Turismo. Premium and calm: white space, hairline frames, ultra-thin wide capitals in navy, one red line along the bottom. */
+:root[data-look='granturismo'] {
+	--z-title: 'Titillium Web', system-ui, sans-serif;
+	--z-title-weight: 300;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.24em;
+	--z-caps: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-weight: 600;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.26em;
+	--z-caps-size: 0.72rem;
+	--z-caps-color: #1a3a7a;
+	--z-bg: #f2f4f6;
+	--z-ink: #0e1a30;
+	--z-line: #c8d0d8;
+	--z-panel: #ffffff;
+	--z-raised: #f8fafb;
+	--accent: #1a3a7a;
+	--z-radius: 2px;
+	--z-frame: inset 0 0 0 1px #dde2e8, 0 10px 26px -16px rgb(14 26 48 / 0.3);
+	--z-title-color: #0e1a30;
+	--z-hud-bg: #0e1a30;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #8a96aa;
+	--z-sel-bg: rgb(255 255 255 / 0.12);
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: inset 3px 0 0 #e8281a;
+	--z-btn-bg: #1a3a7a;
+	--z-backdrop: linear-gradient(transparent 0 calc(100% - 4px), #e8281a calc(100% - 4px)), radial-gradient(ellipse at 50% 0, #ffffff, #e2e8ee 90%);
+}
+:root[data-look='granturismo'] body {
+	font-weight: 500;
+}
+:root[data-look='granturismo'][data-scheme='dark'] {
+	--z-bg: #060a14;
+	--z-ink: #eef2f8;
+	--z-line: #2a3a5a;
+	--z-panel: #0e1424;
+	--z-raised: #141c30;
+	--accent: #4a8af8;
+	--z-accent-ink: #ffffff;
+	--z-frame: inset 0 0 0 1px #1c2640, 0 14px 30px -14px #000000;
+	--z-title-color: #ffffff;
+	--z-caps-color: #4a8af8;
+	--z-hud-bg: #04070e;
+	--z-backdrop: linear-gradient(transparent 0 calc(100% - 4px), #e8281a calc(100% - 4px)), radial-gradient(ellipse at 50% 0, rgb(74 138 248 / 0.25), transparent 60%), #060a14;
+}

@@ -1,0 +1,67 @@
+/* F-Zero. Hyper speed: a track grid racing towards you much faster than anywhere else, slanted boxes; at night a neon city skyline on the horizon. */
+:root[data-look='fzero'] {
+	--z-title: 'Audiowide', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.06em;
+	--z-caps: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.2em;
+	--z-body: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #2a5ad8;
+	--z-bg: #dde4ec;
+	--z-ink: #0e1420;
+	--z-line: #2a5ad8;
+	--z-panel: #ffffff;
+	--z-raised: #f4f8fc;
+	--accent: #2a5ad8;
+	--z-radius: 0px;
+	--z-clip: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+	--z-frame: inset 0 0 0 1px rgb(42 90 216 / 0.4), inset 0 3px 0 #ffd23a;
+	--z-title-color: #0e1420;
+	--z-title-shadow: 3px 3px 0 #ffd23a;
+	--z-hud-bg: #0e1420;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #8a96b0;
+	--z-sel-bg: #ffd23a;
+	--z-sel-ink: #0e1420;
+	--z-btn-bg: #2a5ad8;
+	--z-scene: linear-gradient(rgb(42 90 216 / 0.45) 2px, transparent 2px) 0 0 / 100% 60px, linear-gradient(90deg, rgb(42 90 216 / 0.45) 2px, transparent 2px) 0 0 / 64px 100%, #eef4fa;
+	--z-scene-inset: 52% -60% -20% -60%;
+	--z-scene-transform: perspective(260px) rotateX(62deg);
+	--z-scene-origin: 50% 0;
+	--z-scene-mask: linear-gradient(transparent, #000 22%);
+	--z-scroll: 0 60px, 0 0;
+	--z-scene-anim: z-scroll 0.35s linear infinite;
+	--z-backdrop: linear-gradient(#8ab8e8 0%, #dde4ec 52%, #eef4fa 52%);
+}
+:root[data-look='fzero'] :is(.t-large, .t-title1, .section-head .caps) {
+	font-style: italic;
+}
+:root[data-look='fzero'] body {
+	font-weight: 500;
+}
+:root[data-look='fzero'][data-scheme='dark'] {
+	--z-bg: #04060e;
+	--z-ink: #e8f0ff;
+	--z-line: #3ad8ff;
+	--z-panel: rgb(6 10 24 / 0.86);
+	--z-tone: #060a18;
+	--z-raised: #0e1630;
+	--accent: #ff3ac8;
+	--z-accent-ink: #04060e;
+	--z-frame: inset 0 0 0 1px rgb(58 216 255 / 0.5), inset 0 3px 0 #ff3ac8;
+	--z-title-color: #e8f8ff;
+	--z-title-shadow: 3px 3px 0 #ff3ac8, 0 0 16px rgb(58 216 255 / 0.6);
+	--z-hud-bg: #02040a;
+	--z-scene: linear-gradient(rgb(255 58 200 / 0.6) 2px, transparent 2px) 0 0 / 100% 60px, linear-gradient(90deg, rgb(255 58 200 / 0.6) 2px, transparent 2px) 0 0 / 64px 100%, #04060e;
+	--z-scene-inset: 52% -60% -20% -60%;
+	--z-scene-transform: perspective(260px) rotateX(62deg);
+	--z-scene-origin: 50% 0;
+	--z-scene-mask: linear-gradient(transparent, #000 22%);
+	--z-scroll: 0 60px, 0 0;
+	--z-scene-anim: z-scroll 0.35s linear infinite;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='300'%3E%3Cpath d='M0 300V156H8V142H16V128H24V114H42V128H50V142H58V156H66V300Z M70 300V114H79V100H88V86H98V72H119V86H129V100H138V114H147V300Z M164 300V165H173V151H233V165H242V300Z M253 300V195H264V181H275V167H286V153H313V167H324V181H335V195H346V300Z M296 153L300 116L302 153Z M364 300V147H371V133H419V147H426V300Z M392 133L395 79L398 133Z M438 300V117H449V103H461V89H472V75H499V89H510V103H522V117H533V300Z M544 300V169H556V155H568V141H581V127H609V141H622V155H634V169H646V300Z M592 127L595 102L598 127Z M650 300V139H658V125H712V139H720V300Z M729 300V171H738V157H795V171H804V300Z M764 157L766 130L770 157Z M808 300V86H817V72H871V86H880V300Z M885 300V149H895V135H955V149H965V300Z M922 135L925 97L928 135Z M972 300V182H982V168H993V154H1003V140H1027V154H1037V168H1048V182H1058V300Z M1012 140L1015 80L1018 140Z M1066 300V149H1073V135H1114V149H1121V300Z M1139 300V64H1151V50H1225V64H1237V300Z M1185 50L1188 0L1191 50Z' fill='%230a1030' opacity='.95'/%3E%3Crect x='38' y='238' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='37' y='163' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='32' y='167' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='135' y='257' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='128' y='252' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='193' y='199' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='211' y='277' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='210' y='212' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='212' y='237' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='299' y='203' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='280' y='206' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='303' y='237' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='372' y='211' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='381' y='221' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='399' y='175' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='403' y='187' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='381' y='270' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='462' y='215' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='473' y='237' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='460' y='133' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='514' y='128' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='494' y='203' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='634' y='164' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='626' y='228' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='629' y='222' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='684' y='214' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='673' y='150' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='695' y='182' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='671' y='230' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='697' y='231' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='668' y='196' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='788' y='251' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='747' y='231' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='755' y='210' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='789' y='194' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='743' y='270' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='754' y='245' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='846' y='207' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='818' y='198' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='866' y='102' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='862' y='200' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='863' y='269' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='936' y='245' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='924' y='279' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='988' y='178' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='1015' y='199' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='1099' y='169' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='1104' y='290' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='1080' y='287' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='1184' y='129' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='1182' y='71' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='1189' y='131' width='4' height='6' fill='%233ad8ff'/%3E%3Crect x='1220' y='124' width='4' height='6' fill='%23ff3ac8'/%3E%3Crect x='1179' y='289' width='4' height='6' fill='%23ff3ac8'/%3E%3C/svg%3E") 0 52% / 1200px 300px repeat-x, linear-gradient(#020410, #1a1a4a 52%, #04060e 52%);
+}

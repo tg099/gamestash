@@ -1,0 +1,53 @@
+/* Control. Brutalist government building: concrete grid, thick black top bars, page titles on a solid red block like door signs; at night the red Hiss glow pulsing. */
+:root[data-look='control'] {
+	--z-title: 'Titillium Web', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.18em;
+	--z-caps-size: 0.74rem;
+	--z-caps-color: #e01e1e;
+	--z-bg: #c8c6c2;
+	--z-ink: #141414;
+	--z-line: #141414;
+	--z-panel: #e8e6e2;
+	--z-raised: #f2f0ec;
+	--accent: #e01e1e;
+	--z-radius: 0px;
+	--z-frame: inset 0 0 0 1px rgb(20 20 20 / 0.25), inset 0 6px 0 #141414;
+	--z-title-color: #ffffff;
+	--z-title-shadow: none;
+	--z-hud-bg: #141414;
+	--z-hud-ink: #e8e6e2;
+	--z-hud-ink-2: #8a8884;
+	--z-sel-bg: #e01e1e;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #e01e1e;
+	--z-backdrop: linear-gradient(rgb(20 20 20 / 0.08) 2px, transparent 2px) 0 0 / 180px 120px, linear-gradient(90deg, rgb(20 20 20 / 0.08) 2px, transparent 2px) 0 0 / 180px 120px, linear-gradient(#d4d2ce, #b4b2ae);
+}
+:root[data-look='control'][data-scheme] .t-large {
+	display: inline-block;
+	padding: 2px 14px 0;
+	background: #e01e1e;
+	-webkit-background-clip: border-box;
+	background-clip: border-box;
+}
+:root[data-look='control'] body {
+	font-weight: 500;
+}
+:root[data-look='control'][data-scheme='dark'] {
+	--z-bg: #0c0606;
+	--z-ink: #ece8e4;
+	--z-line: #e01e1e;
+	--z-panel: rgb(20 14 14 / 0.92);
+	--z-tone: #140e0e;
+	--z-raised: #201818;
+	--z-frame: inset 0 0 0 1px rgb(224 30 30 / 0.35), inset 0 6px 0 #e01e1e;
+	--z-hud-bg: #060404;
+	--z-backdrop: linear-gradient(rgb(224 30 30 / 0.06) 2px, transparent 2px) 0 0 / 180px 120px, linear-gradient(90deg, rgb(224 30 30 / 0.06) 2px, transparent 2px) 0 0 / 180px 120px, radial-gradient(ellipse at 50% 50%, rgb(180 20 20 / 0.35), transparent 60%), #0c0606;
+	--z-scene: radial-gradient(ellipse at 50% 50%, rgb(255 40 40 / 0.2), transparent 45%);
+	--z-scene-anim: z-pulse 3s ease-in-out infinite;
+}

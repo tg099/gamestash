@@ -1,0 +1,59 @@
+/* Journey. Endless golden dunes under a glowing sun, sand blowing across, a red scarf for highlights; at night blue dunes with glowing glyphs rising. */
+:root[data-look='journey'] {
+	--z-title: 'Cormorant Garamond', Georgia, serif;
+	--z-title-weight: 600;
+	--z-title-case: none;
+	--z-title-spacing: 0.14em;
+	--z-caps: 'Cormorant Garamond', Georgia, serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.26em;
+	--z-caps-size: 0.8rem;
+	--z-caps-color: #a8401a;
+	--z-bg: #f8d8a0;
+	--z-ink: #3a1a0a;
+	--z-line: #c87a3a;
+	--z-panel: rgb(255 246 230 / 0.88);
+	--z-tone: #fff6e6;
+	--z-raised: #ffffff;
+	--accent: #c8281a;
+	--z-radius: 14px;
+	--z-frame: inset 0 0 0 1px rgb(200 122 58 / 0.4), 0 14px 34px -16px rgb(140 60 10 / 0.45);
+	--z-title-color: #7a2a0a;
+	--z-title-shadow: 0 1px 0 rgb(255 250 230 / 0.9), 0 0 24px rgb(255 240 200 / 0.9);
+	--z-head-color: #3a1a0a;
+	--z-hud-bg: rgb(255 246 230 / 0.9);
+	--z-hud-ink: #3a1a0a;
+	--z-hud-ink-2: #8a6a4a;
+	--z-sel-bg: #c8281a;
+	--z-sel-ink: #ffffff;
+	--z-backdrop: radial-gradient(140% 30% at 20% 100%, #e8a050 60%, transparent 61%), radial-gradient(120% 26% at 85% 100%, #f0b060 60%, transparent 61%), radial-gradient(100% 22% at 50% 100%, #d89040 60%, transparent 61%), radial-gradient(circle at 70% 26%, #fffae0 0 40px, rgb(255 250 224 / 0.4) 50px, transparent 200px), linear-gradient(#f8c890, #fae4c0 60%);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='179' cy='163' r='1.5' fill='%23f8c880' opacity='0.92'/%3E%3Ccircle cx='142' cy='358' r='0.9' fill='%23f8c880' opacity='0.78'/%3E%3Ccircle cx='49' cy='269' r='1.3' fill='%23ffffff' opacity='0.87'/%3E%3Ccircle cx='189' cy='9' r='1.3' fill='%23f8c880' opacity='0.97'/%3E%3Ccircle cx='109' cy='252' r='0.9' fill='%23f8c880' opacity='0.98'/%3E%3Ccircle cx='330' cy='154' r='1.6' fill='%23ffffff' opacity='0.76'/%3E%3Ccircle cx='98' cy='329' r='1.5' fill='%23f8c880' opacity='0.75'/%3E%3Ccircle cx='62' cy='41' r='1.2' fill='%23ffffff' opacity='0.71'/%3E%3Ccircle cx='113' cy='193' r='1.2' fill='%23ffffff' opacity='0.92'/%3E%3Ccircle cx='123' cy='143' r='1.4' fill='%23f8c880' opacity='0.90'/%3E%3Ccircle cx='213' cy='45' r='1.3' fill='%23ffffff' opacity='0.99'/%3E%3Ccircle cx='68' cy='217' r='1.6' fill='%23ffffff' opacity='0.85'/%3E%3Ccircle cx='339' cy='6' r='1.3' fill='%23ffffff' opacity='0.75'/%3E%3Ccircle cx='220' cy='349' r='0.9' fill='%23ffe8b0' opacity='0.62'/%3E%3Ccircle cx='258' cy='299' r='1.5' fill='%23ffffff' opacity='0.86'/%3E%3Ccircle cx='237' cy='256' r='0.8' fill='%23ffe8b0' opacity='0.61'/%3E%3C/svg%3E") 0 0 / 360px 380px;
+	--z-scroll: 360px -60px;
+	--z-scene-anim: z-scroll 14s linear infinite;
+	--f-body: 1.06rem;
+}
+:root[data-look='journey'] body {
+	font-weight: 600;
+}
+:root[data-look='journey'][data-scheme='dark'] {
+	--z-bg: #0a1430;
+	--z-ink: #f0eeff;
+	--z-line: #3a8ac8;
+	--z-panel: rgb(12 20 48 / 0.85);
+	--z-tone: #0c1430;
+	--z-raised: #142050;
+	--accent: #ff8a3a;
+	--z-accent-ink: #0a1430;
+	--z-frame: inset 0 0 0 1px rgb(90 200 255 / 0.3), 0 0 28px -8px rgb(90 200 255 / 0.40);
+	--z-title-color: #e8f8ff;
+	--z-title-shadow: 0 0 20px rgb(90 200 255 / 0.7);
+	--z-head-color: #f0eeff;
+	--z-caps-color: #5ac8ff;
+	--z-hud-bg: rgb(10 16 40 / 0.9);
+	--z-hud-ink: #f0eeff;
+	--z-backdrop: radial-gradient(140% 30% at 20% 100%, #142850 60%, transparent 61%), radial-gradient(120% 26% at 85% 100%, #1a3060 60%, transparent 61%), radial-gradient(circle, rgb(255 255 255 / 0.9) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.54) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, linear-gradient(#060c22, #1a2a5a);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='293' cy='41' r='6.1' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='293' cy='41' r='2.0' fill='%23ffffff' opacity='0.72'/%3E%3Ccircle cx='164' cy='214' r='6.0' fill='%235ac8ff' opacity='.18'/%3E%3Ccircle cx='164' cy='214' r='2.0' fill='%235ac8ff' opacity='0.60'/%3E%3Ccircle cx='172' cy='308' r='3.8' fill='%235ac8ff' opacity='.18'/%3E%3Ccircle cx='172' cy='308' r='1.3' fill='%235ac8ff' opacity='0.90'/%3E%3Ccircle cx='247' cy='185' r='7.0' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='247' cy='185' r='2.3' fill='%23ffffff' opacity='0.60'/%3E%3Ccircle cx='225' cy='169' r='6.3' fill='%235ac8ff' opacity='.18'/%3E%3Ccircle cx='225' cy='169' r='2.1' fill='%235ac8ff' opacity='0.84'/%3E%3Ccircle cx='13' cy='121' r='7.2' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='13' cy='121' r='2.4' fill='%23ffffff' opacity='0.82'/%3E%3Ccircle cx='110' cy='234' r='4.0' fill='%235ac8ff' opacity='.18'/%3E%3Ccircle cx='110' cy='234' r='1.3' fill='%235ac8ff' opacity='0.77'/%3E%3Ccircle cx='203' cy='307' r='6.9' fill='%235ac8ff' opacity='.18'/%3E%3Ccircle cx='203' cy='307' r='2.3' fill='%235ac8ff' opacity='0.66'/%3E%3Ccircle cx='84' cy='142' r='4.1' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='84' cy='142' r='1.4' fill='%23ffffff' opacity='0.88'/%3E%3Ccircle cx='261' cy='53' r='7.5' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='261' cy='53' r='2.5' fill='%23ffffff' opacity='0.67'/%3E%3Ccircle cx='39' cy='34' r='4.9' fill='%23ffffff' opacity='.18'/%3E%3Ccircle cx='39' cy='34' r='1.6' fill='%23ffffff' opacity='0.84'/%3E%3Ccircle cx='54' cy='26' r='3.6' fill='%235ac8ff' opacity='.18'/%3E%3Ccircle cx='54' cy='26' r='1.2' fill='%235ac8ff' opacity='0.88'/%3E%3C/svg%3E") 0 0 / 360px 380px;
+	--z-scroll: 0 -380px;
+	--z-scene-anim: z-scroll 24s linear infinite;
+}

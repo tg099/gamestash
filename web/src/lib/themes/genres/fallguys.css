@@ -1,0 +1,63 @@
+/* Fall Guys. Jellybean candy chaos: bouncy pastel stripes, extra-round cards with a fat pink rim, confetti beans floating up, wobbly outlined headlines. */
+:root[data-look='fallguys'] {
+	--z-title: 'Luckiest Guy', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: none;
+	--z-title-spacing: 0;
+	--z-caps: 'Luckiest Guy', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: none;
+	--z-caps-spacing: 0.04em;
+	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-size: 1.05rem;
+	--z-caps-color: #ffffff;
+	--z-bg: #8ad0ff;
+	--z-ink: #2a1a4a;
+	--z-line: #ff6ab8;
+	--z-panel: #ffffff;
+	--z-raised: #fff4fa;
+	--accent: #ff6ab8;
+	--z-radius: 26px;
+	--z-frame: 0 0 0 4px #ff6ab8, 0 7px 0 4px #c83a8a;
+	--z-title-color: #ffe23a;
+	--z-title-stroke: 8px;
+	--z-title-stroke-color: #7a3aff;
+	--z-title-shadow: 0 6px 0 #4a1ab8;
+	--z-caps-shadow: 0 2px 0 #7a3aff;
+	--z-head-color: #ffffff;
+	--z-foot-color: #2a1a4a;
+	--z-hud-bg: #7a3aff;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #d8c8ff;
+	--z-hud-frame: 0 0 0 4px #ffffff, 0 7px 0 4px #4a1ab8;
+	--z-sel-bg: #ffe23a;
+	--z-sel-ink: #2a1a4a;
+	--z-btn-bg: #3ae8a0;
+	--z-btn-ink: #2a1a4a;
+	--z-btn-frame: 0 4px 0 #1aa870;
+	--z-backdrop: radial-gradient(circle at 20% 30%, #ffffff 0 30px, transparent 31px) 0 0 / 220px 180px, radial-gradient(circle at 70% 70%, #ffe8f4 0 18px, transparent 19px) 0 0 / 220px 180px, repeating-linear-gradient(-45deg, #8ad0ff 0 40px, #a0dcff 40px 80px);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='234' cy='231' r='5.6' fill='%237a3aff' opacity='0.87'/%3E%3Ccircle cx='103' cy='200' r='5.5' fill='%237a3aff' opacity='0.84'/%3E%3Ccircle cx='137' cy='51' r='5.8' fill='%23ff6ab8' opacity='0.73'/%3E%3Ccircle cx='178' cy='74' r='4.5' fill='%237a3aff' opacity='0.78'/%3E%3Ccircle cx='115' cy='242' r='3.0' fill='%237a3aff' opacity='0.80'/%3E%3Ccircle cx='76' cy='11' r='3.4' fill='%23ff6ab8' opacity='0.82'/%3E%3Ccircle cx='66' cy='119' r='4.2' fill='%237a3aff' opacity='0.74'/%3E%3Ccircle cx='354' cy='369' r='4.0' fill='%23ffe23a' opacity='0.84'/%3E%3Ccircle cx='28' cy='119' r='3.5' fill='%23ffe23a' opacity='0.67'/%3E%3Ccircle cx='303' cy='47' r='4.9' fill='%23ffe23a' opacity='0.84'/%3E%3Ccircle cx='238' cy='177' r='5.1' fill='%233ae8a0' opacity='0.74'/%3E%3Ccircle cx='184' cy='11' r='5.7' fill='%23ffe23a' opacity='0.66'/%3E%3Ccircle cx='246' cy='331' r='6.0' fill='%23ff6ab8' opacity='0.73'/%3E%3Ccircle cx='241' cy='323' r='4.9' fill='%23ffe23a' opacity='0.60'/%3E%3C/svg%3E") 0 0 / 360px 380px;
+	--z-scroll: 0 -380px;
+	--z-scene-anim: z-scroll 16s linear infinite;
+}
+:root[data-look='fallguys'] body {
+	font-weight: 600;
+}
+:root[data-look='fallguys'][data-scheme='dark'] {
+	--z-bg: #2a1458;
+	--z-ink: #ffffff;
+	--z-panel: #3a2070;
+	--z-raised: #4a2a88;
+	--z-line: #ff6ab8;
+	--accent: #3ae8a0;
+	--z-accent-ink: #2a1458;
+	--z-frame: 0 0 0 4px #ff6ab8, 0 7px 0 4px #8a1a5a;
+	--z-title-stroke: 8px;
+	--z-title-stroke-color: #1a0a3a;
+	--z-hud-bg: #3a2070;
+	--z-hud-frame: 0 0 0 4px #ff6ab8, 0 7px 0 4px #8a1a5a;
+	--z-backdrop: radial-gradient(circle at 20% 30%, rgb(255 106 184 / 0.25) 0 30px, transparent 31px) 0 0 / 220px 180px, repeating-linear-gradient(-45deg, #2a1458 0 40px, #321a66 40px 80px);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='140' cy='7' r='11.8' fill='%233ae8a0' opacity='.18'/%3E%3Ccircle cx='140' cy='7' r='3.9' fill='%233ae8a0' opacity='0.63'/%3E%3Ccircle cx='74' cy='306' r='8.8' fill='%23ffe23a' opacity='.18'/%3E%3Ccircle cx='74' cy='306' r='2.9' fill='%23ffe23a' opacity='0.92'/%3E%3Ccircle cx='58' cy='181' r='9.2' fill='%233ae8a0' opacity='.18'/%3E%3Ccircle cx='58' cy='181' r='3.1' fill='%233ae8a0' opacity='0.76'/%3E%3Ccircle cx='343' cy='94' r='6.8' fill='%23ffe23a' opacity='.18'/%3E%3Ccircle cx='343' cy='94' r='2.3' fill='%23ffe23a' opacity='0.72'/%3E%3Ccircle cx='99' cy='288' r='6.7' fill='%23ff6ab8' opacity='.18'/%3E%3Ccircle cx='99' cy='288' r='2.2' fill='%23ff6ab8' opacity='0.86'/%3E%3Ccircle cx='151' cy='296' r='8.3' fill='%23ff6ab8' opacity='.18'/%3E%3Ccircle cx='151' cy='296' r='2.8' fill='%23ff6ab8' opacity='0.97'/%3E%3Ccircle cx='354' cy='301' r='7.7' fill='%233ae8a0' opacity='.18'/%3E%3Ccircle cx='354' cy='301' r='2.6' fill='%233ae8a0' opacity='0.79'/%3E%3Ccircle cx='311' cy='325' r='8.9' fill='%23ff6ab8' opacity='.18'/%3E%3Ccircle cx='311' cy='325' r='3.0' fill='%23ff6ab8' opacity='0.63'/%3E%3Ccircle cx='17' cy='279' r='6.1' fill='%23ff6ab8' opacity='.18'/%3E%3Ccircle cx='17' cy='279' r='2.0' fill='%23ff6ab8' opacity='0.96'/%3E%3Ccircle cx='115' cy='83' r='11.2' fill='%233ae8a0' opacity='.18'/%3E%3Ccircle cx='115' cy='83' r='3.7' fill='%233ae8a0' opacity='0.82'/%3E%3Ccircle cx='156' cy='110' r='8.8' fill='%23ff6ab8' opacity='.18'/%3E%3Ccircle cx='156' cy='110' r='2.9' fill='%23ff6ab8' opacity='1.00'/%3E%3Ccircle cx='22' cy='150' r='7.7' fill='%23ffe23a' opacity='.18'/%3E%3Ccircle cx='22' cy='150' r='2.6' fill='%23ffe23a' opacity='0.62'/%3E%3Ccircle cx='178' cy='214' r='7.7' fill='%23ff6ab8' opacity='.18'/%3E%3Ccircle cx='178' cy='214' r='2.6' fill='%23ff6ab8' opacity='0.66'/%3E%3Ccircle cx='164' cy='258' r='7.2' fill='%23ffe23a' opacity='.18'/%3E%3Ccircle cx='164' cy='258' r='2.4' fill='%23ffe23a' opacity='0.85'/%3E%3C/svg%3E") 0 0 / 360px 380px;
+	--z-scroll: 0 -380px;
+	--z-scene-anim: z-scroll 16s linear infinite;
+}

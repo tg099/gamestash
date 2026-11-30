@@ -1,0 +1,54 @@
+/* Forza Horizon. Festival vibe: a pink-to-teal sky over green hills, gradient headlines; at night festival spotlights sweeping up behind the hills. */
+:root[data-look='forza'] {
+	--z-title: 'Russo One', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Russo One', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.12em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-size: 0.78rem;
+	--z-caps-color: #ff3a8a;
+	--z-bg: #ffe0ec;
+	--z-ink: #1a1028;
+	--z-line: #ff3a8a;
+	--z-panel: rgb(255 255 255 / 0.9);
+	--z-tone: #ffffff;
+	--z-raised: #ffffff;
+	--accent: #ff3a8a;
+	--z-radius: 10px;
+	--z-frame: 0 12px 30px -14px rgb(255 58 138 / 0.5);
+	--z-title-fill: linear-gradient(90deg, #ff3a8a, #ff8a3a, #3ac8e8);
+	--z-title-color: transparent;
+	--z-title-filter: drop-shadow(0 2px 0 rgb(26 16 40 / 0.2));
+	--z-hud-bg: rgb(26 16 40 / 0.92);
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #c8b0d0;
+	--z-sel-bg: linear-gradient(90deg, #ff3a8a, #ff8a3a);
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: linear-gradient(90deg, #ff3a8a, #ff8a3a);
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 54 L150 51 L300 41 L450 83 L600 126 L750 96 L900 68 L1050 87 L1200 71 L1200 260Z' fill='%233a8a6a' opacity='.5'/%3E%3Cpath d='M0 260 L0 151 L150 189 L300 192 L450 192 L600 164 L750 172 L900 156 L1050 219 L1200 181 L1200 260Z' fill='%233a8a6a' opacity='.75'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, radial-gradient(circle at 70% 30%, #fff4c0 0 50px, transparent 160px), linear-gradient(#ff9ac8 0%, #ffc890 50%, #8ae0f0 100%);
+}
+:root[data-look='forza'] :is(.t-large, .t-title1, .section-head .caps) {
+	font-style: italic;
+}
+:root[data-look='forza'] body {
+	font-weight: 600;
+}
+:root[data-look='forza'][data-scheme='dark'] {
+	--z-bg: #120a24;
+	--z-ink: #ffffff;
+	--z-panel: rgb(24 14 44 / 0.88);
+	--z-tone: #180e2c;
+	--z-raised: #241a40;
+	--z-line: #ff3a8a;
+	--accent: #3ae8f8;
+	--z-accent-ink: #120a24;
+	--z-frame: inset 0 0 0 1px rgb(255 58 138 / 0.35), 0 0 28px -8px rgb(255 58 138 / 0.45);
+	--z-hud-bg: #0a0614;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 54 L150 51 L300 41 L450 83 L600 126 L750 96 L900 68 L1050 87 L1200 71 L1200 260Z' fill='%2306030e' opacity='.85'/%3E%3Cpath d='M0 260 L0 151 L150 189 L300 192 L450 192 L600 164 L750 172 L900 156 L1050 219 L1200 181 L1200 260Z' fill='%2306030e' opacity='.95'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, radial-gradient(circle, rgb(255 255 255 / 0.7) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.42) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, radial-gradient(ellipse at 50% 100%, rgb(255 58 138 / 0.35), transparent 55%), linear-gradient(#120a24, #3a1a5a);
+	--z-scene: repeating-conic-gradient(from 0deg at 50% 110%, rgb(255 58 138 / 0.12) 0 3deg, transparent 3deg 20deg, rgb(58 232 248 / 0.12) 20deg 23deg, transparent 23deg 40deg);
+	--z-scene-anim: z-pulse 2s ease-in-out infinite;
+}

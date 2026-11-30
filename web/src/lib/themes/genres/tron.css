@@ -1,0 +1,67 @@
+/* Tron. Inside the Grid: a glowing cyan floor racing to the horizon, light-trail outlines on black, an orange light-cycle trail; light: the white Grid. */
+:root[data-look='tron'] {
+	--z-title: 'Orbitron', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.16em;
+	--z-caps: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.22em;
+	--z-body: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #0aa8c8;
+	--z-bg: #eef6f8;
+	--z-ink: #0a1a20;
+	--z-line: #0aa8c8;
+	--z-panel: #ffffff;
+	--z-raised: #f4fbfc;
+	--accent: #0aa8c8;
+	--z-radius: 4px;
+	--z-frame: inset 0 0 0 1px #0aa8c8, 0 0 20px -6px rgb(10 168 200 / 0.35);
+	--z-title-color: #0a1a20;
+	--z-title-shadow: 0 0 14px rgb(10 168 200 / 0.6);
+	--z-hud-bg: #ffffff;
+	--z-hud-ink: #0a1a20;
+	--z-hud-frame: inset 0 0 0 1px #0aa8c8;
+	--z-sel-bg: #0aa8c8;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #ff8a1a;
+	--z-scene: linear-gradient(rgb(10 168 200 / 0.5) 2px, transparent 2px) 0 0 / 100% 50px, linear-gradient(90deg, rgb(10 168 200 / 0.5) 2px, transparent 2px) 0 0 / 64px 100%, #f4fbfc;
+	--z-scene-inset: 55% -60% -20% -60%;
+	--z-scene-transform: perspective(260px) rotateX(62deg);
+	--z-scene-origin: 50% 0;
+	--z-scene-mask: linear-gradient(transparent, #000 22%);
+	--z-scroll: 0 50px, 0 0;
+	--z-scene-anim: z-scroll 1.2s linear infinite;
+	--z-backdrop: linear-gradient(#ffffff 0%, #d8eef4 55%, #f4fbfc 55%);
+}
+:root[data-look='tron'] body {
+	font-weight: 500;
+}
+:root[data-look='tron'][data-scheme='dark'] {
+	--z-bg: #000208;
+	--z-ink: #d8faff;
+	--z-line: #3ae8ff;
+	--z-panel: rgb(0 4 12 / 0.86);
+	--z-tone: #00040c;
+	--z-raised: rgb(58 232 255 / 0.06);
+	--accent: #3ae8ff;
+	--z-accent-ink: #000208;
+	--z-frame: inset 0 0 0 1px rgb(58 232 255 / 0.55), 0 0 28px -8px rgb(58 232 255 / 0.65);
+	--z-title-color: #e8fdff;
+	--z-title-shadow: 0 0 18px rgb(58 232 255 / 0.9);
+	--z-hud-bg: #000208;
+	--z-hud-ink: #d8faff;
+	--z-hud-frame: inset 0 0 0 1px rgb(58 232 255 / 0.4), 0 0 28px -8px rgb(58 232 255 / 0.50);
+	--z-btn-bg: #ff8a1a;
+	--z-btn-ink: #000208;
+	--z-scene: linear-gradient(rgb(58 232 255 / 0.85) 2px, transparent 2px) 0 0 / 100% 50px, linear-gradient(90deg, rgb(58 232 255 / 0.85) 2px, transparent 2px) 0 0 / 64px 100%, #000208;
+	--z-scene-inset: 55% -60% -20% -60%;
+	--z-scene-transform: perspective(260px) rotateX(62deg);
+	--z-scene-origin: 50% 0;
+	--z-scene-mask: linear-gradient(transparent, #000 22%);
+	--z-scroll: 0 50px, 0 0;
+	--z-scene-anim: z-scroll 1.2s linear infinite;
+	--z-backdrop: linear-gradient(90deg, transparent 0 30%, rgb(255 138 26 / 0.8) 30% 30.3%, transparent 30.3%) 0 100% / 100% 45% no-repeat, linear-gradient(#000208, #001020 55%, #000208 55%);
+}

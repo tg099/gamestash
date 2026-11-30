@@ -1,0 +1,54 @@
+/* XCOM. Command centre holo: orbit rings around a target, a scan sweep turning over the globe, cut-corner panels in cyan. */
+:root[data-look='xcom'] {
+	--z-title: 'Rajdhani', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.14em;
+	--z-caps: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.2em;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #1a8ab8;
+	--z-bg: #e4eef2;
+	--z-ink: #0e1a22;
+	--z-line: #5ab8d8;
+	--z-panel: rgb(255 255 255 / 0.9);
+	--z-tone: #ffffff;
+	--z-raised: #f4fafc;
+	--accent: #1a8ab8;
+	--z-radius: 0px;
+	--z-clip: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+	--z-frame: inset 0 0 0 1px rgb(26 138 184 / 0.4);
+	--z-title-color: #0e1a22;
+	--z-hud-bg: #0e1a22;
+	--z-hud-ink: #d8f0f8;
+	--z-hud-ink-2: #7a9aa8;
+	--z-sel-bg: rgb(90 216 255 / 0.18);
+	--z-sel-ink: #8ae8ff;
+	--z-sel-frame: inset 3px 0 0 #5ad8ff;
+	--z-btn-bg: #1a8ab8;
+	--z-caps-prefix: '\25B8  ';
+	--z-backdrop: repeating-radial-gradient(circle at 70% 60%, transparent 0 60px, rgb(26 138 184 / 0.1) 60px 61px), linear-gradient(rgb(26 138 184 / 0.06) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, rgb(26 138 184 / 0.06) 1px, transparent 1px) 0 0 / 40px 40px, #eef4f6;
+}
+:root[data-look='xcom'] body {
+	font-weight: 500;
+}
+:root[data-look='xcom'][data-scheme='dark'] {
+	--z-bg: #04090e;
+	--z-ink: #d0f0f8;
+	--z-line: #5ad8ff;
+	--z-panel: rgb(6 14 20 / 0.86);
+	--z-tone: #060e14;
+	--z-raised: rgb(90 216 255 / 0.07);
+	--accent: #5ad8ff;
+	--z-accent-ink: #04090e;
+	--z-frame: inset 0 0 0 1px rgb(90 216 255 / 0.35), 0 0 28px -8px rgb(90 216 255 / 0.45);
+	--z-title-color: #c8f4ff;
+	--z-title-shadow: 0 0 14px rgb(90 216 255 / 0.6);
+	--z-hud-bg: #02060a;
+	--z-backdrop: repeating-radial-gradient(circle at 70% 60%, transparent 0 60px, rgb(90 216 255 / 0.07) 60px 61px), radial-gradient(circle at 70% 60%, rgb(40 120 200 / 0.35), transparent 30%), #04090e;
+	--z-scene: conic-gradient(from 0deg at 70% 60%, rgb(90 216 255 / 0.15), transparent 50deg);
+	--z-scene-anim: z-spin 9s linear infinite;
+	--z-scene-inset: -50%;
+}

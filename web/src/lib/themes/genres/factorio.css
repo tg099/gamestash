@@ -1,0 +1,57 @@
+/* Factorio. Bevelled industrial panels, orange highlights, a gravel ground and a conveyor belt running along the bottom of the screen. */
+:root[data-look='factorio'] {
+	--z-title: 'Titillium Web', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.12em;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #ff9f1c;
+	--z-bg: #8a8e90;
+	--z-ink: #141414;
+	--z-line: #3a3a3a;
+	--z-panel: #c8c8c4;
+	--z-raised: #d8d8d4;
+	--accent: #ff9f1c;
+	--z-accent-ink: #141414;
+	--z-radius: 0px;
+	--z-frame: inset 2px 2px 0 rgb(255 255 255 / 0.5), inset -2px -2px 0 rgb(0 0 0 / 0.3), 0 0 0 2px #2a2a2a;
+	--z-title-color: #ffffff;
+	--z-title-shadow: 2px 2px 0 #141414;
+	--z-head-color: #ffffff;
+	--z-caps-shadow: 1px 1px 0 #141414;
+	--z-foot-color: #f0f0f0;
+	--z-hud-bg: #3a3a3a;
+	--z-hud-ink: #f0f0f0;
+	--z-hud-ink-2: #aaaaaa;
+	--z-hud-frame: inset 2px 2px 0 rgb(255 255 255 / 0.15), inset -2px -2px 0 rgb(0 0 0 / 0.4);
+	--z-sel-bg: #ff9f1c;
+	--z-sel-ink: #141414;
+	--z-btn-bg: #ff9f1c;
+	--z-btn-frame: inset 2px 2px 0 rgb(255 255 255 / 0.5), inset -2px -2px 0 rgb(0 0 0 / 0.3);
+	--z-backdrop: radial-gradient(circle at 20% 30%, rgb(70 70 60 / 0.4) 0 2px, transparent 3px) 0 0 / 23px 23px, radial-gradient(circle at 70% 60%, rgb(120 110 90 / 0.4) 0 2px, transparent 3px) 0 0 / 31px 31px, #8a8e90;
+	--z-scene: repeating-linear-gradient(90deg, #4a4a4a 0 14px, #ffcc3a 14px 16px, #4a4a4a 16px 30px);
+	--z-scene-inset: calc(100% - 40px) 0 10px 0;
+	--z-scroll: 30px 0;
+	--z-scene-anim: z-scroll 0.6s linear infinite;
+}
+:root[data-look='factorio'] body {
+	font-weight: 600;
+}
+:root[data-look='factorio'][data-scheme='dark'] {
+	--z-bg: #242424;
+	--z-ink: #e8e8e8;
+	--z-line: #000000;
+	--z-panel: #3a3a3a;
+	--z-raised: #444444;
+	--z-frame: inset 2px 2px 0 rgb(255 255 255 / 0.12), inset -2px -2px 0 rgb(0 0 0 / 0.5), 0 0 0 2px #121212;
+	--z-hud-bg: #1e1e1e;
+	--z-backdrop: radial-gradient(circle at 20% 30%, rgb(255 159 28 / 0.08) 0 2px, transparent 3px) 0 0 / 23px 23px, radial-gradient(ellipse at 50% 120%, rgb(255 120 20 / 0.2), transparent 50%), #242424;
+	--z-scene: repeating-linear-gradient(90deg, #2e2e2e 0 14px, #ff9f1c 14px 16px, #2e2e2e 16px 30px);
+	--z-scene-inset: calc(100% - 40px) 0 10px 0;
+	--z-scroll: 30px 0;
+	--z-scene-anim: z-scroll 0.6s linear infinite;
+}

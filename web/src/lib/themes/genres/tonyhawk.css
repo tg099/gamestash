@@ -1,0 +1,56 @@
+/* Tony Hawk's Pro Skater. A concrete skatepark covered in stickers and tags, punk comic headlines; at night under one floodlight. */
+:root[data-look='tonyhawk'] {
+	--z-title: 'Bangers', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: none;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Bangers', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.06em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-size: 1.1rem;
+	--z-caps-color: #1a1a1a;
+	--f-large: 2.6rem;
+	--f-t1: 2rem;
+	--f-t2: 1.55rem;
+	--f-t3: 1.35rem;
+	--z-bg: #b8b8b4;
+	--z-ink: #1a1a1a;
+	--z-line: #1a1a1a;
+	--z-panel: #ffffff;
+	--z-raised: #f4f4f0;
+	--accent: #e8281a;
+	--z-radius: 2px;
+	--z-frame: 0 0 0 2px #1a1a1a, 4px 5px 0 2px rgb(26 26 26 / 0.85);
+	--z-title-color: #ffe02a;
+	--z-title-stroke: 7px;
+	--z-title-stroke-color: #1a1a1a;
+	--z-title-shadow: 4px 4px 0 #e8281a;
+	--z-hud-bg: #1a1a1a;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #aaaaaa;
+	--z-sel-bg: #ffe02a;
+	--z-sel-ink: #1a1a1a;
+	--z-btn-bg: #e8281a;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cg opacity='.55'%3E%3Cpath d='M209 68l10 -12l10 12l10 -12l10 12l10 -12l10 12' fill='none' stroke='%23e8281a' stroke-width='3.5' stroke-linejoin='round' transform='rotate(-10 239 68)'/%3E%3Cpath d='M271 301l10 -12l10 12l10 -12l10 12l10 -12l10 12' fill='none' stroke='%23e8281a' stroke-width='3.5' stroke-linejoin='round' transform='rotate(-16 301 301)'/%3E%3Cg fill='none' stroke='%23e8281a' stroke-width='3'%3E%3Ccircle cx='54' cy='370' r='10'/%3E%3Ccircle cx='67' cy='366' r='12'/%3E%3Ccircle cx='81' cy='370' r='9'/%3E%3C/g%3E%3Cpath d='M117 115L145 143M145 115L117 143' stroke='%23e8281a' stroke-width='4' stroke-linecap='round' transform='rotate(6 131 129)'/%3E%3Cpath d='M348 376L374 402M374 376L348 402' stroke='%23e8281a' stroke-width='4' stroke-linecap='round' transform='rotate(17 361 389)'/%3E%3Cpath d='M236 112l10 -12l10 12l10 -12l10 12l10 -12l10 12' fill='none' stroke='%232a6ae8' stroke-width='3.5' stroke-linejoin='round' transform='rotate(16 266 112)'/%3E%3Cpath d='M344 179L370 205M370 179L344 205' stroke='%232a6ae8' stroke-width='4' stroke-linecap='round' transform='rotate(11 357 192)'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 420px 420px, radial-gradient(150% 40% at 50% 120%, #8a8a86 60%, transparent 61%), linear-gradient(rgb(0 0 0 / 0.06) 2px, transparent 2px) 0 0 / 120px 120px, #c8c8c4;
+}
+:root[data-look='tonyhawk'] body {
+	font-weight: 600;
+}
+:root[data-look='tonyhawk'][data-scheme='dark'] {
+	--z-bg: #14161a;
+	--z-ink: #ffffff;
+	--z-panel: #1e2126;
+	--z-raised: #282c32;
+	--z-line: #ffe02a;
+	--accent: #ffe02a;
+	--z-accent-ink: #14161a;
+	--z-frame: 0 0 0 2px #ffe02a, 4px 5px 0 2px #e8281a;
+	--z-title-stroke: 7px;
+	--z-title-stroke-color: #000000;
+	--z-hud-bg: #0a0c0e;
+	--z-hud-frame: 4px 5px 0 #e8281a;
+	--z-caps-color: #ffe02a;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cg opacity='.55'%3E%3Cg fill='none' stroke='%23e8281a' stroke-width='3'%3E%3Ccircle cx='193' cy='114' r='10'/%3E%3Ccircle cx='206' cy='110' r='12'/%3E%3Ccircle cx='220' cy='114' r='9'/%3E%3C/g%3E%3Cpath d='M46 274L70 299M70 274L46 299' stroke='%233ae8ff' stroke-width='4' stroke-linecap='round' transform='rotate(-28 58 286)'/%3E%3Cpath d='M120 55L138 73M138 55L120 73' stroke='%23ffe02a' stroke-width='4' stroke-linecap='round' transform='rotate(-8 129 64)'/%3E%3Cpath d='M348 280L373 305M373 280L348 305' stroke='%233ae8ff' stroke-width='4' stroke-linecap='round' transform='rotate(3 361 293)'/%3E%3Cg fill='none' stroke='%233ae8ff' stroke-width='3'%3E%3Ccircle cx='114' cy='195' r='10'/%3E%3Ccircle cx='127' cy='191' r='12'/%3E%3Ccircle cx='141' cy='195' r='9'/%3E%3C/g%3E%3Cpath d='M250 262L275 287M275 262L250 287' stroke='%23e8281a' stroke-width='4' stroke-linecap='round' transform='rotate(-20 262 274)'/%3E%3Cpath d='M331 202l10 -12l10 12l10 -12l10 12l10 -12l10 12' fill='none' stroke='%23e8281a' stroke-width='3.5' stroke-linejoin='round' transform='rotate(22 361 202)'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 420px 420px, radial-gradient(ellipse at 20% -10%, rgb(255 255 220 / 0.25), transparent 45%), #14161a;
+}

@@ -1,0 +1,58 @@
+/* Stardew Valley. Pixel type, wooden frames and parchment boxes over a meadow full of flowers; at night the farm under stars with fireflies. */
+:root[data-look='stardew'] {
+	--z-title: 'Pixelify Sans', ui-monospace, monospace;
+	--z-title-weight: 700;
+	--z-title-case: none;
+	--z-title-spacing: 0;
+	--z-caps: 'Pixelify Sans', ui-monospace, monospace;
+	--z-caps-weight: 600;
+	--z-caps-case: none;
+	--z-caps-spacing: 0.02em;
+	--z-caps-size: 0.95rem;
+	--z-bg: #6ab048;
+	--z-ink: #3a1a08;
+	--z-line: #8a4a1a;
+	--z-panel: #f6dcac;
+	--z-raised: #fbe8c4;
+	--accent: #3a9a2a;
+	--z-radius: 4px;
+	--z-frame: 0 0 0 3px #5a2a0a, 0 4px 0 3px #5a2a0a;
+	--z-title-color: #ffffff;
+	--z-title-shadow: 3px 3px 0 #3a1a08;
+	--z-caps-color: #ffffff;
+	--z-caps-shadow: 2px 2px 0 #3a1a08;
+	--z-head-color: #ffffff;
+	--z-foot-color: #ffffff;
+	--z-foot-shadow: 1px 1px 0 #3a1a08;
+	--z-hud-bg: repeating-linear-gradient(#a8622a 0 26px, #8a4a1a 26px 28px);
+	--z-hud-ink: #fff4dc;
+	--z-hud-ink-2: #f0d0a0;
+	--z-hud-frame: 0 0 0 3px #5a2a0a, 0 4px 0 3px #5a2a0a;
+	--z-sel-bg: #f6dcac;
+	--z-sel-ink: #3a1a08;
+	--z-sel-frame: inset 0 0 0 2px #5a2a0a;
+	--z-btn-bg: #3a9a2a;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: 0 0 0 2px #1a5a0a, 0 3px 0 2px #1a5a0a;
+	--z-backdrop: radial-gradient(circle, #ffe070 0 2px, transparent 2.5px) 0 0 / 34px 30px, radial-gradient(circle, #ff8aa0 0 2px, transparent 2.5px) 17px 15px / 34px 30px, linear-gradient(#8ad0f8 0 24%, #a8e0f8 24% 26%, transparent 26%), #6ab048;
+	--z-smooth: none;
+}
+:root[data-look='stardew'] *,
+:root[data-look='stardew'] *::before,
+:root[data-look='stardew'] *::after {
+	border-radius: 0 !important;
+}
+:root[data-look='stardew'][data-scheme='dark'] {
+	--z-bg: #1a2440;
+	--z-ink: #f6dcac;
+	--z-panel: #4a2a14;
+	--z-raised: #5a3418;
+	--z-line: #c8884a;
+	--accent: #ffd23a;
+	--z-accent-ink: #3a1a08;
+	--z-frame: 0 0 0 3px #1a0a04, 0 4px 0 3px #1a0a04;
+	--z-backdrop: radial-gradient(circle, rgb(255 255 255 / 0.7) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.42) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, radial-gradient(circle at 82% 14%, #fff4d0 0 26px, transparent 28px), linear-gradient(#0e1428 0 60%, #1a3020 60%);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='145' cy='301' r='6.3' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='145' cy='301' r='2.1' fill='%23fff2b0' opacity='0.86'/%3E%3Ccircle cx='337' cy='235' r='5.2' fill='%23ffe678' opacity='.18'/%3E%3Ccircle cx='337' cy='235' r='1.7' fill='%23ffe678' opacity='0.81'/%3E%3Ccircle cx='51' cy='306' r='7.8' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='51' cy='306' r='2.6' fill='%23fff2b0' opacity='0.61'/%3E%3Ccircle cx='238' cy='280' r='5.7' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='238' cy='280' r='1.9' fill='%23fff2b0' opacity='0.99'/%3E%3Ccircle cx='82' cy='278' r='6.2' fill='%23ffe678' opacity='.18'/%3E%3Ccircle cx='82' cy='278' r='2.1' fill='%23ffe678' opacity='0.91'/%3E%3Ccircle cx='11' cy='354' r='7.3' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='11' cy='354' r='2.4' fill='%23fff2b0' opacity='0.68'/%3E%3Ccircle cx='125' cy='288' r='6.5' fill='%23ffe678' opacity='.18'/%3E%3Ccircle cx='125' cy='288' r='2.2' fill='%23ffe678' opacity='0.95'/%3E%3Ccircle cx='222' cy='19' r='5.9' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='222' cy='19' r='2.0' fill='%23fff2b0' opacity='0.63'/%3E%3Ccircle cx='163' cy='111' r='7.6' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='163' cy='111' r='2.5' fill='%23fff2b0' opacity='0.91'/%3E%3Ccircle cx='244' cy='320' r='7.2' fill='%23fff2b0' opacity='.18'/%3E%3Ccircle cx='244' cy='320' r='2.4' fill='%23fff2b0' opacity='0.98'/%3E%3C/svg%3E") 0 0 / 360px 380px;
+	--z-scroll: 360px -380px;
+	--z-scene-anim: z-scroll 30s linear infinite, z-pulse 2.2s ease-in-out infinite;
+}

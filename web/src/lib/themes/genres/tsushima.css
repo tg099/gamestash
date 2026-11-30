@@ -1,0 +1,66 @@
+/* Ghost of Tsushima. Light: golden pampas fields with red leaves whipping past in the wind; dark: the black-and-white film mode with grain, a pale moon and grey leaves. */
+:root[data-look='tsushima'] {
+	--z-title: 'Shippori Mincho', Georgia, serif;
+	--z-title-weight: 800;
+	--z-title-case: none;
+	--z-title-spacing: 0.06em;
+	--z-caps: 'Shippori Mincho', Georgia, serif;
+	--z-caps-weight: 800;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.24em;
+	--z-caps-size: 0.78rem;
+	--z-caps-color: #a81a1a;
+	--z-bg: #e8c870;
+	--z-ink: #1a1208;
+	--z-line: #5a3a10;
+	--z-panel: rgb(255 248 228 / 0.92);
+	--z-tone: #fff8e4;
+	--z-raised: #fffaf0;
+	--accent: #a81a1a;
+	--z-radius: 2px;
+	--z-frame: inset 4px 0 0 #1a1208, inset 0 0 0 1px rgb(90 58 16 / 0.4);
+	--z-title-color: #1a1208;
+	--z-title-shadow: 0 2px 0 rgb(255 248 228 / 0.7);
+	--z-hud-bg: #1a1208;
+	--z-hud-ink: #f8ecd0;
+	--z-hud-ink-2: #b8a080;
+	--z-sel-bg: rgb(168 26 26 / 0.3);
+	--z-sel-ink: #ffb0a0;
+	--z-sel-frame: inset 3px 0 0 #a81a1a;
+	--z-btn-bg: #a81a1a;
+	--z-backdrop: repeating-linear-gradient(80deg, transparent 0 6px, rgb(200 140 40 / 0.25) 6px 7px, transparent 7px 19px) 0 100% / 100% 34% repeat-x, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 133 L171 75 L343 96 L514 36 L686 71 L857 82 L1029 33 L1200 110 L1200 260Z' fill='%238a5a1a' opacity='.35'/%3E%3Cpath d='M0 260 L0 155 L171 188 L343 168 L514 145 L686 158 L857 174 L1029 158 L1200 219 L1200 260Z' fill='%238a5a1a' opacity='.55'/%3E%3C/svg%3E") 0 70% / 1200px 260px repeat-x, linear-gradient(#f8e0a0 0%, #f0b860 60%, #d89a3a 100%);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cellipse cx='202' cy='399' rx='6.7' ry='3.4' transform='rotate(5 202 399)' fill='%23e85a1a' opacity='0.83'/%3E%3Cellipse cx='363' cy='258' rx='6.0' ry='3.0' transform='rotate(110 363 258)' fill='%23f0a030' opacity='0.68'/%3E%3Cellipse cx='267' cy='336' rx='5.7' ry='2.8' transform='rotate(170 267 336)' fill='%23c81a1a' opacity='0.61'/%3E%3Cellipse cx='178' cy='79' rx='4.5' ry='2.3' transform='rotate(161 178 79)' fill='%23e85a1a' opacity='0.75'/%3E%3Cellipse cx='62' cy='194' rx='5.4' ry='2.7' transform='rotate(98 62 194)' fill='%23f0a030' opacity='0.85'/%3E%3Cellipse cx='226' cy='87' rx='4.6' ry='2.3' transform='rotate(70 226 87)' fill='%23e85a1a' opacity='0.91'/%3E%3Cellipse cx='210' cy='135' rx='6.6' ry='3.3' transform='rotate(13 210 135)' fill='%23e85a1a' opacity='0.76'/%3E%3Cellipse cx='49' cy='226' rx='7.0' ry='3.5' transform='rotate(89 49 226)' fill='%23e85a1a' opacity='0.87'/%3E%3Cellipse cx='150' cy='128' rx='6.2' ry='3.1' transform='rotate(116 150 128)' fill='%23c81a1a' opacity='0.62'/%3E%3Cellipse cx='57' cy='186' rx='6.6' ry='3.3' transform='rotate(124 57 186)' fill='%23c81a1a' opacity='0.78'/%3E%3Cellipse cx='352' cy='342' rx='5.4' ry='2.7' transform='rotate(98 352 342)' fill='%23c81a1a' opacity='0.63'/%3E%3Cellipse cx='312' cy='124' rx='5.3' ry='2.7' transform='rotate(48 312 124)' fill='%23f0a030' opacity='0.84'/%3E%3C/svg%3E") 0 0 / 420px 420px, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cellipse cx='33' cy='65' rx='6.4' ry='3.2' transform='rotate(41 33 65)' fill='%23f0a030' opacity='0.80'/%3E%3Cellipse cx='355' cy='326' rx='6.6' ry='3.3' transform='rotate(101 355 326)' fill='%23f0a030' opacity='0.91'/%3E%3Cellipse cx='296' cy='284' rx='6.1' ry='3.0' transform='rotate(39 296 284)' fill='%23c81a1a' opacity='0.75'/%3E%3Cellipse cx='385' cy='285' rx='5.3' ry='2.7' transform='rotate(174 385 285)' fill='%23c81a1a' opacity='0.65'/%3E%3Cellipse cx='388' cy='61' rx='5.6' ry='2.8' transform='rotate(75 388 61)' fill='%23c81a1a' opacity='0.79'/%3E%3Cellipse cx='382' cy='216' rx='5.4' ry='2.7' transform='rotate(62 382 216)' fill='%23f0a030' opacity='0.60'/%3E%3Cellipse cx='98' cy='360' rx='5.9' ry='3.0' transform='rotate(76 98 360)' fill='%23c81a1a' opacity='0.65'/%3E%3Cellipse cx='156' cy='68' rx='5.2' ry='2.6' transform='rotate(23 156 68)' fill='%23f0a030' opacity='0.87'/%3E%3C/svg%3E") 130px 210px / 300px 300px;
+	--z-scroll: 840px 420px, 600px 300px;
+	--z-scene-anim: z-scroll 9s linear infinite;
+}
+:root[data-look='tsushima'] body {
+	font-weight: 500;
+}
+:root[data-look='tsushima'][data-scheme='dark'] {
+	--z-bg: #0c0c0c;
+	--z-ink: #e8e8e8;
+	--z-line: #8a8a8a;
+	--z-panel: rgb(18 18 18 / 0.9);
+	--z-tone: #121212;
+	--z-raised: #1e1e1e;
+	--accent: #e8e8e8;
+	--z-accent-ink: #0c0c0c;
+	--z-frame: inset 4px 0 0 #e8e8e8, inset 0 0 0 1px rgb(232 232 232 / 0.25);
+	--z-title-color: #f0f0f0;
+	--z-title-shadow: 0 2px 12px #000000;
+	--z-caps-color: #bbbbbb;
+	--z-hud-bg: #080808;
+	--z-hud-ink: #e8e8e8;
+	--z-hud-ink-2: #8a8a8a;
+	--z-sel-bg: rgb(232 232 232 / 0.15);
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: inset 3px 0 0 #ffffff;
+	--z-btn-bg: #e8e8e8;
+	--z-btn-ink: #0c0c0c;
+	--z-backdrop: repeating-linear-gradient(80deg, transparent 0 6px, rgb(200 200 200 / 0.12) 6px 7px, transparent 7px 19px) 0 100% / 100% 34% repeat-x, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 133 L171 75 L343 96 L514 36 L686 71 L857 82 L1029 33 L1200 110 L1200 260Z' fill='%23000000' opacity='.6'/%3E%3Cpath d='M0 260 L0 155 L171 188 L343 168 L514 145 L686 158 L857 174 L1029 158 L1200 219 L1200 260Z' fill='%23000000' opacity='.9'/%3E%3C/svg%3E") 0 70% / 1200px 260px repeat-x, radial-gradient(circle at 75% 20%, #f0f0f0 0 40px, transparent 44px), linear-gradient(#1a1a1a, #0c0c0c);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cellipse cx='216' cy='222' rx='5.7' ry='2.8' transform='rotate(26 216 222)' fill='%23a8a8a8' opacity='0.70'/%3E%3Cellipse cx='90' cy='337' rx='7.0' ry='3.5' transform='rotate(126 90 337)' fill='%23a8a8a8' opacity='0.79'/%3E%3Cellipse cx='327' cy='348' rx='5.3' ry='2.6' transform='rotate(123 327 348)' fill='%23d8d8d8' opacity='0.81'/%3E%3Cellipse cx='240' cy='159' rx='5.3' ry='2.7' transform='rotate(104 240 159)' fill='%23d8d8d8' opacity='0.60'/%3E%3Cellipse cx='257' cy='325' rx='5.2' ry='2.6' transform='rotate(37 257 325)' fill='%23a8a8a8' opacity='0.67'/%3E%3Cellipse cx='33' cy='24' rx='5.7' ry='2.8' transform='rotate(67 33 24)' fill='%23d8d8d8' opacity='0.87'/%3E%3Cellipse cx='315' cy='76' rx='5.2' ry='2.6' transform='rotate(113 315 76)' fill='%23a8a8a8' opacity='0.82'/%3E%3Cellipse cx='84' cy='331' rx='4.6' ry='2.3' transform='rotate(62 84 331)' fill='%23d8d8d8' opacity='0.85'/%3E%3Cellipse cx='52' cy='173' rx='5.5' ry='2.7' transform='rotate(144 52 173)' fill='%23a8a8a8' opacity='0.80'/%3E%3Cellipse cx='293' cy='345' rx='5.7' ry='2.8' transform='rotate(22 293 345)' fill='%23a8a8a8' opacity='0.88'/%3E%3Cellipse cx='15' cy='399' rx='6.0' ry='3.0' transform='rotate(60 15 399)' fill='%23d8d8d8' opacity='0.66'/%3E%3Cellipse cx='63' cy='300' rx='4.7' ry='2.4' transform='rotate(38 63 300)' fill='%23d8d8d8' opacity='0.85'/%3E%3C/svg%3E") 0 0 / 420px 420px;
+	--z-scroll: 840px 420px;
+	--z-scene-anim: z-scroll 9s linear infinite;
+	--z-overlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E") 0 0 / 180px 180px, radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .55) 100%);
+	--z-overlay-anim: z-grain 0.4s steps(1) infinite;
+}
