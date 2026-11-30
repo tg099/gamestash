@@ -1,0 +1,64 @@
+/* Disco Elysium. An expressionist oil painting: brushed blotches of orange, teal and ochre, canvas grain, serif capitals, skill-orange highlights. */
+:root[data-look='disco'] {
+	--z-title: 'Cormorant Garamond', Georgia, serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.02em;
+	--z-caps: 'Cormorant Garamond', Georgia, serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.16em;
+	--z-caps-size: 0.8rem;
+	--z-caps-color: #c8502a;
+	--z-bg: #e8dcc8;
+	--z-ink: #1a1410;
+	--z-line: #6a5a4a;
+	--z-panel: rgb(250 244 232 / 0.93);
+	--z-raised: #fbf6ec;
+	--accent: #c8502a;
+	--z-accent-ink: #ffffff;
+	--z-tone: #faf4e8;
+	--z-radius: 0px;
+	--z-frame: inset 0 0 0 1px rgb(26 20 16 / 0.35), 6px 6px 0 rgb(26 20 16 / 0.1);
+	--f-body: 1.06rem;
+	--z-title-color: #1a1410;
+	--z-title-shadow: 3px 3px 0 rgb(200 80 42 / 0.35);
+	--z-hud-bg: #1a1410;
+	--z-hud-ink: #ece0cc;
+	--z-hud-ink-2: #a8988a;
+	--z-hud-frame: none;
+	--z-sel-bg: rgb(200 80 42 / 0.25);
+	--z-sel-ink: #ffa070;
+	--z-sel-frame: inset 3px 0 0 #c8502a;
+	--z-btn-bg: #c8502a;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: none;
+	--z-backdrop: radial-gradient(ellipse 40% 30% at 20% 30%, rgb(220 120 60 / 0.4), transparent 70%), radial-gradient(ellipse 45% 35% at 80% 70%, rgb(60 140 140 / 0.35), transparent 70%), radial-gradient(ellipse 30% 25% at 60% 18%, rgb(200 170 80 / 0.35), transparent 70%), radial-gradient(ellipse 35% 30% at 30% 85%, rgb(120 90 140 / 0.25), transparent 70%), #e8dcc8;
+	--z-overlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.1'/%3E%3C/svg%3E") 0 0 / 180px 180px;
+}
+:root[data-look='disco'] body {
+	font-weight: 600;
+}
+:root[data-look='disco'][data-scheme='dark'] {
+	--z-bg: #14100e;
+	--z-ink: #ece0cc;
+	--z-line: #8a7a6a;
+	--z-panel: rgb(24 20 18 / 0.9);
+	--z-raised: rgb(236 224 204 / 0.06);
+	--accent: #e07a3a;
+	--z-accent-ink: #14100e;
+	--z-tone: #181412;
+	--z-caps-color: #e07a3a;
+	--z-frame: inset 0 0 0 1px rgb(236 224 204 / 0.25), 6px 6px 0 rgb(0 0 0 / 0.3);
+	--z-title-color: #ece0cc;
+	--z-title-shadow: 3px 3px 0 rgb(224 122 58 / 0.45);
+	--z-hud-bg: #0c0a08;
+	--z-hud-ink: #ece0cc;
+	--z-hud-ink-2: #9a8a7a;
+	--z-hud-frame: none;
+	--z-btn-bg: #e07a3a;
+	--z-btn-ink: #14100e;
+	--z-btn-frame: none;
+	--z-backdrop: radial-gradient(ellipse 40% 30% at 20% 30%, rgb(200 90 40 / 0.35), transparent 70%), radial-gradient(ellipse 45% 35% at 80% 70%, rgb(40 110 110 / 0.35), transparent 70%), radial-gradient(ellipse 30% 25% at 60% 18%, rgb(160 130 50 / 0.25), transparent 70%), #14100e;
+	--z-overlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E") 0 0 / 180px 180px;
+}

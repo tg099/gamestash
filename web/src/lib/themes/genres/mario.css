@@ -1,0 +1,73 @@
+/* Super Mario. Light: blue sky, round green hills, brick ground and drifting clouds, chunky outlined cards; dark: a castle over glowing lava. */
+:root[data-look='mario'] {
+	--z-title: 'Luckiest Guy', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: none;
+	--z-title-spacing: 0;
+	--z-caps: 'Luckiest Guy', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: none;
+	--z-caps-spacing: 0.04em;
+	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-size: 1.05rem;
+	--z-caps-color: #ffffff;
+	--z-caps-shadow: 2px 2px 0 #1a1a1a;
+	--z-head-color: #ffffff;
+	--z-foot-color: #ffffff;
+	--z-foot-shadow: 1px 1px 0 #1a1a1a;
+	--z-bg: #6b8cff;
+	--z-ink: #1a1a1a;
+	--z-line: #1a1a1a;
+	--z-panel: #ffffff;
+	--z-raised: #fff6e0;
+	--accent: #e52521;
+	--z-accent-ink: #ffffff;
+	--z-radius: 16px;
+	--z-frame: 0 0 0 3px #1a1a1a, 0 6px 0 3px #1a1a1a;
+	--z-title-color: #fbd000;
+	--z-title-shadow: 0 5px 0 #1a1a1a;
+	--z-title-stroke: 8px;
+	--z-title-stroke-color: #1a1a1a;
+	--z-hud-bg: #e52521;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #ffd0c8;
+	--z-hud-frame: 0 0 0 3px #1a1a1a, 0 6px 0 3px #1a1a1a;
+	--z-hud-hover: rgb(255 255 255 / 0.15);
+	--z-sel-bg: #fbd000;
+	--z-sel-ink: #1a1a1a;
+	--z-sel-frame: inset 0 0 0 2px #1a1a1a;
+	--z-btn-bg: #43b047;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: 0 0 0 2px #1a1a1a, 0 4px 0 2px #1a1a1a;
+	--z-backdrop: radial-gradient(60% 30% at 15% 100%, #43b047 98%, transparent 100%), radial-gradient(40% 22% at 70% 100%, #5ac85a 98%, transparent 100%), linear-gradient(transparent 0 calc(100% - 40px), #c84c0c calc(100% - 40px)), linear-gradient(#5c84fc, #8ab0ff);
+	--z-scene: radial-gradient(70px 26px at 100px 60px, #ffffff 98%, transparent 100%) 0 0 / 560px 320px repeat-x, radial-gradient(50px 20px at 360px 150px, #ffffff 98%, transparent 100%) 0 0 / 560px 320px repeat-x;
+	--z-scene-inset: 0 0 45% 0;
+	--z-scroll: 560px 0, 560px 0;
+	--z-scene-anim: z-scroll 60s linear infinite;
+}
+:root[data-look='mario'] body {
+	font-weight: 600;
+}
+:root[data-look='mario'][data-scheme='dark'] {
+	--z-bg: #1a1a22;
+	--z-ink: #ffffff;
+	--z-line: #000000;
+	--z-panel: #24242c;
+	--z-raised: #30303a;
+	--accent: #fbd000;
+	--z-accent-ink: #1a1a1a;
+	--z-caps-shadow: 2px 2px 0 #000000;
+	--z-frame: 0 0 0 3px #000000, 0 6px 0 3px #000000;
+	--z-title-color: #fbd000;
+	--z-title-shadow: 0 5px 0 #000000;
+	--z-title-stroke: 8px;
+	--z-title-stroke-color: #000000;
+	--z-hud-bg: #3a1a1a;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #c8a8a8;
+	--z-hud-frame: 0 0 0 3px #000000, 0 6px 0 3px #000000;
+	--z-backdrop: linear-gradient(transparent 0 calc(100% - 46px), #ff6a00 calc(100% - 46px) calc(100% - 38px), #c82a00 calc(100% - 38px)), linear-gradient(#16161c 3px, transparent 3px) 0 0 / 48px 24px, linear-gradient(90deg, #16161c 3px, transparent 3px) 0 0 / 48px 48px, linear-gradient(90deg, #16161c 3px, transparent 3px) 24px 24px / 48px 48px, #2a2a32;
+	--z-scene: radial-gradient(ellipse at 50% 120%, rgb(255 106 0 / 0.45), transparent 45%);
+	--z-scene-inset: 0;
+	--z-scene-anim: z-flicker 2.4s infinite;
+}

@@ -177,7 +177,8 @@
 }
 :root[data-look]:not([data-look='zelda']) .t-large::after {
 	content: var(--z-title-suffix);
-	animation: z-blink 1.05s steps(1) infinite;
+	/* a suffix is a cursor unless the theme says otherwise */
+	animation: var(--z-title-suffix-anim, z-blink 1.05s steps(1) infinite);
 }
 :root[data-look]:not([data-look='zelda']) :is(.t-title2, .t-title3, .section-head h2, h1, h2) {
 	font-family: var(--z-title);

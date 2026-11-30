@@ -1,0 +1,68 @@
+/* Elden Ring. The golden Erdtree glowing over the horizon, grace particles drifting upwards, spare thin frames and wide-tracked capitals. */
+:root[data-look='eldenring'] {
+	--z-title: 'Cormorant Garamond', Georgia, serif;
+	--z-title-weight: 600;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.16em;
+	--z-caps: 'Cormorant Garamond', Georgia, serif;
+	--z-caps-weight: 600;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.24em;
+	--z-caps-size: 0.8rem;
+	--z-caps-color: #8a6a2a;
+	--z-bg: #e6dcc4;
+	--z-ink: #2a2214;
+	--z-line: #a8801a;
+	--z-panel: rgb(250 244 228 / 0.9);
+	--z-raised: #fbf6ea;
+	--accent: #a8801a;
+	--z-accent-ink: #ffffff;
+	--z-tone: #faf4e4;
+	--z-radius: 0px;
+	--z-frame: inset 0 0 0 1px rgb(168 128 26 / 0.5), 0 14px 34px -18px rgb(80 60 10 / 0.45);
+	--f-body: 1.06rem;
+	--z-title-color: #2a2214;
+	--z-title-shadow: 0 0 24px rgb(255 200 90 / 0.7);
+	--z-hud-bg: rgb(30 24 14 / 0.94);
+	--z-hud-ink: #efe4c8;
+	--z-hud-ink-2: #b8a880;
+	--z-hud-frame: inset 0 0 0 1px rgb(200 168 96 / 0.4);
+	--z-sel-bg: transparent;
+	--z-sel-ink: #f0d890;
+	--z-sel-frame: inset 2px 0 0 #e8c070;
+	--z-btn-bg: #2a2214;
+	--z-btn-ink: #f0d890;
+	--z-btn-frame: inset 0 0 0 1px #a8801a;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 90 L109 78 L218 35 L327 89 L436 84 L545 74 L655 121 L764 83 L873 69 L982 50 L1091 132 L1200 108 L1200 260Z' fill='%235a4a2a' opacity='.2'/%3E%3Cpath d='M0 260 L0 214 L109 158 L218 167 L327 218 L436 144 L545 146 L655 170 L764 173 L873 209 L982 220 L1091 180 L1200 216 L1200 260Z' fill='%235a4a2a' opacity='.32'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, radial-gradient(ellipse 40% 60% at 50% -5%, rgb(255 210 110 / 0.8), transparent 70%), linear-gradient(#f2e4c0, #d8ccb0);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='178' cy='211' r='6.9' fill='%23fff0b0' opacity='.18'/%3E%3Ccircle cx='178' cy='211' r='2.3' fill='%23fff0b0' opacity='0.72'/%3E%3Ccircle cx='286' cy='15' r='4.7' fill='%23e8b850' opacity='.18'/%3E%3Ccircle cx='286' cy='15' r='1.6' fill='%23e8b850' opacity='0.76'/%3E%3Ccircle cx='120' cy='67' r='6.0' fill='%23d89a30' opacity='.18'/%3E%3Ccircle cx='120' cy='67' r='2.0' fill='%23d89a30' opacity='0.88'/%3E%3Ccircle cx='227' cy='130' r='5.1' fill='%23e8b850' opacity='.18'/%3E%3Ccircle cx='227' cy='130' r='1.7' fill='%23e8b850' opacity='0.65'/%3E%3Ccircle cx='146' cy='340' r='6.5' fill='%23fff0b0' opacity='.18'/%3E%3Ccircle cx='146' cy='340' r='2.2' fill='%23fff0b0' opacity='0.78'/%3E%3Ccircle cx='116' cy='143' r='6.9' fill='%23d89a30' opacity='.18'/%3E%3Ccircle cx='116' cy='143' r='2.3' fill='%23d89a30' opacity='0.67'/%3E%3Ccircle cx='255' cy='101' r='5.0' fill='%23e8b850' opacity='.18'/%3E%3Ccircle cx='255' cy='101' r='1.7' fill='%23e8b850' opacity='0.67'/%3E%3Ccircle cx='194' cy='184' r='5.6' fill='%23e8b850' opacity='.18'/%3E%3Ccircle cx='194' cy='184' r='1.9' fill='%23e8b850' opacity='0.94'/%3E%3Ccircle cx='354' cy='161' r='3.5' fill='%23fff0b0' opacity='.18'/%3E%3Ccircle cx='354' cy='161' r='1.2' fill='%23fff0b0' opacity='0.89'/%3E%3Ccircle cx='143' cy='48' r='4.7' fill='%23fff0b0' opacity='.18'/%3E%3Ccircle cx='143' cy='48' r='1.6' fill='%23fff0b0' opacity='0.61'/%3E%3Ccircle cx='176' cy='161' r='4.9' fill='%23e8b850' opacity='.18'/%3E%3Ccircle cx='176' cy='161' r='1.6' fill='%23e8b850' opacity='0.63'/%3E%3Ccircle cx='178' cy='352' r='4.5' fill='%23fff0b0' opacity='.18'/%3E%3Ccircle cx='178' cy='352' r='1.5' fill='%23fff0b0' opacity='0.85'/%3E%3C/svg%3E") 0 0 / 360px 380px;
+	--z-scroll: 0 -380px;
+	--z-scene-anim: z-scroll 34s linear infinite;
+}
+:root[data-look='eldenring'] body {
+	font-weight: 600;
+}
+:root[data-look='eldenring'][data-scheme='dark'] {
+	--z-bg: #0c0a06;
+	--z-ink: #e8dcc0;
+	--z-line: #c8a860;
+	--z-panel: rgb(14 12 8 / 0.86);
+	--z-raised: rgb(232 220 192 / 0.05);
+	--accent: #e8c070;
+	--z-accent-ink: #0c0a06;
+	--z-tone: #0e0c08;
+	--z-caps-color: #c8a860;
+	--z-frame: inset 0 0 0 1px rgb(200 168 96 / 0.38), 0 16px 34px -16px #000000;
+	--z-title-color: #f0e0b0;
+	--z-title-shadow: 0 0 22px rgb(255 200 90 / 0.45);
+	--z-hud-bg: rgb(8 6 4 / 0.92);
+	--z-hud-ink: #e8dcc0;
+	--z-hud-ink-2: #9a8a6a;
+	--z-hud-frame: none;
+	--z-btn-bg: #1a160e;
+	--z-btn-ink: #f0d890;
+	--z-btn-frame: inset 0 0 0 1px #c8a860;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 90 L109 78 L218 35 L327 89 L436 84 L545 74 L655 121 L764 83 L873 69 L982 50 L1091 132 L1200 108 L1200 260Z' fill='%23000000' opacity='.7'/%3E%3Cpath d='M0 260 L0 214 L109 158 L218 167 L327 218 L436 144 L545 146 L655 170 L764 173 L873 209 L982 220 L1091 180 L1200 216 L1200 260Z' fill='%23000000' opacity='.92'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, radial-gradient(ellipse 30% 70% at 50% -10%, rgb(255 200 90 / 0.4), transparent 70%), #0c0a06;
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='330' cy='69' r='7.7' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='330' cy='69' r='2.6' fill='%23e8c070' opacity='0.96'/%3E%3Ccircle cx='113' cy='253' r='3.8' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='113' cy='253' r='1.3' fill='%23e8c070' opacity='0.66'/%3E%3Ccircle cx='341' cy='370' r='3.8' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='341' cy='370' r='1.3' fill='%23e8c070' opacity='0.61'/%3E%3Ccircle cx='170' cy='12' r='7.2' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='170' cy='12' r='2.4' fill='%23e8c070' opacity='0.88'/%3E%3Ccircle cx='257' cy='126' r='5.1' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='257' cy='126' r='1.7' fill='%23e8c070' opacity='0.85'/%3E%3Ccircle cx='332' cy='118' r='4.6' fill='%23fff0b0' opacity='.18'/%3E%3Ccircle cx='332' cy='118' r='1.5' fill='%23fff0b0' opacity='0.96'/%3E%3Ccircle cx='10' cy='325' r='5.9' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='10' cy='325' r='2.0' fill='%23e8c070' opacity='0.88'/%3E%3Ccircle cx='103' cy='69' r='6.5' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='103' cy='69' r='2.2' fill='%23e8c070' opacity='0.61'/%3E%3Ccircle cx='92' cy='43' r='4.8' fill='%23fff0b0' opacity='.18'/%3E%3Ccircle cx='92' cy='43' r='1.6' fill='%23fff0b0' opacity='1.00'/%3E%3Ccircle cx='301' cy='142' r='5.7' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='301' cy='142' r='1.9' fill='%23e8c070' opacity='0.74'/%3E%3Ccircle cx='145' cy='269' r='4.6' fill='%23fff0b0' opacity='.18'/%3E%3Ccircle cx='145' cy='269' r='1.5' fill='%23fff0b0' opacity='0.60'/%3E%3Ccircle cx='194' cy='337' r='3.3' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='194' cy='337' r='1.1' fill='%23e8c070' opacity='0.90'/%3E%3C/svg%3E") 0 0 / 360px 380px, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='161' cy='114' r='7.4' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='161' cy='114' r='2.5' fill='%23e8c070' opacity='0.86'/%3E%3Ccircle cx='140' cy='34' r='6.2' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='140' cy='34' r='2.1' fill='%23e8c070' opacity='0.63'/%3E%3Ccircle cx='225' cy='317' r='5.9' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='225' cy='317' r='2.0' fill='%23e8c070' opacity='0.86'/%3E%3Ccircle cx='335' cy='52' r='4.1' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='335' cy='52' r='1.4' fill='%23e8c070' opacity='0.99'/%3E%3Ccircle cx='324' cy='329' r='6.4' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='324' cy='329' r='2.1' fill='%23e8c070' opacity='0.91'/%3E%3Ccircle cx='199' cy='165' r='4.7' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='199' cy='165' r='1.6' fill='%23e8c070' opacity='0.64'/%3E%3Ccircle cx='16' cy='374' r='6.0' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='16' cy='374' r='2.0' fill='%23e8c070' opacity='0.61'/%3E%3Ccircle cx='327' cy='68' r='3.1' fill='%23e8c070' opacity='.18'/%3E%3Ccircle cx='327' cy='68' r='1.0' fill='%23e8c070' opacity='0.94'/%3E%3C/svg%3E") 150px 90px / 270px 285px;
+	--z-scroll: 0 -380px, 0 -285px;
+	--z-scene-anim: z-scroll 30s linear infinite;
+}

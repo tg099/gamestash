@@ -1,0 +1,62 @@
+/* Red Dead Redemption 2. A frontier newspaper: double-ruled boxes, woodcut headlines, the signature red; at night a campfire under the stars. */
+:root[data-look='rdr2'] {
+	--z-title: 'Rye', Georgia, serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Cormorant Garamond', Georgia, serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.2em;
+	--z-body: 'Cormorant Garamond', Georgia, serif;
+	--z-caps-size: 0.8rem;
+	--z-caps-color: #1a1410;
+	--z-bg: #e8dcc4;
+	--z-ink: #1a1410;
+	--z-line: #3a2a1a;
+	--z-panel: #f4ead6;
+	--z-raised: #faf2e2;
+	--accent: #b8121a;
+	--z-accent-ink: #ffffff;
+	--z-radius: 0px;
+	--z-frame: inset 0 0 0 1px #1a1410, inset 0 0 0 3px #f4ead6, inset 0 0 0 4px #1a1410, 4px 4px 0 rgb(26 20 16 / 0.15);
+	--f-body: 1.08rem;
+	--z-panel-bg: repeating-linear-gradient(0deg, rgb(26 20 16 / 0.03) 0 1px, transparent 1px 4px), var(--z-panel);
+	--z-title-color: #b8121a;
+	--z-title-shadow: 2px 2px 0 rgb(26 20 16 / 0.25);
+	--z-hud-bg: #1a1410;
+	--z-hud-ink: #f4ead6;
+	--z-hud-ink-2: #b8a88a;
+	--z-hud-frame: inset 0 0 0 1px #f4ead6, inset 0 0 0 3px #1a1410, inset 0 0 0 4px #f4ead6;
+	--z-sel-bg: #b8121a;
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: none;
+	--z-btn-bg: #b8121a;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: none;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 63 L109 132 L218 71 L327 44 L436 45 L545 83 L655 69 L764 100 L873 81 L982 130 L1091 63 L1200 73 L1200 260Z' fill='%236a4a2a' opacity='.25'/%3E%3Cpath d='M0 260 L0 199 L109 191 L218 164 L327 186 L436 146 L545 145 L655 156 L764 214 L873 215 L982 198 L1091 193 L1200 166 L1200 260Z' fill='%236a4a2a' opacity='.4'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, radial-gradient(ellipse at 50% 30%, #f2e8d2, #c8b490 120%);
+	--z-overlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.1'/%3E%3C/svg%3E") 0 0 / 180px 180px;
+}
+:root[data-look='rdr2'][data-scheme='dark'] {
+	--z-bg: #0c0806;
+	--z-ink: #e8dcc4;
+	--z-line: #8a7a62;
+	--z-panel: rgb(18 12 8 / 0.92);
+	--z-raised: rgb(232 220 196 / 0.05);
+	--accent: #d8323a;
+	--z-accent-ink: #ffffff;
+	--z-tone: #120c08;
+	--z-caps-color: #c8b898;
+	--z-frame: inset 0 0 0 1px #8a7a62, inset 0 0 0 3px #120c08, inset 0 0 0 4px #8a7a62, 0 14px 30px -14px #000000;
+	--z-panel-bg: var(--z-panel);
+	--z-title-color: #e8dcc4;
+	--z-title-shadow: 3px 3px 0 #b8121a;
+	--z-hud-bg: #080504;
+	--z-hud-ink: #e8dcc4;
+	--z-hud-ink-2: #9a8a72;
+	--z-hud-frame: inset 0 0 0 1px #8a7a62;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 63 L109 132 L218 71 L327 44 L436 45 L545 83 L655 69 L764 100 L873 81 L982 130 L1091 63 L1200 73 L1200 260Z' fill='%23000000' opacity='.75'/%3E%3Cpath d='M0 260 L0 199 L109 191 L218 164 L327 186 L436 146 L545 145 L655 156 L764 214 L873 215 L982 198 L1091 193 L1200 166 L1200 260Z' fill='%23000000' opacity='.95'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, radial-gradient(circle, rgb(255 255 255 / 0.6) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.36) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, linear-gradient(#060408, #1a120c);
+	--z-scene: radial-gradient(ellipse at 50% 112%, rgb(255 120 30 / 0.4), transparent 42%);
+	--z-scene-anim: z-flicker 2.2s infinite;
+	--z-overlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E") 0 0 / 180px 180px;
+}

@@ -1,0 +1,63 @@
+/* Overwatch. Hopeful near-future: white and steel blue with the orange accent, italic condensed hero type, a bright diagonal sweep. */
+:root[data-look='overwatch'] {
+	--z-title: 'Teko', system-ui, sans-serif;
+	--z-title-weight: 600;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.02em;
+	--z-caps: 'Teko', system-ui, sans-serif;
+	--z-caps-weight: 500;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.1em;
+	--z-body: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-size: 1.05rem;
+	--z-caps-color: #f99e1a;
+	--f-large: 2.6rem;
+	--f-t1: 2rem;
+	--f-t2: 1.55rem;
+	--f-t3: 1.35rem;
+	--z-bg: #f2f4f7;
+	--z-ink: #2a3444;
+	--z-line: #405275;
+	--z-panel: #ffffff;
+	--z-raised: #f6f8fb;
+	--accent: #f99e1a;
+	--z-accent-ink: #ffffff;
+	--z-radius: 6px;
+	--z-frame: 0 8px 24px -12px rgb(40 52 68 / 0.4), inset 0 0 0 1px rgb(64 82 117 / 0.12);
+	--z-title-color: #405275;
+	--z-title-shadow: none;
+	--z-hud-bg: #405275;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #c0cce0;
+	--z-hud-frame: none;
+	--z-sel-bg: #f99e1a;
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: none;
+	--z-btn-bg: #f99e1a;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: none;
+	--z-backdrop: linear-gradient(115deg, transparent 0 62%, rgb(249 158 26 / 0.16) 62% 74%, transparent 74%), radial-gradient(ellipse at 20% 0, #ffffff, #e0e6ee 70%);
+}
+:root[data-look='overwatch'] :is(.t-large, .t-title1, .section-head .caps) {
+	font-style: italic;
+}
+:root[data-look='overwatch'] body {
+	font-weight: 500;
+}
+:root[data-look='overwatch'][data-scheme='dark'] {
+	--z-bg: #1a2232;
+	--z-ink: #f2f4f7;
+	--z-line: #8aa0c0;
+	--z-panel: #222c3e;
+	--z-raised: #2a364c;
+	--accent: #f99e1a;
+	--z-accent-ink: #ffffff;
+	--z-frame: 0 10px 28px -12px #000000, inset 0 0 0 1px rgb(242 244 247 / 0.08);
+	--z-title-color: #f2f4f7;
+	--z-title-shadow: 0 2px 0 #f99e1a;
+	--z-hud-bg: #121826;
+	--z-hud-ink: #f2f4f7;
+	--z-hud-ink-2: #8a96b0;
+	--z-hud-frame: none;
+	--z-backdrop: linear-gradient(115deg, transparent 0 62%, rgb(249 158 26 / 0.14) 62% 74%, transparent 74%), radial-gradient(ellipse at 20% 0, #2a3854, #1a2232 70%);
+}

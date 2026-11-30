@@ -1,0 +1,74 @@
+/* Persona 5. Red, black and white, halftone and slashes; page titles sit on a tilted black (white at night) block like a calling card. */
+:root[data-look='persona5'] {
+	--z-title: 'Bebas Neue', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.02em;
+	--z-caps: 'Bebas Neue', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.06em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-size: 1.1rem;
+	--z-caps-color: #000000;
+	--f-large: 2.6rem;
+	--f-t1: 2rem;
+	--f-t2: 1.55rem;
+	--f-t3: 1.35rem;
+	--z-bg: #f4f4f4;
+	--z-ink: #000000;
+	--z-line: #000000;
+	--z-panel: #ffffff;
+	--z-raised: #f2f2f2;
+	--accent: #e60012;
+	--z-accent-ink: #ffffff;
+	--z-radius: 0px;
+	--z-frame: 0 0 0 3px #000000, 7px 7px 0 3px #e60012;
+	--z-clip: none;
+	--z-title-color: #ffffff;
+	--z-title-shadow: none;
+	--z-hud-bg: #000000;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #bbbbbb;
+	--z-hud-frame: 0 0 0 3px #000000, 7px 7px 0 3px #e60012;
+	--z-sel-bg: #e60012;
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: none;
+	--z-btn-bg: #000000;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: 4px 4px 0 #e60012;
+	--z-backdrop: linear-gradient(160deg, transparent 0 58%, #e60012 58% 70%, transparent 70%), linear-gradient(160deg, transparent 0 72%, #000000 72% 74%, transparent 74%), radial-gradient(circle, rgb(0 0 0 / 0.18) 2px, transparent 2.6px) 0 0 / 11px 11px, #f4f4f4;
+}
+:root[data-look='persona5'][data-scheme] .t-large {
+	display: inline-block;
+	padding: 2px 14px 0;
+	background: #000000;
+	-webkit-background-clip: border-box;
+	background-clip: border-box;
+	transform: rotate(-3deg) skewX(-10deg);
+	box-shadow: 6px 6px 0 #e60012;
+}
+:root[data-look='persona5'][data-scheme='dark'] .t-large {
+	background: #ffffff;
+}
+:root[data-look='persona5'][data-scheme='dark'] {
+	--z-bg: #0a0a0a;
+	--z-ink: #ffffff;
+	--z-line: #ffffff;
+	--z-panel: #111111;
+	--z-raised: #1c1c1c;
+	--accent: #e60012;
+	--z-accent-ink: #ffffff;
+	--z-frame: 0 0 0 3px #ffffff, 7px 7px 0 3px #e60012;
+	--z-caps-color: #ffffff;
+	--z-title-color: #000000;
+	--z-title-shadow: none;
+	--z-hud-bg: #000000;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #bbbbbb;
+	--z-hud-frame: 0 0 0 3px #ffffff, 7px 7px 0 3px #e60012;
+	--z-btn-bg: #ffffff;
+	--z-btn-ink: #000000;
+	--z-btn-frame: 4px 4px 0 #e60012;
+	--z-backdrop: linear-gradient(160deg, transparent 0 58%, #e60012 58% 70%, transparent 70%), linear-gradient(160deg, transparent 0 72%, #ffffff 72% 73%, transparent 73%), radial-gradient(circle, rgb(230 0 18 / 0.3) 2px, transparent 2.6px) 0 0 / 11px 11px, #0a0a0a;
+}

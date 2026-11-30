@@ -1,0 +1,61 @@
+/* Mass Effect. A galaxy map of orbit rings with a slow scanner sweep, holographic blue panels with cut corners, omni-tool orange buttons. */
+:root[data-look='masseffect'] {
+	--z-title: 'Rajdhani', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.16em;
+	--z-caps: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.22em;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #1a78c8;
+	--z-bg: #e8f0f6;
+	--z-ink: #0e1a28;
+	--z-line: #1a78c8;
+	--z-panel: #ffffff;
+	--z-raised: #f4f8fb;
+	--accent: #1a78c8;
+	--z-accent-ink: #ffffff;
+	--z-radius: 0px;
+	--z-clip: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+	--z-frame: inset 0 0 0 1px rgb(26 120 200 / 0.35);
+	--z-title-color: #0e1a28;
+	--z-title-shadow: none;
+	--z-hud-bg: #0e1a28;
+	--z-hud-ink: #d8e8f8;
+	--z-hud-ink-2: #7a9ab8;
+	--z-hud-frame: inset 0 0 0 1px rgb(74 168 232 / 0.35);
+	--z-sel-bg: rgb(74 168 232 / 0.16);
+	--z-sel-ink: #8ad0ff;
+	--z-sel-frame: inset 3px 0 0 #4aa8e8;
+	--z-btn-bg: #ff8a2a;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: none;
+	--z-backdrop: repeating-radial-gradient(circle at 50% 50%, transparent 0 120px, rgb(26 120 200 / 0.12) 120px 121px), radial-gradient(ellipse at 50% 50%, #ffffff, #d4e2ee 80%);
+}
+:root[data-look='masseffect'] body {
+	font-weight: 500;
+}
+:root[data-look='masseffect'][data-scheme='dark'] {
+	--z-bg: #04080e;
+	--z-ink: #d8e8f8;
+	--z-line: #4aa8e8;
+	--z-panel: rgb(8 16 28 / 0.86);
+	--z-raised: rgb(74 168 232 / 0.07);
+	--accent: #4aa8e8;
+	--z-accent-ink: #04080e;
+	--z-tone: #08101c;
+	--z-caps-color: #4aa8e8;
+	--z-frame: inset 0 0 0 1px rgb(74 168 232 / 0.4), inset 0 0 24px -10px rgb(74 168 232 / 0.45);
+	--z-title-color: #e8f4ff;
+	--z-title-shadow: 0 0 16px rgb(74 168 232 / 0.65);
+	--z-hud-bg: rgb(4 8 14 / 0.9);
+	--z-hud-ink: #d8e8f8;
+	--z-hud-ink-2: #6a8aa8;
+	--z-hud-frame: none;
+	--z-backdrop: repeating-radial-gradient(circle at 50% 50%, transparent 0 120px, rgb(74 168 232 / 0.1) 120px 121px), radial-gradient(circle, rgb(255 255 255 / 0.75) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.45) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, radial-gradient(ellipse at 50% 50%, rgb(40 80 160 / 0.4), transparent 60%), #04080e;
+	--z-scene: conic-gradient(from 0deg at 50% 50%, rgb(74 168 232 / 0.14), transparent 40deg, transparent 360deg);
+	--z-scene-inset: -60%;
+	--z-scene-anim: z-spin 14s linear infinite;
+}

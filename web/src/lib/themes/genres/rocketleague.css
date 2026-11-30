@@ -1,0 +1,63 @@
+/* Rocket League. A pitch split into a blue half and an orange half with centre circle, slanted boxes, team glows pulsing at night. */
+:root[data-look='rocketleague'] {
+	--z-title: 'Russo One', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.04em;
+	--z-caps: 'Russo One', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.12em;
+	--z-body: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-size: 0.8rem;
+	--z-caps-color: #1a8aff;
+	--z-bg: #e8f0f8;
+	--z-ink: #0a1428;
+	--z-line: #1a8aff;
+	--z-panel: #ffffff;
+	--z-raised: #f4f8fc;
+	--accent: #1a8aff;
+	--z-accent-ink: #ffffff;
+	--z-radius: 4px;
+	--z-clip: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+	--z-frame: inset 0 0 0 1px rgb(26 138 255 / 0.3), 0 10px 26px -14px rgb(10 20 40 / 0.4);
+	--z-title-color: #0a1428;
+	--z-title-shadow: 3px 3px 0 #ff8a1a;
+	--z-hud-bg: #0a1428;
+	--z-hud-ink: #eef4ff;
+	--z-hud-ink-2: #8a9ab8;
+	--z-hud-frame: inset 0 0 0 1px rgb(26 138 255 / 0.4);
+	--z-sel-bg: linear-gradient(90deg, #1a8aff, #1a5ad8);
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: none;
+	--z-btn-bg: #ff8a1a;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: none;
+	--z-backdrop: linear-gradient(90deg, rgb(26 138 255 / 0.18), transparent 42%, transparent 58%, rgb(255 138 26 / 0.18)), linear-gradient(90deg, transparent calc(50% - 2px), rgb(10 20 40 / 0.15) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2px)), radial-gradient(circle at 50% 50%, transparent 0 110px, rgb(10 20 40 / 0.12) 111px 114px, transparent 115px), linear-gradient(rgb(10 20 40 / 0.05) 1px, transparent 1px) 0 0 / 60px 60px, #e8f0f8;
+}
+:root[data-look='rocketleague'] :is(.t-large, .t-title1, .section-head .caps) {
+	font-style: italic;
+}
+:root[data-look='rocketleague'] body {
+	font-weight: 500;
+}
+:root[data-look='rocketleague'][data-scheme='dark'] {
+	--z-bg: #060a1a;
+	--z-ink: #eef4ff;
+	--z-line: #1a8aff;
+	--z-panel: rgb(10 16 36 / 0.86);
+	--z-raised: rgb(26 138 255 / 0.07);
+	--accent: #1a8aff;
+	--z-accent-ink: #ffffff;
+	--z-tone: #0a1024;
+	--z-frame: inset 0 0 0 1px rgb(26 138 255 / 0.45), 0 0 24px -8px rgb(26 138 255 / 0.45);
+	--z-title-color: #ffffff;
+	--z-title-shadow: 0 0 16px rgb(26 138 255 / 0.75), 3px 3px 0 #ff8a1a;
+	--z-hud-bg: rgb(6 10 26 / 0.92);
+	--z-hud-ink: #eef4ff;
+	--z-hud-ink-2: #7a8ab0;
+	--z-hud-frame: none;
+	--z-backdrop: linear-gradient(90deg, rgb(0 120 255 / 0.3), transparent 42%, transparent 58%, rgb(255 120 0 / 0.3)), linear-gradient(90deg, transparent calc(50% - 2px), rgb(238 244 255 / 0.2) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2px)), radial-gradient(circle at 50% 50%, transparent 0 110px, rgb(238 244 255 / 0.18) 111px 114px, transparent 115px), linear-gradient(rgb(26 138 255 / 0.07) 1px, transparent 1px) 0 0 / 60px 60px, #060a1a;
+	--z-scene: radial-gradient(ellipse at 0% 50%, rgb(0 120 255 / 0.3), transparent 40%), radial-gradient(ellipse at 100% 50%, rgb(255 120 0 / 0.3), transparent 40%);
+	--z-scene-anim: z-pulse 2s ease-in-out infinite;
+}

@@ -1,0 +1,78 @@
+/* Fortnite. Item-shop cards in bright blue gradients, chunky yellow headlines with a thick outline. Dark: the purple storm closing in. */
+:root[data-look='fortnite'] {
+	--z-title: 'Luckiest Guy', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.02em;
+	--z-caps: 'Luckiest Guy', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.04em;
+	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-size: 1rem;
+	--z-caps-color: #ffffff;
+	--z-caps-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+	--z-head-color: #ffffff;
+	--z-foot-color: #ffffff;
+	--z-foot-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+	--z-bg: #4ab8ff;
+	--z-ink: #ffffff;
+	--z-line: #ffffff;
+	--z-panel: #2a6af0;
+	--z-raised: rgb(255 255 255 / 0.15);
+	--accent: #ffd23a;
+	--z-accent-ink: #1a1a3a;
+	--z-tone: #1a3ab8;
+	--z-panel-bg: linear-gradient(180deg, #3a7af8, #1a3ab8);
+	--z-radius: 8px;
+	--z-frame: inset 0 0 0 2px rgb(255 255 255 / 0.25), 0 6px 0 rgb(10 20 80 / 0.4);
+	--z-title-color: #ffe23a;
+	--z-title-shadow: 0 5px 0 rgb(0 0 0 / 0.3);
+	--z-title-stroke: 7px;
+	--z-title-stroke-color: #1a1a3a;
+	--z-hud-bg: linear-gradient(180deg, #3a7af8, #1a3ab8);
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #c8d8ff;
+	--z-hud-frame: inset 0 0 0 2px rgb(255 255 255 / 0.25);
+	--z-sel-bg: #ffd23a;
+	--z-sel-ink: #1a1a3a;
+	--z-sel-frame: none;
+	--z-btn-bg: #ffd23a;
+	--z-btn-ink: #1a1a3a;
+	--z-btn-frame: 0 4px 0 #b8901a;
+	--z-backdrop: radial-gradient(90px 30px at 18% 20%, rgb(255 255 255 / 0.9) 98%, transparent 100%), radial-gradient(120px 36px at 76% 12%, rgb(255 255 255 / 0.85) 98%, transparent 100%), linear-gradient(#2a8af0 0%, #8ad4ff 60%, #c8ecff 100%);
+}
+:root[data-look='fortnite'] body {
+	font-weight: 600;
+}
+:root[data-look='fortnite'][data-scheme='dark'] {
+	--z-bg: #2a0a4a;
+	--z-ink: #ffffff;
+	--z-line: #ffffff;
+	--z-panel: #5a2ac8;
+	--z-raised: rgb(255 255 255 / 0.15);
+	--accent: #3ae8ff;
+	--z-accent-ink: #1a0a3a;
+	--z-tone: #3a1a90;
+	--z-panel-bg: linear-gradient(180deg, #7a3ae8, #3a1a90);
+	--z-frame: inset 0 0 0 2px rgb(255 255 255 / 0.2), 0 6px 0 rgb(10 0 30 / 0.5);
+	--z-title-color: #3ae8ff;
+	--z-title-shadow: 0 5px 0 rgb(0 0 0 / 0.4);
+	--z-title-stroke: 7px;
+	--z-title-stroke-color: #1a0a3a;
+	--z-hud-bg: linear-gradient(180deg, #7a3ae8, #3a1a90);
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #d8c8ff;
+	--z-hud-frame: inset 0 0 0 2px rgb(255 255 255 / 0.2);
+	--z-sel-bg: #3ae8ff;
+	--z-sel-ink: #1a0a3a;
+	--z-sel-frame: none;
+	--z-btn-bg: #3ae8ff;
+	--z-btn-ink: #1a0a3a;
+	--z-btn-frame: 0 4px 0 #1a8aa8;
+	--z-backdrop: radial-gradient(ellipse at 50% 120%, rgb(200 60 255 / 0.5), transparent 55%), radial-gradient(ellipse at 20% 10%, rgb(120 40 220 / 0.5), transparent 50%), #2a0a4a;
+	--z-scene: linear-gradient(transparent 0 30%, rgb(220 200 255 / 0.5) 30% 30.4%, transparent 30.4%);
+	--z-scene-transform: skewX(-30deg);
+	--z-scene-anim: z-flicker 3s infinite;
+	--z-scene-opacity: 0.6;
+}

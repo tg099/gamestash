@@ -1,0 +1,68 @@
+/* Metroid Prime. Seen through a combat visor: teal HUD brackets, a curved visor rim, Samus orange. Light: sandy Chozo ruins. */
+:root[data-look='metroid'] {
+	--z-title: 'Orbitron', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.08em;
+	--z-caps: 'Orbitron', system-ui, sans-serif;
+	--z-caps-weight: 600;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.2em;
+	--z-body: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-size: 0.64rem;
+	--z-caps-color: #c85a14;
+	--z-bg: #e8d8c0;
+	--z-ink: #2a1a10;
+	--z-line: #c8641a;
+	--z-panel: #f8f0e4;
+	--z-raised: #fffaf0;
+	--accent: #e8641a;
+	--z-accent-ink: #ffffff;
+	--br: #e8641a;
+	--z-panel-bg: linear-gradient(var(--br), var(--br)) 0 0 / 14px 2px no-repeat, linear-gradient(var(--br), var(--br)) 0 0 / 2px 14px no-repeat, linear-gradient(var(--br), var(--br)) 100% 0 / 14px 2px no-repeat, linear-gradient(var(--br), var(--br)) 100% 0 / 2px 14px no-repeat, linear-gradient(var(--br), var(--br)) 0 100% / 14px 2px no-repeat, linear-gradient(var(--br), var(--br)) 0 100% / 2px 14px no-repeat, linear-gradient(var(--br), var(--br)) 100% 100% / 14px 2px no-repeat, linear-gradient(var(--br), var(--br)) 100% 100% / 2px 14px no-repeat, var(--z-panel);
+	--z-radius: 2px;
+	--z-frame: inset 0 0 0 1px rgb(200 100 26 / 0.3);
+	--z-title-color: #2a1a10;
+	--z-title-shadow: none;
+	--z-hud-bg: #2a1a10;
+	--z-hud-ink: #f8f0e4;
+	--z-hud-ink-2: #c8a888;
+	--z-hud-frame: inset 0 0 0 1px rgb(232 100 26 / 0.4);
+	--z-sel-bg: rgb(232 100 26 / 0.2);
+	--z-sel-ink: #ffa060;
+	--z-sel-frame: inset 3px 0 0 #e8641a;
+	--z-btn-bg: #e8641a;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: none;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 142 L109 130 L218 97 L327 63 L436 127 L545 130 L655 116 L764 54 L873 126 L982 56 L1091 66 L1200 127 L1200 260Z' fill='%238a5a2a' opacity='.22'/%3E%3Cpath d='M0 260 L0 179 L109 186 L218 189 L327 143 L436 214 L545 219 L655 148 L764 190 L873 206 L982 195 L1091 193 L1200 147 L1200 260Z' fill='%238a5a2a' opacity='.35'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, radial-gradient(ellipse at 50% 20%, #f8ecd8, #d8c4a4 100%);
+}
+:root[data-look='metroid'] body {
+	font-weight: 500;
+}
+:root[data-look='metroid'][data-scheme='dark'] {
+	--z-bg: #04080a;
+	--z-ink: #c8f8f0;
+	--z-line: #3ae8d8;
+	--z-panel: rgb(6 16 18 / 0.78);
+	--z-raised: rgb(58 232 216 / 0.07);
+	--accent: #ff8a1a;
+	--z-accent-ink: #04080a;
+	--z-tone: #061214;
+	--br: #3ae8d8;
+	--z-caps-color: #3ae8d8;
+	--z-frame: inset 0 0 0 1px rgb(58 232 216 / 0.35), 0 0 24px -10px rgb(58 232 216 / 0.4);
+	--z-title-color: #9ff8f0;
+	--z-title-shadow: 0 0 16px rgb(58 232 216 / 0.7);
+	--z-hud-bg: rgb(4 10 12 / 0.9);
+	--z-hud-ink: #c8f8f0;
+	--z-hud-ink-2: #6aa8a0;
+	--z-hud-frame: inset 0 0 0 1px rgb(58 232 216 / 0.3);
+	--z-sel-bg: rgb(58 232 216 / 0.14);
+	--z-sel-ink: #9ff8f0;
+	--z-sel-frame: inset 3px 0 0 #3ae8d8;
+	--z-btn-bg: #ff8a1a;
+	--z-btn-ink: #04080a;
+	--z-btn-frame: none;
+	--z-backdrop: linear-gradient(rgb(58 232 216 / 0.05) 1px, transparent 1px) 0 0 / 50px 50px, linear-gradient(90deg, rgb(58 232 216 / 0.05) 1px, transparent 1px) 0 0 / 50px 50px, radial-gradient(ellipse at 50% 50%, #0a2a2e, #04080a 75%);
+	--z-overlay: radial-gradient(ellipse 110% 95% at 50% 50%, transparent 70%, rgb(58 232 216 / 0.08) 85%, rgb(0 0 0 / 0.55) 100%);
+}

@@ -1,0 +1,60 @@
+/* Halo. A ringworld arching across the sky; HUD boxes with cut corners, a visor-gold top edge, Spartan green (blue shields at night). */
+:root[data-look='halo'] {
+	--z-title: 'Saira Condensed', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.12em;
+	--z-caps: 'Share Tech Mono', ui-monospace, monospace;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.14em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-size: 0.74rem;
+	--z-caps-color: #4a6a3a;
+	--z-bg: #cfe4f2;
+	--z-ink: #142028;
+	--z-line: #4a7a3a;
+	--z-panel: rgb(245 248 250 / 0.92);
+	--z-raised: #ffffff;
+	--accent: #5a8a22;
+	--z-accent-ink: #ffffff;
+	--z-tone: #f6f8fa;
+	--z-radius: 0px;
+	--z-clip: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+	--z-frame: inset 0 0 0 1px rgb(74 122 58 / 0.45), inset 0 2px 0 #c8a040;
+	--z-title-color: #142028;
+	--z-title-shadow: none;
+	--z-hud-bg: #1c2a20;
+	--z-hud-ink: #e8f0e8;
+	--z-hud-ink-2: #9ab0a0;
+	--z-hud-frame: inset 0 2px 0 #c8a040;
+	--z-sel-bg: rgb(200 160 64 / 0.2);
+	--z-sel-ink: #f0c860;
+	--z-sel-frame: inset 3px 0 0 #c8a040;
+	--z-btn-bg: #5a8a22;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: none;
+	--z-backdrop: radial-gradient(ellipse 140% 60% at 50% 112%, transparent 60%, rgb(200 210 220 / 0.9) 60.4% 61.6%, transparent 62%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 35 L109 32 L218 39 L327 133 L436 74 L545 93 L655 81 L764 128 L873 121 L982 91 L1091 117 L1200 90 L1200 260Z' fill='%235a7a6a' opacity='.25'/%3E%3Cpath d='M0 260 L0 219 L109 214 L218 166 L327 188 L436 181 L545 164 L655 193 L764 217 L873 160 L982 175 L1091 170 L1200 173 L1200 260Z' fill='%235a7a6a' opacity='.4'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, linear-gradient(#8ac0e8 0%, #cfe4f2 55%, #e8f2f8 100%);
+}
+:root[data-look='halo'][data-scheme='dark'] {
+	--z-bg: #050a10;
+	--z-ink: #d8ecf8;
+	--z-line: #4ab8e8;
+	--z-panel: rgb(6 14 22 / 0.86);
+	--z-raised: rgb(74 184 232 / 0.07);
+	--accent: #4ab8e8;
+	--z-accent-ink: #041018;
+	--z-tone: #060e16;
+	--z-caps-color: #4ab8e8;
+	--z-frame: inset 0 0 0 1px rgb(74 184 232 / 0.4), inset 0 2px 0 #e8b040, 0 0 24px -10px rgb(74 184 232 / 0.4);
+	--z-title-color: #e8f6ff;
+	--z-title-shadow: 0 0 14px rgb(74 184 232 / 0.6);
+	--z-hud-bg: rgb(4 10 16 / 0.9);
+	--z-hud-ink: #d8ecf8;
+	--z-hud-ink-2: #7aa0b8;
+	--z-hud-frame: inset 0 2px 0 #e8b040;
+	--z-btn-bg: #4ab8e8;
+	--z-btn-ink: #041018;
+	--z-btn-frame: none;
+	--z-backdrop: radial-gradient(ellipse 140% 60% at 50% 112%, transparent 60%, rgb(140 200 255 / 0.55) 60.4% 61.6%, transparent 62%), radial-gradient(circle, rgb(255 255 255 / 0.75) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.45) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, radial-gradient(ellipse at 70% 20%, rgb(60 40 140 / 0.35), transparent 50%), #050a10;
+}

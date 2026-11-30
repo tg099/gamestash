@@ -1,0 +1,61 @@
+/* Valorant. Off-white and deep navy, the signature red, tall condensed capitals, boxes with one sharply cut corner and diagonal shards behind. */
+:root[data-look='valorant'] {
+	--z-title: 'Teko', system-ui, sans-serif;
+	--z-title-weight: 600;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.02em;
+	--z-caps: 'Teko', system-ui, sans-serif;
+	--z-caps-weight: 500;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.2em;
+	--z-body: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-size: 1rem;
+	--z-caps-color: #ff4655;
+	--f-large: 2.6rem;
+	--f-t1: 2rem;
+	--f-t2: 1.55rem;
+	--f-t3: 1.35rem;
+	--z-bg: #ece8e1;
+	--z-ink: #0f1923;
+	--z-line: #0f1923;
+	--z-panel: #ffffff;
+	--z-raised: #f6f4f0;
+	--accent: #ff4655;
+	--z-accent-ink: #ffffff;
+	--z-radius: 0px;
+	--z-clip: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+	--z-frame: inset 0 0 0 1px rgb(15 25 35 / 0.22);
+	--z-title-color: #0f1923;
+	--z-title-shadow: none;
+	--z-hud-bg: #0f1923;
+	--z-hud-ink: #ece8e1;
+	--z-hud-ink-2: #8a929a;
+	--z-hud-frame: none;
+	--z-sel-bg: #ff4655;
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: none;
+	--z-btn-bg: #ff4655;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: none;
+	--z-backdrop: linear-gradient(120deg, transparent 0 68%, rgb(255 70 85 / 0.14) 68% 80%, transparent 80%), linear-gradient(120deg, transparent 0 82%, rgb(15 25 35 / 0.08) 82% 84%, transparent 84%), linear-gradient(90deg, rgb(15 25 35 / 0.05) 1px, transparent 1px) 0 0 / 80px 100%, #ece8e1;
+}
+:root[data-look='valorant'] body {
+	font-weight: 500;
+}
+:root[data-look='valorant'][data-scheme='dark'] {
+	--z-bg: #0f1923;
+	--z-ink: #ece8e1;
+	--z-line: #ece8e1;
+	--z-panel: #172532;
+	--z-raised: #1f2f3e;
+	--accent: #ff4655;
+	--z-accent-ink: #ffffff;
+	--z-frame: inset 0 0 0 1px rgb(236 232 225 / 0.15);
+	--z-title-color: #ece8e1;
+	--z-title-shadow: none;
+	--z-hud-bg: #0a121a;
+	--z-hud-ink: #ece8e1;
+	--z-hud-ink-2: #8a929a;
+	--z-hud-frame: none;
+	--z-backdrop: linear-gradient(120deg, transparent 0 68%, rgb(255 70 85 / 0.18) 68% 80%, transparent 80%), linear-gradient(120deg, transparent 0 82%, rgb(236 232 225 / 0.06) 82% 84%, transparent 84%), linear-gradient(90deg, rgb(236 232 225 / 0.04) 1px, transparent 1px) 0 0 / 80px 100%, #0f1923;
+}

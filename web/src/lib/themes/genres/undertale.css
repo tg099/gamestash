@@ -1,0 +1,76 @@
+/* Undertale. Black and white boxes with thick borders, dialogue lines starting with an asterisk, orange battle buttons, the yellow of determination. */
+:root[data-look='undertale'] {
+	--z-title: 'Press Start 2P', ui-monospace, monospace;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0;
+	--z-caps: 'VT323', ui-monospace, monospace;
+	--z-caps-weight: 400;
+	--z-caps-case: none;
+	--z-caps-spacing: 0.04em;
+	--z-body: 'VT323', ui-monospace, monospace;
+	--z-caps-size: 1.1rem;
+	--z-caps-prefix: '* ';
+	--f-body: 1.2rem;
+	--f-callout: 1.15rem;
+	--f-sub: 1.1rem;
+	--f-foot: 0.98rem;
+	--f-cap: 0.9rem;
+	--f-large: 1.35rem;
+	--f-t1: 1.1rem;
+	--f-t2: 0.95rem;
+	--f-t3: 0.85rem;
+	--z-smooth: none;
+	--z-bg: #ffffff;
+	--z-ink: #000000;
+	--z-line: #000000;
+	--z-panel: #ffffff;
+	--z-raised: #f2f2f2;
+	--accent: #e81818;
+	--z-accent-ink: #ffffff;
+	--z-radius: 0px;
+	--z-frame: 0 0 0 4px #000000;
+	--z-caps-color: #000000;
+	--z-title-color: #000000;
+	--z-title-shadow: none;
+	--z-hud-bg: #ffffff;
+	--z-hud-ink: #000000;
+	--z-hud-ink-2: #555555;
+	--z-hud-frame: 0 0 0 4px #000000;
+	--z-sel-bg: transparent;
+	--z-sel-ink: #e81818;
+	--z-sel-frame: inset 0 0 0 2px #e81818;
+	--z-btn-bg: #ffffff;
+	--z-btn-ink: #e86a00;
+	--z-btn-frame: inset 0 0 0 3px #e86a00;
+	--z-backdrop: #ffffff;
+}
+:root[data-look='undertale'] *,
+:root[data-look='undertale'] *::before,
+:root[data-look='undertale'] *::after {
+	border-radius: 0 !important;
+}
+:root[data-look='undertale'][data-scheme='dark'] {
+	--z-bg: #000000;
+	--z-ink: #ffffff;
+	--z-line: #ffffff;
+	--z-panel: #000000;
+	--z-raised: #111111;
+	--accent: #ffde00;
+	--z-accent-ink: #000000;
+	--z-frame: 0 0 0 4px #ffffff;
+	--z-caps-color: #ffffff;
+	--z-title-color: #ffffff;
+	--z-title-shadow: none;
+	--z-hud-bg: #000000;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #aaaaaa;
+	--z-hud-frame: 0 0 0 4px #ffffff;
+	--z-sel-bg: transparent;
+	--z-sel-ink: #ffde00;
+	--z-sel-frame: inset 0 0 0 2px #ffde00;
+	--z-btn-bg: #000000;
+	--z-btn-ink: #ff8a00;
+	--z-btn-frame: inset 0 0 0 3px #ff8a00;
+	--z-backdrop: #000000;
+}

@@ -1,0 +1,62 @@
+/* StarCraft. Light: gold and crystal blue of a desert-world faction; dark: the steel-blue command console of the human fleet. */
+:root[data-look='starcraft'] {
+	--z-title: 'Russo One', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.06em;
+	--z-caps: 'Russo One', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.12em;
+	--z-body: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-size: 0.76rem;
+	--z-caps-color: #8a6a10;
+	--z-bg: #e8e4d8;
+	--z-ink: #1a1810;
+	--z-line: #a88a2a;
+	--z-panel: #f8f4e8;
+	--z-raised: #fffcf2;
+	--accent: #2a7ad8;
+	--z-accent-ink: #ffffff;
+	--z-radius: 0px;
+	--z-clip: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+	--z-frame: inset 0 0 0 2px #c8a838, inset 0 0 0 3px rgb(42 122 216 / 0.35);
+	--z-title-color: #2a2410;
+	--z-title-shadow: 0 0 14px rgb(42 122 216 / 0.3);
+	--z-hud-bg: #1a1810;
+	--z-hud-ink: #f8f0d8;
+	--z-hud-ink-2: #b8a880;
+	--z-hud-frame: inset 0 0 0 2px #c8a838;
+	--z-sel-bg: rgb(42 160 255 / 0.18);
+	--z-sel-ink: #8ad0ff;
+	--z-sel-frame: inset 3px 0 0 #2aa0ff;
+	--z-btn-bg: #2a7ad8;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 0 0 0 1px #c8a838;
+	--z-backdrop: radial-gradient(ellipse at 50% 120%, rgb(42 122 216 / 0.25), transparent 55%), linear-gradient(rgb(168 138 42 / 0.08) 2px, transparent 2px) 0 0 / 90px 52px, linear-gradient(60deg, rgb(168 138 42 / 0.08) 2px, transparent 2px) 0 0 / 90px 52px, #e8e4d8;
+}
+:root[data-look='starcraft'] body {
+	font-weight: 500;
+}
+:root[data-look='starcraft'][data-scheme='dark'] {
+	--z-bg: #04080c;
+	--z-ink: #c8e0f0;
+	--z-line: #2a8ac8;
+	--z-panel: rgb(8 16 24 / 0.88);
+	--z-raised: rgb(58 184 255 / 0.07);
+	--accent: #3ab8ff;
+	--z-accent-ink: #04080c;
+	--z-tone: #08101a;
+	--z-caps-color: #3ab8ff;
+	--z-frame: inset 0 0 0 2px #1a3a58, inset 0 0 0 3px rgb(58 184 255 / 0.4);
+	--z-title-color: #8ad8ff;
+	--z-title-shadow: 0 0 14px rgb(58 184 255 / 0.65);
+	--z-hud-bg: rgb(4 10 16 / 0.92);
+	--z-hud-ink: #c8e0f0;
+	--z-hud-ink-2: #6a8aa0;
+	--z-hud-frame: inset 0 0 0 2px #1a3a58;
+	--z-btn-bg: #3ab8ff;
+	--z-btn-ink: #04080c;
+	--z-btn-frame: none;
+	--z-backdrop: linear-gradient(rgb(58 184 255 / 0.06) 2px, transparent 2px) 0 0 / 140px 70px, linear-gradient(90deg, rgb(58 184 255 / 0.06) 2px, transparent 2px) 0 0 / 140px 70px, radial-gradient(ellipse at 50% 0, rgb(30 80 140 / 0.4), transparent 60%), #04080c;
+}

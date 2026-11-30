@@ -1,0 +1,60 @@
+/* Pokémon. A red handheld-encyclopedia band across the top, white cards with black outlines, yellow titles outlined in blue; night: tall grass under stars. */
+:root[data-look='pokemon'] {
+	--z-title: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-title-weight: 800;
+	--z-title-case: none;
+	--z-title-spacing: 0;
+	--z-caps: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: none;
+	--z-caps-spacing: 0.02em;
+	--z-caps-size: 0.98rem;
+	--z-caps-color: #1a1a1a;
+	--z-bg: #f2f2f2;
+	--z-ink: #1a1a1a;
+	--z-line: #1a1a1a;
+	--z-panel: #ffffff;
+	--z-raised: #f6f6f6;
+	--accent: #e3350d;
+	--z-accent-ink: #ffffff;
+	--z-radius: 14px;
+	--z-frame: 0 0 0 2px #1a1a1a, 0 4px 0 2px #1a1a1a;
+	--z-title-color: #ffcb05;
+	--z-title-shadow: 0 4px 0 #1a3a7a;
+	--z-title-stroke: 8px;
+	--z-title-stroke-color: #2a75bb;
+	--z-hud-bg: #e3350d;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #ffd0c4;
+	--z-hud-frame: 0 0 0 2px #1a1a1a, 0 4px 0 2px #1a1a1a;
+	--z-hud-hover: rgb(255 255 255 / 0.15);
+	--z-sel-bg: #ffffff;
+	--z-sel-ink: #e3350d;
+	--z-sel-frame: inset 0 0 0 2px #1a1a1a;
+	--z-btn-bg: #3b4cca;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: 0 0 0 2px #1a1a1a, 0 3px 0 2px #1a1a1a;
+	--z-backdrop: linear-gradient(#e3350d 0 110px, #1a1a1a 110px 116px, transparent 116px), radial-gradient(circle, rgb(0 0 0 / 0.07) 2px, transparent 2.5px) 0 0 / 22px 22px, #f2f2f2;
+}
+:root[data-look='pokemon'] body {
+	font-weight: 600;
+}
+:root[data-look='pokemon'][data-scheme='dark'] {
+	--z-bg: #1a1e2e;
+	--z-ink: #f2f2f2;
+	--z-line: #000000;
+	--z-panel: #262b40;
+	--z-raised: #30364e;
+	--accent: #ffcb05;
+	--z-accent-ink: #1a1a1a;
+	--z-caps-color: #ffcb05;
+	--z-frame: 0 0 0 2px #000000, 0 4px 0 2px #000000;
+	--z-hud-bg: #8a1a0a;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #e0b0a8;
+	--z-hud-frame: 0 0 0 2px #000000, 0 4px 0 2px #000000;
+	--z-sel-bg: #ffcb05;
+	--z-sel-ink: #1a1a1a;
+	--z-sel-frame: inset 0 0 0 2px #000000;
+	--z-backdrop: radial-gradient(30px 60px at 3% 100%, #1e3a24 98%, transparent 100%) 0 0 / 60px 100% repeat-x, radial-gradient(circle, rgb(255 255 255 / 0.75) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.45) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, linear-gradient(#0e1224, #2a3050);
+}

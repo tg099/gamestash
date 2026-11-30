@@ -1,0 +1,64 @@
+/* Destiny 2. The great white sphere hanging over everything; clean, wide-tracked white UI, exotic gold at night among the stars. */
+:root[data-look='destiny'] {
+	--z-title: 'Titillium Web', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.14em;
+	--z-caps: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-weight: 600;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.22em;
+	--z-caps-size: 0.74rem;
+	--z-caps-color: #5a6470;
+	--z-bg: #dfe6ee;
+	--z-ink: #12161c;
+	--z-line: #9aa2ac;
+	--z-panel: rgb(255 255 255 / 0.88);
+	--z-raised: #ffffff;
+	--accent: #4a7ac8;
+	--z-accent-ink: #ffffff;
+	--z-tone: #f8fafc;
+	--z-radius: 0px;
+	--z-frame: inset 0 0 0 1px rgb(18 22 28 / 0.15), 0 10px 26px -14px rgb(18 22 28 / 0.35);
+	--z-title-color: #12161c;
+	--z-title-shadow: none;
+	--z-hud-bg: rgb(18 22 28 / 0.9);
+	--z-hud-ink: #eef2f6;
+	--z-hud-ink-2: #9aa2ac;
+	--z-hud-frame: none;
+	--z-sel-bg: rgb(238 242 246 / 0.12);
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: inset 3px 0 0 #ffffff;
+	--z-btn-bg: #12161c;
+	--z-btn-ink: #eef2f6;
+	--z-btn-frame: none;
+	--z-backdrop: radial-gradient(circle at 82% 18%, #ffffff 0 70px, rgb(255 255 255 / 0.4) 76px, transparent 150px), linear-gradient(#a8c4e0 0%, #dfe6ee 60%, #c8d2dc 100%);
+}
+:root[data-look='destiny'] body {
+	font-weight: 600;
+}
+:root[data-look='destiny'][data-scheme='dark'] {
+	--z-bg: #0a0e14;
+	--z-ink: #eef2f6;
+	--z-line: #c8ccd0;
+	--z-panel: rgb(14 18 24 / 0.82);
+	--z-raised: rgb(238 242 246 / 0.06);
+	--accent: #e8c547;
+	--z-accent-ink: #0a0e14;
+	--z-tone: #0e1218;
+	--z-caps-color: #9aa2ac;
+	--z-frame: inset 0 0 0 1px rgb(238 242 246 / 0.22);
+	--z-title-color: #ffffff;
+	--z-title-shadow: 0 0 14px rgb(255 255 255 / 0.3);
+	--z-hud-bg: rgb(8 10 14 / 0.88);
+	--z-hud-ink: #eef2f6;
+	--z-hud-ink-2: #8a929c;
+	--z-hud-frame: none;
+	--z-sel-bg: rgb(232 197 71 / 0.14);
+	--z-sel-ink: #e8c547;
+	--z-sel-frame: inset 3px 0 0 #e8c547;
+	--z-btn-bg: #e8c547;
+	--z-btn-ink: #0a0e14;
+	--z-btn-frame: none;
+	--z-backdrop: radial-gradient(circle at 82% 18%, #f4f6f8 0 70px, rgb(244 246 248 / 0.18) 76px, transparent 160px), radial-gradient(circle, rgb(255 255 255 / 0.75) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.45) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, radial-gradient(ellipse 120% 40% at 50% 120%, rgb(80 120 200 / 0.3), transparent 70%), #0a0e14;
+}

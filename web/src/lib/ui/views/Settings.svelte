@@ -10,6 +10,7 @@
 	import Segmented from '../Segmented.svelte';
 	import AccentPicker from '../AccentPicker.svelte';
 	import LookPicker from '../LookPicker.svelte';
+	import { LOOKS, LOOK_LIST } from '#lib/themes/looks.ts';
 	import ThemePicker from '../ThemePicker.svelte';
 	import UsersPanel from '../UsersPanel.svelte';
 	import { i18n, t, type Key, type LangPref } from '../i18n.svelte.ts';
@@ -37,6 +38,7 @@
 		{ id: 'profile', label: 'set.cat.profile', icon: 'user', tile: '--tile-slate' },
 		{ id: 'accounts', label: 'set.cat.accounts', icon: 'games', tile: '--tile-blue' },
 		{ id: 'look', label: 'set.cat.look', icon: 'sparkle', tile: '--tile-violet' },
+		{ id: 'themes', label: 'set.cat.themes', icon: 'grid', tile: '--tile-pink' },
 		{ id: 'updates', label: 'set.cat.updates', icon: 'refresh', tile: '--accent', admin: true },
 		{ id: 'internet', label: 'set.cat.internet', icon: 'clock', tile: '--tile-indigo', admin: true },
 		{ id: 'people', label: 'set.cat.people', icon: 'users', tile: '--tile-cyan', admin: true },
@@ -106,6 +108,8 @@
 	// small hints in the list: what needs a look
 	const steamWarn = $derived((steam.accounts ?? []).some((a) => a.mine && a.state === 'signin'));
 	const badge = (id: string) => (id === 'accounts' && steamWarn) || (id === 'about' && admin && updates.fresh);
+
+	const currentLook = $derived(ui.look === 'standard' ? t('look.standard') : (LOOKS[ui.look]?.name ?? t('look.standard')));
 
 	// ------------------------------------------------------------ profile
 	let name = $state('');
@@ -199,6 +203,8 @@
 				</button>
 			</div>
 		</section>
+	{:else if a.id === 'themes'}
+		<div class="stack"><LookPicker /></div>
 	{:else if a.id === 'accounts'}
 		<div class="stack"><SteamAccounts active={onTab} /></div>
 	{:else if a.id === 'look'}
@@ -210,8 +216,14 @@
 			</section>
 			<section class="section">
 				<div class="section-head"><span class="caps">{t('account.look')}</span></div>
-				<div class="group"><LookPicker /></div>
-				<p class="section-foot">{t('account.lookHint')}</p>
+				<div class="group">
+					<button class="cell" style:--inset="56px" onclick={() => nav.openSettings('themes')}>
+						<span class="tile-icon" style:background="var(--tile-pink)"><Glyph name="grid" size={18} weight={2.2} /></span>
+						<span class="grow">{currentLook}</span>
+						<span class="value">{t('look.count', { n: LOOK_LIST.length })}</span>
+						<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
+					</button>
+				</div>
 			</section>
 			<section class="section">
 				<div class="section-head"><span class="caps">{t('account.accent')}</span></div>

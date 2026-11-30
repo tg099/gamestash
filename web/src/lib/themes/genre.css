@@ -157,6 +157,24 @@
 	font-display: swap;
 }
 @font-face {
+	font-family: 'Luckiest Guy';
+	src: url('/fonts/luckiest-guy-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Poiret One';
+	src: url('/fonts/poiret-one-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Pirata One';
+	src: url('/fonts/pirata-one-400.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+}
+@font-face {
 	font-family: 'Teko';
 	src: url('/fonts/teko.woff2') format('woff2');
 	font-weight: 300 700;

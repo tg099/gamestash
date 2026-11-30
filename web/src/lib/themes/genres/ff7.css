@@ -1,0 +1,64 @@
+/* Final Fantasy VII. Steel and mako: a technical grid, cut corners, mako green glowing from below with motes rising at night. */
+:root[data-look='ff7'] {
+	--z-title: 'Rajdhani', system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.1em;
+	--z-caps: 'Rajdhani', system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.18em;
+	--z-caps-size: 0.78rem;
+	--z-caps-color: #10a868;
+	--z-bg: #d8dcd8;
+	--z-ink: #142018;
+	--z-line: #6a7a70;
+	--z-panel: #f0f2f0;
+	--z-raised: #f8faf8;
+	--accent: #10a868;
+	--z-accent-ink: #ffffff;
+	--z-radius: 4px;
+	--z-clip: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+	--z-frame: inset 0 0 0 1px #8a968e, inset 0 2px 0 #10a868;
+	--z-title-color: #142018;
+	--z-title-shadow: 2px 2px 0 rgb(16 168 104 / 0.3);
+	--z-hud-bg: #142018;
+	--z-hud-ink: #e0f0ea;
+	--z-hud-ink-2: #8aa89a;
+	--z-hud-frame: inset 0 2px 0 #10a868;
+	--z-sel-bg: rgb(74 232 160 / 0.14);
+	--z-sel-ink: #4ae8a0;
+	--z-sel-frame: inset 3px 0 0 #4ae8a0;
+	--z-btn-bg: #10a868;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: none;
+	--z-backdrop: linear-gradient(rgb(20 32 24 / 0.07) 1px, transparent 1px) 0 0 / 60px 60px, linear-gradient(90deg, rgb(20 32 24 / 0.07) 1px, transparent 1px) 0 0 / 60px 60px, radial-gradient(ellipse at 50% 120%, rgb(16 168 104 / 0.25), transparent 55%), linear-gradient(#e4e8e4, #c4cac4);
+}
+:root[data-look='ff7'] body {
+	font-weight: 500;
+}
+:root[data-look='ff7'][data-scheme='dark'] {
+	--z-bg: #060c0a;
+	--z-ink: #e0f0ea;
+	--z-line: #4ae8a0;
+	--z-panel: rgb(10 18 16 / 0.88);
+	--z-raised: rgb(74 232 160 / 0.06);
+	--accent: #4ae8a0;
+	--z-accent-ink: #04140c;
+	--z-tone: #0a1210;
+	--z-caps-color: #4ae8a0;
+	--z-frame: inset 0 0 0 1px rgb(74 232 160 / 0.4), inset 0 2px 0 #4ae8a0, inset 0 0 30px -12px rgb(74 232 160 / 0.35);
+	--z-title-color: #c8ffe8;
+	--z-title-shadow: 0 0 16px rgb(74 232 160 / 0.7);
+	--z-hud-bg: rgb(4 10 8 / 0.92);
+	--z-hud-ink: #e0f0ea;
+	--z-hud-ink-2: #7aa898;
+	--z-hud-frame: inset 0 2px 0 #4ae8a0;
+	--z-btn-bg: #4ae8a0;
+	--z-btn-ink: #04140c;
+	--z-btn-frame: none;
+	--z-backdrop: linear-gradient(rgb(74 232 160 / 0.05) 1px, transparent 1px) 0 0 / 60px 60px, linear-gradient(90deg, rgb(74 232 160 / 0.05) 1px, transparent 1px) 0 0 / 60px 60px, radial-gradient(ellipse at 50% 120%, rgb(74 232 160 / 0.35), transparent 55%), #060c0a;
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='182' cy='173' r='5.7' fill='%23b0ffd8' opacity='.18'/%3E%3Ccircle cx='182' cy='173' r='1.9' fill='%23b0ffd8' opacity='0.79'/%3E%3Ccircle cx='11' cy='60' r='6.2' fill='%2320c080' opacity='.18'/%3E%3Ccircle cx='11' cy='60' r='2.1' fill='%2320c080' opacity='0.60'/%3E%3Ccircle cx='116' cy='272' r='4.1' fill='%2320c080' opacity='.18'/%3E%3Ccircle cx='116' cy='272' r='1.4' fill='%2320c080' opacity='0.65'/%3E%3Ccircle cx='31' cy='195' r='4.4' fill='%2320c080' opacity='.18'/%3E%3Ccircle cx='31' cy='195' r='1.5' fill='%2320c080' opacity='0.82'/%3E%3Ccircle cx='68' cy='323' r='6.4' fill='%234ae8a0' opacity='.18'/%3E%3Ccircle cx='68' cy='323' r='2.1' fill='%234ae8a0' opacity='0.75'/%3E%3Ccircle cx='320' cy='92' r='7.0' fill='%234ae8a0' opacity='.18'/%3E%3Ccircle cx='320' cy='92' r='2.3' fill='%234ae8a0' opacity='0.88'/%3E%3Ccircle cx='11' cy='343' r='6.4' fill='%23b0ffd8' opacity='.18'/%3E%3Ccircle cx='11' cy='343' r='2.1' fill='%23b0ffd8' opacity='0.74'/%3E%3Ccircle cx='127' cy='327' r='5.8' fill='%2320c080' opacity='.18'/%3E%3Ccircle cx='127' cy='327' r='1.9' fill='%2320c080' opacity='0.91'/%3E%3Ccircle cx='62' cy='364' r='6.2' fill='%23b0ffd8' opacity='.18'/%3E%3Ccircle cx='62' cy='364' r='2.1' fill='%23b0ffd8' opacity='0.95'/%3E%3Ccircle cx='69' cy='323' r='5.2' fill='%234ae8a0' opacity='.18'/%3E%3Ccircle cx='69' cy='323' r='1.7' fill='%234ae8a0' opacity='0.68'/%3E%3Ccircle cx='69' cy='273' r='4.8' fill='%234ae8a0' opacity='.18'/%3E%3Ccircle cx='69' cy='273' r='1.6' fill='%234ae8a0' opacity='0.61'/%3E%3Ccircle cx='192' cy='54' r='7.1' fill='%23b0ffd8' opacity='.18'/%3E%3Ccircle cx='192' cy='54' r='2.4' fill='%23b0ffd8' opacity='0.76'/%3E%3Ccircle cx='18' cy='135' r='7.5' fill='%2320c080' opacity='.18'/%3E%3Ccircle cx='18' cy='135' r='2.5' fill='%2320c080' opacity='0.69'/%3E%3Ccircle cx='321' cy='160' r='3.5' fill='%2320c080' opacity='.18'/%3E%3Ccircle cx='321' cy='160' r='1.2' fill='%2320c080' opacity='0.98'/%3E%3Ccircle cx='154' cy='77' r='3.1' fill='%2320c080' opacity='.18'/%3E%3Ccircle cx='154' cy='77' r='1.0' fill='%2320c080' opacity='0.87'/%3E%3Ccircle cx='270' cy='180' r='3.9' fill='%23b0ffd8' opacity='.18'/%3E%3Ccircle cx='270' cy='180' r='1.3' fill='%23b0ffd8' opacity='0.95'/%3E%3C/svg%3E") 0 0 / 360px 380px;
+	--z-scroll: 0 -380px;
+	--z-scene-anim: z-scroll 16s linear infinite;
+}

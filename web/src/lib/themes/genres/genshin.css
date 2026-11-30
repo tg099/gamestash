@@ -1,0 +1,69 @@
+/* Genshin Impact. Light: a bright sky over Teyvat, cream cards with gold; dark: a starry purple night. */
+:root[data-look='genshin'] {
+	--z-title: 'Cinzel', Georgia, serif;
+	--z-title-weight: 700;
+	--z-title-case: none;
+	--z-title-spacing: 0;
+	--z-caps: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: none;
+	--z-caps-spacing: 0.02em;
+	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-size: 0.95rem;
+	--z-caps-color: #a88a40;
+	--z-bg: #f4eee0;
+	--z-ink: #3a3226;
+	--z-line: #d8c8a0;
+	--z-panel: rgb(255 250 240 / 0.93);
+	--z-raised: #ffffff;
+	--accent: #d8a84a;
+	--z-accent-ink: #ffffff;
+	--z-tone: #fffaf0;
+	--z-accent-text: #a8781a;
+	--z-radius: 14px;
+	--z-frame: inset 0 0 0 1px #e0cc98, 0 6px 20px -10px rgb(120 100 50 / 0.35);
+	--z-title-color: #4a3a20;
+	--z-title-shadow: 0 2px 0 #ffffff;
+	--z-hud-bg: #3a3a4a;
+	--z-hud-ink: #ece4d0;
+	--z-hud-ink-2: #a8a4b8;
+	--z-hud-frame: inset 0 0 0 1px rgb(232 196 112 / 0.4);
+	--z-sel-bg: #ece4d0;
+	--z-sel-ink: #3a3226;
+	--z-sel-frame: none;
+	--z-btn-bg: #ece4d0;
+	--z-btn-ink: #3a3226;
+	--z-btn-frame: inset 0 0 0 1px #d8a84a;
+	--z-backdrop: radial-gradient(70px 26px at 18% 22%, rgb(255 255 255 / 0.95) 98%, transparent 100%), radial-gradient(90px 30px at 78% 14%, rgb(255 255 255 / 0.9) 98%, transparent 100%), linear-gradient(#a8d4f4 0%, #e8f0f0 55%, #f4eee0 100%);
+}
+:root[data-look='genshin'] body {
+	font-weight: 500;
+}
+:root[data-look='genshin'][data-scheme='dark'] {
+	--z-bg: #1a1e36;
+	--z-ink: #ece4d0;
+	--z-line: #e8c470;
+	--z-panel: rgb(30 34 56 / 0.9);
+	--z-raised: rgb(236 228 208 / 0.06);
+	--accent: #e8c470;
+	--z-accent-ink: #1a1e36;
+	--z-tone: #1e2238;
+	--z-caps-color: #e8c470;
+	--z-frame: inset 0 0 0 1px rgb(232 196 112 / 0.45), 0 10px 30px -12px #000000;
+	--z-title-color: #f0e0b0;
+	--z-title-shadow: 0 0 18px rgb(232 196 112 / 0.5);
+	--z-hud-bg: #12152a;
+	--z-hud-ink: #ece4d0;
+	--z-hud-ink-2: #9a98b0;
+	--z-hud-frame: none;
+	--z-sel-bg: rgb(232 196 112 / 0.16);
+	--z-sel-ink: #f0d890;
+	--z-sel-frame: none;
+	--z-btn-bg: #e8c470;
+	--z-btn-ink: #1a1e36;
+	--z-btn-frame: none;
+	--z-backdrop: radial-gradient(circle, rgb(255 255 255 / 0.75) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.45) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, radial-gradient(ellipse at 70% 20%, rgb(140 100 220 / 0.35), transparent 50%), radial-gradient(ellipse at 20% 80%, rgb(60 140 200 / 0.25), transparent 50%), #1a1e36;
+	--z-scene: radial-gradient(circle, #ffffff 0 1.5px, transparent 2.5px) 0 0 / 211px 173px;
+	--z-pulse-low: 0.15;
+	--z-scene-anim: z-pulse 2.8s ease-in-out infinite;
+}

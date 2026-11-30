@@ -1,0 +1,80 @@
+/* Sonic. Light: a green hill zone with a chequered brown cliff and speed lines rushing past; dark: a neon chemical plant. */
+:root[data-look='sonic'] {
+	--z-title: 'Russo One', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.02em;
+	--z-caps: 'Russo One', system-ui, sans-serif;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.08em;
+	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-size: 0.82rem;
+	--z-caps-color: #ffffff;
+	--z-caps-shadow: 2px 2px 0 #1a2a8a;
+	--z-head-color: #ffffff;
+	--z-foot-color: #ffffff;
+	--z-foot-shadow: 1px 1px 0 #1a2a8a;
+	--z-bg: #3a8ae8;
+	--z-ink: #10184a;
+	--z-line: #1a2a8a;
+	--z-panel: #ffffff;
+	--z-raised: #f2f6ff;
+	--accent: #1a5af0;
+	--z-accent-ink: #ffffff;
+	--z-radius: 8px;
+	--z-frame: 0 0 0 3px #1a2a8a, 5px 5px 0 3px #1a2a8a;
+	--z-title-color: #ffd23a;
+	--z-title-shadow: 4px 4px 0 #1a2a8a;
+	--z-title-stroke: 6px;
+	--z-title-stroke-color: #1a2a8a;
+	--z-hud-bg: #1a5af0;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #c8d8ff;
+	--z-hud-frame: 0 0 0 3px #1a2a8a, 5px 5px 0 3px #1a2a8a;
+	--z-sel-bg: #ffd23a;
+	--z-sel-ink: #10184a;
+	--z-sel-frame: none;
+	--z-btn-bg: #e8281a;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: 0 0 0 2px #1a2a8a;
+	--z-backdrop: linear-gradient(#2a7ae0 0 66%, transparent 66%), linear-gradient(transparent 0 66%, #3ac83a 66% 70%, #2a9a2a 70% 71%, transparent 71%), repeating-conic-gradient(#c86a1a 0 25%, #8a3a0a 0 50%) 0 0 / 48px 48px;
+	--z-scene: repeating-linear-gradient(90deg, transparent 0 200px, rgb(255 255 255 / 0.25) 200px 330px, transparent 330px 560px);
+	--z-scene-inset: 20% 0 40% 0;
+	--z-scene-mask: repeating-linear-gradient(transparent 0 34px, #000 34px 36px);
+	--z-scroll: -560px 0;
+	--z-scene-anim: z-scroll 0.6s linear infinite;
+}
+:root[data-look='sonic'] :is(.t-large, .t-title1, .section-head .caps) {
+	font-style: italic;
+}
+:root[data-look='sonic'] body {
+	font-weight: 600;
+}
+:root[data-look='sonic'][data-scheme='dark'] {
+	--z-bg: #1a0a3a;
+	--z-ink: #ffffff;
+	--z-line: #ff3ac8;
+	--z-panel: #22124a;
+	--z-raised: #2e1a5c;
+	--accent: #ff3ac8;
+	--z-accent-ink: #1a0a3a;
+	--z-caps-shadow: 2px 2px 0 #000000;
+	--z-frame: 0 0 0 3px #0a0418, 5px 5px 0 3px #ff3ac8;
+	--z-title-color: #3ae8ff;
+	--z-title-shadow: 4px 4px 0 #ff3ac8;
+	--z-title-stroke: 6px;
+	--z-title-stroke-color: #0a0418;
+	--z-hud-bg: #22124a;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #c0a8e0;
+	--z-hud-frame: 0 0 0 3px #0a0418, 5px 5px 0 3px #3ae8ff;
+	--z-sel-bg: #ff3ac8;
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: none;
+	--z-btn-bg: #3ae8ff;
+	--z-btn-ink: #0a0418;
+	--z-btn-frame: 0 0 0 2px #0a0418;
+	--z-backdrop: linear-gradient(transparent 0 72%, #ff3ac8 72% 74%, #b81a90 74%), linear-gradient(90deg, rgb(58 232 255 / 0.15) 6px, transparent 6px) 0 0 / 120px 100%, linear-gradient(rgb(58 232 255 / 0.1) 6px, transparent 6px) 0 0 / 100% 90px, #1a0a3a;
+	--z-scene: repeating-linear-gradient(90deg, transparent 0 200px, rgb(58 232 255 / 0.25) 200px 330px, transparent 330px 560px);
+}

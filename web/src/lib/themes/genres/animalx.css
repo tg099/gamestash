@@ -1,0 +1,64 @@
+/* Animal Crossing. Soft island-phone apps: very round cream cards with a puffy edge, brown text, mint highlights, a dotted lawn; evening with stars. */
+:root[data-look='animalx'] {
+	--z-title: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-title-weight: 800;
+	--z-title-case: none;
+	--z-title-spacing: 0;
+	--z-caps: 'Baloo 2', ui-rounded, system-ui, sans-serif;
+	--z-caps-weight: 700;
+	--z-caps-case: none;
+	--z-caps-spacing: 0.02em;
+	--z-caps-size: 1rem;
+	--z-caps-color: #19a890;
+	--z-bg: #f8f4e0;
+	--z-ink: #6a5a3a;
+	--z-line: #c8b890;
+	--z-panel: #fffdf3;
+	--z-raised: #fff8e4;
+	--accent: #19c8b0;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #108a78;
+	--z-radius: 28px;
+	--z-frame: 0 6px 0 #e8dfc0, 0 10px 24px -14px rgb(106 90 58 / 0.4);
+	--z-title-color: #7a6a4a;
+	--z-title-shadow: 0 3px 0 #ffffff;
+	--z-hud-bg: #fffdf3;
+	--z-hud-ink: #6a5a3a;
+	--z-hud-ink-2: #a8987a;
+	--z-hud-frame: 0 6px 0 #e8dfc0;
+	--z-sel-bg: #19c8b0;
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: none;
+	--z-btn-bg: #19c8b0;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: 0 4px 0 #108a78;
+	--z-backdrop: radial-gradient(circle at 25% 25%, #b8e0a0 0 12px, transparent 13px) 0 0 / 64px 64px, radial-gradient(circle at 75% 75%, #ffd0d8 0 6px, transparent 7px) 0 0 / 64px 64px, #d8eec0;
+}
+:root[data-look='animalx'] body {
+	font-weight: 600;
+}
+:root[data-look='animalx'][data-scheme='dark'] {
+	--z-bg: #2a3a5a;
+	--z-ink: #fff8e8;
+	--z-line: #4a5a7a;
+	--z-panel: #34446a;
+	--z-raised: #3e507a;
+	--accent: #ffd86a;
+	--z-accent-ink: #2a3a5a;
+	--z-accent-text: #ffd86a;
+	--z-caps-color: #ffd86a;
+	--z-frame: 0 6px 0 #1e2a44, 0 10px 24px -14px #000000;
+	--z-title-color: #fff8e8;
+	--z-title-shadow: 0 3px 0 #1e2a44;
+	--z-hud-bg: #34446a;
+	--z-hud-ink: #fff8e8;
+	--z-hud-ink-2: #b8c0d8;
+	--z-hud-frame: 0 6px 0 #1e2a44;
+	--z-sel-bg: #ffd86a;
+	--z-sel-ink: #2a3a5a;
+	--z-sel-frame: none;
+	--z-btn-bg: #ffd86a;
+	--z-btn-ink: #2a3a5a;
+	--z-btn-frame: 0 4px 0 #b8902a;
+	--z-backdrop: radial-gradient(circle at 25% 25%, #3a4e70 0 12px, transparent 13px) 0 0 / 64px 64px, radial-gradient(circle, rgb(255 255 255 / 0.75) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.45) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, #2a3a5a;
+}

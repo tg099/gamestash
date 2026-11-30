@@ -1,0 +1,55 @@
+/* The Witcher 3. Light: a bestiary page; dark: a grim night in the wilds, silver and blood red, a heavy vignette. */
+:root[data-look='witcher'] {
+	--z-title: 'Cinzel', Georgia, serif;
+	--z-title-weight: 700;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.06em;
+	--z-caps: 'Cormorant Garamond', Georgia, serif;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.18em;
+	--z-caps-size: 0.8rem;
+	--z-caps-color: #6a5030;
+	--z-bg: #e4d8bc;
+	--z-ink: #2a1e12;
+	--z-line: #6a5030;
+	--z-panel: #f2e8d0;
+	--z-raised: #f8f0dc;
+	--accent: #9a1a12;
+	--z-accent-ink: #ffffff;
+	--z-radius: 0px;
+	--z-frame: inset 0 0 0 1px #6a5030, inset 0 2px 0 #9a1a12, 0 10px 24px -14px rgb(40 20 0 / 0.5);
+	--z-title-color: #2a1e12;
+	--z-title-shadow: 0 1px 0 rgb(255 250 230 / 0.8);
+	--z-hud-bg: #1a1612;
+	--z-hud-ink: #e8e0d0;
+	--z-hud-ink-2: #a8a090;
+	--z-hud-frame: inset 0 2px 0 #9a1a12;
+	--z-sel-bg: rgb(200 40 26 / 0.2);
+	--z-sel-ink: #ff8a7a;
+	--z-sel-frame: inset 3px 0 0 #c8281a;
+	--z-btn-bg: #9a1a12;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: none;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 113 L109 63 L218 63 L327 44 L436 121 L545 116 L655 126 L764 117 L873 57 L982 128 L1091 81 L1200 118 L1200 260Z' fill='%233a2a18' opacity='.18'/%3E%3Cpath d='M0 260 L0 198 L109 187 L218 156 L327 174 L436 220 L545 199 L655 210 L764 153 L873 158 L982 158 L1091 157 L1200 163 L1200 260Z' fill='%233a2a18' opacity='.3'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, repeating-linear-gradient(0deg, rgb(90 60 20 / 0.04) 0 1px, transparent 1px 5px), radial-gradient(ellipse at 50% 40%, #f0e6cc, #cfc0a0 120%);
+}
+:root[data-look='witcher'][data-scheme='dark'] {
+	--z-bg: #0e0d0c;
+	--z-ink: #d8d0c0;
+	--z-line: #a8a090;
+	--z-panel: rgb(20 18 16 / 0.92);
+	--z-raised: rgb(216 208 192 / 0.05);
+	--accent: #c8281a;
+	--z-accent-ink: #ffffff;
+	--z-tone: #141210;
+	--z-caps-color: #a8a090;
+	--z-frame: inset 0 0 0 1px rgb(160 150 130 / 0.35), inset 0 2px 0 rgb(200 40 26 / 0.75), 0 16px 34px -16px #000000;
+	--z-title-color: #e8e0d0;
+	--z-title-shadow: 0 2px 10px #000000;
+	--z-hud-bg: #0a0908;
+	--z-hud-ink: #d8d0c0;
+	--z-hud-ink-2: #8a8478;
+	--z-hud-frame: none;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 113 L109 63 L218 63 L327 44 L436 121 L545 116 L655 126 L764 117 L873 57 L982 128 L1091 81 L1200 118 L1200 260Z' fill='%23000000' opacity='.6'/%3E%3Cpath d='M0 260 L0 198 L109 187 L218 156 L327 174 L436 220 L545 199 L655 210 L764 153 L873 158 L982 158 L1091 157 L1200 163 L1200 260Z' fill='%23000000' opacity='.9'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, radial-gradient(ellipse at 30% 20%, rgb(120 110 100 / 0.18), transparent 50%), #0e0d0c;
+	--z-overlay: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .6) 100%);
+}

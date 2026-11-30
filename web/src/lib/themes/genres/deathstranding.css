@@ -1,0 +1,67 @@
+/* Death Stranding. Sparse white UI with extremely wide-spaced capitals, timefall rain slanting over a bleak landscape; chiral gold at night. */
+:root[data-look='deathstranding'] {
+	--z-title: 'Titillium Web', system-ui, sans-serif;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-title-spacing: 0.3em;
+	--z-caps: 'Titillium Web', system-ui, sans-serif;
+	--z-caps-weight: 600;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.3em;
+	--z-caps-size: 0.72rem;
+	--z-caps-color: #2aa8d8;
+	--z-bg: #eef0f0;
+	--z-ink: #1a2024;
+	--z-line: #5ab8d8;
+	--z-panel: rgb(255 255 255 / 0.9);
+	--z-raised: #ffffff;
+	--accent: #2aa8d8;
+	--z-accent-ink: #ffffff;
+	--z-tone: #fbfcfc;
+	--z-radius: 0px;
+	--z-frame: inset 0 0 0 1px rgb(26 32 36 / 0.14);
+	--z-title-color: #1a2024;
+	--z-title-shadow: none;
+	--z-hud-bg: rgb(255 255 255 / 0.9);
+	--z-hud-ink: #1a2024;
+	--z-hud-ink-2: #6a747a;
+	--z-hud-frame: inset 0 0 0 1px rgb(26 32 36 / 0.14);
+	--z-sel-bg: transparent;
+	--z-sel-ink: #2aa8d8;
+	--z-sel-frame: inset 2px 0 0 #2aa8d8;
+	--z-btn-bg: #1a2024;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: none;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 79 L109 103 L218 44 L327 109 L436 83 L545 103 L655 94 L764 29 L873 131 L982 91 L1091 117 L1200 102 L1200 260Z' fill='%237a8890' opacity='.18'/%3E%3Cpath d='M0 260 L0 143 L109 195 L218 174 L327 188 L436 164 L545 186 L655 208 L764 187 L873 189 L982 159 L1091 177 L1200 206 L1200 260Z' fill='%237a8890' opacity='.3'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, linear-gradient(#f8fafa, #c8d0d2);
+	--z-scene: repeating-linear-gradient(105deg, transparent 0 40px, rgb(26 32 36 / 0.07) 40px 41px, transparent 41px 90px);
+	--z-scroll: -90px 300px;
+	--z-scene-anim: z-scroll 1.6s linear infinite;
+}
+:root[data-look='deathstranding'][data-scheme='dark'] {
+	--z-bg: #0c1014;
+	--z-ink: #e8f0f2;
+	--z-line: #e8c050;
+	--z-panel: rgb(14 18 22 / 0.88);
+	--z-raised: rgb(232 240 242 / 0.05);
+	--accent: #e8c050;
+	--z-accent-ink: #0c1014;
+	--z-tone: #0e1216;
+	--z-caps-color: #e8c050;
+	--z-frame: inset 0 0 0 1px rgb(232 240 242 / 0.15);
+	--z-title-color: #e8f0f2;
+	--z-title-shadow: none;
+	--z-hud-bg: rgb(10 14 18 / 0.9);
+	--z-hud-ink: #e8f0f2;
+	--z-hud-ink-2: #8a969c;
+	--z-hud-frame: inset 0 0 0 1px rgb(232 240 242 / 0.12);
+	--z-sel-bg: transparent;
+	--z-sel-ink: #e8c050;
+	--z-sel-frame: inset 2px 0 0 #e8c050;
+	--z-btn-bg: #e8c050;
+	--z-btn-ink: #0c1014;
+	--z-btn-frame: none;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 79 L109 103 L218 44 L327 109 L436 83 L545 103 L655 94 L764 29 L873 131 L982 91 L1091 117 L1200 102 L1200 260Z' fill='%23000000' opacity='.6'/%3E%3Cpath d='M0 260 L0 143 L109 195 L218 174 L327 188 L436 164 L545 186 L655 208 L764 187 L873 189 L982 159 L1091 177 L1200 206 L1200 260Z' fill='%23000000' opacity='.9'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, radial-gradient(ellipse 70% 30% at 50% -5%, rgb(232 192 80 / 0.18), transparent 70%), #0c1014;
+	--z-scene: repeating-linear-gradient(105deg, transparent 0 40px, rgb(232 240 242 / 0.06) 40px 41px, transparent 41px 90px);
+	--z-scroll: -90px 300px;
+	--z-scene-anim: z-scroll 1.6s linear infinite;
+}
