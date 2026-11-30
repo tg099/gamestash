@@ -142,5 +142,14 @@ export const platformsDe = {
 	'rev.lib.failed': 'Fehlgeschlagen, kommt bei Bedarf aus dem Internet',
 	'rev.lib.taken': (v: V) => `${v.size} übernommen`,
 	'rev.lib.mismatch': (v: V) => `${v.n} Teile passten nicht`,
+	'rev.lib.another': 'Weitere Bibliothek übernehmen',
+	'rev.lib.need': (v: V) => `fehlen ${v.size}`,
+	'rev.lib.lost': 'Verbindung zu Gamestash mehrmals verloren, später noch einmal starten',
+	'rev.lib.noFiles': 'Keine Dateien des Spiels im gewählten Ordner gefunden',
+	'rev.lib.tooLarge': (v: V) => `${v.n} Teile zu groß`,
+	'rev.lib.failedParts': (v: V) => `${v.n} Teile fehlgeschlagen`,
+	'rev.lib.busy': (v: V) => `Gerade wird ${v.game} übernommen. Ist das fertig, geht dieses Spiel.`,
+	'rev.side': (v: V) => `Vom PC · ${v.pct} %`,
+	'rev.sideTitle': 'Übernahme vom PC',
 	'rev.again': 'Anderen Ordner wählen'
 };

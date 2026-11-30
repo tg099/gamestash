@@ -4,6 +4,7 @@
 	import { t } from '../i18n.svelte.ts';
 	import { nav, ui } from '../ui.svelte.ts';
 	import { prefill, progress, whoPlays } from './prefill.svelte.ts';
+	import { reverse } from '../steam/reverse.svelte.ts';
 
 	// Sidebar, above the account: game mode at a glance and one tap away, and what the queue is loading.
 	$effect(() => prefill.use());
@@ -23,6 +24,15 @@
 </script>
 
 <div class="gm-wrap">
+	{#if reverse.current}
+		<button class="queue" onclick={() => nav.select('downloads')} title={t('rev.sideTitle')}>
+			<span class="ring live" style:--p={reverse.share} aria-hidden="true"></span>
+			<span class="grow">
+				<span class="b clip">{reverse.current.name}</span>
+				<span class="b t-foot t-2 clip">{t('rev.side', { pct: Math.floor(reverse.share * 100) })}</span>
+			</span>
+		</button>
+	{/if}
 	{#if first}
 		<button class="queue" onclick={() => nav.select('downloads')} title={first.title}>
 			<span class="ring" class:live={loading} style:--p={progress(first)} aria-hidden="true"></span>

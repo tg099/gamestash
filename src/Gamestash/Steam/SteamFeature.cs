@@ -186,7 +186,8 @@ public static class SteamFeature
         // a whole Steam library on a PC: which of its installed games are worth taking over
         admin.MapPost("/reverse/survey", (SurveyRequest req, SteamLibrary library, SteamStore store, GameLoader loader) =>
             Survey(req, library, store, loader));
-        admin.MapGet("/reverse/{sid}", (string sid, HttpContext ctx, ReverseImport ri) => ri.Status(sid, ctx.Account()!.Id));
+        admin.MapGet("/reverse/{sid}", async (string sid, bool? wait, HttpContext ctx, ReverseImport ri, CancellationToken ct) =>
+            wait == true ? await ri.WaitAsync(sid, ctx.Account()!.Id, TimeSpan.FromSeconds(20), ct) : ri.Status(sid, ctx.Account()!.Id));
         admin.MapPost("/reverse/{sid}/chunks/{sha}", async (string sid, string sha, HttpContext ctx, ReverseImport ri, CancellationToken ct) =>
             new { Ok = await ri.ReceiveAsync(sid, ctx.Account()!.Id, sha, ctx.Request.Body, ct) });
         admin.MapDelete("/reverse/{sid}", (string sid, HttpContext ctx, ReverseImport ri) =>

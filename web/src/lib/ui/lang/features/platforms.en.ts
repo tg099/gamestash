@@ -144,5 +144,14 @@ export const platformsEn: Record<keyof typeof platformsDe, string | ((v: V) => s
 	'rev.lib.failed': 'Failed, comes from the internet when needed',
 	'rev.lib.taken': (v: V) => `${v.size} taken over`,
 	'rev.lib.mismatch': (v: V) => `${v.n} parts didn’t fit`,
+	'rev.lib.another': 'Take over another library',
+	'rev.lib.need': (v: V) => `${v.size} missing`,
+	'rev.lib.lost': 'Lost the connection to Gamestash several times; start again later',
+	'rev.lib.noFiles': 'No files of the game found in the picked folder',
+	'rev.lib.tooLarge': (v: V) => `${v.n} parts too large`,
+	'rev.lib.failedParts': (v: V) => `${v.n} parts failed`,
+	'rev.lib.busy': (v: V) => `${v.game} is being taken over right now. Once that is through, this game can go.`,
+	'rev.side': (v: V) => `From the PC · ${v.pct} %`,
+	'rev.sideTitle': 'Taking over from a PC',
 	'rev.again': 'Pick another folder'
 };

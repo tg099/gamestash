@@ -206,6 +206,22 @@ public sealed class ReverseImport : BackgroundService
     // ------------------------------------------------------------------ receiving
     public ReverseStatus Status(string id, long userId) => Get(id, userId).Status();
 
+    /// <summary>
+    /// The status once nothing is waiting to be built any more, or after <paramref name="max"/>: the browser
+    /// waits with one request instead of a timer (timers of a tab in the background are slowed down a lot).
+    /// </summary>
+    public async Task<ReverseStatus> WaitAsync(string id, long userId, TimeSpan max, CancellationToken ct)
+    {
+        var s = Get(id, userId);
+        var until = _time.GetUtcNow() + max;
+        while (Volatile.Read(ref s.Queued) > 0 && _time.GetUtcNow() < until)
+        {
+            await Task.Delay(250, ct);
+            s.Touched = _time.GetUtcNow();
+        }
+        return s.Status();
+    }
+
     public void End(string id, long userId)
     {
         Get(id, userId);
@@ -228,7 +244,7 @@ public sealed class ReverseImport : BackgroundService
         var s = Get(id, userId);
         sha = sha.ToLowerInvariant();
         if (!s.Needs.TryGetValue(sha, out var need)) throw ApiException.NotFound();
-        if (!s.Taken.TryAdd(sha, 0)) return true;
+        if (s.Taken.ContainsKey(sha)) return true;
         var data = new byte[need.Info.UncompressedLength];
         var read = 0;
         while (read < data.Length)
@@ -240,9 +256,13 @@ public sealed class ReverseImport : BackgroundService
         var extra = new byte[1];
         if (read != data.Length || await body.ReadAsync(extra, ct) != 0 || !SHA1.HashData(data).AsSpan().SequenceEqual(need.Info.ChunkID))
         {
-            Interlocked.Increment(ref s.Mismatch);
+            // a request cut off half way counts as nothing: the browser sends it again
+            if (read != data.Length && ct.IsCancellationRequested) ct.ThrowIfCancellationRequested();
+            if (s.Taken.TryAdd(sha, 0)) Interlocked.Increment(ref s.Mismatch);
             return false;
         }
+        // only now is it taken: a chunk whose upload broke off can come again
+        if (!s.Taken.TryAdd(sha, 0)) return true;
         Interlocked.Increment(ref s.Queued);
         await _work.Writer.WriteAsync(new Work(s, sha, need, data), ct);
         return true;

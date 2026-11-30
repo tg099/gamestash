@@ -7,7 +7,8 @@
 	import { t } from '../i18n.svelte.ts';
 	import { ui } from '../ui.svelte.ts';
 	import { readLibrary, type InstalledGame } from './library.ts';
-	import { steam } from './steam.svelte.ts';
+	import ReverseProgress from './ReverseProgress.svelte';
+	import { reverse } from './reverse.svelte.ts';
 
 	// Rückwärts-Import of a whole Steam library: this browser runs on the PC with the games. It reads the
 	// picked steamapps folder (Steam's appmanifest files say what is installed where), asks Gamestash what
@@ -16,30 +17,21 @@
 	let { open = $bindable(false) }: { open?: boolean } = $props();
 
 	type Survey = { app_id: number; name: string | null; known: boolean; size: number; missing: number; same_version: boolean | null };
-	type Plan = { id: string; chunks: number; bytes: number; files: { path: string; chunks: { id: string; offset: number; length: number }[] }[] };
-	type Status = { done: number; mismatch: number; too_large: number; failed: number; queued: number; bytes: number };
 	type Row = { game: InstalledGame; survey: Survey; picked: boolean };
-	type Result = { name: string; taken: number; mismatch: number; error: boolean; nothing: boolean };
 
-	let phase = $state<'intro' | 'reading' | 'list' | 'running' | 'done'>('intro');
+	let phase = $state<'intro' | 'reading' | 'list'>('intro');
 	let rows = $state<Row[]>([]);
 	let input: HTMLInputElement | undefined = $state();
 	let noLibrary = $state(false);
-	let results = $state<Result[]>([]);
-	let current = $state<{ name: string; index: number; count: number; step: 'prepare' | 'send' | 'build'; sent: number; total: number } | null>(null);
-	let abort: AbortController | null = null;
-	let session: string | null = null;
-	let wake: { release: () => Promise<void> } | null = null;
 
+	// closing the sheet doesn't stop a run: it goes on, and shows on the Downloads tab
 	$effect(() => {
 		if (!open) return;
 		phase = 'intro';
 		rows = [];
-		results = [];
-		current = null;
 		noLibrary = false;
-		return () => stop(false);
 	});
+	const busy = $derived(reverse.running || reverse.results.length > 0);
 
 	async function picked() {
 		if (!input?.files?.length) return;
@@ -91,101 +83,26 @@
 	}
 
 	// ---------------------------------------------------------------- taking over
-	async function run() {
-		const list = chosen.map((r) => r.game);
+	function run() {
+		const list = chosen.map((r) => ({ app_id: r.game.app_id, name: r.survey.name ?? r.game.name, files: [r.game.files] }));
 		if (!list.length) return;
-		phase = 'running';
-		results = [];
-		abort = new AbortController();
-		const signal = abort.signal;
-		try {
-			wake = await (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null;
-		} catch {
-			/* the PC may go to sleep: then it simply continues when it wakes */
-		}
-		for (let i = 0; i < list.length && !signal.aborted; i++) {
-			const game = list[i];
-			current = { name: game.name, index: i, count: list.length, step: 'prepare', sent: 0, total: 0 };
-			try {
-				results.push(await take(game, signal));
-			} catch (e) {
-				if (signal.aborted) break;
-				results.push({ name: game.name, taken: 0, mismatch: 0, error: true, nothing: false });
-				console.warn('reverse import of', game.name, e);
-			}
-			// the library behind the sheet shows the new numbers as each game is through
-			steam.load();
-		}
-		current = null;
-		wake?.release().catch(() => {});
-		wake = null;
-		if (!signal.aborted) phase = 'done';
+		reverse.start(list);
+		rows = [];
+		phase = 'intro';
 	}
-
-	/** one game: the plan from the server, its chunks from the files, until the server built them all */
-	async function take(game: InstalledGame, signal: AbortSignal): Promise<Result> {
-		const plan = await post<Plan>(`/api/steam/games/${game.app_id}/reverse`);
-		session = plan.id;
-		try {
-			const jobs = plan.files.flatMap((f) => {
-				const file = game.files.get(f.path.toLowerCase());
-				return file ? f.chunks.map((c) => ({ file, c })) : [];
-			});
-			if (!plan.chunks || !jobs.length) return { name: game.name, taken: 0, mismatch: 0, error: false, nothing: !plan.chunks };
-			current = { ...current!, step: 'send', total: jobs.length };
-			let next = 0;
-			const worker = async () => {
-				while (next < jobs.length && !signal.aborted) {
-					const { file, c } = jobs[next++];
-					try {
-						await fetch(`/api/steam/reverse/${plan.id}/chunks/${c.id}`, {
-							method: 'POST',
-							headers: { 'X-Gamestash': '1', 'Content-Type': 'application/octet-stream' },
-							body: file.slice(c.offset, c.offset + c.length),
-							credentials: 'same-origin',
-							signal
-						});
-					} catch {
-						if (signal.aborted) return;
-					}
-					if (current) current.sent++;
-				}
-			};
-			// a few at a time: the browser's connections; the server builds on all its cores behind a queue
-			await Promise.all(Array.from({ length: 6 }, worker));
-			if (signal.aborted) throw new DOMException('stopped', 'AbortError');
-			current = { ...current!, step: 'build' };
-			let st = await api<Status>(`/api/steam/reverse/${plan.id}`);
-			while (st.queued > 0 && !signal.aborted) {
-				await new Promise((r) => setTimeout(r, 800));
-				st = await api<Status>(`/api/steam/reverse/${plan.id}`);
-			}
-			return { name: game.name, taken: st.bytes, mismatch: st.mismatch, error: st.failed > 0 && st.done === 0, nothing: false };
-		} finally {
-			del(`/api/steam/reverse/${plan.id}`).catch(() => {});
-			session = null;
-		}
-	}
-
-	function stop(close = true) {
-		abort?.abort();
-		if (session) del(`/api/steam/reverse/${session}`).catch(() => {});
-		session = null;
-		wake?.release().catch(() => {});
-		wake = null;
-		if (close) open = false;
-	}
-
-	const takenAll = $derived(results.reduce((s, r) => s + r.taken, 0));
-	const share = $derived(current && current.total ? current.sent / current.total : 0);
 </script>
 
 <Sheet bind:open label={t('rev.lib.title')}>
 	{#snippet header()}
-		<SheetBar title={t('rev.lib.title')} leading={{ label: phase === 'running' ? t('rev.stop') : t('common.cancel'), run: () => stop() }} />
+		<SheetBar title={t('rev.lib.title')} confirm={{ label: t('common.done'), run: () => (open = false) }} />
 	{/snippet}
 	<div class="body">
-		{#if phase === 'intro' || phase === 'reading'}
+		{#if busy}
+			<ReverseProgress />
+			{#if !reverse.running}
+				<div class="section"><button class="pb pb-gray wide" onclick={() => reverse.reset()}>{t('rev.lib.another')}</button></div>
+			{/if}
+		{:else if phase === 'intro' || phase === 'reading'}
 			<div class="section">
 				<div class="group pad">
 					<p class="t-sub">{t('rev.lib.intro')}</p>
@@ -227,50 +144,6 @@
 					{chosen.length ? t('rev.lib.start', { n: num(chosen.length), size: bytes(chosenBytes) }) : t('rev.lib.pickSome')}
 				</button>
 			</div>
-		{:else}
-			{#if current}
-				<div class="section">
-					<div class="group pad">
-						<p class="t-foot t-2">{t('rev.lib.step', { i: num(current.index + 1), n: num(current.count) })}</p>
-						<p class="strong clip">{current.name}</p>
-						<div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="1" aria-valuenow={share}><span style:width="{share * 100}%"></span></div>
-						<p class="t-foot t-2">
-							{current.step === 'prepare' ? t('rev.preparing') : current.step === 'build' ? t('rev.lib.building') : t('rev.lib.sending', { done: num(current.sent), total: num(current.total) })}
-						</p>
-					</div>
-					<p class="section-foot">{t('rev.lib.keepOpen')}</p>
-				</div>
-			{:else if phase === 'done'}
-				<div class="section">
-					<div class="group pad">
-						<p class="strong">{t('rev.lib.done', { n: num(results.length), size: bytes(takenAll) })}</p>
-					</div>
-				</div>
-			{/if}
-			{#if results.length}
-				<div class="section">
-					<ul class="group">
-						{#each results as r, i (i)}
-							<li>
-								<div class="cell" style:--inset="56px">
-									<span class="tile-icon" style:background={r.error ? 'var(--tile-red)' : 'var(--tile-green)'}>
-										<Glyph name={r.error ? 'alert' : 'check'} size={16} weight={2.6} />
-									</span>
-									<span class="grow">
-										<span class="b clip">{r.name}</span>
-										<span class="b t-foot t-2">
-											{r.error ? t('rev.lib.failed') : r.nothing ? t('rev.nothing') : t('rev.lib.taken', { size: bytes(r.taken) })}{r.mismatch ? ` · ${t('rev.lib.mismatch', { n: num(r.mismatch) })}` : ''}
-										</span>
-									</span>
-								</div>
-							</li>
-						{/each}
-					</ul>
-				</div>
-			{/if}
-			{#if phase === 'done'}
-				<div class="section"><button class="pb pb-fill wide" onclick={() => (open = false)}>{t('common.done')}</button></div>
-			{/if}
 		{/if}
 	</div>
 </Sheet>
@@ -317,19 +190,6 @@
 	}
 	.cell:disabled .clip {
 		color: var(--label-2);
-	}
-	.meter {
-		height: 8px;
-		border-radius: 999px;
-		background: var(--fill-3);
-		overflow: hidden;
-	}
-	.meter span {
-		display: block;
-		height: 100%;
-		border-radius: 999px;
-		background: var(--accent);
-		transition: width 0.4s ease;
 	}
 	.section-head .text-btn {
 		margin-left: auto;
