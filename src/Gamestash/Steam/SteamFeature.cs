@@ -143,6 +143,33 @@ public static class SteamFeature
         return app;
     }
 
+    internal static IReadOnlyList<SurveyResult> Survey(SurveyRequest req, SteamLibrary library, SteamStore store, GameLoader loader)
+    {
+        if (req.Apps is not { Length: > 0 }) throw Web.ApiException.BadRequest("steam_survey_empty");
+        var snap = library.Current;
+        var rows = store.Games().ToDictionary(r => (uint)r.AppId);
+        var result = new List<SurveyResult>();
+        foreach (var a in req.Apps.DistinctBy(a => a.AppId))
+        {
+            // only games of the linked accounts: Gamestash needs their keys and file lists
+            if (snap.App(a.AppId) is not { IsGame: true } app || !snap.Owners.ContainsKey(a.AppId))
+            {
+                result.Add(new SurveyResult(a.AppId, null, false, 0, 0, null));
+                continue;
+            }
+            var sel = loader.Selection(app);
+            var state = loader.StateOf(app, rows.GetValueOrDefault(a.AppId), sel);
+            bool? same = null;
+            foreach (var d in sel.Where(d => !d.Shared))
+            {
+                if (a.Depots?.GetValueOrDefault(d.DepotId.ToString()) is not { } installed || !ulong.TryParse(installed, out var gid)) continue;
+                same = (same ?? true) && gid == d.Manifest.Gid;
+            }
+            result.Add(new SurveyResult(a.AppId, app.Name, true, state.Total, state.Missing, same));
+        }
+        return result;
+    }
+
     private static void MapReverse(IEndpointRouteBuilder app)
     {
         var admin = app.MapGroup("/api/steam").RequireAccount(admin: true);
@@ -156,6 +183,9 @@ public static class SteamFeature
             var ids = guard.Forget((uint)id).Select(u => cache.Find("steam", u)?.Id).OfType<long>().ToList();
             return new { Removed = ids.Count, Bytes = cache.Delete(ids) };
         });
+        // a whole Steam library on a PC: which of its installed games are worth taking over
+        admin.MapPost("/reverse/survey", (SurveyRequest req, SteamLibrary library, SteamStore store, GameLoader loader) =>
+            Survey(req, library, store, loader));
         admin.MapGet("/reverse/{sid}", (string sid, HttpContext ctx, ReverseImport ri) => ri.Status(sid, ctx.Account()!.Id));
         admin.MapPost("/reverse/{sid}/chunks/{sha}", async (string sid, string sha, HttpContext ctx, ReverseImport ri, CancellationToken ct) =>
             new { Ok = await ri.ReceiveAsync(sid, ctx.Account()!.Id, sha, ctx.Request.Body, ct) });
@@ -166,6 +196,17 @@ public static class SteamFeature
         });
     }
 }
+
+/// <summary>One game a PC has installed, as its appmanifest_*.acf says: depot → installed manifest.</summary>
+public sealed record SurveyApp(uint AppId, Dictionary<string, string>? Depots);
+
+public sealed record SurveyRequest(SurveyApp[]? Apps);
+
+/// <summary>
+/// What taking a PC's game over would bring. <paramref name="SameVersion"/>: the PC has the version the
+/// cache wants (null: nothing to compare); with another version only unchanged files fit.
+/// </summary>
+public sealed record SurveyResult(uint AppId, string? Name, bool Known, long Size, long Missing, bool? SameVersion);
 
 /// <summary>A deleted user's Steam accounts (deleted with them by the database) stop and leave the library.</summary>
 internal sealed class SteamUserCleanup(SteamAccounts accounts, SteamLibrary library) : Users.IUserCleanup

@@ -287,6 +287,34 @@ public sealed class SteamApiTests : IDisposable
     }
 
     [Fact]
+    public async Task A_PCs_library_is_surveyed_for_what_it_could_bring()
+    {
+        var (admin, _) = await Linked();
+        var current = ManifestOf(440, 441).ToString();
+        var r = await (await admin.Post("/api/steam/reverse/survey", new
+        {
+            apps = new object[]
+            {
+                new { app_id = 440, depots = new Dictionary<string, string> { ["441"] = current } },
+                new { app_id = 730, depots = new Dictionary<string, string> { ["2347770"] = "1" } },
+                new { app_id = 999999, depots = new Dictionary<string, string>() },
+            },
+        })).Json();
+        var tf2 = r.EnumerateArray().Single(x => x.GetProperty("app_id").GetInt32() == 440);
+        Assert.True(tf2.GetProperty("known").GetBoolean());
+        Assert.Equal("Team Fortress 2", tf2.GetProperty("name").GetString());
+        Assert.True(tf2.GetProperty("same_version").GetBoolean());
+        var unknown = r.EnumerateArray().Single(x => x.GetProperty("app_id").GetInt32() == 999999);
+        Assert.False(unknown.GetProperty("known").GetBoolean());
+        var cs = r.EnumerateArray().Single(x => x.GetProperty("app_id").GetInt32() == 730);
+        Assert.True(cs.GetProperty("known").GetBoolean());
+
+        // an older version on the PC: only unchanged files will fit
+        var old = await (await admin.Post("/api/steam/reverse/survey", new { apps = new[] { new { app_id = 440, depots = new Dictionary<string, string> { ["441"] = "1" } } } })).Json();
+        Assert.False(old[0].GetProperty("same_version").GetBoolean());
+    }
+
+    [Fact]
     public async Task Without_current_product_info_nothing_is_tidied()
     {
         var (admin, _) = await Linked();

@@ -16,7 +16,7 @@ at LAN speed instead of over a slow internet line.
 1. **Foundation**: Docker image, users and sign-in, web UI ✅
 2. **Cache proxy** for every platform LanCache supports, HTTPS passed through, live dashboard, fail-safe via Technitium Failover ✅
 3. **Zero-copy import** of an existing LanCache cache ✅
-4. **Steam store**: languages, update detection, time windows, latency-based throttling, preloading ✅; taking a game over from a PC where it is installed (new, try it with a small game first) ✅
+4. **Steam store**: languages, update detection, time windows, latency-based throttling, preloading ✅; taking a game, or a whole Steam library, over from a PC where it is installed (new, try it with a small game first) ✅
 5. **Management**: delete per game, old versions tidied away on their own (daily and after every update; whatever a PC loaded in the last three days stays), storage limits, per-user quotas ✅
 6. **Epic and Battle.net** ✅ (Epic: linked accounts, optional parts; Battle.net: games picked by hand, languages, only the archive ranges a client reads), then more
 7. Notifications, Home Assistant via MQTT, DNS check via the Technitium API, year in review ✅

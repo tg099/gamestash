@@ -11,6 +11,7 @@
 	import { nav, ui } from '../ui.svelte.ts';
 	import Cover from '../steam/Cover.svelte';
 	import GameSheet from '../steam/GameSheet.svelte';
+	import LibrarySheet from '../steam/LibrarySheet.svelte';
 	import { share, steam, type Game } from '../steam/steam.svelte.ts';
 	import { cacheStatus, statusLine } from '../steam/status.ts';
 	import Segmented from '../Segmented.svelte';
@@ -81,6 +82,7 @@
 		}
 	}
 
+	let libraryOpen = $state(false);
 	const lib = $derived(steam.library);
 	const games = $derived(lib?.games ?? []);
 	const admin = $derived(!!app.user?.is_admin);
@@ -149,6 +151,11 @@
 
 <Page title={t('tab.games')} avatar inline>
 	{#snippet actions()}
+		{#if platform === 'steam' && admin && lib && lib.accounts > 0}
+			<button class="gbtn round glass lq" onclick={() => (libraryOpen = true)} aria-label={t('rev.lib.cell')} title={t('rev.lib.cell')}>
+				<Glyph name="monitor" size={20} weight={2.1} />
+			</button>
+		{/if}
 		{#if platform !== 'steam'}
 			{#if platform === 'epicgames'}
 				<button class="gbtn round glass lq" onclick={() => (platforms.linkOpen = true)} aria-label={t('plat.epic.accountsBtn')} title={t('plat.epic.accountsBtn')}>
@@ -307,6 +314,7 @@
 		{/if}
 
 		<GameSheet />
+		<LibrarySheet bind:open={libraryOpen} />
 	{/if}
 </Page>
 
