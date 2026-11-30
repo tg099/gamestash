@@ -30,19 +30,19 @@
 
 	// Settings like a system settings app: a list of areas, each with its own page (and URL).
 	// Desktop: the list on the left, the open area beside it. Phone: the list, then the area.
-	type Area = { id: string; label: Key; lead?: Key; icon: GlyphName; tile: string; admin?: boolean };
+	type Area = { id: string; label: Key; icon: GlyphName; tile: string; admin?: boolean };
 	const AREAS: Area[] = [
 		{ id: 'profile', label: 'set.cat.profile', icon: 'user', tile: '--tile-slate' },
-		{ id: 'accounts', label: 'set.cat.accounts', lead: 'set.steam.accountsLead', icon: 'games', tile: '--tile-blue' },
+		{ id: 'accounts', label: 'set.cat.accounts', icon: 'games', tile: '--tile-blue' },
 		{ id: 'look', label: 'set.cat.look', icon: 'sparkle', tile: '--tile-violet' },
-		{ id: 'updates', label: 'set.cat.updates', lead: 'set.updates.lead', icon: 'refresh', tile: '--accent', admin: true },
-		{ id: 'internet', label: 'set.cat.internet', lead: 'set.internet.lead', icon: 'clock', tile: '--tile-indigo', admin: true },
-		{ id: 'people', label: 'set.cat.people', lead: 'set.people.lead', icon: 'users', tile: '--tile-cyan', admin: true },
-		{ id: 'storage', label: 'set.cat.storage', lead: 'set.storage.lead', icon: 'disk', tile: '--tile-grey', admin: true },
-		{ id: 'import', label: 'set.cat.import', lead: 'import.intro', icon: 'stash', tile: '--tile-violet', admin: true },
-		{ id: 'network', label: 'set.cat.network', lead: 'extras.d.intro', icon: 'globe', tile: '--tile-green', admin: true },
-		{ id: 'notify', label: 'set.cat.notify', lead: 'extras.n.intro', icon: 'bell', tile: '--tile-red', admin: true },
-		{ id: 'home', label: 'set.cat.home', lead: 'extras.h.intro', icon: 'home', tile: '--tile-orange', admin: true },
+		{ id: 'updates', label: 'set.cat.updates', icon: 'refresh', tile: '--accent', admin: true },
+		{ id: 'internet', label: 'set.cat.internet', icon: 'clock', tile: '--tile-indigo', admin: true },
+		{ id: 'people', label: 'set.cat.people', icon: 'users', tile: '--tile-cyan', admin: true },
+		{ id: 'storage', label: 'set.cat.storage', icon: 'disk', tile: '--tile-grey', admin: true },
+		{ id: 'import', label: 'set.cat.import', icon: 'stash', tile: '--tile-violet', admin: true },
+		{ id: 'network', label: 'set.cat.network', icon: 'globe', tile: '--tile-green', admin: true },
+		{ id: 'notify', label: 'set.cat.notify', icon: 'bell', tile: '--tile-red', admin: true },
+		{ id: 'home', label: 'set.cat.home', icon: 'home', tile: '--tile-orange', admin: true },
 		{ id: 'about', label: 'set.cat.about', icon: 'shield', tile: '--tile-grey' }
 	];
 
@@ -292,7 +292,6 @@
 	<div class="root" bind:this={root}>
 		{#if ui.phone}
 			{#if current}
-				{#if current.lead}<p class="lead phone">{t(current.lead)}</p>{/if}
 				<div class="pane">{#key current.id}{@render area(current)}{/key}</div>
 			{:else}
 				<div class="list phone">{@render list()}</div>
@@ -301,10 +300,7 @@
 			<div class="split">
 				<nav class="list" aria-label={t('tab.settings')}>{@render list()}</nav>
 				{#if current}
-					<!-- no heading of its own: the list beside it already says where you are. The first line
-					     is there with or without a lead, so the boxes start at the same height in every area. -->
 					<div class="pane">
-						<p class="lead top" aria-hidden={!current.lead}>{current.lead ? t(current.lead) : '\u00a0'}</p>
 						{#key current.id}{@render area(current)}{/key}
 					</div>
 				{/if}
@@ -371,21 +367,6 @@
 	/* one width for every area: rows stay readable, boxes line up from area to area */
 	.pane {
 		max-width: 920px;
-	}
-	.lead {
-		max-width: 70ch;
-		font-size: var(--f-sub);
-		line-height: 1.45;
-		color: var(--label-2);
-	}
-	/* desktop: in the row of the list's first group heading */
-	.lead.top {
-		padding: 0 16px;
-		margin-bottom: 20px;
-	}
-	/* phone: under the large title, on its left edge */
-	.lead.phone {
-		margin: -8px 16px 20px;
 	}
 	.plat {
 		margin: 0 0 24px;

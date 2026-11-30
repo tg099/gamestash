@@ -7,7 +7,6 @@ export const importEn: Record<keyof typeof importDe, string | ((v: V) => string)
 	'import.title': 'Take over LanCache',
 	'import.cellDone': 'Taken over',
 	'import.cellRunning': 'Running …',
-	'import.intro': 'Takes over what LanCache already loaded. Nothing is copied or loaded again.',
 
 	'import.how': 'How it works',
 	'import.step1': 'Stop the LanCache container',

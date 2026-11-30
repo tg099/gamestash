@@ -5,7 +5,6 @@ export const importDe = {
 	'import.title': 'LanCache übernehmen',
 	'import.cellDone': 'Übernommen',
 	'import.cellRunning': 'Läuft …',
-	'import.intro': 'Übernimmt, was LanCache schon geladen hat. Nichts wird kopiert oder neu geladen.',
 
 	'import.how': 'So geht’s',
 	'import.step1': 'LanCache-Container stoppen',

@@ -18,7 +18,6 @@ export const extrasDe = {
 	'extras.optional': 'optional',
 
 	// notifications
-	'extras.n.intro': 'Nachrichten aufs Handy über ntfy, Discord oder Telegram.',
 	'extras.n.server': 'Server',
 	'extras.n.topic': 'Thema',
 	'extras.n.token': 'Token',
@@ -53,7 +52,6 @@ export const extrasDe = {
 	'extras.kind.problemHint': 'Etwas funktioniert nicht und braucht dich.',
 
 	// Home Assistant
-	'extras.h.intro': 'Gamestash als Gerät in Home Assistant, über MQTT.',
 	'extras.h.on': 'Mit Home Assistant verbinden',
 	'extras.h.broker': 'Broker',
 	'extras.h.brokerPh': 'homeassistant.local',
@@ -83,7 +81,6 @@ export const extrasDe = {
 	'extras.h.entitiesFoot': 'Die Werte kommen alle zehn Sekunden, aber nur, wenn sich etwas geändert hat. Ist Gamestash aus, zeigt Home Assistant die Sensoren als nicht verfügbar. Der Schalter „Spielmodus“ meldet sich bei Gamestash unter der Quelle „mqtt“.',
 
 	// DNS check
-	'extras.d.intro': 'Prüft, ob dein DNS die Downloads der Spiele zu Gamestash schickt.',
 	'extras.d.server': 'DNS-Server',
 	'extras.d.serverPh': '192.168.1.2',
 	'extras.d.ip': 'Gamestash',

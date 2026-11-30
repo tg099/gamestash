@@ -20,7 +20,6 @@ export const extrasEn: Record<keyof typeof extrasDe, string | ((v: V) => string)
 	'extras.optional': 'optional',
 
 	// notifications
-	'extras.n.intro': 'Messages to your phone via ntfy, Discord or Telegram.',
 	'extras.n.server': 'Server',
 	'extras.n.topic': 'Topic',
 	'extras.n.token': 'Token',
@@ -55,7 +54,6 @@ export const extrasEn: Record<keyof typeof extrasDe, string | ((v: V) => string)
 	'extras.kind.problemHint': 'Something doesn’t work and needs you.',
 
 	// Home Assistant
-	'extras.h.intro': 'Gamestash as a device in Home Assistant, via MQTT.',
 	'extras.h.on': 'Connect to Home Assistant',
 	'extras.h.broker': 'Broker',
 	'extras.h.brokerPh': 'homeassistant.local',
@@ -85,7 +83,6 @@ export const extrasEn: Record<keyof typeof extrasDe, string | ((v: V) => string)
 	'extras.h.entitiesFoot': 'Values are sent every ten seconds, but only when something changed. When Gamestash is off, Home Assistant shows the sensors as unavailable. The "Game mode" switch reports to Gamestash as the source "mqtt".',
 
 	// DNS check
-	'extras.d.intro': 'Checks whether your DNS sends the games’ downloads to Gamestash.',
 	'extras.d.server': 'DNS server',
 	'extras.d.serverPh': '192.168.1.2',
 	'extras.d.ip': 'Gamestash',
