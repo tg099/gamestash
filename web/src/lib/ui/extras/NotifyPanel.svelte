@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { api, post, put } from '#lib/api.ts';
-	import Sheet from '../Sheet.svelte';
-	import SheetBar from '../SheetBar.svelte';
 	import Switch from '../Switch.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
 	import { ago, ui } from '../ui.svelte.ts';
 	import { CHANNEL_NAMES, extras, KINDS, type NotifyState } from './extras.svelte.ts';
 	import SecretCell, { secretOut } from './SecretCell.svelte';
+	import SaveBar from '../SaveBar.svelte';
+
+	let { active }: { active: boolean } = $props();
 
 	// Admin: where notices go (ntfy, Discord, Telegram, several at once) and which kinds.
 	let st = $state<NotifyState | null>(null);
@@ -33,7 +34,7 @@
 	}
 
 	$effect(() => {
-		if (extras.notifyOpen) api<NotifyState>('/api/admin/notify').then(fill, ui.fail);
+		if (active) api<NotifyState>('/api/admin/notify').then(fill, ui.fail);
 	});
 
 	const dirty = $derived(!!st && JSON.stringify(f) !== base);
@@ -51,7 +52,6 @@
 		try {
 			fill(await put<NotifyState>('/api/admin/notify', body()));
 			ui.say(t('toast.saved'));
-			extras.notifyOpen = false;
 		} catch (e) {
 			ui.fail(e);
 		} finally {
@@ -95,16 +95,7 @@
 	{#if line}<p class="section-foot" class:warn={line.bad}>{line.text}</p>{/if}
 {/snippet}
 
-<Sheet bind:open={extras.notifyOpen} label={t('extras.notify')}>
-	{#snippet header()}
-		<SheetBar
-			title={t('extras.notify')}
-			leading={{ label: t('common.done'), run: () => (extras.notifyOpen = false) }}
-			confirm={{ label: t('common.save'), run: save, disabled: !dirty || busy }}
-		/>
-	{/snippet}
 	<div class="wrap">
-		<p class="intro t-sub t-2">{t('extras.n.intro')}</p>
 
 		{#if st}
 			<div class="section">
@@ -184,15 +175,13 @@
 			</div>
 		{/if}
 	</div>
-</Sheet>
+
+<SaveBar {dirty} {busy} onsave={save} onreset={() => st && fill(st)} />
 
 <style>
+	/* the sections flow straight into the settings page's columns */
 	.wrap {
-		padding: 4px 0 calc(var(--safe-bottom) + 40px);
-	}
-	.intro {
-		margin: 0 24px 24px;
-		line-height: 1.4;
+		display: contents;
 	}
 	.strong {
 		font-weight: 500;

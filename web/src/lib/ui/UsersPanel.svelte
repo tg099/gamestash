@@ -1,22 +1,18 @@
 <script lang="ts">
 	import { app } from '#lib/state.svelte.ts';
 	import Glyph from './Glyph.svelte';
-	import Sheet from './Sheet.svelte';
-	import SheetBar from './SheetBar.svelte';
 	import { t } from './i18n.svelte.ts';
 	import { ago, ui, userHue } from './ui.svelte.ts';
 	import { users } from './users.svelte.ts';
 
+	let { active }: { active: boolean } = $props();
+
 	// Admin only: everyone who can sign in, and the way to add someone.
 	$effect(() => {
-		if (ui.usersOpen) users.load().catch(ui.fail);
+		if (active) users.load().catch(ui.fail);
 	});
 </script>
 
-<Sheet bind:open={ui.usersOpen} label={t('users.title')}>
-	{#snippet header()}
-		<SheetBar title={t('users.title')} leading={{ label: t('common.done'), run: () => (ui.usersOpen = false) }} />
-	{/snippet}
 	<div class="wrap">
 		<div class="section">
 			<ul class="group">
@@ -47,11 +43,11 @@
 			<p class="section-foot">{t('users.listHint')}</p>
 		</div>
 	</div>
-</Sheet>
 
 <style>
+	/* the sections flow straight into the settings page's columns */
 	.wrap {
-		padding: 8px 0 calc(var(--safe-bottom) + 40px);
+		display: contents;
 	}
 	.av {
 		display: grid;

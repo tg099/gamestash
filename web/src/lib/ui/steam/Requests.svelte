@@ -29,35 +29,40 @@
 </script>
 
 {#if s}
-	<div class="group">
-		<div class="cell">
-			<span class="grow"><span class="b">{t('steam.set.autoApprove')}</span><span class="b t-foot t-2">{t('steam.set.autoApproveText')}</span></span>
-			<Switch checked={s.defaults.auto_approve} label={t('steam.set.autoApprove')} onchange={(v) => steamSettings.save({ auto_approve: v })} />
+	<section class="section">
+		<div class="section-head"><span class="caps">{t('steam.set.requests')}</span></div>
+		<div class="group">
+			<div class="cell">
+				<span class="grow"><span class="b">{t('steam.set.autoApprove')}</span><span class="b t-foot t-2">{t('steam.set.autoApproveText')}</span></span>
+				<Switch checked={s.defaults.auto_approve} label={t('steam.set.autoApprove')} onchange={(v) => steamSettings.save({ auto_approve: v })} />
+			</div>
+			<label class="cell">
+				<span class="grow"><span class="b">{t('steam.set.defaultQuota')}</span><span class="b t-foot t-2">{t('steam.set.quotaFoot')}</span></span>
+				<input class="in num" inputmode="decimal" bind:value={defaultQuota} onblur={saveDefault} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} placeholder={t('steam.set.noLimit')} aria-label={t('steam.set.defaultQuota')} />
+				<span class="unit">GB</span>
+			</label>
 		</div>
-		<label class="cell">
-			<span class="grow"><span class="b">{t('steam.set.defaultQuota')}</span><span class="b t-foot t-2">{t('steam.set.quotaFoot')}</span></span>
-			<input class="in num" inputmode="decimal" bind:value={defaultQuota} onblur={saveDefault} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} placeholder={t('steam.set.noLimit')} aria-label={t('steam.set.defaultQuota')} />
-			<span class="unit">GB</span>
-		</label>
-	</div>
+	</section>
 
 	{#if people.length}
-		<h3 class="sub-head">{t('steam.set.quotas')}</h3>
-		<ul class="group">
-			{#each people as u (u.id)}
-				<li>
-					<label class="cell">
-						<span class="grow">
-							<span class="b clip">{u.display_name}</span>
-							<span class="b t-foot t-2">{t('steam.set.used', { used: bytes(u.used) })}</span>
-						</span>
-						<input class="in num" inputmode="decimal" bind:value={quotaInput[u.id]} onblur={() => saveOne(u.id)} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} placeholder={t('steam.set.asDefault')} aria-label={t('steam.set.quotaFor', { name: u.display_name })} />
-						<span class="unit">GB</span>
-					</label>
-				</li>
-			{/each}
-		</ul>
-		<p class="section-foot">{t('steam.set.quotasFoot')}</p>
+		<section class="section">
+			<div class="section-head"><span class="caps">{t('steam.set.quotas')}</span></div>
+			<ul class="group">
+				{#each people as u (u.id)}
+					<li>
+						<label class="cell">
+							<span class="grow">
+								<span class="b clip">{u.display_name}</span>
+								<span class="b t-foot t-2">{t('steam.set.used', { used: bytes(u.used) })}</span>
+							</span>
+							<input class="in num" inputmode="decimal" bind:value={quotaInput[u.id]} onblur={() => saveOne(u.id)} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} placeholder={t('steam.set.asDefault')} aria-label={t('steam.set.quotaFor', { name: u.display_name })} />
+							<span class="unit">GB</span>
+						</label>
+					</li>
+				{/each}
+			</ul>
+			<p class="section-foot">{t('steam.set.quotasFoot')}</p>
+		</section>
 	{/if}
 {/if}
 

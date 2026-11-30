@@ -83,22 +83,27 @@
 	</li>
 {/snippet}
 
-<ul class="group">
-	{#each mine as a (a.id)}{@render row(a)}{/each}
-	<li>
-		<button class="cell" style:--inset="56px" onclick={() => (steam.linkOpen = true)}>
-			<span class="tile-icon" style:background="var(--accent)"><Glyph name="plus" size={18} weight={2.4} /></span>
-			<span class="grow tintc">{mine.length ? t('steam.acc.linkAnother') : t('steam.acc.link')}</span>
-		</button>
-	</li>
-</ul>
-<p class="section-foot">{t('steam.acc.foot')}</p>
+<section class="section">
+	<div class="section-head"><span class="caps">{t('steam.acc.mine')}</span></div>
+	<ul class="group">
+		{#each mine as a (a.id)}{@render row(a)}{/each}
+		<li>
+			<button class="cell" style:--inset="56px" onclick={() => (steam.linkOpen = true)}>
+				<span class="tile-icon" style:background="var(--accent)"><Glyph name="plus" size={18} weight={2.4} /></span>
+				<span class="grow tintc">{mine.length ? t('steam.acc.linkAnother') : t('steam.acc.link')}</span>
+			</button>
+		</li>
+	</ul>
+	<p class="section-foot">{t('steam.acc.foot')}</p>
+</section>
 
 {#if others.length}
-	<h3 class="sub-head">{t('steam.acc.others')}</h3>
-	<ul class="group">
-		{#each others as a (a.id)}{@render row(a)}{/each}
-	</ul>
+	<section class="section">
+		<div class="section-head"><span class="caps">{t('steam.acc.others')}</span></div>
+		<ul class="group">
+			{#each others as a (a.id)}{@render row(a)}{/each}
+		</ul>
+	</section>
 {/if}
 
 <LinkSheet />

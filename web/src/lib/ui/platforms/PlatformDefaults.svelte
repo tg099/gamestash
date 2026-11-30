@@ -46,15 +46,21 @@
 </script>
 
 {#if s}
-	<ModePicker mode={s.update_mode} days={s.played_days} modes={MODES} {textOf} onchange={(m, n) => s && save({ ...s, update_mode: m, played_days: n })} />
+	<section class="section">
+		<div class="section-head"><span class="caps">{t('steam.set.updates')}</span></div>
+		<ModePicker mode={s.update_mode} days={s.played_days} modes={MODES} {textOf} onchange={(m, n) => s && save({ ...s, update_mode: m, played_days: n })} />
+		<p class="section-foot">{t('steam.set.updatesFoot')}</p>
+	</section>
 	{#if service === 'blizzard'}
-		<h3 class="sub-head">{t('plat.set.languages')}</h3>
-		<div class="group picks" role="group" aria-label={t('plat.set.languages')}>
-			{#each LOCALES as l (l)}
-				<button class="pick" aria-pressed={(s.choices ?? ['deDE']).includes(l)} onclick={() => toggleLocale(l)} title={l}>{localeName(l)}</button>
-			{/each}
-		</div>
-		<p class="section-foot">{t('plat.set.languagesFoot')}</p>
+		<section class="section">
+			<div class="section-head"><span class="caps">{t('plat.set.languages')}</span></div>
+			<div class="group picks" role="group" aria-label={t('plat.set.languages')}>
+				{#each LOCALES as l (l)}
+					<button class="pick" aria-pressed={(s.choices ?? ['deDE']).includes(l)} onclick={() => toggleLocale(l)} title={l}>{localeName(l)}</button>
+				{/each}
+			</div>
+			<p class="section-foot">{t('plat.set.languagesFoot')}</p>
+		</section>
 	{/if}
 {/if}
 

@@ -170,4 +170,5 @@ export const prefillDe = {
 	'err.prefill_api_key': 'Dieser Schlüssel gilt nicht (mehr).',
 	'prefill.lat.short': 'Merkt, wenn jemand die Leitung braucht, und lädt dann langsamer.',
 	'prefill.keys.showExample': 'Beispiel für Home Assistant zeigen',
+	'prefill.settings.now': 'Gerade',
 } satisfies Record<string, string | ((v: V) => string)>;

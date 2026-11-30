@@ -163,4 +163,5 @@ export const prefillEn: Record<keyof typeof prefillDe, string | ((v: V) => strin
 	'err.prefill_api_key': 'This key is not valid (any more).',
 	'prefill.lat.short': 'Notices when someone needs the line and slows down.',
 	'prefill.keys.showExample': 'Show an example for Home Assistant',
+	'prefill.settings.now': 'Right now',
 };

@@ -2,22 +2,24 @@
 	import { untrack } from 'svelte';
 	import { bytes, num, percent, serviceName } from '#lib/format.ts';
 	import Glyph from '../Glyph.svelte';
-	import Sheet from '../Sheet.svelte';
-	import SheetBar from '../SheetBar.svelte';
 	import { t } from '../i18n.svelte.ts';
 	import { ago, ui } from '../ui.svelte.ts';
 	import JobList from './JobList.svelte';
 	import { diskSpeed, groupLabel, LAN, manage, since, type Health, type Removal } from './manage.svelte.ts';
 
+	let { active }: { active: boolean } = $props();
+
 	// Admin: what is on the disk and what can be done about it. Platforms lead to their games; checks,
 	// devices, the size limit and the history of what was removed live here too.
 	$effect(() => {
-		if (!manage.open) return;
+		if (!active) return;
 		// only opening loads; the loaders read state that must not become a dependency
 		untrack(() => {
+			manage.open = true;
 			manage.loadStorage().catch(ui.fail);
 			manage.loadJobs().catch(() => {});
 		});
+		return () => (manage.open = false);
 	});
 
 	const s = $derived(manage.storage);
@@ -62,13 +64,6 @@
 	}
 </script>
 
-<Sheet bind:open={manage.open} label={t('manage.title')}>
-	{#snippet header()}
-		<SheetBar
-			title={t('manage.title')}
-			leading={{ label: t('common.done'), run: () => (manage.open = false) }}
-		/>
-	{/snippet}
 	<div class="wrap">
 		<JobList />
 
@@ -186,11 +181,11 @@
 			</div>
 		{/if}
 	</div>
-</Sheet>
 
 <style>
+	/* the sections flow straight into the settings page's columns */
 	.wrap {
-		padding: 8px 0 calc(var(--safe-bottom) + 40px);
+		display: contents;
 	}
 	.usage {
 		display: grid;

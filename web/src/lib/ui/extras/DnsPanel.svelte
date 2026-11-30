@@ -2,12 +2,12 @@
 	import { api, post } from '#lib/api.ts';
 	import { serviceName } from '#lib/format.ts';
 	import Glyph from '../Glyph.svelte';
-	import Sheet from '../Sheet.svelte';
-	import SheetBar from '../SheetBar.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
 	import { ago, ui } from '../ui.svelte.ts';
 	import { extras, type DnsForm, type DnsResult, type DnsStatus, type DomainResult } from './extras.svelte.ts';
 	import SecretCell, { secretOut } from './SecretCell.svelte';
+
+	let { active }: { active: boolean } = $props();
 
 	// Admin: "does the DNS work?" Asks the LanCache DNS for every platform and explains what to fix.
 	let form = $state<DnsForm | null>(null);
@@ -16,7 +16,7 @@
 	let busy = $state(false);
 
 	$effect(() => {
-		if (!extras.dnsOpen) return;
+		if (!active) return;
 		api<DnsForm>('/api/admin/dns-check').then((s) => {
 			form = s;
 			f = { dns_server: s.dns_server, gamestash_ip: s.gamestash_ip, failover_name: s.failover_name, technitium_url: s.technitium_url, token: '', cleared: false };
@@ -67,12 +67,7 @@
 	const yesNo = (b: boolean | null | undefined) => (b === null || b === undefined ? '–' : b ? t('common.yes') : t('common.no'));
 </script>
 
-<Sheet bind:open={extras.dnsOpen} label={t('extras.dns')}>
-	{#snippet header()}
-		<SheetBar title={t('extras.dns')} leading={{ label: t('common.done'), run: () => (extras.dnsOpen = false) }} />
-	{/snippet}
 	<div class="wrap">
-		<p class="intro t-sub t-2">{t('extras.d.intro')}</p>
 
 		{#if form}
 			<form
@@ -265,15 +260,11 @@
 			</div>
 		{/if}
 	</div>
-</Sheet>
 
 <style>
+	/* the sections flow straight into the settings page's columns */
 	.wrap {
-		padding: 4px 0 calc(var(--safe-bottom) + 40px);
-	}
-	.intro {
-		margin: 0 24px 24px;
-		line-height: 1.4;
+		display: contents;
 	}
 	.strong {
 		font-weight: 500;

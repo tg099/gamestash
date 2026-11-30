@@ -27,35 +27,43 @@
 </script>
 
 {#if s}
-	<h3 class="sub-head">{t('steam.set.updates')}</h3>
-	<ModePicker mode={s.defaults.update_mode} days={s.defaults.played_days} onchange={(m, n) => steamSettings.save({ update_mode: m, played_days: n })} />
-	<p class="section-foot">{t('steam.set.updatesFoot')}</p>
+	<section class="section">
+		<div class="section-head"><span class="caps">{t('steam.set.updates')}</span></div>
+		<ModePicker mode={s.defaults.update_mode} days={s.defaults.played_days} onchange={(m, n) => steamSettings.save({ update_mode: m, played_days: n })} />
+		<p class="section-foot">{t('steam.set.updatesFoot')}</p>
+	</section>
 
-	<h3 class="sub-head">{t('steam.set.more')}</h3>
-	<div class="group">
-		{#each switches as sw (sw.key)}
-			<div class="cell">
-				<span class="grow"><span class="b">{t(sw.label)}</span><span class="b t-foot t-2">{t(sw.text)}</span></span>
-				<Switch checked={s.defaults[sw.key]} label={t(sw.label)} onchange={(v) => steamSettings.save({ [sw.key]: v })} />
-			</div>
-		{/each}
-	</div>
+	<section class="section">
+		<div class="section-head"><span class="caps">{t('steam.set.more')}</span></div>
+		<div class="group">
+			{#each switches as sw (sw.key)}
+				<div class="cell">
+					<span class="grow"><span class="b">{t(sw.label)}</span><span class="b t-foot t-2">{t(sw.text)}</span></span>
+					<Switch checked={s.defaults[sw.key]} label={t(sw.label)} onchange={(v) => steamSettings.save({ [sw.key]: v })} />
+				</div>
+			{/each}
+		</div>
+	</section>
 
-	<h3 class="sub-head">{t('steam.set.languages')}</h3>
-	<div class="group picks" role="group" aria-label={t('steam.set.languages')}>
-		{#each langs as l (l)}
-			<button class="pick" aria-pressed={s.defaults.languages.includes(l)} onclick={() => toggle('languages', l)}>{languageName(l)}</button>
-		{/each}
-		{#if !allLangs}<button class="pick more" onclick={() => (allLangs = true)}>{t('steam.set.moreLanguages')}</button>{/if}
-	</div>
-	<p class="section-foot">{t('steam.set.languagesFoot')}</p>
+	<section class="section">
+		<div class="section-head"><span class="caps">{t('steam.set.languages')}</span></div>
+		<div class="group picks" role="group" aria-label={t('steam.set.languages')}>
+			{#each langs as l (l)}
+				<button class="pick" aria-pressed={s.defaults.languages.includes(l)} onclick={() => toggle('languages', l)}>{languageName(l)}</button>
+			{/each}
+			{#if !allLangs}<button class="pick more" onclick={() => (allLangs = true)}>{t('steam.set.moreLanguages')}</button>{/if}
+		</div>
+		<p class="section-foot">{t('steam.set.languagesFoot')}</p>
+	</section>
 
-	<h3 class="sub-head">{t('steam.set.os')}</h3>
-	<div class="group picks" role="group" aria-label={t('steam.set.os')}>
-		{#each OS as o (o)}
-			<button class="pick" aria-pressed={s.defaults.os.includes(o)} onclick={() => toggle('os', o)}>{t(`steam.os.${o}` as Key)}</button>
-		{/each}
-	</div>
-	<p class="section-foot">{t('steam.set.osFoot')}</p>
+	<section class="section">
+		<div class="section-head"><span class="caps">{t('steam.set.os')}</span></div>
+		<div class="group picks" role="group" aria-label={t('steam.set.os')}>
+			{#each OS as o (o)}
+				<button class="pick" aria-pressed={s.defaults.os.includes(o)} onclick={() => toggle('os', o)}>{t(`steam.os.${o}` as Key)}</button>
+			{/each}
+		</div>
+		<p class="section-foot">{t('steam.set.osFoot')}</p>
+	</section>
 {/if}
 

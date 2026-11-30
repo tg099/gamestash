@@ -225,4 +225,5 @@ export const steamDe = {
 	'steam.set.more': 'Von sich aus laden',
 	'steam.set.quotasFoot': 'Leer lassen, dann gilt der Platz pro Person von oben.',
 	'steam.acc.replaced': 'Woanders angemeldet, neuer Versuch gleich',
+	'steam.acc.mine': 'Deine Konten',
 } satisfies Record<string, string | ((v: V) => string)>;

@@ -10,7 +10,6 @@
 	import Glyph from '#lib/ui/Glyph.svelte';
 	import PasswordSheet from '#lib/ui/PasswordSheet.svelte';
 	import UserSheet from '#lib/ui/UserSheet.svelte';
-	import UsersSheet from '#lib/ui/UsersSheet.svelte';
 	import GameModeButton from '#lib/ui/prefill/GameModeButton.svelte';
 	import { t } from '#lib/ui/i18n.svelte.ts';
 	import { project, Spring, VelocityTracker } from '#lib/ui/motion.ts';
@@ -173,7 +172,6 @@
 		</div>
 	</div>
 
-	<UsersSheet />
 	<UserSheet />
 	<PasswordSheet />
 	<ActionSheet

@@ -621,11 +621,24 @@ button {
 .flow.three {
 	columns: 3 400px;
 }
-.view .flow > .section,
-.flow > .section {
+.view .flow .section,
+.flow .section {
 	margin: 0 0 32px;
 	max-width: none;
 	break-inside: avoid;
+}
+/* settings: an area's page next to the list of areas; its blocks flow in columns as wide as it gets */
+.view .pane .section,
+.pane .section {
+	margin: 0 0 28px;
+	max-width: none;
+}
+.view .pane .flow,
+.pane .flow {
+	margin: 0;
+	max-width: none;
+	columns: 2 440px;
+	column-gap: 28px;
 }
 /* a block's own heading inside a section (settings: one topic, several parts) */
 .sub-head {

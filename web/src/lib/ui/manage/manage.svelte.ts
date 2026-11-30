@@ -127,6 +127,7 @@ export { jobLabel };
 // ---------------------------------------------------------------- state
 
 class Manage {
+	/** the storage page is on screen (settings → storage) */
 	open = $state(false);
 	platformOpen = $state(false);
 	itemOpen = $state(false);

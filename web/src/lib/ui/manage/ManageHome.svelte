@@ -10,7 +10,6 @@
 	import LimitSheet from './LimitSheet.svelte';
 	import PlatformSheet from './PlatformSheet.svelte';
 	import ReviewSheet from './ReviewSheet.svelte';
-	import StorageSheet from './StorageSheet.svelte';
 	import { diskSpeed, itemLabel, manage, redownload, type Suggestion } from './manage.svelte.ts';
 
 	// On the overview: the clean-up card (admins, only when there is something worth a look), and the
@@ -96,7 +95,6 @@
 {/if}
 
 {#if admin}
-	<StorageSheet />
 	<PlatformSheet />
 	<ItemSheet />
 	<ReviewSheet />

@@ -2,16 +2,16 @@
 	import { bytes, num, speed, waited } from '#lib/format.ts';
 	import Glyph from '../Glyph.svelte';
 	import PlatformBars from '../PlatformBars.svelte';
-	import Sheet from '../Sheet.svelte';
-	import SheetBar from '../SheetBar.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
 	import { ago, ui } from '../ui.svelte.ts';
 	import { importer, type Report } from './importer.svelte.ts';
 
+	let { active }: { active: boolean } = $props();
+
 	// Admin: take over the old LanCache cache in place. Explains what happens, shows the folder, the check,
 	// the run while it goes, and what came of it.
 	$effect(() => {
-		if (importer.open) importer.load().catch(ui.fail);
+		if (active) importer.load().catch(ui.fail);
 	});
 
 	const st = $derived(importer.status);
@@ -60,12 +60,7 @@
 	}
 </script>
 
-<Sheet bind:open={importer.open} label={t('import.title')}>
-	{#snippet header()}
-		<SheetBar title={t('import.title')} leading={{ label: t('common.done'), run: () => (importer.open = false) }} />
-	{/snippet}
 	<div class="wrap">
-		<p class="intro">{t('import.intro')}</p>
 
 		<div class="section">
 			<div class="section-head"><span class="caps">{t('import.folder')}</span></div>
@@ -193,7 +188,6 @@
 			{/if}
 		{/if}
 	</div>
-</Sheet>
 
 {#snippet report(r: Report)}
 	{@const isCheck = r.mode === 'check'}
@@ -245,15 +239,9 @@
 {/snippet}
 
 <style>
+	/* the sections flow straight into the settings page's columns */
 	.wrap {
-		padding: 4px 0 calc(var(--safe-bottom) + 40px);
-	}
-	.intro {
-		margin: 0 24px 24px;
-		font-size: var(--f-body);
-		line-height: 1.4;
-		color: var(--label);
-		text-wrap: pretty;
+		display: contents;
 	}
 	.path {
 		overflow-wrap: anywhere;

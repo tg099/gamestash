@@ -36,7 +36,6 @@ class UI {
 	/** open sheets bottom → top, with their presentation progress 0…1 */
 	sheets = $state<{ id: number; p: number; h?: number }[]>([]);
 	toast = $state<{ id: number; text: string; icon: GlyphName; tone: 'good' | 'info' | 'fault'; undo?: () => void } | null>(null);
-	usersOpen = $state(false);
 	/** null = closed, 0 = new user, else user id */
 	userEditing = $state<number | null>(null);
 	userOpen = $state(false);
@@ -99,7 +98,7 @@ class UI {
 
 	/** everything that floats over the app goes away (signed out, session ended) */
 	closeAll() {
-		this.usersOpen = this.userOpen = this.passwordOpen = false;
+		this.userOpen = this.passwordOpen = false;
 		this.ask = null;
 	}
 }
@@ -108,20 +107,25 @@ export const ui = new UI();
 // ---------------------------------------------------------------- navigation
 // One view per tab for now; every tab has a URL, so reloads and the back button agree.
 // Tab changes are shallow (SvelteKit pushState): the tab travels in the history entry's state.
-export type NavState = { gs?: { tab: Tab } };
+// The settings tab has one page per area (/settings/storage …); `sub` is that area.
+export type NavState = { gs?: { tab: Tab; sub?: string | null } };
 
 export function tabFromPath(path: string): Tab {
 	return TABS.find((x) => x.path !== '/' && path.startsWith(x.path))?.id ?? 'home';
 }
+const subFromPath = (path: string) => (path.startsWith('/settings/') ? path.slice('/settings/'.length).split('/')[0] || null : null);
 
-const pathOf = (tab: Tab) => TABS.find((x) => x.id === tab)!.path;
+const pathOf = (tab: Tab, sub?: string | null) => TABS.find((x) => x.id === tab)!.path + (tab === 'settings' && sub ? `/${sub}` : '');
 
 class Nav {
 	tab = $state<Tab>('home');
+	/** the open settings area, null = the list (phone) or the first area (desktop) */
+	sub = $state<string | null>(null);
 
 	init(path: string) {
 		this.tab = tabFromPath(path);
-		replaceState(pathOf(this.tab), { gs: { tab: this.tab } } satisfies NavState);
+		this.sub = this.tab === 'settings' ? subFromPath(path) : null;
+		replaceState(pathOf(this.tab, this.sub), { gs: { tab: this.tab, sub: this.sub } } satisfies NavState);
 	}
 
 	select(tab: Tab) {
@@ -130,12 +134,21 @@ class Nav {
 			return;
 		}
 		this.tab = tab;
-		pushState(pathOf(tab), { gs: { tab } } satisfies NavState);
+		pushState(pathOf(tab, tab === 'settings' ? this.sub : null), { gs: { tab, sub: tab === 'settings' ? this.sub : null } } satisfies NavState);
+	}
+
+	/** a settings area (null: back to the list) */
+	openSettings(sub: string | null) {
+		if (this.tab === 'settings' && this.sub === sub) return;
+		this.tab = 'settings';
+		this.sub = sub;
+		pushState(pathOf('settings', sub), { gs: { tab: 'settings', sub } } satisfies NavState);
 	}
 
 	/** the browser moved through history (back / forward) */
 	sync(state: NavState) {
 		this.tab = state.gs?.tab ?? tabFromPath(location.pathname);
+		if (this.tab === 'settings') this.sub = state.gs?.sub ?? subFromPath(location.pathname);
 	}
 }
 export const nav = new Nav();

@@ -219,4 +219,5 @@ export const steamEn: Record<keyof typeof steamDe, string | ((v: V) => string)> 
 	'steam.set.more': 'Load on its own',
 	'steam.set.quotasFoot': 'Leave empty to use the room per person from above.',
 	'steam.acc.replaced': 'Signed in elsewhere, trying again shortly',
+	'steam.acc.mine': 'Your accounts',
 };

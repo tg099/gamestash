@@ -54,53 +54,56 @@
 	);
 </script>
 
-<div class="group">
-	{#each keys as k (k.id)}
-		<div class="cell" style:--inset="60px">
-			<span class="tile-icon" style:background="var(--tile-slate)"><Glyph name="key" size={17} weight={2.2} /></span>
-			<span class="grow">
-				<span class="b clip">{k.name}</span>
-				<span class="b t-foot t-2">{k.last_used_at ? t('prefill.keys.used', { ago: ago(k.last_used_at) }) : t('prefill.keys.unused')}</span>
-			</span>
-			<button class="icon-btn sm" onclick={() => revoke(k)} aria-label={t('prefill.keys.revokeNamed', { name: k.name })} title={t('prefill.keys.revoke')}>
-				<Glyph name="trash" size={18} weight={2} />
+<section class="section">
+	<div class="section-head"><span class="caps">{t('prefill.keys.title')}</span></div>
+	<div class="group">
+		{#each keys as k (k.id)}
+			<div class="cell" style:--inset="60px">
+				<span class="tile-icon" style:background="var(--tile-slate)"><Glyph name="key" size={17} weight={2.2} /></span>
+				<span class="grow">
+					<span class="b clip">{k.name}</span>
+					<span class="b t-foot t-2">{k.last_used_at ? t('prefill.keys.used', { ago: ago(k.last_used_at) }) : t('prefill.keys.unused')}</span>
+				</span>
+				<button class="icon-btn sm" onclick={() => revoke(k)} aria-label={t('prefill.keys.revokeNamed', { name: k.name })} title={t('prefill.keys.revoke')}>
+					<Glyph name="trash" size={18} weight={2} />
+				</button>
+			</div>
+		{/each}
+		{#if naming}
+			<div class="cell" style:--inset="60px">
+				<span class="tile-icon plus"><Glyph name="key" size={17} weight={2.2} /></span>
+				<!-- svelte-ignore a11y_autofocus (opened by the button just tapped) -->
+				<input class="in" bind:value={keyName} maxlength="60" autofocus aria-label={t('prefill.keys.name')} placeholder={t('prefill.keys.name')} onkeydown={(e) => e.key === 'Enter' && createKey()} />
+				<button class="cell-pill" onclick={createKey} disabled={!keyName.trim()}>{t('prefill.keys.create')}</button>
+			</div>
+		{:else}
+			<button class="cell" style:--inset="60px" onclick={() => (naming = true)}>
+				<span class="tile-icon plus"><Glyph name="plus" size={18} weight={2.6} /></span>
+				<span class="grow tintc">{t('prefill.keys.add')}</span>
 			</button>
+		{/if}
+	</div>
+	{#if fresh}
+		<div class="group new">
+			<div class="cell">
+				<code class="grow key mono">{fresh.key}</code>
+				<button class="gbtn round glass lq" onclick={() => copyText(fresh!.key)} aria-label={t('prefill.keys.copy')} title={t('prefill.keys.copy')}><Glyph name="copy" size={18} weight={2.2} /></button>
+			</div>
 		</div>
-	{/each}
-	{#if naming}
-		<div class="cell" style:--inset="60px">
-			<span class="tile-icon plus"><Glyph name="key" size={17} weight={2.2} /></span>
-			<!-- svelte-ignore a11y_autofocus (opened by the button just tapped) -->
-			<input class="in" bind:value={keyName} maxlength="60" autofocus aria-label={t('prefill.keys.name')} placeholder={t('prefill.keys.name')} onkeydown={(e) => e.key === 'Enter' && createKey()} />
-			<button class="cell-pill" onclick={createKey} disabled={!keyName.trim()}>{t('prefill.keys.create')}</button>
-		</div>
+		<p class="section-foot">{t('prefill.keys.once', { name: fresh.name })}</p>
 	{:else}
-		<button class="cell" style:--inset="60px" onclick={() => (naming = true)}>
-			<span class="tile-icon plus"><Glyph name="plus" size={18} weight={2.6} /></span>
-			<span class="grow tintc">{t('prefill.keys.add')}</span>
-		</button>
+		<p class="section-foot">{t('prefill.keys.foot')}</p>
 	{/if}
-</div>
-{#if fresh}
-	<div class="group new">
-		<div class="cell">
-			<code class="grow key mono">{fresh.key}</code>
-			<button class="gbtn round glass lq" onclick={() => copyText(fresh!.key)} aria-label={t('prefill.keys.copy')} title={t('prefill.keys.copy')}><Glyph name="copy" size={18} weight={2.2} /></button>
+	{#if showExample}
+		<div class="group code">
+			<pre class="mono">{example}</pre>
+			<button class="gbtn round glass lq copy" onclick={() => copyText(example)} aria-label={t('prefill.keys.copyExample')} title={t('prefill.keys.copyExample')}><Glyph name="copy" size={17} weight={2.2} /></button>
 		</div>
-	</div>
-	<p class="section-foot">{t('prefill.keys.once', { name: fresh.name })}</p>
-{:else}
-	<p class="section-foot">{t('prefill.keys.foot')}</p>
-{/if}
-{#if showExample}
-	<div class="group code">
-		<pre class="mono">{example}</pre>
-		<button class="gbtn round glass lq copy" onclick={() => copyText(example)} aria-label={t('prefill.keys.copyExample')} title={t('prefill.keys.copyExample')}><Glyph name="copy" size={17} weight={2.2} /></button>
-	</div>
-	<p class="section-foot">{t('prefill.keys.exampleFoot')}</p>
-{:else}
-	<button class="link t-foot" onclick={() => (showExample = true)}>{t('prefill.keys.showExample')}</button>
-{/if}
+		<p class="section-foot">{t('prefill.keys.exampleFoot')}</p>
+	{:else}
+		<button class="link t-foot" onclick={() => (showExample = true)}>{t('prefill.keys.showExample')}</button>
+	{/if}
+</section>
 
 <style>
 	.tile-icon.plus {

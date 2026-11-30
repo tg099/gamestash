@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { api, put } from '#lib/api.ts';
 	import { num } from '#lib/format.ts';
-	import Sheet from '../Sheet.svelte';
-	import SheetBar from '../SheetBar.svelte';
 	import Switch from '../Switch.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
 	import { ago, ui } from '../ui.svelte.ts';
 	import { extras, type HaState } from './extras.svelte.ts';
 	import SecretCell, { secretOut } from './SecretCell.svelte';
+	import SaveBar from '../SaveBar.svelte';
+
+	let { active }: { active: boolean } = $props();
 
 	// Admin: Gamestash as a device in Home Assistant, over MQTT with discovery.
 	let st = $state<HaState | null>(null);
@@ -24,7 +25,7 @@
 
 	// while open, the connection state follows along
 	$effect(() => {
-		if (!extras.haOpen) return;
+		if (!active) return;
 		api<HaState>('/api/admin/homeassistant').then(fill, ui.fail);
 		const timer = setInterval(async () => {
 			try {
@@ -73,14 +74,6 @@
 	const broker = $derived(st ? `${st.host}:${st.port}` : '');
 </script>
 
-<Sheet bind:open={extras.haOpen} label={t('extras.ha')}>
-	{#snippet header()}
-		<SheetBar
-			title={t('extras.ha')}
-			leading={{ label: t('common.done'), run: () => (extras.haOpen = false) }}
-			confirm={{ label: t('common.save'), run: save, disabled: !dirty || busy }}
-		/>
-	{/snippet}
 	<div class="wrap">
 		{#if st && status}
 			<div class="section">
@@ -104,7 +97,6 @@
 				</div>
 			</div>
 
-			<p class="intro t-sub t-2">{t('extras.h.intro')}</p>
 
 			<div class="section">
 				<div class="group">
@@ -161,15 +153,13 @@
 			</div>
 		{/if}
 	</div>
-</Sheet>
+
+<SaveBar {dirty} {busy} onsave={save} onreset={() => st && fill(st)} />
 
 <style>
+	/* the sections flow straight into the settings page's columns */
 	.wrap {
-		padding: 4px 0 calc(var(--safe-bottom) + 40px);
-	}
-	.intro {
-		margin: 0 24px 24px;
-		line-height: 1.4;
+		display: contents;
 	}
 	.strong {
 		font-weight: 500;
