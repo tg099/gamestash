@@ -148,8 +148,9 @@ public sealed class ProxyTests : IAsyncLifetime
         const int size = 1_500_000;
         var r = await _app.Get(Blizzard, $"/broken/{size}");
         Assert.Equal(FakeCdn.Content(0, size), r.Body);
-        // the retry asked only for what was missing
-        Assert.Contains(_cdn.Ranges, x => x.StartsWith("bytes=524288-"));
+        // the retry asked only for what was missing: from somewhere inside the first slice, not from its start
+        // (how much of the broken answer arrived before the cut depends on timing)
+        Assert.Contains(_cdn.Ranges, x => long.Parse(x["bytes=".Length..x.IndexOf('-')]) is > 0 and < Gamestash.Proxy.CacheStore.SliceSize);
     }
 
     [Fact]
