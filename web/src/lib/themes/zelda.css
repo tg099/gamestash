@@ -36,6 +36,10 @@
 	--px-hud-2: #bcbcbc;
 	--px-heart: #d82800;
 	--px-sel: #00a800;
+	--z-backdrop:
+		linear-gradient(45deg, var(--px-dither) 25%, transparent 25%, transparent 75%, var(--px-dither) 75%) 0 0 / 16px 16px,
+		linear-gradient(45deg, var(--px-dither) 25%, transparent 25%, transparent 75%, var(--px-dither) 75%) 8px 8px / 16px 16px,
+		var(--px-sand);
 
 	--accent: #00a800;
 	--accent-text: #005800;
@@ -136,6 +140,10 @@
 	--px-drop: #004058;
 	--px-hud: #000000;
 	--px-sel: #58d854;
+	--z-backdrop:
+		linear-gradient(#001830 2px, transparent 2px) 0 0 / 32px 16px,
+		linear-gradient(90deg, #001830 2px, transparent 2px) 0 0 / 32px 16px,
+		#000000;
 
 	--accent: #58d854;
 	--accent-text: #58d854;
@@ -185,6 +193,10 @@
 		--px-drop: #004058;
 		--px-hud: #000000;
 		--px-sel: #58d854;
+	--z-backdrop:
+		linear-gradient(#001830 2px, transparent 2px) 0 0 / 32px 16px,
+		linear-gradient(90deg, #001830 2px, transparent 2px) 0 0 / 32px 16px,
+		#000000;
 
 		--accent: #58d854;
 		--accent-text: #58d854;
@@ -272,8 +284,6 @@
 	box-shadow:
 		var(--group-rim),
 		var(--group-shadow);
-	/* the pixel border and the drop shadow sit outside the box: keep them clear of what follows */
-	margin: var(--px) calc(var(--px) * 3) calc(var(--px) * 6) var(--px);
 }
 :root[data-look='zelda'] .group > .cell + .cell::before,
 :root[data-look='zelda'] .group > li + li > .cell::before,

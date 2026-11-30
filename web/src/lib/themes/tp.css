@@ -1,0 +1,125 @@
+/* Theme "Twilight Princess" (html[data-look='tp']).
+   Light = Hyrule in warm afternoon light: stone-and-parchment boxes in a bronze double frame,
+   engraved serif titles, forest green. Dark = the Twilight Realm: black-teal ground with a faint
+   lattice, an orange glow in the sky, the same bronze frames, glowing teal highlights. */
+:root[data-look='tp'] {
+	--z-title: 'Cinzel', Georgia, serif;
+	--z-title-weight: 700;
+	--z-title-spacing: 0.04em;
+	--z-title-color: #3e2f12;
+	--z-title-shadow: 0 1px 0 rgb(255 250 230 / 0.8);
+	--z-head-color: #3e2f12;
+	--z-caps-size: 0.7rem;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.14em;
+	--z-caps-color: #5e4e32;
+	--z-foot-color: #5e4e32;
+	--z-panel: #f1e9d4;
+	--z-raised: #f8f2e2;
+	--z-radius: 3px;
+	--z-frame: inset 0 0 0 1px #8a6a3a, inset 0 0 0 4px var(--z-panel), inset 0 0 0 5px rgb(138 106 58 / 0.45), 0 10px 26px -14px rgb(60 40 10 / 0.5);
+	--z-hud-bg: #2e271c;
+	--z-hud-frame: inset 0 0 0 1px #b08a4a, inset 0 0 0 4px #2e271c, inset 0 0 0 5px rgb(176 138 74 / 0.5), 0 12px 30px -14px rgb(0 0 0 / 0.6);
+	--z-hud-ink: #efe6cc;
+	--z-hud-ink-2: #b8a888;
+	--z-hud-hover: rgb(239 230 204 / 0.08);
+	--z-sel-bg: rgb(240 208 128 / 0.12);
+	--z-sel-ink: #f0d080;
+	--z-sel-frame: inset 2px 0 0 #f0d080;
+	--z-btn-bg: #5a7f2e;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 0 0 0 1px #2e4214, inset 0 0 0 3px #5a7f2e, inset 0 0 0 4px rgb(255 255 255 / 0.25);
+	--z-ctl-frame: inset 0 0 0 1px rgb(138 106 58 / 0.6);
+	--z-well-frame: inset 0 0 0 1px rgb(138 106 58 / 0.5);
+	--z-sheet-shadow: inset 0 0 0 1px #8a6a3a, inset 0 0 0 4px #f1e9d4, inset 0 0 0 5px rgb(138 106 58 / 0.45), 0 24px 60px -16px rgb(40 30 0 / 0.5);
+	--z-backdrop:
+		radial-gradient(120% 70% at 85% -10%, rgb(255 236 180 / 0.9), transparent 60%),
+		linear-gradient(180deg, #e9e0c8, #d6cbaa);
+
+	--accent: #5a7f2e;
+	--accent-text: #44641e;
+	--bg: #e4dbc2;
+	--label: #2a2418;
+	--label-2: #6a5a3e;
+	--label-3: #a8987a;
+	--sep: rgb(138 106 58 / 0.3);
+	--fill: rgb(138 106 58 / 0.2);
+	--fill-2: rgb(138 106 58 / 0.14);
+	--fill-3: rgb(138 106 58 / 0.09);
+	--ctl: #f8f2e2;
+	--well: #f8f2e2;
+	--red: #b83a24;
+	--red-text: #9a2a18;
+	--orange: #c8781e;
+	--orange-text: #8a4e0a;
+	--green: #5a7f2e;
+	--green-text: #44641e;
+	--tint: #2a2418;
+	--tint-fill: #2a2418;
+	--on-tint: #f1e9d4;
+	--scrim: rgb(30 22 8 / 0.5);
+	--tile-red: #9e3a26;
+	--tile-orange: #b8702a;
+	--tile-green: #5a7f2e;
+	--tile-cyan: #3a7e80;
+	--tile-blue: #3a5a8a;
+	--tile-indigo: #4a4a7e;
+	--tile-violet: #6a4a7e;
+	--tile-pink: #9a4a64;
+	--tile-grey: #7e7462;
+	--tile-slate: #5a5040;
+	color-scheme: light;
+}
+:root[data-look='tp'][data-scheme='dark'] {
+	--z-title-color: #e8d6a8;
+	--z-title-shadow: 0 0 16px rgb(214 98 32 / 0.5);
+	--z-head-color: #e8d6a8;
+	--z-caps-color: #b8a070;
+	--z-foot-color: #a8a08a;
+	--z-panel: rgb(14 20 20 / 0.94);
+	--z-raised: #172222;
+	--z-frame: inset 0 0 0 1px #9a7a44, inset 0 0 0 4px #0e1414, inset 0 0 0 5px rgb(154 122 68 / 0.45), 0 14px 34px -14px #000000;
+	--z-hud-bg: #0b1111;
+	--z-hud-frame: inset 0 0 0 1px #9a7a44, inset 0 0 0 4px #0b1111, inset 0 0 0 5px rgb(154 122 68 / 0.45), 0 14px 34px -14px #000000;
+	--z-hud-ink: #e8e2d0;
+	--z-hud-ink-2: #aaa28c;
+	--z-sel-bg: rgb(63 214 198 / 0.12);
+	--z-sel-ink: #6fe8da;
+	--z-sel-frame: inset 2px 0 0 #3fd6c6;
+	--z-btn-bg: #3fd6c6;
+	--z-btn-ink: #061010;
+	--z-btn-frame: inset 0 0 0 1px #1a7a70, 0 0 14px rgb(63 214 198 / 0.35);
+	--z-ctl-frame: inset 0 0 0 1px rgb(154 122 68 / 0.5);
+	--z-well-frame: inset 0 0 0 1px rgb(154 122 68 / 0.4);
+	--z-sheet-shadow: inset 0 0 0 1px #9a7a44, inset 0 0 0 4px #0e1414, inset 0 0 0 5px rgb(154 122 68 / 0.45), 0 24px 60px -12px #000000;
+	--z-backdrop:
+		radial-gradient(130% 60% at 85% -15%, rgb(214 98 32 / 0.55), transparent 60%),
+		radial-gradient(90% 50% at 5% 110%, rgb(63 214 198 / 0.14), transparent 60%),
+		repeating-linear-gradient(135deg, rgb(63 214 198 / 0.035) 0 2px, transparent 2px 26px),
+		repeating-linear-gradient(45deg, rgb(63 214 198 / 0.035) 0 2px, transparent 2px 26px),
+		#0a0f10;
+	--accent: #3fd6c6;
+	--accent-text: #6fe8da;
+	--bg: #0a0f10;
+	--label: #e8e2d0;
+	--label-2: #aaa28c;
+	--label-3: #6e6858;
+	--sep: rgb(154 122 68 / 0.28);
+	--fill: rgb(232 226 208 / 0.14);
+	--fill-2: rgb(232 226 208 / 0.1);
+	--fill-3: rgb(232 226 208 / 0.06);
+	--ctl: #172222;
+	--well: #0e1414;
+	--red: #e05a3a;
+	--red-text: #f08a6a;
+	--orange: #e8903a;
+	--orange-text: #f0b070;
+	--green: #3fd6c6;
+	--green-text: #6fe8da;
+	--tint: #e8e2d0;
+	--tint-fill: #e8e2d0;
+	--on-tint: #0a0f10;
+	--scrim: rgb(0 0 0 / 0.7);
+	color-scheme: dark;
+}

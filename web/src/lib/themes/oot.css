@@ -1,0 +1,103 @@
+/* Theme "Ocarina of Time" (html[data-look='oot']).
+   Light = young Link's Hyrule Field by day: sky over grass, parchment boxes with a gold edge.
+   Dark = the grown-up night under the castle: violet sky, translucent black boxes with a gold
+   edge, gold text. The sidebar is the game's dark, see-through text box; filled buttons are the
+   controller's blue A button. Titles in an engraved serif. */
+:root[data-look='oot'] {
+	--z-title: 'Cinzel', Georgia, serif;
+	--z-title-weight: 700;
+	--z-title-spacing: 0.04em;
+	--z-title-color: #5a3c00;
+	--z-title-shadow: 0 1px 0 rgb(255 250 225 / 0.9);
+	--z-head-color: #5a3c00;
+	--z-caps-size: 0.72rem;
+	--z-caps-weight: 700;
+	--z-caps-case: uppercase;
+	--z-caps-spacing: 0.12em;
+	--z-caps-color: #5e4a1c;
+	--z-foot-color: #4e4020;
+	--z-panel: #f6efd6;
+	--z-raised: #fffaea;
+	--z-radius: 14px;
+	--z-frame: inset 0 0 0 1.5px #c8a040, 0 8px 22px -10px rgb(60 40 0 / 0.45);
+	--z-hud-bg: rgb(0 0 0 / 0.74);
+	--z-hud-frame: 0 10px 30px -12px rgb(0 0 0 / 0.6);
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #c8c8c8;
+	--z-hud-hover: rgb(255 255 255 / 0.1);
+	--z-sel-bg: rgb(232 192 64 / 0.18);
+	--z-sel-ink: #f0d060;
+	--z-sel-frame: inset 0 0 0 1.5px rgb(232 192 64 / 0.7);
+	--z-btn-bg: #2f5fd8;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 0 -3px 0 rgb(0 0 0 / 0.25), inset 0 2px 0 rgb(255 255 255 / 0.25);
+	--z-ctl-frame: inset 0 0 0 1px rgb(200 160 64 / 0.6);
+	--z-well-frame: inset 0 1px 3px rgb(90 60 0 / 0.18), inset 0 0 0 1px rgb(200 160 64 / 0.5);
+	--z-sheet-shadow: inset 0 0 0 1.5px #c8a040, 0 24px 60px -16px rgb(40 30 0 / 0.5);
+	--z-backdrop: linear-gradient(180deg, #a9d6f0 0%, #cfe8c4 50%, #a6cf80 100%);
+
+	--accent: #3a8a3a;
+	--accent-text: #2a6a2a;
+	--bg: #dfeec2;
+	--label: #3a2a08;
+	--label-2: #6e5a30;
+	--label-3: #a89868;
+	--sep: rgb(120 90 30 / 0.22);
+	--fill: rgb(120 90 30 / 0.18);
+	--fill-2: rgb(120 90 30 / 0.12);
+	--fill-3: rgb(120 90 30 / 0.08);
+	--ctl: #fffaea;
+	--well: #fffaea;
+	--red: #c83020;
+	--red-text: #a82818;
+	--orange: #e08020;
+	--orange-text: #9a5400;
+	--green: #3a8a3a;
+	--green-text: #2a6a2a;
+	--tint: #3a2a08;
+	--tint-fill: #3a2a08;
+	--on-tint: #fffaea;
+	--scrim: rgb(20 14 0 / 0.45);
+	color-scheme: light;
+}
+:root[data-look='oot'][data-scheme='dark'] {
+	--z-title-color: #e8c860;
+	--z-title-shadow: 0 0 14px rgb(232 192 64 / 0.35);
+	--z-head-color: #e8c860;
+	--z-caps-color: #d0a840;
+	--z-foot-color: #b8b0c8;
+	--z-panel: rgb(6 4 14 / 0.8);
+	--z-raised: rgb(255 255 255 / 0.07);
+	--z-frame: inset 0 0 0 1.5px #d0a840, 0 12px 32px -12px #000000;
+	--z-sheet-shadow: inset 0 0 0 1.5px #d0a840, 0 24px 60px -12px #000000;
+	--z-ctl-frame: inset 0 0 0 1px rgb(208 168 64 / 0.5);
+	--z-well-frame: inset 0 0 0 1px rgb(208 168 64 / 0.4);
+	--z-btn-bg: #3a6ae8;
+	--z-backdrop:
+		radial-gradient(120% 60% at 50% -10%, #3a1850 0%, transparent 60%),
+		radial-gradient(90% 40% at 50% 110%, #2a0c0c 0%, transparent 70%),
+		#0b0a16;
+	--accent: #e8c040;
+	--accent-text: #f0d060;
+	--bg: #0b0a16;
+	--label: #ffffff;
+	--label-2: #c8c0d8;
+	--label-3: #8a82a0;
+	--sep: rgb(208 168 64 / 0.25);
+	--fill: rgb(255 255 255 / 0.16);
+	--fill-2: rgb(255 255 255 / 0.11);
+	--fill-3: rgb(255 255 255 / 0.07);
+	--ctl: rgb(255 255 255 / 0.07);
+	--well: rgb(255 255 255 / 0.06);
+	--red: #f05040;
+	--red-text: #ff8070;
+	--orange: #f0a040;
+	--orange-text: #f8c070;
+	--green: #58c858;
+	--green-text: #88e888;
+	--tint: #ffffff;
+	--tint-fill: #ffffff;
+	--on-tint: #0b0a16;
+	--scrim: rgb(0 0 0 / 0.7);
+	color-scheme: dark;
+}

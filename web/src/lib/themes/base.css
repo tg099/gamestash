@@ -1,0 +1,226 @@
+/* Shared frame for the game themes (every html[data-look] except the NES one, which brings its
+   own rules in zelda.css). A theme file only fills in colours and --z-* values, once for its light
+   side (:root[data-look='x']) and once for its dark side ([data-scheme='dark'], set by the app).
+
+   --z-panel / --z-raised     surfaces of boxes and of things inside them
+   --z-frame                  box-shadow drawing a box's edge (outline, double frame, hard shadow)
+   --z-radius                 corner of boxes
+   --z-backdrop               the page behind everything (background shorthand)
+   --z-title / --z-body       fonts; --z-title-* colour, weight, case, spacing, shadow, stroke
+   --z-caps-*                 the small section labels
+   --z-hud-*                  sidebar and tab bar
+   --z-sel-*                  the selected item in sidebar and tab bar
+   --z-btn-*                  filled buttons and picked capsules */
+
+@font-face {
+	font-family: 'Fredoka';
+	src: url('/fonts/fredoka.woff2') format('woff2');
+	font-weight: 300 700;
+	font-display: swap;
+}
+@font-face {
+	font-family: 'Cinzel';
+	src: url('/fonts/cinzel.woff2') format('woff2');
+	font-weight: 400 900;
+	font-display: swap;
+}
+
+/* defaults a theme may override (no weight, so any theme rule wins) */
+:where(:root[data-look]) {
+	--z-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	--z-title: var(--z-body);
+	--z-title-weight: 700;
+	--z-title-case: none;
+	--z-title-spacing: 0;
+	--z-title-color: var(--label);
+	--z-title-shadow: none;
+	--z-title-stroke: 0;
+	--z-title-stroke-color: transparent;
+	--z-head-color: var(--label);
+	--z-caps: var(--z-title);
+	--z-caps-size: var(--f-sub);
+	--z-caps-weight: 600;
+	--z-caps-case: none;
+	--z-caps-spacing: 0;
+	--z-caps-color: var(--label-2);
+	--z-caps-shadow: none;
+	--z-foot-color: var(--label-2);
+	--z-foot-shadow: none;
+	--z-radius: 12px;
+	--z-hud-ink: var(--label);
+	--z-hud-ink-2: var(--label-2);
+	--z-hud-hover: var(--fill-3);
+	--z-sel-bg: var(--fill-2);
+	--z-sel-ink: var(--accent-text);
+	--z-sel-frame: none;
+	--z-btn-bg: var(--accent);
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: none;
+	--z-btn-shadow: none;
+	--z-ctl-frame: inset 0 0 0 1px var(--sep);
+	--z-well-frame: inset 0 0 0 1px var(--sep);
+	--z-sheet-shadow: 0 20px 60px -12px rgb(0 0 0 / 0.5);
+	--z-img-filter: none;
+	--z-smooth: antialiased;
+}
+
+/* the app's tokens, mapped onto the theme's */
+:root[data-look]:not([data-look='zelda']) {
+	--bg-grouped: var(--bg);
+	--cell-grouped: var(--z-panel);
+	--sheet: var(--z-panel);
+	--sheet-solid: var(--z-panel);
+	--sheet-cell: var(--z-raised);
+	--elevated: var(--z-raised);
+	--glass-bg: var(--z-panel);
+	--glass-strong: var(--z-panel);
+	--sidebar: var(--z-hud-bg);
+	--glass-blur: 0px;
+	--glass-shadow: var(--z-frame);
+	--glass-depth: inset 0 0 0 0 transparent;
+	--rim-edge: transparent;
+	--group-rim: 0 0 0 0 transparent;
+	--group-shadow: var(--z-frame);
+	--ctl-shadow: var(--z-ctl-frame);
+	--well-shadow: var(--z-well-frame);
+	--fill-shadow: var(--z-btn-shadow);
+	--fill-drop: 0 0 0 transparent;
+	--shadow-sheet: var(--z-sheet-shadow);
+	--lens: var(--z-sel-bg);
+	--chart: var(--accent);
+	--mark-bg: var(--z-raised);
+	--mark-rim: var(--sep);
+	--mark-out: var(--label-3);
+	--mark-in: var(--accent);
+	--r-group: var(--z-radius);
+	--tr-large: 0;
+	--tr-t1: 0;
+	--tr-t2: 0;
+	--tr-t3: 0;
+	--tr-body: 0;
+	--tr-sub: 0;
+	--tr-foot: 0;
+	background: var(--z-backdrop);
+	background-attachment: fixed;
+}
+
+:root[data-look]:not([data-look='zelda']) body {
+	background: transparent;
+	font-family: var(--z-body);
+	-webkit-font-smoothing: var(--z-smooth);
+}
+:root[data-look]:not([data-look='zelda']) :is(input, select, textarea, button) {
+	font-family: inherit;
+}
+
+/* the page shows the theme's backdrop (every theme, the NES one too): the app shell carries it,
+   the pages above it are see-through */
+:root[data-look] .shell {
+	background: var(--z-backdrop, var(--bg));
+}
+:root[data-look] .pg {
+	background: transparent;
+}
+
+/* boxes: the theme's edge instead of glass */
+:root[data-look]:not([data-look='zelda']) .glass::before,
+:root[data-look]:not([data-look='zelda']) .glass::after {
+	display: none;
+}
+:root[data-look]:not([data-look='zelda']) .glass {
+	background: var(--glass-bg);
+	box-shadow: var(--z-frame);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+:root[data-look]:not([data-look='zelda']) .group:not(.plain) {
+	background: var(--z-panel);
+	box-shadow: var(--z-frame);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+/* type */
+:root[data-look]:not([data-look='zelda']) :is(.t-large, .t-title1) {
+	font-family: var(--z-title);
+	font-weight: var(--z-title-weight);
+	text-transform: var(--z-title-case);
+	letter-spacing: var(--z-title-spacing);
+	color: var(--z-title-color);
+	text-shadow: var(--z-title-shadow);
+	-webkit-text-stroke: var(--z-title-stroke) var(--z-title-stroke-color);
+	paint-order: stroke fill;
+}
+:root[data-look]:not([data-look='zelda']) :is(.t-title2, .t-title3, .section-head h2, h1, h2) {
+	font-family: var(--z-title);
+	font-weight: var(--z-title-weight);
+	text-transform: var(--z-title-case);
+	letter-spacing: var(--z-title-spacing);
+}
+:root[data-look]:not([data-look='zelda']) .section-head h2 {
+	color: var(--z-head-color);
+	text-shadow: var(--z-caps-shadow);
+}
+:root[data-look]:not([data-look='zelda']) .section-head .caps {
+	font-family: var(--z-caps);
+	font-size: var(--z-caps-size);
+	font-weight: var(--z-caps-weight);
+	text-transform: var(--z-caps-case);
+	letter-spacing: var(--z-caps-spacing);
+	color: var(--z-caps-color);
+	text-shadow: var(--z-caps-shadow);
+}
+:root[data-look]:not([data-look='zelda']) .section-foot {
+	color: var(--z-foot-color);
+	text-shadow: var(--z-foot-shadow);
+}
+
+/* filled buttons and picked capsules */
+:root[data-look]:not([data-look='zelda']) .pb-fill,
+:root[data-look]:not([data-look='zelda']) .pick[aria-checked='true'],
+:root[data-look]:not([data-look='zelda']) .pick[aria-pressed='true'] {
+	background: var(--z-btn-bg);
+	color: var(--z-btn-ink);
+	box-shadow: var(--z-btn-frame);
+}
+:root[data-look]:not([data-look='zelda']) .sw[role='switch'][aria-checked='true'] {
+	background: var(--accent);
+}
+
+/* sidebar and tab bar */
+:root[data-look]:not([data-look='zelda']) :is(.sidebar, .tabs).glass {
+	--label: var(--z-hud-ink);
+	--label-2: var(--z-hud-ink-2);
+	--fill-3: var(--z-hud-hover);
+	background: var(--z-hud-bg);
+	color: var(--z-hud-ink);
+	box-shadow: var(--z-hud-frame, var(--z-frame));
+}
+:root[data-look]:not([data-look='zelda']) .sidebar .brand {
+	font-family: var(--z-title);
+	font-weight: var(--z-title-weight);
+	text-transform: var(--z-title-case);
+	letter-spacing: var(--z-title-spacing);
+}
+:root[data-look]:not([data-look='zelda']) .side-item[aria-current='page'],
+:root[data-look]:not([data-look='zelda']) .tabs .lens {
+	background: var(--z-sel-bg);
+	box-shadow: var(--z-sel-frame);
+}
+:root[data-look]:not([data-look='zelda']) .side-item[aria-current='page'],
+:root[data-look]:not([data-look='zelda']) .side-item[aria-current='page'] .glyph,
+:root[data-look]:not([data-look='zelda']) .tabs .tb[aria-current='page'] {
+	color: var(--z-sel-ink);
+}
+
+/* artwork */
+:root[data-look]:not([data-look='zelda']) img {
+	filter: var(--z-img-filter);
+}
+
+/* pixel themes: square corners, crisp type */
+:root:is([data-look='la']) *,
+:root:is([data-look='la']) *::before,
+:root:is([data-look='la']) *::after {
+	border-radius: 0 !important;
+}

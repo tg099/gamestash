@@ -1,0 +1,106 @@
+/* Theme "Wind Waker" (html[data-look='ww']): cartoon cel-shading on the Great Sea.
+   Light = day: bright sky with curled white clouds; cream boxes with a thick ink outline and a
+   flat ink shadow, round friendly type, titles white with an ink outline. Dark = the same sea at
+   night: stars, a moon, deep blue boxes, yellow highlights. */
+:root[data-look='ww'] {
+	--ink: #1d2b4f;
+	--cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='140' viewBox='0 0 360 140'%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='80' cy='86' r='34'/%3E%3Ccircle cx='132' cy='62' r='44'/%3E%3Ccircle cx='192' cy='80' r='34'/%3E%3Crect x='56' y='86' width='166' height='34' rx='17'/%3E%3C/g%3E%3Cpath d='M222 104c26 2 40-14 30-28-8-10-24-6-20 6' fill='none' stroke='%23ffffff' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+	--z-body: 'Fredoka', ui-rounded, system-ui, sans-serif;
+	--z-title: 'Fredoka', ui-rounded, system-ui, sans-serif;
+	--z-title-weight: 700;
+	--z-title-color: #ffffff;
+	--z-title-stroke: 7px;
+	--z-title-stroke-color: var(--ink);
+	--z-head-color: var(--ink);
+	--z-caps-weight: 600;
+	--z-caps-color: var(--ink);
+	--z-foot-color: #23365e;
+	--z-panel: #fffaf0;
+	--z-raised: #ffffff;
+	--z-radius: 20px;
+	--z-frame: 0 0 0 3px var(--ink), 0 6px 0 3px var(--ink);
+	--z-hud-bg: #fffaf0;
+	--z-hud-ink: var(--ink);
+	--z-hud-ink-2: #4a5a7a;
+	--z-sel-bg: #ffd23f;
+	--z-sel-ink: var(--ink);
+	--z-sel-frame: inset 0 0 0 2.5px var(--ink);
+	--z-btn-bg: #ffd23f;
+	--z-btn-ink: var(--ink);
+	--z-btn-frame: 0 0 0 2.5px var(--ink), 0 4px 0 2.5px var(--ink);
+	--z-ctl-frame: 0 0 0 2px var(--ink);
+	--z-well-frame: inset 0 0 0 2px var(--ink);
+	--z-sheet-shadow: 0 0 0 3px var(--ink), 0 8px 0 3px var(--ink);
+	--z-backdrop:
+		var(--cloud) 58% -6px / 230px auto no-repeat,
+		var(--cloud) 98% 1% / 300px auto no-repeat,
+		var(--cloud) 40% 92% / 280px auto no-repeat,
+		var(--cloud) 92% 99% / 220px auto no-repeat,
+		linear-gradient(180deg, #4fb6ec 0%, #a8e0f8 70%, #7fcdf2 100%);
+
+	--accent: #2f9e44;
+	--accent-text: #1f7a32;
+	--bg: #8fd3f5;
+	--label: var(--ink);
+	--label-2: #4a5a7a;
+	--label-3: #8a96b0;
+	--sep: rgb(29 43 79 / 0.18);
+	--fill: rgb(29 43 79 / 0.16);
+	--fill-2: rgb(29 43 79 / 0.11);
+	--fill-3: rgb(29 43 79 / 0.07);
+	--ctl: #ffffff;
+	--well: #ffffff;
+	--red: #e5484d;
+	--red-text: #c42b30;
+	--orange: #f29b26;
+	--orange-text: #a85400;
+	--green: #2f9e44;
+	--green-text: #1f7a32;
+	--tint: var(--ink);
+	--tint-fill: var(--ink);
+	--on-tint: #ffffff;
+	--scrim: rgb(29 43 79 / 0.45);
+	color-scheme: light;
+}
+:root[data-look='ww'][data-scheme='dark'] {
+	--ink: #050b18;
+	--cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='140' viewBox='0 0 360 140'%3E%3Cg fill='%23243e6e'%3E%3Ccircle cx='80' cy='86' r='34'/%3E%3Ccircle cx='132' cy='62' r='44'/%3E%3Ccircle cx='192' cy='80' r='34'/%3E%3Crect x='56' y='86' width='166' height='34' rx='17'/%3E%3C/g%3E%3Cpath d='M222 104c26 2 40-14 30-28-8-10-24-6-20 6' fill='none' stroke='%23243e6e' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
+	--z-head-color: #f4f1e6;
+	--z-caps-color: #e8eef8;
+	--z-foot-color: #b8c2d8;
+	--z-panel: #172a4d;
+	--z-raised: #213a66;
+	--z-hud-bg: #172a4d;
+	--z-hud-ink: #f4f1e6;
+	--z-hud-ink-2: #b8c2d8;
+	--z-backdrop:
+		radial-gradient(circle at 88% 10%, #fff6d0 0 26px, rgb(255 246 208 / 0.25) 28px, transparent 80px),
+		radial-gradient(rgb(255 255 255 / 0.75) 1px, transparent 1.6px) 0 0 / 90px 70px,
+		radial-gradient(rgb(255 255 255 / 0.45) 1px, transparent 1.6px) 40px 30px / 130px 110px,
+		var(--cloud) 55% -6px / 230px auto no-repeat,
+		var(--cloud) 45% 96% / 280px auto no-repeat,
+		linear-gradient(180deg, #0b1d3a 0%, #163a66 100%);
+	--accent: #ffd23f;
+	--accent-text: #ffe27a;
+	--bg: #0b1d3a;
+	--label: #f4f1e6;
+	--label-2: #b8c2d8;
+	--label-3: #7886a6;
+	--sep: rgb(244 241 230 / 0.14);
+	--fill: rgb(244 241 230 / 0.18);
+	--fill-2: rgb(244 241 230 / 0.12);
+	--fill-3: rgb(244 241 230 / 0.08);
+	--ctl: #213a66;
+	--well: #10203e;
+	--red: #ff6b6b;
+	--red-text: #ff8f8f;
+	--orange: #ffb04a;
+	--orange-text: #ffc878;
+	--green: #5fd27a;
+	--green-text: #8be8a0;
+	--tint: #f4f1e6;
+	--tint-fill: #f4f1e6;
+	--on-tint: #050b18;
+	--scrim: rgb(0 0 0 / 0.6);
+	color-scheme: dark;
+}

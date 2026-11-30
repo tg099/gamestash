@@ -10,7 +10,7 @@ public static partial class UserRules
     public const int MaxPassword = 256;
     public static readonly string[] Themes = ["system", "light", "dark"];
     public static readonly string[] Langs = ["system", "de", "en"];
-    public static readonly string[] Looks = ["standard", "zelda"];
+    public static readonly string[] Looks = ["standard", "zelda", "alttp", "la", "oot", "ww", "tp"];
 
     [GeneratedRegex("^#[0-9a-f]{6}$")]
     private static partial Regex AccentPattern();

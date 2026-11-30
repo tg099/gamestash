@@ -17,8 +17,10 @@ export const TABS: { id: Tab; label: Key; icon: GlyphName; path: string }[] = [
 
 // ---------------------------------------------------------------- appearance
 export type Theme = 'system' | 'light' | 'dark';
-/** a theme brings its own colours, type and shapes; only "standard" takes an accent */
-export type Look = 'standard' | 'zelda';
+/** a theme brings its own colours, type and shapes; only "standard" takes an accent.
+ *  'zelda' is the NES one (kept under its first id) */
+export type Look = 'standard' | 'zelda' | 'alttp' | 'la' | 'oot' | 'ww' | 'tp';
+export const LOOKS: Look[] = ['standard', 'zelda', 'alttp', 'la', 'oot', 'ww', 'tp'];
 /** the accent: '' = the default violet, else #rrggbb */
 export type Accent = string;
 export interface Appearance {
@@ -28,18 +30,33 @@ export interface Appearance {
 }
 export const DEFAULT_APPEARANCE: Appearance = { theme: 'system', accent: '', look: 'standard' };
 
+/** the browser bar's colour per theme */
 const BG: Record<Look, { light: string; dark: string }> = {
 	standard: { light: '#f5f5f7', dark: '#111113' },
-	zelda: { light: '#fcd8a8', dark: '#000000' }
+	zelda: { light: '#fcd8a8', dark: '#000000' },
+	alttp: { light: '#3c8a3c', dark: '#3a2448' },
+	la: { light: '#9bbc0f', dark: '#0f380f' },
+	oot: { light: '#dfeec2', dark: '#0b0a16' },
+	ww: { light: '#5ec0f0', dark: '#0b1d3a' },
+	tp: { light: '#e4dbc2', dark: '#0a0f10' }
 };
+const darkQuery = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-color-scheme: dark)');
+let shown: Appearance | null = null;
+/** the scheme in effect: html[data-scheme] lets the themes pick their light or dark side in one rule */
+const schemeOf = (th: Theme) => (th === 'system' ? (darkQuery?.matches ? 'dark' : 'light') : th);
+darkQuery?.addEventListener('change', () => {
+	if (shown) document.documentElement.dataset.scheme = schemeOf(shown.theme);
+});
 const CACHE = 'gamestash.prefs'; // last known appearance/lang, so the first paint is right before the user is loaded
 
 /** html[data-theme] forces a scheme (without it the CSS follows prefers-color-scheme),
  *  html[data-look] a theme, --ac an own accent (app.css derives light and dark shades from it) */
 export function applyAppearance(a: Appearance) {
 	const root = document.documentElement;
+	shown = a;
 	if (a.theme === 'system') delete root.dataset.theme;
 	else root.dataset.theme = a.theme;
+	root.dataset.scheme = schemeOf(a.theme);
 	if (a.look === 'standard') delete root.dataset.look;
 	else root.dataset.look = a.look;
 	if (a.accent && a.look === 'standard') {
@@ -89,7 +106,7 @@ class UI {
 		const next: Appearance = {
 			theme: a.theme || 'system',
 			accent: a.accent ?? '',
-			look: a.look || 'standard'
+			look: a.look && LOOKS.includes(a.look) ? a.look : 'standard'
 		};
 		this.theme = next.theme;
 		this.accent = next.accent;

@@ -1,0 +1,91 @@
+/* Theme "A Link to the Past" (html[data-look='alttp']): 16-bit.
+   Light = the Light World (green field), dark = the Dark World (purple-brown field). Boxes are
+   the menu windows: deep blue with a white double edge, text in a pixel font with a hard shadow. */
+:root[data-look='alttp'] {
+	--z-body: 'Pixelify Sans', ui-monospace, monospace;
+	--z-title: 'Pixelify Sans', ui-monospace, monospace;
+	--z-smooth: none;
+	--z-title-weight: 700;
+	--z-title-color: #f8f8f8;
+	--z-title-shadow: 3px 3px 0 #000000;
+	--z-head-color: #f8f8f8;
+	--z-caps-color: #f8f8f8;
+	--z-caps-shadow: 2px 2px 0 #000000;
+	--z-foot-color: #eaf4e0;
+	--z-foot-shadow: 1px 1px 0 #000000;
+	--z-panel: #1a2a68;
+	--z-raised: #24388a;
+	--z-radius: 8px;
+	--z-frame: inset 0 0 0 2px #f8f8f8, inset 0 0 0 4px var(--z-panel), inset 0 0 0 5px #8890c8, 0 4px 0 rgb(0 0 0 / 0.35);
+	--z-hud-bg: #000000;
+	--z-hud-frame: inset 0 0 0 2px #f8f8f8, inset 0 0 0 4px #000000, inset 0 0 0 5px #6a6a8a;
+	--z-hud-ink: #f8f8f8;
+	--z-hud-ink-2: #b8b8d0;
+	--z-sel-bg: rgb(248 200 72 / 0.16);
+	--z-sel-ink: #f8c848;
+	--z-sel-frame: inset 0 0 0 2px #f8c848;
+	--z-btn-bg: #f8c848;
+	--z-btn-ink: #10184a;
+	--z-btn-frame: inset 0 0 0 2px #f8f8f8, 0 3px 0 rgb(0 0 0 / 0.4);
+	--z-ctl-frame: inset 0 0 0 2px #8890c8;
+	--z-well-frame: inset 0 0 0 2px #8890c8;
+	--z-sheet-shadow: 0 0 0 3px #f8f8f8, 0 16px 40px rgb(0 0 0 / 0.6);
+	--z-backdrop:
+		radial-gradient(circle at 25% 30%, #2c7230 2px, transparent 2.5px) 0 0 / 24px 24px,
+		radial-gradient(circle at 75% 75%, #56a452 2px, transparent 2.5px) 0 0 / 24px 24px,
+		#3c8a3c;
+
+	--accent: #40c840;
+	--accent-text: #78e870;
+	--bg: #3c8a3c;
+	--label: #f8f8f8;
+	--label-2: #c0c8f0;
+	--label-3: #8088b8;
+	--sep: rgb(248 248 248 / 0.22);
+	--fill: rgb(248 248 248 / 0.22);
+	--fill-2: rgb(248 248 248 / 0.15);
+	--fill-3: rgb(248 248 248 / 0.1);
+	--ctl: #10184a;
+	--well: #10184a;
+	--red: #e83018;
+	--red-text: #ff7050;
+	--orange: #f89838;
+	--orange-text: #f8b868;
+	--green: #40c840;
+	--green-text: #78e870;
+	--tint: #f8f8f8;
+	--tint-fill: #f8f8f8;
+	--on-tint: #10184a;
+	--scrim: rgb(0 0 0 / 0.6);
+	--tile-red: #d82818;
+	--tile-orange: #e07020;
+	--tile-green: #28a028;
+	--tile-cyan: #1898b8;
+	--tile-blue: #2858d8;
+	--tile-indigo: #4848b8;
+	--tile-violet: #7848c8;
+	--tile-pink: #d03880;
+	--tile-grey: #787890;
+	--tile-slate: #585870;
+	color-scheme: dark;
+}
+:root[data-look='alttp'][data-scheme='dark'] {
+	--z-panel: #120c2a;
+	--z-raised: #201844;
+	--z-frame: inset 0 0 0 2px #e8d8f0, inset 0 0 0 4px var(--z-panel), inset 0 0 0 5px #9878b8, 0 4px 0 rgb(0 0 0 / 0.4);
+	--z-foot-color: #f0e0f0;
+	--z-ctl-frame: inset 0 0 0 2px #9878b8;
+	--z-well-frame: inset 0 0 0 2px #9878b8;
+	--z-backdrop:
+		radial-gradient(circle at 25% 30%, #46284a 2px, transparent 2.5px) 0 0 / 24px 24px,
+		radial-gradient(circle at 75% 75%, #74506e 2px, transparent 2.5px) 0 0 / 24px 24px,
+		#5a3a5c;
+	--accent: #e868a8;
+	--accent-text: #f898c8;
+	--bg: #5a3a5c;
+	--label-2: #d0c0e0;
+	--label-3: #9080a8;
+	--ctl: #0a0618;
+	--well: #0a0618;
+	--on-tint: #120c2a;
+}

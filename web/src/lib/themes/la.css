@@ -1,0 +1,147 @@
+/* Theme "Link's Awakening" (html[data-look='la']): the handheld's four greens, nothing else.
+   Light = the lit screen, dark = the same four shades turned round. Square boxes, pixel fonts, a
+   faint LCD grid, artwork tinted green. */
+:root[data-look='la'] {
+	--c0: #9bbc0f;
+	--c1: #8bac0f;
+	--c2: #306230;
+	--c3: #0f380f;
+	--z-body: 'Pixelify Sans', ui-monospace, monospace;
+	--z-title: 'Press Start 2P', ui-monospace, monospace;
+	--z-smooth: none;
+	--z-title-weight: 400;
+	--z-title-case: uppercase;
+	--z-caps-size: 0.6rem;
+	--z-caps-weight: 400;
+	--z-caps-case: uppercase;
+	--z-caps-color: var(--c3);
+	--z-head-color: var(--c3);
+	--z-title-color: var(--c3);
+	--z-foot-color: var(--c2);
+	--z-panel: var(--c1);
+	--z-raised: var(--c0);
+	--z-radius: 0px;
+	--z-frame: 0 0 0 3px var(--c3), 6px 6px 0 3px var(--c2);
+	--z-hud-bg: var(--c3);
+	--z-hud-frame: 0 0 0 3px var(--c3), inset 0 0 0 3px var(--c2);
+	--z-hud-ink: var(--c0);
+	--z-hud-ink-2: var(--c1);
+	--z-hud-hover: rgb(155 188 15 / 0.12);
+	--z-sel-bg: var(--c2);
+	--z-sel-ink: var(--c0);
+	--z-btn-bg: var(--c3);
+	--z-btn-ink: var(--c0);
+	--z-btn-frame: 3px 3px 0 var(--c2);
+	--z-ctl-frame: 0 0 0 2px var(--c3);
+	--z-well-frame: inset 0 0 0 2px var(--c3);
+	--z-sheet-shadow: 0 0 0 3px var(--c3), 8px 8px 0 3px var(--c2);
+	--z-img-filter: grayscale(1) sepia(1) hue-rotate(40deg) saturate(2.4) brightness(0.8) contrast(1.15);
+	--z-backdrop:
+		linear-gradient(rgb(15 56 15 / 0.07) 1px, transparent 1px) 0 0 / 4px 4px,
+		linear-gradient(90deg, rgb(15 56 15 / 0.07) 1px, transparent 1px) 0 0 / 4px 4px,
+		var(--c0);
+
+	--f-large: 1.3rem;
+	--f-t1: 1.1rem;
+	--f-t2: 0.95rem;
+	--f-t3: 0.85rem;
+	--accent: var(--c2);
+	--accent-text: var(--c3);
+	--bg: var(--c0);
+	--label: var(--c3);
+	--label-2: var(--c2);
+	--label-3: rgb(48 98 48 / 0.7);
+	--sep: rgb(15 56 15 / 0.35);
+	--fill: rgb(15 56 15 / 0.22);
+	--fill-2: rgb(15 56 15 / 0.15);
+	--fill-3: rgb(15 56 15 / 0.1);
+	--ctl: var(--c0);
+	--well: var(--c0);
+	--thumb: var(--c3);
+	--red: var(--c3);
+	--red-text: var(--c3);
+	--orange: var(--c2);
+	--orange-text: var(--c3);
+	--green: var(--c2);
+	--green-text: var(--c3);
+	--tint: var(--c3);
+	--tint-fill: var(--c3);
+	--on-tint: var(--c0);
+	--scrim: rgb(15 56 15 / 0.6);
+	--tile-red: var(--c3);
+	--tile-orange: var(--c2);
+	--tile-green: var(--c2);
+	--tile-cyan: var(--c3);
+	--tile-blue: var(--c2);
+	--tile-indigo: var(--c3);
+	--tile-violet: var(--c2);
+	--tile-pink: var(--c3);
+	--tile-grey: var(--c2);
+	--tile-slate: var(--c3);
+	color-scheme: light;
+}
+:root[data-look='la'][data-scheme='dark'] {
+	--z-caps-color: var(--c0);
+	--z-head-color: var(--c0);
+	--z-title-color: var(--c0);
+	--z-foot-color: var(--c1);
+	--z-panel: var(--c3);
+	--z-raised: var(--c2);
+	--z-frame: 0 0 0 3px var(--c1), 6px 6px 0 3px var(--c2);
+	--z-hud-bg: #081c08;
+	--z-hud-frame: 0 0 0 3px var(--c1);
+	--z-sel-bg: var(--c1);
+	--z-sel-ink: var(--c3);
+	--z-btn-bg: var(--c0);
+	--z-btn-ink: var(--c3);
+	--z-ctl-frame: 0 0 0 2px var(--c1);
+	--z-well-frame: inset 0 0 0 2px var(--c1);
+	--z-sheet-shadow: 0 0 0 3px var(--c1), 8px 8px 0 3px var(--c2);
+	--z-img-filter: grayscale(1) sepia(1) hue-rotate(40deg) saturate(2) brightness(0.65) contrast(1.2);
+	--z-backdrop:
+		linear-gradient(rgb(155 188 15 / 0.05) 1px, transparent 1px) 0 0 / 4px 4px,
+		linear-gradient(90deg, rgb(155 188 15 / 0.05) 1px, transparent 1px) 0 0 / 4px 4px,
+		#0a2a0a;
+	--accent: var(--c0);
+	--accent-text: var(--c0);
+	--bg: #0a2a0a;
+	--label: var(--c0);
+	--label-2: var(--c1);
+	--label-3: rgb(139 172 15 / 0.6);
+	--sep: rgb(139 172 15 / 0.35);
+	--fill: rgb(155 188 15 / 0.22);
+	--fill-2: rgb(155 188 15 / 0.15);
+	--fill-3: rgb(155 188 15 / 0.1);
+	--ctl: var(--c3);
+	--well: var(--c3);
+	--thumb: var(--c0);
+	--red: var(--c0);
+	--red-text: var(--c0);
+	--orange: var(--c1);
+	--orange-text: var(--c0);
+	--green: var(--c1);
+	--green-text: var(--c0);
+	--tint: var(--c0);
+	--tint-fill: var(--c0);
+	--on-tint: var(--c3);
+	--tile-red: var(--c1);
+	--tile-orange: var(--c2);
+	--tile-green: var(--c2);
+	--tile-cyan: var(--c1);
+	--tile-blue: var(--c2);
+	--tile-indigo: var(--c1);
+	--tile-violet: var(--c2);
+	--tile-pink: var(--c1);
+	--tile-grey: var(--c2);
+	--tile-slate: var(--c2);
+	color-scheme: dark;
+}
+
+/* the switch knob stays in the palette */
+:root[data-look='la'] .sw[role='switch'] .knob {
+	background: var(--thumb);
+	box-shadow: none;
+}
+:root[data-look='la'] .sw[role='switch'][aria-checked='true'] .knob {
+	background: var(--on-tint);
+}

@@ -211,6 +211,7 @@
 			<section class="section">
 				<div class="section-head"><span class="caps">{t('account.look')}</span></div>
 				<div class="group"><LookPicker /></div>
+				<p class="section-foot">{t('account.lookHint')}</p>
 			</section>
 			<section class="section">
 				<div class="section-head"><span class="caps">{t('account.accent')}</span></div>
