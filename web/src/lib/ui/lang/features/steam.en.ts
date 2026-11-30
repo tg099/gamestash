@@ -220,4 +220,5 @@ export const steamEn: Record<keyof typeof steamDe, string | ((v: V) => string)> 
 	'steam.set.quotasFoot': 'Empty means: same as “Room per person”.',
 	'steam.acc.replaced': 'Signed in elsewhere, trying again shortly',
 	'steam.acc.mine': 'Your accounts',
+	'err.steam_manifest': 'Steam won’t hand out the file list of a part of this game. The log has the details.',
 };

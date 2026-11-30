@@ -226,4 +226,5 @@ export const steamDe = {
 	'steam.set.quotasFoot': 'Leer heißt: wie „Platz pro Person“.',
 	'steam.acc.replaced': 'Woanders angemeldet, neuer Versuch gleich',
 	'steam.acc.mine': 'Deine Konten',
+	'err.steam_manifest': 'Steam gibt die Dateiliste eines Teils dieses Spiels nicht heraus. Details stehen im Log.',
 } satisfies Record<string, string | ((v: V) => string)>;

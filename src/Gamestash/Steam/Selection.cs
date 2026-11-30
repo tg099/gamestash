@@ -67,8 +67,13 @@ public static class DepotSelector
 {
     /// <param name="lookup">other apps' info, for shared installs and DLC that bring their own depots</param>
     /// <param name="ownedDlcs">DLC app ids somebody in the household owns</param>
-    public static IReadOnlyList<SelectedDepot> Select(AppInfo app, GameSettings s, Func<uint, AppInfo?> lookup, IReadOnlySet<uint> ownedDlcs)
+    /// <param name="licensed">depots the household's licenses grant, or null when unknown. Steam installs only
+    /// these: Counter-Strike 2 still lists old CS:GO depots that no license contains, and asking for their
+    /// manifests fails.</param>
+    public static IReadOnlyList<SelectedDepot> Select(AppInfo app, GameSettings s, Func<uint, AppInfo?> lookup, IReadOnlySet<uint> ownedDlcs, IReadOnlySet<uint>? licensed = null)
     {
+        // only trust the license lists when they say something about this game at all
+        if (licensed is not null && !app.Depots.Any(d => d.FromApp is null && licensed.Contains(d.DepotId))) licensed = null;
         var result = new List<SelectedDepot>();
         var wantedDlcs = s.Dlcs is null ? ownedDlcs : s.Dlcs.Where(ownedDlcs.Contains).ToHashSet();
         var has64 = app.Depots.Any(d => d.Arch == "64" && OsMatches(d, s.Os));
@@ -77,6 +82,7 @@ public static class DepotSelector
         {
             if (!Wanted(d, s, has64)) continue;
             if (d.DlcAppId is { } dlc && !wantedDlcs.Contains(dlc)) continue;
+            if (licensed is not null && d.FromApp is null && !licensed.Contains(d.DepotId)) continue;
             if (d.FromApp is { } from && from != app.AppId)
             {
                 // Steamworks Common Redistributables & co: the manifest is in the other app's entry

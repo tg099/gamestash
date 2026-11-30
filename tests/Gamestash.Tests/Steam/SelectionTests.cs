@@ -39,6 +39,24 @@ public sealed class SelectionTests
     }
 
     [Fact]
+    public void Only_depots_a_license_grants()
+    {
+        // CS2's package: the old CS:GO depots 736–738 are listed in the app, but no license grants them
+        HashSet<uint> licensed = [731, 732, 733, 734, 735, 2347770, 2347771, 2347772, 2347773, 2347774, 2347779];
+        var cs2 = DepotSelector.Select(Apps[730], Defaults, id => Apps.GetValueOrDefault(id), new HashSet<uint>(), licensed).Select(d => d.DepotId).ToList();
+        Assert.Contains(2347770u, cs2);
+        Assert.Contains(2347771u, cs2);
+        Assert.Contains(228988u, cs2); // shared redistributables come from another app's license
+        Assert.Contains(736u, Select(730, Defaults)); // without the licenses it would be picked
+        Assert.DoesNotContain(736u, cs2);
+        Assert.DoesNotContain(738u, cs2);
+
+        // license lists that don't mention the game at all (packages without depot lists): no filter
+        var unknown = DepotSelector.Select(Apps[730], Defaults, id => Apps.GetValueOrDefault(id), new HashSet<uint>(), new HashSet<uint> { 1 });
+        Assert.Equal(Select(730, Defaults), unknown.Select(d => d.DepotId).ToList());
+    }
+
+    [Fact]
     public void Owned_dlc_and_the_chosen_ones()
     {
         Assert.Contains(2347779u, Select(730, Defaults, 2279721));

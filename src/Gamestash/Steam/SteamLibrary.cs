@@ -21,6 +21,8 @@ public sealed class SteamLibrary(SteamStore store) : IGameCatalogSource
         public Dictionary<uint, uint> DepotGame { get; init; } = [];
         public Dictionary<uint, List<uint>> GameDepots { get; init; } = [];
         public IReadOnlyList<uint> Games { get; init; } = [];
+        /// <summary>every depot some license in the household grants</summary>
+        public HashSet<uint> LicensedDepots { get; init; } = [];
 
         public AppInfo? App(uint id) => Apps.GetValueOrDefault(id);
         public IReadOnlyList<Owner> OwnersOf(uint id) => Owners.TryGetValue(id, out var o) ? o : [];
@@ -75,9 +77,11 @@ public sealed class SteamLibrary(SteamStore store) : IGameCatalogSource
         var accMap = accounts.ToDictionary(a => a.Id);
 
         var owners = new Dictionary<uint, List<Owner>>();
+        var licensedDepots = new HashSet<uint>();
         foreach (var (accountId, packageId, ownerId) in licenses)
         {
             if (!pkgMap.TryGetValue(packageId, out var pkg) || !accMap.TryGetValue(accountId, out var acc)) continue;
+            licensedDepots.UnionWith(pkg.DepotIds);
             // a license that belongs to another family member's account
             var family = ownerId != 0 && ownerId != acc.AccountId;
             foreach (var appId in pkg.AppIds)
@@ -108,7 +112,7 @@ public sealed class SteamLibrary(SteamStore store) : IGameCatalogSource
         }
 
         var games = owners.Keys.Where(id => appMap.TryGetValue(id, out var a) && a.IsGame).OrderBy(id => appMap[id].Name, StringComparer.OrdinalIgnoreCase).ToList();
-        return new Snapshot { Apps = appMap, Owners = owners, DepotGame = depotGame, GameDepots = gameDepots, Games = games };
+        return new Snapshot { Apps = appMap, Owners = owners, DepotGame = depotGame, GameDepots = gameDepots, Games = games, LicensedDepots = licensedDepots };
     }
 
     // ------------------------------------------------------------------ IGameCatalog

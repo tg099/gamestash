@@ -31,7 +31,7 @@ public sealed class GameLoader(
     public IReadOnlyList<SelectedDepot> Selection(AppInfo app, GameSettings? s = null)
     {
         var snap = library.Current;
-        return DepotSelector.Select(app, s ?? SettingsOf(app.AppId), snap.App, snap.OwnedDlcs(app));
+        return DepotSelector.Select(app, s ?? SettingsOf(app.AppId), snap.App, snap.OwnedDlcs(app), snap.LicensedDepots);
     }
 
     public static Dictionary<uint, ulong> VersionMap(IEnumerable<SelectedDepot> sel) => sel.ToDictionary(d => d.DepotId, d => d.Manifest.Gid);
@@ -68,7 +68,17 @@ public sealed class GameLoader(
             var session = accounts.SessionFor(d.Shared ? gameId : d.AppId) ?? throw ApiException.Conflict("steam_offline");
             var host = cdn.Best ?? (await session.CdnHostsAsync(inner)).FirstOrDefault()?.Host ?? throw ApiException.Conflict("steam_offline");
             log.LogInformation("Fetching manifest {Manifest} of depot {Depot}", d.Manifest.Gid, d.DepotId);
-            return await session.ManifestAsync(d.AppId, d.DepotId, d.Manifest.Gid, d.Branch, host, inner);
+            try
+            {
+                return await session.ManifestAsync(d.AppId, d.DepotId, d.Manifest.Gid, d.Branch, host, inner);
+            }
+            catch (Exception e) when (e is not (OperationCanceledException or ApiException))
+            {
+                // Steam refused the manifest (no access to the depot, the CDN said no): a clear error
+                // instead of a bare 500, with the details in the log
+                log.LogWarning(e, "Manifest {Manifest} of depot {Depot} (app {App}) could not be fetched", d.Manifest.Gid, d.DepotId, d.AppId);
+                throw ApiException.Conflict("steam_manifest");
+            }
         }, ct);
 
     public async Task<LoadPreview> PreviewAsync(uint appId, CancellationToken ct)
