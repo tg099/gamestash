@@ -3,6 +3,7 @@ using Dapper;
 using Gamestash.Data;
 using Gamestash.Proxy;
 using Gamestash.Steam;
+using SteamKit2;
 
 namespace Gamestash.Tests.Steam;
 
@@ -68,6 +69,62 @@ public sealed class ReverseSpoolTests
             Assert.Equal(data, back);
             var building = after.Get<ReverseImport>().Building().Single();
             Assert.Equal((440u, 0, 1, (long)data.Length), (building.AppId, building.Queued, building.Done, building.Bytes));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [Fact]
+    public async Task Parts_that_cant_be_packed_come_from_the_internet_once_steam_is_there()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gamestash-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var token = FakeSteam.Token(76561198000000001);
+            List<LicenseInfo> licenses = [new LicenseInfo(100, 0, 0, DateTimeOffset.UtcNow.AddYears(-1))];
+            // random bytes don't pack into the 64 bytes the CDN's chunk has
+            var data = RandomNumberGenerator.GetBytes(100_000);
+            var sha = Convert.ToHexStringLower(SHA1.HashData(data));
+
+            using (var before = new SteamApp(dir))
+            {
+                before.Steam.Licenses[token] = licenses;
+                var admin = before.Browser();
+                await (await admin.Post("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123" })).Json();
+                await (await admin.Post("/api/steam/login/qr")).Json();
+                before.Steam.Qr!.Done.SetResult(new SteamLoginResult("tristan_steam", token));
+                for (var i = 0; i < 100; i++)
+                {
+                    var accounts = await (await admin.GetAsync("/api/steam/accounts")).Json();
+                    if (accounts.GetArrayLength() > 0 && accounts[0].GetProperty("games").GetInt32() > 0) break;
+                    await Task.Delay(50);
+                }
+                var vault = before.Get<TokenVault>();
+                using var c = before.Get<Db>().Open();
+                c.Execute("INSERT INTO steam_reverse_depots (depot_id, key, format, zstd_extra, content_type) VALUES (@d, @k, 'Lzma', NULL, NULL)",
+                    new { d = (long)Depot, k = vault.Protect(Convert.ToBase64String(FakeSteam.DepotKey(Depot))) });
+                c.Execute(
+                    """
+                    INSERT INTO steam_reverse_spool (sha, app_id, depot_id, compressed, uncompressed, checksum, received_at)
+                    VALUES (@sha, 440, @d, 64, @n, @adler, 0)
+                    """,
+                    new { sha, d = (long)Depot, n = data.Length, adler = (long)SteamKit2.CDN.DepotChunk.AdlerHash(data) });
+                var spool = Path.Combine(before.Get<CacheStore>().Root, ".reverse");
+                Directory.CreateDirectory(spool);
+                File.WriteAllBytes(Path.Combine(spool, sha), data);
+            }
+
+            using var after = new SteamApp(dir);
+            after.Steam.Licenses[token] = licenses;
+            var reverse = after.Get<ReverseImport>();
+            for (var i = 0; i < 300 && !after.Queue.Jobs.Any(j => j.GameId == "440"); i++) await Task.Delay(50);
+
+            var job = Assert.Single(after.Queue.Jobs, j => j.GameId == "440");
+            Assert.Equal(Gamestash.Prefill.PrefillReason.Install, job.Reason);
+            var building = reverse.Building().Single();
+            Assert.Equal((0, 0, 1, true), (building.Queued, building.Done, building.TooLarge, building.Fetching));
         }
         finally
         {

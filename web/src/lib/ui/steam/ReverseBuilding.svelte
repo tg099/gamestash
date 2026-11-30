@@ -16,8 +16,10 @@
 		const parts = [t('rev.lib.taken', { size: bytes(b.bytes) })];
 		if (b.too_large) parts.push(t('rev.lib.tooLarge', { n: num(b.too_large) }));
 		if (b.failed) parts.push(t('rev.lib.failedParts', { n: num(b.failed) }));
+		if (b.fetching) parts.push(t('rev.lib.fromNet'));
 		return parts.join(' · ');
 	}
+	const warn = (b: Building) => (b.too_large || b.failed) && !b.fetching;
 </script>
 
 {#if building.list.length}
@@ -29,8 +31,8 @@
 		<ul class="group">
 			{#each building.list as b (b.app_id)}
 				<li class="cell" style:--inset="56px">
-					<span class="tile-icon" style:background={b.queued > 0 ? 'var(--tile-blue)' : b.too_large || b.failed ? 'var(--tile-orange)' : 'var(--tile-green)'}>
-						<Glyph name={b.queued > 0 ? 'downloads' : b.too_large || b.failed ? 'alert' : 'check'} size={16} weight={2.6} />
+					<span class="tile-icon" style:background={b.queued > 0 || b.fetching ? 'var(--tile-blue)' : warn(b) ? 'var(--tile-orange)' : 'var(--tile-green)'}>
+						<Glyph name={b.queued > 0 || b.fetching ? 'downloads' : warn(b) ? 'alert' : 'check'} size={16} weight={2.6} />
 					</span>
 					<span class="grow">
 						<span class="b clip">{b.name}</span>

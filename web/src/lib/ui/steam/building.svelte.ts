@@ -4,7 +4,7 @@ import { untrack } from 'svelte';
 import { api, del } from '#lib/api.ts';
 import { cache } from '#lib/cache.svelte.ts';
 
-export type Building = { app_id: number; name: string; queued: number; queued_bytes: number; done: number; bytes: number; too_large: number; failed: number };
+export type Building = { app_id: number; name: string; queued: number; queued_bytes: number; done: number; bytes: number; too_large: number; failed: number; fetching: boolean };
 
 class ReverseBuilding {
 	list = $state<Building[]>([]);

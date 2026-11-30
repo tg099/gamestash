@@ -121,26 +121,39 @@ public static class ChunkBuilder
     }
 
     // ---------------------------------------------------------------- LZMA ("VZa")
-    // tried in this order until one fits; measured on CS2's LZMA chunks, the first fits almost always
-    private static readonly (int FastBytes, int Lc, int Pb)[] LzmaTries = [(32, 4, 0), (64, 4, 0), (32, 4, 2), (128, 4, 0), (32, 3, 2), (273, 3, 2)];
+    // tried in this order until one fits; measured on CS2's LZMA chunks, the first fits about 98 % of the
+    // time. Valve always packs with lc=3 lp=0 pb=2; for data in 2- or 4-byte units (textures, meshes, audio)
+    // literal position bits (lp) pack several percent tighter, which covers most of the rest.
+    private static readonly (int FastBytes, int Lc, int Lp, int Pb)[] LzmaTries =
+    [
+        (32, 4, 0, 0), (64, 4, 0, 0), (32, 4, 0, 2), (128, 4, 0, 0), (32, 3, 0, 2), (273, 3, 0, 2),
+        (128, 3, 1, 2), (32, 3, 0, 1), (128, 4, 0, 2), (32, 0, 1, 1), (32, 1, 2, 2), (273, 0, 2, 2),
+    ];
+
+    /// <summary>The LZMA properties (5 bytes) and stream of <paramref name="input"/>, appended to <paramref name="output"/>.</summary>
+    internal static void EncodeLzma(byte[] input, Stream output, int fastBytes, int lc, int lp, int pb)
+    {
+        // the window only needs to span the chunk (Valve does the same): less memory for the decoder
+        var dictionary = Math.Max(1 << 16, input.Length);
+        var enc = new LzmaEncoder();
+        enc.SetCoderProperties(
+            [LzmaProp.DictionarySize, LzmaProp.PosStateBits, LzmaProp.LitContextBits, LzmaProp.LitPosBits, LzmaProp.Algorithm, LzmaProp.NumFastBytes, LzmaProp.MatchFinder, LzmaProp.EndMarker],
+            [dictionary, pb, lc, lp, 2, fastBytes, "bt4", false]);
+        enc.WriteCoderProperties(output);
+        using var src = new MemoryStream(input);
+        enc.Code(src, output, -1, -1, null);
+    }
 
     private static byte[]? PackLzma(ReadOnlySpan<byte> data, int min, int max)
     {
         var crc = Crc32.HashToUInt32(data);
         var input = data.ToArray();
-        // the window only needs to span the chunk (Valve does the same): less memory for the decoder
-        var dictionary = Math.Max(1 << 16, input.Length);
-        foreach (var (fastBytes, lc, pb) in LzmaTries)
+        foreach (var (fastBytes, lc, lp, pb) in LzmaTries)
         {
             using var ms = new MemoryStream(input.Length + 64);
             ms.Write("VZa"u8);
             WriteU32(ms, crc);
-            var enc = new LzmaEncoder();
-            enc.SetCoderProperties(
-                [LzmaProp.DictionarySize, LzmaProp.PosStateBits, LzmaProp.LitContextBits, LzmaProp.LitPosBits, LzmaProp.Algorithm, LzmaProp.NumFastBytes, LzmaProp.MatchFinder, LzmaProp.EndMarker],
-                [dictionary, pb, lc, 0, 2, fastBytes, "bt4", false]);
-            enc.WriteCoderProperties(ms);
-            using (var src = new MemoryStream(input)) enc.Code(src, ms, -1, -1, null);
+            EncodeLzma(input, ms, fastBytes, lc, lp, pb);
             var bodyLength = ms.Length;
             var total = bodyLength + 10;
             if (total > max) continue;

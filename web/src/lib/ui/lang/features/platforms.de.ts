@@ -149,6 +149,7 @@ export const platformsDe = {
 	'rev.lib.noFiles': 'Keine Dateien des Spiels im gewählten Ordner gefunden',
 	'rev.lib.tooLarge': (v: V) => `${v.n} Teile zu groß`,
 	'rev.lib.failedParts': (v: V) => `${v.n} Teile fehlgeschlagen`,
+	'rev.lib.fromNet': 'Rest kommt aus dem Internet, siehe Warteschlange',
 	'rev.lib.busy': (v: V) => `Gerade wird ${v.game} übernommen. Ist das fertig, geht dieses Spiel.`,
 	'rev.side': (v: V) => `Vom PC · ${v.pct} %`,
 	'rev.sideTitle': 'Übernahme vom PC',

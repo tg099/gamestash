@@ -98,4 +98,32 @@ public sealed class ChunkBuilderTests
         var info = Info(data, Wire(ours));
         Assert.NotNull(ChunkBuilder.Build(data, info, t, Key, out _));
     }
+
+    [Fact]
+    public void Data_in_four_byte_units_fits_with_literal_position_bits()
+    {
+        // like a texture or mesh: 32-bit values whose low bytes are noise and high bytes follow a pattern.
+        // Valve packs with lc=3 lp=0 pb=2; Gamestash only gets there with lp > 0
+        var r = new Random(11);
+        var data = new byte[1 << 20];
+        for (var i = 0; i < data.Length; i += 4)
+        {
+            data[i] = (byte)r.Next(256);
+            data[i + 1] = (byte)r.Next(16);
+            data[i + 2] = (byte)(i / 4096);
+            data[i + 3] = 0x3f;
+        }
+        using var ms = new MemoryStream();
+        ChunkBuilder.EncodeLzma(data, ms, 32, 1, 2, 2);
+        var t = new ChunkTemplate(ChunkFormat.Lzma, [], null);
+        var info = Info(data, Wire((int)ms.Length + 17));
+        Assert.True(ChunkBuilder.Packed(data, t)!.Length > ms.Length + 17 + 15);
+
+        var chunk = ChunkBuilder.Build(data, info, t, Key, out var why);
+
+        Assert.Equal(BuildFailure.None, why);
+        var back = new byte[data.Length];
+        Assert.Equal(data.Length, SteamKit2.CDN.DepotChunk.Process(info, chunk!, back, Key));
+        Assert.Equal(data, back);
+    }
 }

@@ -4,6 +4,7 @@ using System.Threading.Channels;
 using Dapper;
 using Gamestash.Data;
 using Gamestash.Notify;
+using Gamestash.Prefill;
 using Gamestash.Proxy;
 using Gamestash.Web;
 using SteamKit2;
@@ -27,7 +28,8 @@ public sealed record ReversePlan(string Id, uint AppId, string Game, int Chunks,
 public sealed record ReverseStatus(string Id, int Total, int Done, int Mismatch, int NoRoom, long Bytes, bool Finished);
 
 /// <summary>A game whose chunks Gamestash is packing (or packed since it started): how far along.</summary>
-public sealed record ReverseBuilding(uint AppId, string Name, int Queued, long QueuedBytes, int Done, long Bytes, int TooLarge, int Failed);
+/// <param name="Fetching">what couldn't be packed was queued to come from the internet</param>
+public sealed record ReverseBuilding(uint AppId, string Name, int Queued, long QueuedBytes, int Done, long Bytes, int TooLarge, int Failed, bool Fetching);
 
 /// <summary>What became of a game's rebuilt chunks once PCs downloaded them.</summary>
 public sealed record ReverseStats(int Imported, int Served, int Accepted, int Rejected);
@@ -77,9 +79,10 @@ public sealed class ReverseImport : BackgroundService
         public string? Name = name;
         public int Queued, Done, TooLarge, Failed;
         public long QueuedBytes, Bytes;
+        public volatile bool Fetching;
 
         public ReverseBuilding View(uint appId, SteamLibrary library) => new(appId, Name ??= library.Current.App(appId)?.Name ?? $"App {appId}", Volatile.Read(ref Queued), Interlocked.Read(ref QueuedBytes),
-            Volatile.Read(ref Done), Interlocked.Read(ref Bytes), Volatile.Read(ref TooLarge), Volatile.Read(ref Failed));
+            Volatile.Read(ref Done), Interlocked.Read(ref Bytes), Volatile.Read(ref TooLarge), Volatile.Read(ref Failed), Fetching);
     }
 
     private string SpoolDir => Path.Combine(_cache.Root, ".reverse");
@@ -464,7 +467,7 @@ public sealed class ReverseImport : BackgroundService
     private void Count(Spooled w, Outcome outcome)
     {
         if (!_progress.TryGetValue(w.AppId, out var p)) return;
-        Interlocked.Decrement(ref p.Queued);
+        var left = Interlocked.Decrement(ref p.Queued);
         Interlocked.Add(ref p.QueuedBytes, -w.Uncompressed);
         switch (outcome)
         {
@@ -479,7 +482,51 @@ public sealed class ReverseImport : BackgroundService
                 Interlocked.Increment(ref p.Failed);
                 break;
         }
+        if (left == 0 && (Volatile.Read(ref p.TooLarge) > 0 || Volatile.Read(ref p.Failed) > 0)) _ = FetchRestAsync(w.AppId, p);
         _changes.Jobs();
+    }
+
+    /// <summary>
+    /// Parts that couldn't be packed (a few percent of a big game: Valve's packer got them smaller than
+    /// Gamestash can) come from the internet now instead of when a PC first needs them: the game is
+    /// complete in the cache afterwards, like after a normal download.
+    /// </summary>
+    private async Task FetchRestAsync(uint appId, Progress p)
+    {
+        // right after a restart the spool may be through before Steam is connected: wait for it a while
+        var until = _time.GetUtcNow() + TimeSpan.FromHours(1);
+        var failures = 0;
+        for (var attempt = 0; ; attempt++)
+        {
+            if (_library.Current.App(appId) is not null && _accounts.SessionFor(appId) is not null)
+            {
+                try
+                {
+                    var job = await _loader.LoadAsync(appId, PrefillReason.Install, null, CancellationToken.None);
+                    p.Fetching = job is not null;
+                    if (job is not null) _log.LogInformation("Reverse import: the parts that couldn't be packed come from the internet (job {Job})", job);
+                    _changes.Jobs();
+                    return;
+                }
+                catch (Exception e) when (++failures < 3)
+                {
+                    _log.LogInformation(e, "Reverse import: loading the parts that couldn't be packed failed, trying again");
+                    await Task.Delay(TimeSpan.FromMinutes(1), _time);
+                    continue;
+                }
+                catch (Exception e)
+                {
+                    _log.LogWarning(e, "Reverse import: loading the parts that couldn't be packed failed");
+                    return;
+                }
+            }
+            if (_time.GetUtcNow() > until)
+            {
+                _log.LogWarning("Reverse import: Steam not ready, the parts that couldn't be packed come from the internet when a PC needs them");
+                return;
+            }
+            await Task.Delay(TimeSpan.FromSeconds(attempt < 10 ? 2 : 30), _time);
+        }
     }
 
     private Outcome Build(Spooled w)
