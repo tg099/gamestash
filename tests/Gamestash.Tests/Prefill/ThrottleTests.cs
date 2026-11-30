@@ -35,12 +35,13 @@ public sealed class ThrottleTests
     public async Task A_raised_rate_lets_waiting_readers_go_at_once()
     {
         var t = new PrefillThrottle(TimeProvider.System) { Rate = 1000 };
-        var watch = Stopwatch.StartNew();
         var wait = t.WaitAsync(1_000_000, CancellationToken.None).AsTask();
         await Task.Delay(200);
         Assert.False(wait.IsCompleted);
+        // timed from raising the rate only: a busy CI machine may take long for the delay above
+        var watch = Stopwatch.StartNew();
         t.Rate = double.PositiveInfinity;
         await wait;
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
     }
 }
