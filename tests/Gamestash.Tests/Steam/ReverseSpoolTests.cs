@@ -119,7 +119,9 @@ public sealed class ReverseSpoolTests
             using var after = new SteamApp(dir);
             after.Steam.Licenses[token] = licenses;
             var reverse = after.Get<ReverseImport>();
-            for (var i = 0; i < 300 && !after.Queue.Jobs.Any(j => j.GameId == "440"); i++) await Task.Delay(50);
+            // the job is queued a moment before the game is marked as fetching
+            for (var i = 0; i < 300 && !(after.Queue.Jobs.Any(j => j.GameId == "440") && reverse.Building().SingleOrDefault()?.Fetching == true); i++)
+                await Task.Delay(50);
 
             var job = Assert.Single(after.Queue.Jobs, j => j.GameId == "440");
             Assert.Equal(Gamestash.Prefill.PrefillReason.Install, job.Reason);
