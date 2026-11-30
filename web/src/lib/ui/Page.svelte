@@ -177,6 +177,11 @@
 		opacity: 1;
 	}
 	@media (min-width: 721px) {
+		/* with a visible scrollbar (mouse attached, or always on): keep its room on short pages
+		   too, or everything moves sideways when one page scrolls and the next does not */
+		.scroller {
+			scrollbar-gutter: stable;
+		}
 		/* desktop: the large title shares the row with the buttons on the right instead of
 		   sitting under an empty bar */
 		.large {

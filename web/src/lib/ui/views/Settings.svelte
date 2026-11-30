@@ -69,6 +69,18 @@
 		if (onTab && admin && (current?.id === 'updates' || current?.id === 'people' || current?.id === 'network')) steamSettings.load();
 	});
 
+	// another area starts at its top, not wherever the last one was scrolled to (which also made
+	// the page jump when the new area was shorter)
+	let root: HTMLElement | undefined = $state();
+	let shownId: string | null | undefined = undefined;
+	let started = false;
+	$effect(() => {
+		const id = current?.id ?? null;
+		if (started && id !== shownId) root?.closest('.scroller')?.scrollTo({ top: 0 });
+		started = !!root;
+		shownId = id;
+	});
+
 	// small hints in the list: what needs a look
 	const steamWarn = $derived((steam.accounts ?? []).some((a) => a.mine && a.state === 'signin'));
 	const badge = (id: string) => (id === 'accounts' && steamWarn) || (id === 'about' && admin && updates.fresh);
@@ -277,30 +289,35 @@
 	title={ui.phone && current ? t(current.label) : t('tab.settings')}
 	back={ui.phone && current ? { label: t('tab.settings'), run: () => nav.openSettings(null) } : undefined}
 >
-	{#if ui.phone}
-		{#if current}
-			{#if current.lead}<p class="lead phone">{t(current.lead)}</p>{/if}
-			<div class="pane">{#key current.id}{@render area(current)}{/key}</div>
-		{:else}
-			<div class="list phone">{@render list()}</div>
-		{/if}
-	{:else}
-		<div class="split">
-			<nav class="list" aria-label={t('tab.settings')}>{@render list()}</nav>
+	<div class="root" bind:this={root}>
+		{#if ui.phone}
 			{#if current}
-				<div class="pane">
-					<header class="pane-head">
-						<h2>{t(current.label)}</h2>
-						{#if current.lead}<p class="lead">{t(current.lead)}</p>{/if}
-					</header>
-					{#key current.id}{@render area(current)}{/key}
-				</div>
+				{#if current.lead}<p class="lead phone">{t(current.lead)}</p>{/if}
+				<div class="pane">{#key current.id}{@render area(current)}{/key}</div>
+			{:else}
+				<div class="list phone">{@render list()}</div>
 			{/if}
-		</div>
-	{/if}
+		{:else}
+			<div class="split">
+				<nav class="list" aria-label={t('tab.settings')}>{@render list()}</nav>
+				{#if current}
+					<!-- no heading of its own: the list beside it already says where you are. The first line
+					     is there with or without a lead, so the boxes start at the same height in every area. -->
+					<div class="pane">
+						<p class="lead top" aria-hidden={!current.lead}>{current.lead ? t(current.lead) : '\u00a0'}</p>
+						{#key current.id}{@render area(current)}{/key}
+					</div>
+				{/if}
+			</div>
+		{/if}
+	</div>
 </Page>
 
 <style>
+	.root {
+		display: contents;
+	}
+
 	/* ------------------------------------------------ the list of areas */
 	.list-head {
 		padding: 0 16px 8px;
@@ -339,8 +356,9 @@
 	}
 	.split .list {
 		position: sticky;
-		/* counted from below the scroller's top padding (the bar) */
-		top: 16px;
+		/* counted from below the scroller's top padding (the bar). Must not be more than the room the
+		   list has above it at rest (~9px), or a long area pushes it down and the page jumps. */
+		top: 0;
 	}
 	.split .areas .cell {
 		min-height: 46px;
@@ -354,24 +372,20 @@
 	.pane {
 		max-width: 920px;
 	}
-	.pane-head {
-		margin: 0 0 24px;
-		padding: 0 4px;
-	}
-	.pane-head h2 {
-		font-size: var(--f-t2);
-		font-weight: 600;
-		letter-spacing: var(--tr-t2);
-	}
 	.lead {
 		max-width: 70ch;
-		margin-top: 6px;
 		font-size: var(--f-sub);
 		line-height: 1.45;
 		color: var(--label-2);
 	}
+	/* desktop: in the row of the list's first group heading */
+	.lead.top {
+		padding: 0 16px;
+		margin-bottom: 20px;
+	}
+	/* phone: under the large title, on its left edge */
 	.lead.phone {
-		margin: -8px 20px 20px;
+		margin: -8px 16px 20px;
 	}
 	.plat {
 		margin: 0 0 24px;

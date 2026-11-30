@@ -401,6 +401,11 @@ button {
 	outline: 3px solid color-mix(in srgb, var(--tint-fill) 70%, var(--accent));
 	outline-offset: 2px;
 }
+/* rows in a rounded box: the box clips anything outside a row, so the ring goes inside */
+.group .cell:focus-visible {
+	outline-offset: -3px;
+	border-radius: calc(var(--r-group) - 4px);
+}
 
 /* ------------------------------------------------------------ Liquid Glass
    A layer that bends what's behind it (blur + saturation), a bright rim where light hits the

@@ -95,7 +95,7 @@
 
 			<div class="section">
 				<div class="group">
-					<button class="cell" onclick={check} disabled={checking}>
+					<button class="cell center" onclick={check} disabled={checking}>
 						<span class="grow tintc">{checking ? t('manage.speedRunning') : t('manage.speedThis')}</span>
 					</button>
 					<button class="cell center" onclick={removeAll}>

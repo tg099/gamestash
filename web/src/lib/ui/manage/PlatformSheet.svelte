@@ -115,7 +115,7 @@
 		{#if all.length}
 			<div class="section">
 				<div class="group">
-					<button class="cell" onclick={() => manage.speedCheck(service)}>
+					<button class="cell center" onclick={() => manage.speedCheck(service)}>
 						<span class="grow tintc">{t('manage.speedPlatform', { name })}</span>
 					</button>
 					<button class="cell center" onclick={deleteAll}>

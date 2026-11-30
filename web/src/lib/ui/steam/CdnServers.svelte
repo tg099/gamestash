@@ -24,7 +24,7 @@
 				</li>
 			{/each}
 			<li>
-				<button class="cell" onclick={() => steamSettings.measure()} disabled={steamSettings.measuring}>
+				<button class="cell center" onclick={() => steamSettings.measure()} disabled={steamSettings.measuring}>
 					<span class="grow tintc">{steamSettings.measuring ? t('steam.set.measuring') : t('steam.set.measure')}</span>
 				</button>
 			</li>

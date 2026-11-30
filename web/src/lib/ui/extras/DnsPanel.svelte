@@ -90,7 +90,7 @@
 							<span class="lbl">{t('extras.d.failover')}</span>
 							<input class="in mono" bind:value={f.failover_name} placeholder={t('extras.d.failoverPh')} autocomplete="off" spellcheck="false" autocapitalize="off" />
 						</label>
-						<button class="cell" type="submit" disabled={busy || !f.dns_server || !f.gamestash_ip}>
+						<button class="cell center" type="submit" disabled={busy || !f.dns_server || !f.gamestash_ip}>
 							<span class="grow tintc">{#if busy}{t('extras.d.running')}{:else}{result ? t('extras.d.again') : t('extras.d.run')}{/if}</span>
 							{#if busy}<span class="spin" aria-hidden="true"></span>{/if}
 						</button>
@@ -271,7 +271,10 @@
 	.cell .lbl {
 		width: 7.5em;
 	}
+	/* at the end of the row, so the centred label stays put while it runs */
 	.spin {
+		position: absolute;
+		right: 16px;
 		width: 16px;
 		height: 16px;
 		border-radius: 50%;
