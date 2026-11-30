@@ -6,7 +6,12 @@ using Gamestash.Proxy;
 namespace Gamestash.Manage;
 
 /// <summary>One cache group (Steam depot, else host) with what it takes up.</summary>
-public sealed record GroupStat(string Service, string Group, long Bytes, long Files, long LastUsed, long FirstStored);
+public sealed record GroupStat(string Service, string Group, long Bytes, long Files, long LastUsed, long FirstStored)
+{
+    // for Dapper: with an empty cache SQLite reports no column types, so matching the positional
+    // constructor fails; with this one Dapper sets the properties instead
+    public GroupStat() : this("", "", 0, 0, 0, 0) { }
+}
 
 /// <summary>Speed check result of a group: how fast its files came off the disk.</summary>
 public sealed record SpeedResult(long Bytes, double Seconds, bool MaybeCached, long MeasuredAt)

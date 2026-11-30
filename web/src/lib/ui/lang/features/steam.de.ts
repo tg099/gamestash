@@ -103,6 +103,8 @@ export const steamDe = {
 	'steam.g.depot': (v: V) => `Depot ${v.id}`,
 	'steam.g.redist': 'Laufzeitbibliotheken',
 	'steam.g.shared': 'von mehreren Spielen genutzt',
+	'steam.g.remove': 'Aus dem Cache löschen',
+	'steam.g.removeFollow': 'Gamestash hält das Spiel aktuell: Beim nächsten Update lädt es die neue Version wieder. Schalte „Aktuell halten“ aus, wenn es wegbleiben soll.',
 	'steam.g.lastPlayed': (v: V) => `Zuletzt gespielt ${v.ago}`,
 
 	// update modes

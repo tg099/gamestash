@@ -9,6 +9,7 @@
 	import { t } from '../i18n.svelte.ts';
 	import { ago, ui } from '../ui.svelte.ts';
 	import Cover from './Cover.svelte';
+	import { manage } from '../manage/index.ts';
 	import ModePicker from './ModePicker.svelte';
 	import { languageName, share, steam, type Detail, type Mode, type Override, type Preview } from './steam.svelte.ts';
 	import { cacheStatus, when } from './status.ts';
@@ -448,6 +449,18 @@
 				</details>
 				{#if g.last_played}<p class="section-foot">{t('steam.g.lastPlayed', { ago: ago(g.last_played) })}</p>{/if}
 			</div>
+
+			{#if admin && g.cached > 0}
+				<!-- deleting goes through storage management: same preview (space, time to download again) and job -->
+				<div class="section">
+					<div class="group">
+						<button class="cell center" onclick={() => manage.confirmDelete({ service: 'steam', game: String(g.app_id) }, g.name, () => load(g.app_id))}>
+							<span class="grow danger">{t('steam.g.remove')}</span>
+						</button>
+					</div>
+					{#if g.follow}<p class="section-foot">{t('steam.g.removeFollow')}</p>{/if}
+				</div>
+			{/if}
 		</div>
 	{:else}
 		<div class="game"><p class="t-sub t-2 wait">{t('steam.loading')}</p></div>

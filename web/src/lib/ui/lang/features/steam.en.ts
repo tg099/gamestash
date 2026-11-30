@@ -103,6 +103,8 @@ export const steamEn: Record<keyof typeof steamDe, string | ((v: V) => string)> 
 	'steam.g.depot': (v: V) => `Depot ${v.id}`,
 	'steam.g.redist': 'Runtime libraries',
 	'steam.g.shared': 'shared by several games',
+	'steam.g.remove': 'Delete from the cache',
+	'steam.g.removeFollow': 'Gamestash keeps this game up to date: the next update loads the new version again. Switch off "Keep up to date" if it should stay gone.',
 	'steam.g.lastPlayed': (v: V) => `Last played ${v.ago}`,
 
 	'steam.mode.auto': 'Automatic',
