@@ -58,3 +58,11 @@ GAMESTASH_WEB_DIR=web/build GAMESTASH_CACHE_DIR=data/cache GAMESTASH_CACHE_PORT=
 dotnet test                                                      # Server-Tests
 cd web && npm run dev                                            # Oberfläche mit Hot Reload auf :5173, API über :8080
 ```
+
+## Lizenz
+
+[PolyForm Strict License 1.0.0](LICENSE) mit zusätzlichen Erlaubnissen. Kurz gesagt:
+
+- Du darfst Gamestash kostenlos für dich nutzen und kostenlos für Freunde und Familie bereitstellen.
+- Keine kommerzielle Nutzung, kein Verkauf (auch nicht des Zugangs), keine Weitergabe und keine eigenen, geänderten Versionen oder Forks.
+- Änderungen sind nur erlaubt, um sie hier als Pull Request vorzuschlagen.

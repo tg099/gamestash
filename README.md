@@ -58,3 +58,11 @@ GAMESTASH_WEB_DIR=web/build GAMESTASH_CACHE_DIR=data/cache GAMESTASH_CACHE_PORT=
 dotnet test                                                      # server tests
 cd web && npm run dev                                            # UI with hot reload on :5173, API proxied to :8080
 ```
+
+## License
+
+[PolyForm Strict License 1.0.0](LICENSE) with additional permissions. In short:
+
+- You may use Gamestash for free for yourself and host it for friends and family, free of charge.
+- No commercial use, no selling it or access to it, no redistribution and no changed versions or forks of your own.
+- Changes are only allowed to propose them here as a pull request.
