@@ -11,9 +11,31 @@ namespace Gamestash.Steam;
 /// SteamKit2 under the interfaces of SteamNet.cs. HTTP to Steam's content servers is resolved with the
 /// public DNS, like the cache does: the household DNS answers those names with Gamestash itself.
 /// </summary>
-public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs) : ISteamConnector, ISteamAuth, ICdnProbe
+public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs, Gamestash.Data.Settings? settings = null) : ISteamConnector, ISteamAuth, ICdnProbe
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    private uint? _loginId;
+
+    /// <summary>
+    /// The login id of this installation. Steam keeps one session per account and login id; a second
+    /// program with the same id (a test copy of Gamestash, an old container) replaces the session and
+    /// the two push each other out every few seconds. A random id per installation avoids that.
+    /// </summary>
+    internal uint LoginId
+    {
+        get
+        {
+            if (_loginId is { } id) return id;
+            var stored = settings?.Get<uint?>("steam.login_id");
+            if (stored is not { } v || v == 0)
+            {
+                v = (uint)System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue);
+                settings?.Set("steam.login_id", v);
+            }
+            _loginId = v;
+            return v;
+        }
+    }
 
     internal SteamConfiguration Configuration() => SteamConfiguration.Create(b => b
         .WithConnectionTimeout(Timeout)
@@ -291,6 +313,7 @@ internal sealed class SteamKitSession : ISteamSession
         _manager.Subscribe<SteamUser.LoggedOffCallback>(cb =>
         {
             _log.LogInformation("Steam logged the session off: {Result}", cb.Result);
+            CloseReason = cb.Result == EResult.LogonSessionReplaced ? "replaced" : cb.Result.ToString();
             _client.Disconnect();
         });
         _manager.Subscribe<SteamUser.AccountInfoCallback>(cb => PersonaName = cb.PersonaName);
@@ -317,6 +340,7 @@ internal sealed class SteamKitSession : ISteamSession
     public event Action<IReadOnlyList<LicenseInfo>>? LicensesChanged;
     public event Action<uint>? PlayingChanged;
     public string? RenewedToken { get; private set; }
+    public string? CloseReason { get; private set; }
 
     public async Task LogOnAsync(string accountName, string refreshToken, CancellationToken ct)
     {
@@ -325,8 +349,8 @@ internal sealed class SteamKitSession : ISteamSession
             Username = accountName,
             AccessToken = refreshToken,
             ShouldRememberPassword = true,
-            // a fixed id of its own: Gamestash never pushes the person's Steam client out
-            LoginID = 0x47534831,
+            // an id of its own: Gamestash never pushes the person's Steam client (or another Gamestash) out
+            LoginID = _net.LoginId,
         }), ct);
         // refresh tokens last about 200 days; ask for a fresh one on each connect, Steam decides
         try

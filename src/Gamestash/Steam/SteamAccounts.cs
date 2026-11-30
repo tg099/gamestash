@@ -29,6 +29,8 @@ public sealed class SteamAccounts(
         public volatile ConnectionState State = new(Connection.Connecting, null, 0, null, 0);
         public volatile ISteamSession? Session;
         public Task? Loop;
+        /// <summary>Since when the account has had no connection (unix seconds), 0 while connected.</summary>
+        public long DownSince;
     }
 
     private readonly ConcurrentDictionary<long, Runner> _runners = new();
@@ -41,6 +43,10 @@ public sealed class SteamAccounts(
 
     public ConnectionState StateOf(long accountId) =>
         _runners.TryGetValue(accountId, out var r) ? r.State : new ConnectionState(Connection.SignInAgain, null, 0, null, 0);
+
+    /// <summary>Since when the account has been without a connection (unix seconds); retries don't reset it. Null while connected.</summary>
+    public long? DownSince(long accountId) =>
+        _runners.TryGetValue(accountId, out var r) ? (r.DownSince == 0 ? null : r.DownSince) : null;
 
     /// <summary>All connected sessions with their account.</summary>
     public IReadOnlyList<(SteamAccount Account, ISteamSession Session)> Sessions() =>
@@ -79,7 +85,7 @@ public sealed class SteamAccounts(
     /// <summary>(Re)starts the connection of an account, e.g. right after linking it.</summary>
     public void Start(SteamAccount account)
     {
-        var r = new Runner { Account = account, Stop = CancellationTokenSource.CreateLinkedTokenSource(_stopping) };
+        var r = new Runner { Account = account, Stop = CancellationTokenSource.CreateLinkedTokenSource(_stopping), DownSince = Now };
         if (_runners.TryRemove(account.Id, out var old)) _ = StopRunner(old);
         _runners[account.Id] = r;
         r.Loop = Task.Run(() => RunAsync(r, r.Stop.Token));
@@ -142,11 +148,12 @@ public sealed class SteamAccounts(
                 continue;
             }
 
-            pause = TimeSpan.FromSeconds(5);
+            var connectedAt = time.GetUtcNow();
             if (session.RenewedToken is { } renewed) store.SetToken(account.Id, vault.Protect(renewed));
             store.SetPersona(account.Id, session.PersonaName);
             r.Session = session;
             r.State = new ConnectionState(Connection.Connected, null, Now, null, 0);
+            r.DownSince = 0;
             log.LogInformation("Steam account {Account} connected", account.AccountName);
 
             void Playing(uint app)
@@ -171,13 +178,20 @@ public sealed class SteamAccounts(
             {
                 session.PlayingChanged -= Playing;
                 r.Session = null;
+                r.DownSince = Now;
                 if (r.State.PlayingApp != 0) gameMode.Report(source, false, null);
                 await session.DisposeAsync();
             }
             if (ct.IsCancellationRequested) return;
-            r.State = new ConnectionState(Connection.Offline, "disconnected", Now, Now + 5, 0);
-            log.LogInformation("Steam account {Account} lost its connection", account.AccountName);
-            try { await Task.Delay(pause, time, ct); } catch (OperationCanceledException) { return; }
+            // a session that held for a while: back quickly. One that ends right after logon (Steam
+            // pushes it out, the network drops) waits longer each time instead of hammering Steam.
+            if (time.GetUtcNow() - connectedAt > TimeSpan.FromMinutes(10)) pause = TimeSpan.FromSeconds(5);
+            var wait = pause;
+            pause = TimeSpan.FromSeconds(Math.Min(300, pause.TotalSeconds * 2));
+            var reason = session.CloseReason ?? "disconnected";
+            r.State = new ConnectionState(Connection.Offline, reason, Now, Now + (long)wait.TotalSeconds, 0);
+            log.LogInformation("Steam account {Account} lost its connection ({Reason}), next try in {Seconds:F0} s", account.AccountName, reason, wait.TotalSeconds);
+            try { await Task.Delay(wait, time, ct); } catch (OperationCanceledException) { return; }
         }
     }
 

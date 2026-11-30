@@ -56,6 +56,9 @@ public interface ISteamSession : IAsyncDisposable
     /// <summary>A new refresh token, if Steam renewed it during logon.</summary>
     string? RenewedToken { get; }
 
+    /// <summary>Why Steam ended the session, once <see cref="Closed"/> completed ("replaced": signed in elsewhere with the same login id).</summary>
+    string? CloseReason => null;
+
     Task<IReadOnlyList<PicsEntry>> AppInfoAsync(IReadOnlyCollection<uint> appIds, CancellationToken ct);
     Task<IReadOnlyList<PicsEntry>> PackageInfoAsync(IReadOnlyCollection<LicenseInfo> packages, CancellationToken ct);
     Task<PicsChanges> ChangesSinceAsync(uint changeNumber, CancellationToken ct);

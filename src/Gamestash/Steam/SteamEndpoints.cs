@@ -83,16 +83,31 @@ public static class SteamEndpoints
             var rows = store.Games().ToDictionary(r => (uint)r.AppId);
             var played = store.LastPlayed();
             var reqs = store.Requests().Where(r => r.Status is "pending" or "approved").GroupBy(r => (uint)r.AppId).ToDictionary(x => x.Key, x => x.ToList());
-            var playing = store.Accounts().Select(a => accounts.StateOf(a.Id).PlayingApp).Where(x => x != 0).ToHashSet();
+            var linked = store.Accounts();
+            var playing = linked.Select(a => accounts.StateOf(a.Id).PlayingApp).Where(x => x != 0).ToHashSet();
+            var connected = accounts.Sessions().Count;
             return new
             {
-                Connected = accounts.Sessions().Count,
-                Accounts = store.Accounts().Count,
+                Connected = connected,
+                Accounts = linked.Count,
+                Offline = connected > 0 || linked.Count == 0 ? null : OfflineOf(linked, accounts),
                 Quota = requests.QuotaOf(me.Id),
                 QuotaUsed = requests.UsedBy(me.Id),
                 Games = snap.Games.Select(id => Summary(snap, snap.Apps[id], rows.GetValueOrDefault(id), loader, played, reqs.GetValueOrDefault(id), me, playing.Contains(id))),
             };
         });
+
+        // why no account is connected: sign-in needed beats all; else the most recent reason, and since
+        // when nothing has been connected (the UI waits a moment before it worries anybody)
+        static object OfflineOf(IReadOnlyList<SteamAccount> linked, SteamAccounts accounts)
+        {
+            var states = linked.Select(a => (a, st: a.TokenInvalid ? new ConnectionState(Connection.SignInAgain, null, 0, null, 0) : accounts.StateOf(a.Id))).ToList();
+            var signIn = states.All(x => x.st.State == Connection.SignInAgain);
+            var since = states.Select(x => x.a.TokenInvalid ? 0 : accounts.DownSince(x.a.Id) ?? 0).DefaultIfEmpty(0).Max();
+            var reason = signIn ? "signin" : states.Select(x => x.st.Error).FirstOrDefault(e => e == "replaced") ?? "connecting";
+            var retry = states.Select(x => x.st.RetryAt).Where(x => x is not null).DefaultIfEmpty(null).Min();
+            return new { Reason = reason, Since = since == 0 ? (long?)null : since, RetryAt = retry };
+        }
 
         g.MapGet("/games/{id:long}", (long id, HttpContext ctx, SteamStore store, SteamLibrary library, SteamAccounts accounts, GameLoader loader, SteamRequests requests) =>
         {
