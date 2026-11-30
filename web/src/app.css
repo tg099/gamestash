@@ -627,18 +627,21 @@ button {
 	max-width: none;
 	break-inside: avoid;
 }
-/* settings: an area's page next to the list of areas; its blocks flow in columns as wide as it gets */
+/* settings: an area's page next to the list of areas, one column of blocks with one rhythm */
 .view .pane .section,
 .pane .section {
 	margin: 0 0 28px;
 	max-width: none;
 }
-.view .pane .flow,
-.pane .flow {
-	margin: 0;
-	max-width: none;
-	columns: 2 440px;
-	column-gap: 28px;
+.pane .section-head {
+	padding: 0 0 8px;
+}
+.pane .section-foot {
+	padding-top: 8px;
+}
+a.cell {
+	color: inherit;
+	text-decoration: none;
 }
 /* a block's own heading inside a section (settings: one topic, several parts) */
 .sub-head {
@@ -674,7 +677,8 @@ button {
 	font-size: var(--f-sub);
 	font-weight: 500;
 }
-.pick[aria-pressed='true'] {
+.pick[aria-pressed='true'],
+.pick[aria-checked='true'] {
 	background: var(--tint-fill);
 	color: var(--on-tint);
 	box-shadow: var(--fill-shadow);

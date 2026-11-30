@@ -37,7 +37,7 @@
 				<Switch checked={s.defaults.auto_approve} label={t('steam.set.autoApprove')} onchange={(v) => steamSettings.save({ auto_approve: v })} />
 			</div>
 			<label class="cell">
-				<span class="grow"><span class="b">{t('steam.set.defaultQuota')}</span><span class="b t-foot t-2">{t('steam.set.quotaFoot')}</span></span>
+				<span class="grow">{t('steam.set.defaultQuota')}</span>
 				<input class="in num" inputmode="decimal" bind:value={defaultQuota} onblur={saveDefault} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} placeholder={t('steam.set.noLimit')} aria-label={t('steam.set.defaultQuota')} />
 				<span class="unit">GB</span>
 			</label>

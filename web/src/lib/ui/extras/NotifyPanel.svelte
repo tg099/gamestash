@@ -99,6 +99,7 @@
 
 		{#if st}
 			<div class="section">
+				<div class="section-head"><span class="caps">{t('extras.n.where')}</span></div>
 				<div class="group">
 					<div class="cell">
 						<span class="logo ntfy" aria-hidden="true">n</span>
@@ -117,12 +118,6 @@
 						<SecretCell label={t('extras.n.token')} mask={st.ntfy.token} bind:value={f.ntfy.token} bind:cleared={f.ntfy.cleared} placeholder={t('extras.optional')} />
 						{@render testCell('ntfy')}
 					{/if}
-				</div>
-				{#if f.ntfy.enabled}{@render foot('ntfy', 'extras.n.ntfyFoot')}{/if}
-			</div>
-
-			<div class="section">
-				<div class="group">
 					<div class="cell">
 						<span class="logo discord" aria-hidden="true">D</span>
 						<span class="grow strong">Discord</span>
@@ -132,12 +127,6 @@
 						<SecretCell label={t('extras.n.webhook')} mask={st.discord.webhook} bind:value={f.discord.webhook} bind:cleared={f.discord.cleared} placeholder="https://discord.com/api/webhooks/…" />
 						{@render testCell('discord')}
 					{/if}
-				</div>
-				{#if f.discord.enabled}{@render foot('discord', 'extras.n.discordFoot')}{/if}
-			</div>
-
-			<div class="section">
-				<div class="group">
 					<div class="cell">
 						<span class="logo telegram" aria-hidden="true">T</span>
 						<span class="grow strong">Telegram</span>
@@ -152,6 +141,8 @@
 						{@render testCell('telegram')}
 					{/if}
 				</div>
+				{#if f.ntfy.enabled}{@render foot('ntfy', 'extras.n.ntfyFoot')}{/if}
+				{#if f.discord.enabled}{@render foot('discord', 'extras.n.discordFoot')}{/if}
 				{#if f.telegram.enabled}{@render foot('telegram', 'extras.n.telegramFoot')}{/if}
 			</div>
 
@@ -161,16 +152,12 @@
 					{#each KINDS as k (k)}
 						<li>
 							<div class="cell kind">
-								<span class="grow">
-									<span class="b">{t(`extras.kind.${k}` as Key)}</span>
-									<span class="b t-foot t-2">{t(`extras.kind.${k}Hint` as Key)}</span>
-								</span>
+								<span class="grow" title={t(`extras.kind.${k}Hint` as Key)}>{t(`extras.kind.${k}` as Key)}</span>
 								<Switch bind:checked={f.kinds[k]} label={t(`extras.kind.${k}` as Key)} />
 							</div>
 						</li>
 					{/each}
 				</ul>
-				<p class="section-foot">{t('extras.n.kindsFoot')}</p>
 				{#if st.suppressed > 0}<p class="section-foot">{t('extras.n.suppressed', { n: st.suppressed })}</p>{/if}
 			</div>
 		{/if}
@@ -206,9 +193,5 @@
 	}
 	.telegram {
 		background: #2aabee;
-	}
-	.kind {
-		padding-top: 10px;
-		padding-bottom: 10px;
 	}
 </style>

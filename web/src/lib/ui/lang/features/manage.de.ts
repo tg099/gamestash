@@ -17,7 +17,7 @@ export const manageDe = {
 	'manage.limitEnvShort': 'aus der Docker-Vorlage',
 	'manage.limitFixedShort': 'fest eingestellt',
 	'manage.folder': 'Ordner',
-	'manage.limitFoot': 'Ist die Obergrenze erreicht, entfernt Gamestash das, was am längsten von keinem PC geladen wurde.',
+	'manage.limitFoot': 'Ist die Grenze erreicht, fliegt raus, was am längsten kein PC geladen hat.',
 	'manage.limitModeAuto': 'Automatisch',
 	'manage.limitModeFixed': 'Fester Wert',
 	'manage.limitAutoText': 'Der Cache darf den Datenträger füllen, bis noch 5 % frei sind. Das sind derzeit {size}.',
@@ -97,7 +97,7 @@ export const manageDe = {
 	'manage.speedAll': 'Lesetempo',
 	'manage.speedNever': 'Misst, ob jedes Spiel schnell genug von der Platte kommt.',
 	'manage.speedSlowSummary': (v: V) => `${v.n} von ${v.of} lesen zu langsam · ${v.ago}`,
-	'manage.speedFineSummary': (v: V) => `Alle ${v.n} schnell genug, das langsamste mit ${v.speed} · ${v.ago}`,
+	'manage.speedFineSummary': (v: V) => (v.n === 1 ? `Schnell genug (${v.speed}) · ${v.ago}` : `Alle ${v.n} schnell genug, das langsamste mit ${v.speed} · ${v.ago}`),
 	'manage.speedStarted': 'Lesetempo wird im Hintergrund geprüft',
 	'manage.speedFine': (v: V) => `Lesetempo geprüft: ${v.n === 1 ? 'schnell genug' : 'alle schnell genug'}`,
 	'manage.speedSlow': (v: V) => `${v.n} ${pl(v.n, 'Eintrag liest', 'Einträge lesen')} langsamer, als das Netz braucht`,
@@ -117,7 +117,7 @@ export const manageDe = {
 	'manage.cleanQ': 'Fremde Dateien entfernen?',
 	'manage.cleanMsg': (v: V) => `${v.n} ${pl(v.n, 'Datei', 'Dateien')} im Cache-Ordner gehören zu nichts, was Gamestash kennt (${v.size}). Andere Dateien im Ordner bleiben unberührt.`,
 	'manage.clean': 'Entfernen',
-	'manage.checksFoot': 'Beide Prüfungen laufen im Hintergrund und pausieren, solange PCs aus dem Cache laden. Das Netz braucht {lan}.',
+	'manage.checksFoot': 'Laufen im Hintergrund und pausieren, solange PCs laden.',
 
 	// devices
 	'manage.devices': 'Geräte',
@@ -132,7 +132,7 @@ export const manageDe = {
 	'manage.removedFull': 'Speicher war voll',
 	'manage.removedBy': 'gelöscht von {name}',
 	'manage.removedManual': 'von Hand gelöscht',
-	'manage.removedFoot': 'Was hier steht, muss beim nächsten Mal wieder aus dem Internet geladen werden.',
+	'manage.removedFoot': 'Das muss beim nächsten Mal wieder aus dem Internet kommen.',
 
 	// clean-up card and review
 	'manage.cleanup': 'Aufräumen',

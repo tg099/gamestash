@@ -5,8 +5,7 @@ export const importDe = {
 	'import.title': 'LanCache übernehmen',
 	'import.cellDone': 'Übernommen',
 	'import.cellRunning': 'Läuft …',
-	'import.intro':
-		'Gamestash übernimmt, was dein LanCache schon geladen hat. Die Dateien bleiben, wo sie sind: Es wird nichts kopiert und nichts noch einmal aus dem Internet geladen.',
+	'import.intro': 'Übernimmt, was LanCache schon geladen hat. Nichts wird kopiert oder neu geladen.',
 
 	'import.how': 'So geht’s',
 	'import.step1': 'LanCache-Container stoppen',
@@ -17,18 +16,16 @@ export const importDe = {
 	'import.step3Text': 'Gamestash nimmt die Dateien in seinen Cache auf. Ein Abbruch schadet nicht: Beim nächsten Start geht es an derselben Stelle weiter.',
 	'import.step4': 'DNS auf Gamestash umstellen',
 	'import.step4Text': 'Ab dann laden die PCs ihre Spiele von Gamestash, auch die alten aus dem LanCache.',
-	'import.noWayBack':
-		'Danach gibt es keinen Weg zurück zu LanCache: Gamestash verwaltet den Ordner selbst und löscht dort alte Dateien, wenn Platz gebraucht wird. Starte LanCache danach nicht mehr auf diesem Ordner.',
+	'import.noWayBack': 'Danach gehört der Ordner Gamestash. Starte LanCache nicht mehr darauf.',
 
 	'import.folder': 'Ordner',
 	'import.source': 'LanCache-Cache',
 	'import.notSet': 'nicht eingebunden',
 	'import.found': 'gefunden',
 	'import.missing': 'fehlt',
-	'import.folderHint': 'Im Container eingebunden als GAMESTASH_IMPORT_DIR. Ändere diesen Pfad nach der Übernahme nicht mehr: Gamestash findet die Dateien nur unter ihm.',
-	'import.notSetHint':
-		'Binde den alten Cache-Ordner von LanCache in den Container ein und setze GAMESTASH_IMPORT_DIR auf diesen Pfad. Das Unraid-Template macht das mit dem Feld „LanCache cache“.',
-	'import.missingHint': 'Der Ordner ist im Container nicht da. Wenn du von LanCache kommst: Binde im Unraid-Template unter „LanCache cache“ den alten Cache-Ordner ein (zum Beispiel /mnt/cache/lancache/cache) und starte Gamestash neu.',
+	'import.folderHint': 'Diesen Pfad nach der Übernahme nicht mehr ändern.',
+	'import.notSetHint': 'Im Unraid-Template den alten LanCache-Ordner unter „LanCache cache“ eintragen und Gamestash neu starten.',
+	'import.missingHint': 'Ordner nicht gefunden. Im Unraid-Template unter „LanCache cache“ den alten Ordner eintragen (z. B. /mnt/cache/lancache/cache) und neu starten.',
 	'import.readonlyHint':
 		'Gamestash darf in diesem Ordner nicht schreiben. Binde ihn mit Lese- und Schreibzugriff ein: Gamestash muss dort später alte Dateien löschen können, wenn der Speicher voll ist.',
 	'import.recent': (v: V) =>
@@ -57,7 +54,7 @@ export const importDe = {
 	'import.rateValue': (v: V) => `${v.speed} · ${v.files} Dateien/s`,
 	'import.eta': 'Restzeit',
 	'import.etaValue': (v: V) => `etwa ${v.d}`,
-	'import.runHint': 'Du kannst das Fenster schließen; es läuft weiter. Downloads aus dem Cache gehen vor, dann wird es etwas langsamer.',
+	'import.runHint': 'Läuft weiter, auch wenn du die Seite verlässt.',
 
 	'import.checkResult': 'Ergebnis der Prüfung',
 	'import.importResult': 'Übernahme',

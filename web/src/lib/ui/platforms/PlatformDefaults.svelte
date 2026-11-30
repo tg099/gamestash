@@ -49,7 +49,6 @@
 	<section class="section">
 		<div class="section-head"><span class="caps">{t('steam.set.updates')}</span></div>
 		<ModePicker mode={s.update_mode} days={s.played_days} modes={MODES} {textOf} onchange={(m, n) => s && save({ ...s, update_mode: m, played_days: n })} />
-		<p class="section-foot">{t('steam.set.updatesFoot')}</p>
 	</section>
 	{#if service === 'blizzard'}
 		<section class="section">

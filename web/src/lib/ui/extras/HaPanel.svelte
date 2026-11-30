@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api, put } from '#lib/api.ts';
 	import { num } from '#lib/format.ts';
+	import Glyph from '../Glyph.svelte';
 	import Switch from '../Switch.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
 	import { ago, ui } from '../ui.svelte.ts';
@@ -15,6 +16,7 @@
 	let f = $state({ enabled: false, host: '', port: '1883', tls: false, user: '', password: '', cleared: false, prefix: 'homeassistant' });
 	let base = $state('');
 	let busy = $state(false);
+	let showEntities = $state(false);
 
 	function fill(s: HaState) {
 		st = s;
@@ -99,11 +101,13 @@
 
 
 			<div class="section">
+				<div class="section-head"><span class="caps">{t('extras.h.conn')}</span></div>
 				<div class="group">
 					<div class="cell">
 						<span class="grow">{t('extras.h.on')}</span>
 						<Switch bind:checked={f.enabled} label={t('extras.h.on')} />
 					</div>
+					{#if f.enabled}
 					<label class="cell">
 						<span class="lbl">{t('extras.h.broker')}</span>
 						<input class="in" bind:value={f.host} placeholder={t('extras.h.brokerPh')} autocomplete="off" spellcheck="false" autocapitalize="off" />
@@ -121,35 +125,36 @@
 						<input class="in" bind:value={f.user} placeholder={t('extras.optional')} autocomplete="off" spellcheck="false" autocapitalize="off" />
 					</label>
 					<SecretCell label={t('extras.h.password')} mask={st.password} bind:value={f.password} bind:cleared={f.cleared} placeholder={t('extras.optional')} />
-				</div>
-				<p class="section-foot">{t('extras.h.connFoot')}</p>
-			</div>
-
-			<div class="section">
-				<div class="group">
-					<label class="cell">
+					<label class="cell" title={t('extras.h.prefixFoot')}>
 						<span class="lbl">{t('extras.h.prefix')}</span>
 						<input class="in mono" bind:value={f.prefix} autocomplete="off" spellcheck="false" autocapitalize="off" />
 					</label>
+					{/if}
 				</div>
-				<p class="section-foot">{t('extras.h.prefixFoot')}</p>
+				{#if f.enabled}<p class="section-foot">{t('extras.h.connFoot')}</p>{/if}
 			</div>
 
 			<div class="section">
-				<div class="section-head"><span class="caps">{t('extras.h.entities')}</span></div>
 				<ul class="group">
-					{#each st.entities as e (e.id)}
-						<li>
-							<div class="cell ent">
-								<span class="grow">
-									<span class="b">{e.name}</span>
-									<span class="b t-foot t-2 mono clip">{e.id}</span>
-								</span>
-							</div>
-						</li>
-					{/each}
+					<li>
+						<button class="cell" onclick={() => (showEntities = !showEntities)} aria-expanded={showEntities}>
+							<span class="grow">{t('extras.h.entitiesN', { n: st.entities.length })}</span>
+							<span class="chev turn" class:open={showEntities}><Glyph name="chevronDown" size={18} weight={2.4} /></span>
+						</button>
+					</li>
+					{#if showEntities}
+						{#each st.entities as e (e.id)}
+							<li>
+								<div class="cell ent">
+									<span class="grow">
+										<span class="b">{e.name}</span>
+										<span class="b t-foot t-2 mono clip">{e.id}</span>
+									</span>
+								</div>
+							</li>
+						{/each}
+					{/if}
 				</ul>
-				<p class="section-foot">{t('extras.h.entitiesFoot')}</p>
 			</div>
 		{/if}
 	</div>
@@ -198,5 +203,11 @@
 		min-height: 48px;
 		padding-top: 8px;
 		padding-bottom: 8px;
+	}
+	.turn :global(.glyph) {
+		transition: transform 200ms var(--ease);
+	}
+	.turn.open :global(.glyph) {
+		transform: rotate(180deg);
 	}
 </style>

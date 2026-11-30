@@ -1,9 +1,9 @@
 <script lang="ts">
-	import Glyph from '../Glyph.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
 	import type { Mode } from './steam.svelte.ts';
 
-	// How updates are handled: four choices with what each one means, and the period for "if played".
+	// How updates are handled: one switch for the choices, a line that explains the chosen one,
+	// and the period when it is "if played".
 	let {
 		mode,
 		days,
@@ -22,51 +22,39 @@
 	const DAYS = [7, 14, 30, 90];
 </script>
 
-<ul class="group" role="radiogroup" aria-label={t('steam.set.updates')}>
-	{#each modes as m (m)}
-		<li>
-			<button class="cell" role="radio" aria-checked={mode === m} onclick={() => onchange(m, days)}>
-				<span class="grow">
-					<span class="b">{t(`steam.mode.${m}` as Key)}</span>
-					<span class="b t-foot t-2">{t(textOf(m), { n: days })}</span>
-				</span>
-				{#if mode === m}<span class="tick"><Glyph name="check" size={18} weight={2.6} /></span>{/if}
-			</button>
-		</li>
-	{/each}
+<div class="group picker">
+	<div class="row" role="radiogroup" aria-label={t('steam.set.updates')}>
+		{#each modes as m (m)}
+			<button class="pick" role="radio" aria-checked={mode === m} onclick={() => onchange(m, days)}>{t(`steam.mode.${m}` as Key)}</button>
+		{/each}
+	</div>
 	{#if mode === 'played'}
-		<li>
-			<div class="cell days">
-				<span class="grow">{t('steam.set.days')}</span>
-				{#each DAYS as n (n)}
-					<button class="day" aria-pressed={days === n} onclick={() => onchange(mode, n)}>{t('steam.set.daysN', { n })}</button>
-				{/each}
-			</div>
-		</li>
+		<div class="days" role="group" aria-label={t('steam.set.days')}>
+			{#each DAYS as n (n)}
+				<button class="pick" aria-pressed={days === n} onclick={() => onchange(mode, n)}>{t('steam.set.daysN', { n })}</button>
+			{/each}
+		</div>
 	{/if}
-</ul>
+	<p class="what t-foot t-2">{t(textOf(mode), { n: days })}</p>
+</div>
 
 <style>
-	.tick {
-		color: var(--accent-text);
+	.picker {
+		padding: 12px;
+	}
+	.row,
+	.days {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
 	}
 	.days {
-		flex-wrap: wrap;
-		gap: 6px;
+		padding-top: 10px;
+		border-top: 0.5px solid var(--sep);
+		margin-top: 12px;
 	}
-	.days .grow {
-		flex-basis: 100%;
-	}
-	.day {
-		height: 32px;
-		padding: 0 12px;
-		border-radius: 999px;
-		background: var(--fill-3);
-		font-size: var(--f-sub);
-		font-weight: 500;
-	}
-	.day[aria-pressed='true'] {
-		background: var(--tint-fill);
-		color: var(--on-tint);
+	.what {
+		padding: 10px 4px 0;
+		line-height: 1.4;
 	}
 </style>

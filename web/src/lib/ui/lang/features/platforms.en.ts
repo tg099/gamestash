@@ -73,11 +73,11 @@ export const platformsEn: Record<keyof typeof platformsDe, string | ((v: V) => s
 	'plat.g.customOff': 'Same as all games of this platform. Change them with the sliders at the top right.',
 	'plat.g.owners': (v: V) => `Owned by ${v.names}`,
 
-	'plat.mode.autoText': 'Every update is loaded as soon as it is out.',
-	'plat.mode.playedText': (v: V) => `Updates are only loaded if somebody played the game in the last ${v.n} days (Epic play time).`,
+	'plat.mode.autoText': 'Every update as soon as it is out.',
+	'plat.mode.playedText': (v: V) => `Only games someone played in the last ${v.n} days (according to Epic).`,
 
-	'plat.set.languages': 'Languages for Battle.net',
-	'plat.set.languagesFoot': 'Applies to every Battle.net game without languages of its own.',
+	'plat.set.languages': 'Languages',
+	'plat.set.languagesFoot': 'For every Battle.net game without its own choice.',
 	'plat.set.sync': 'Look now',
 
 	'err.platform_unreachable': 'The platform can’t be reached right now. Try again later.',

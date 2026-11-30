@@ -30,7 +30,6 @@
 	<section class="section">
 		<div class="section-head"><span class="caps">{t('steam.set.updates')}</span></div>
 		<ModePicker mode={s.defaults.update_mode} days={s.defaults.played_days} onchange={(m, n) => steamSettings.save({ update_mode: m, played_days: n })} />
-		<p class="section-foot">{t('steam.set.updatesFoot')}</p>
 	</section>
 
 	<section class="section">
@@ -63,7 +62,6 @@
 				<button class="pick" aria-pressed={s.defaults.os.includes(o)} onclick={() => toggle('os', o)}>{t(`steam.os.${o}` as Key)}</button>
 			{/each}
 		</div>
-		<p class="section-foot">{t('steam.set.osFoot')}</p>
 	</section>
 {/if}
 

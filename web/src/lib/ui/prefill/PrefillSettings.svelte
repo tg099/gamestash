@@ -83,7 +83,6 @@
 
 {#if d}
 	<section class="section">
-		<div class="section-head"><span class="caps">{t('prefill.settings.now')}</span></div>
 		<div class="group">
 			<div class="cell">
 				<span class="grow">
@@ -102,7 +101,7 @@
 		<div class="group">
 			<div class="strip"><WeekStrip settings={s} zone={d?.status.zone} /></div>
 			{#each s.windows as w, i}
-				<button class="cell" style:--inset="60px" onclick={() => editWindow(i)}>
+				<button class="cell" style:--inset="56px" onclick={() => editWindow(i)}>
 					<span class="tile-icon" style:background={w.mode === 'off' ? 'var(--tile-grey)' : w.mode === 'limited' ? 'var(--tile-indigo)' : 'var(--accent)'}>
 						<Glyph name="clock" size={18} weight={2.2} />
 					</span>
@@ -113,7 +112,7 @@
 					<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
 				</button>
 			{/each}
-			<button class="cell" style:--inset="60px" onclick={() => editWindow(-1)}>
+			<button class="cell" style:--inset="56px" onclick={() => editWindow(-1)}>
 				<span class="tile-icon plus"><Glyph name="plus" size={18} weight={2.6} /></span>
 				<span class="grow tintc">{t('prefill.win.add')}</span>
 			</button>
@@ -141,7 +140,6 @@
 				</label>
 			{/if}
 		</div>
-		<p class="section-foot">{t('prefill.outside.foot')}</p>
 	</section>
 
 	<section class="section">
@@ -168,7 +166,6 @@
 				</div>
 			{/if}
 		</div>
-		<p class="section-foot">{t('prefill.lat.foot')}</p>
 	</section>
 {/if}
 

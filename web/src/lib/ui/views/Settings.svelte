@@ -145,37 +145,30 @@
 
 {#snippet area(a: Area)}
 	{#if a.id === 'profile' && me}
-		<div class="flow">
-			<section class="section">
-				<div class="group">
-					<div class="cell me">
-						<span class="avatar uav" aria-hidden="true" style:--uh={userHue(me.id)}>{(me.display_name || '?').charAt(0).toUpperCase()}</span>
-						<span class="grow">
-							<input class="name" bind:value={name} onblur={saveName} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} maxlength="60" aria-label={t('account.name')} />
-							<span class="b t-foot t-2">@{me.username} · {me.is_admin ? t('users.admin') : t('users.user')}</span>
-						</span>
-					</div>
+		<section class="section">
+			<div class="group">
+				<div class="cell me">
+					<span class="avatar uav" aria-hidden="true" style:--uh={userHue(me.id)}>{(me.display_name || '?').charAt(0).toUpperCase()}</span>
+					<span class="grow">
+						<input class="name" bind:value={name} onblur={saveName} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} maxlength="60" aria-label={t('account.name')} title={t('set.you.rename')} />
+						<span class="b t-foot t-2">@{me.username} · {me.is_admin ? t('users.admin') : t('users.user')}</span>
+					</span>
 				</div>
-				<p class="section-foot">{t('set.you.foot')}</p>
-			</section>
-			<section class="section">
-				<div class="group">
-					<button class="cell" style:--inset="56px" onclick={() => (ui.passwordOpen = true)}>
-						<span class="tile-icon" style:background="var(--tile-slate)"><Glyph name="key" size={18} weight={2.2} /></span>
-						<span class="grow">{t('account.password')}</span>
-						<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
-					</button>
-					<button class="cell" style:--inset="56px" onclick={signOut}>
-						<span class="tile-icon" style:background="var(--tile-red)"><Glyph name="logout" size={18} weight={2.2} /></span>
-						<span class="grow danger">{t('account.signout')}</span>
-					</button>
-				</div>
-			</section>
-		</div>
+				<button class="cell" style:--inset="56px" onclick={() => (ui.passwordOpen = true)}>
+					<span class="tile-icon" style:background="var(--tile-slate)"><Glyph name="key" size={18} weight={2.2} /></span>
+					<span class="grow">{t('account.password')}</span>
+					<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
+				</button>
+				<button class="cell" style:--inset="56px" onclick={signOut}>
+					<span class="tile-icon" style:background="var(--tile-red)"><Glyph name="logout" size={18} weight={2.2} /></span>
+					<span class="grow danger">{t('account.signout')}</span>
+				</button>
+			</div>
+		</section>
 	{:else if a.id === 'accounts'}
-		<div class="flow"><SteamAccounts active={onTab} /></div>
+		<div class="stack"><SteamAccounts active={onTab} /></div>
 	{:else if a.id === 'look'}
-		<div class="flow">
+		<div class="stack">
 			<section class="section">
 				<div class="section-head"><span class="caps">{t('account.appearance')}</span></div>
 				<div class="group"><ThemePicker /></div>
@@ -194,7 +187,6 @@
 						]}
 					/>
 				</div>
-				<p class="section-foot">{t('account.languageHint', { lang: i18n.system === 'de' ? 'Deutsch' : 'English' })}</p>
 			</section>
 		</div>
 	{:else if a.id === 'updates'}
@@ -209,35 +201,35 @@
 				]}
 			/>
 		</div>
-		<div class="flow">
+		<div class="stack">
 			{#if plat === 'steam'}<SteamDefaults />
 			{:else}{#key plat}<PlatformDefaults service={plat} active={onTab} />{/key}{/if}
 		</div>
 	{:else if a.id === 'internet'}
-		<div class="flow"><PrefillSettings active={onTab} /></div>
+		<div class="stack"><PrefillSettings active={onTab} /></div>
 	{:else if a.id === 'people'}
-		<div class="flow">
+		<div class="stack">
 			<UsersPanel active={onTab} />
 			<Requests />
 		</div>
 	{:else if a.id === 'storage'}
-		<div class="flow"><StoragePanel active={onTab} /></div>
+		<div class="stack"><StoragePanel active={onTab} /></div>
 	{:else if a.id === 'import'}
-		<div class="flow"><ImportPanel active={onTab} /></div>
+		<div class="stack"><ImportPanel active={onTab} /></div>
 	{:else if a.id === 'network'}
-		<div class="flow">
+		<div class="stack">
 			<DnsPanel active={onTab} />
 			<CdnServers />
 		</div>
 	{:else if a.id === 'notify'}
-		<div class="flow"><NotifyPanel active={onTab} /></div>
+		<div class="stack"><NotifyPanel active={onTab} /></div>
 	{:else if a.id === 'home'}
-		<div class="flow">
+		<div class="stack">
 			<HaPanel active={onTab} />
 			<ApiKeys active={onTab} />
 		</div>
 	{:else if a.id === 'about'}
-		<div class="flow">
+		<div class="stack">
 			<section class="section">
 				<div class="group">
 					{#if admin && upd}
@@ -358,8 +350,12 @@
 	.split .areas .chev {
 		display: none;
 	}
+	/* one width for every area: rows stay readable, boxes line up from area to area */
+	.pane {
+		max-width: 920px;
+	}
 	.pane-head {
-		margin: 0 0 20px;
+		margin: 0 0 24px;
 		padding: 0 4px;
 	}
 	.pane-head h2 {
@@ -378,7 +374,6 @@
 		margin: -8px 20px 20px;
 	}
 	.plat {
-		max-width: 420px;
 		margin: 0 0 24px;
 	}
 	@media (max-width: 720px) {
@@ -389,18 +384,18 @@
 
 	/* ------------------------------------------------ profile, look */
 	.me {
-		gap: 14px;
-		padding-top: 14px;
-		padding-bottom: 14px;
+		gap: 12px;
+		padding-top: 12px;
+		padding-bottom: 12px;
 	}
 	.avatar {
 		display: grid;
 		place-items: center;
 		flex: none;
-		width: 48px;
-		height: 48px;
+		width: 44px;
+		height: 44px;
 		border-radius: 50%;
-		font-size: 1.3rem;
+		font-size: 1.2rem;
 		font-weight: 600;
 	}
 	.name {
@@ -412,7 +407,7 @@
 		background: none;
 		color: var(--label);
 		font: inherit;
-		font-size: var(--f-t3);
+		font-size: var(--f-body);
 		font-weight: 600;
 	}
 	.name:focus {

@@ -90,8 +90,12 @@
 							<span class="lbl">{t('extras.d.failover')}</span>
 							<input class="in mono" bind:value={f.failover_name} placeholder={t('extras.d.failoverPh')} autocomplete="off" spellcheck="false" autocapitalize="off" />
 						</label>
+						<button class="cell" type="submit" disabled={busy || !f.dns_server || !f.gamestash_ip}>
+							<span class="grow tintc">{#if busy}{t('extras.d.running')}{:else}{result ? t('extras.d.again') : t('extras.d.run')}{/if}</span>
+							{#if busy}<span class="spin" aria-hidden="true"></span>{/if}
+						</button>
 					</div>
-					<p class="section-foot">{t('extras.d.ipFoot', { guess: form.guess_ip ?? '' })} {t('extras.d.failoverFoot')}</p>
+					<p class="section-foot">{t('extras.d.ipFoot', { guess: form.guess_ip ?? '' })}</p>
 				</div>
 
 				<div class="section">
@@ -106,11 +110,6 @@
 					<p class="section-foot">{t('extras.d.apiFoot')}</p>
 				</div>
 
-				<div class="section go">
-					<button class="pb pb-fill" type="submit" disabled={busy || !f.dns_server || !f.gamestash_ip}>
-						{#if busy}<span class="spin" aria-hidden="true"></span>{t('extras.d.running')}{:else}{result ? t('extras.d.again') : t('extras.d.run')}{/if}
-					</button>
-				</div>
 			</form>
 		{/if}
 
@@ -271,12 +270,6 @@
 	}
 	.cell .lbl {
 		width: 7.5em;
-	}
-	.go {
-		display: grid;
-	}
-	.go .pb {
-		width: 100%;
 	}
 	.spin {
 		width: 16px;

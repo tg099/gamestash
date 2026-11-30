@@ -7,8 +7,7 @@ export const importEn: Record<keyof typeof importDe, string | ((v: V) => string)
 	'import.title': 'Take over LanCache',
 	'import.cellDone': 'Taken over',
 	'import.cellRunning': 'Running …',
-	'import.intro':
-		'Gamestash takes over what your LanCache has already downloaded. The files stay where they are: nothing is copied and nothing is downloaded from the internet again.',
+	'import.intro': 'Takes over what LanCache already loaded. Nothing is copied or loaded again.',
 
 	'import.how': 'How it works',
 	'import.step1': 'Stop the LanCache container',
@@ -19,17 +18,16 @@ export const importEn: Record<keyof typeof importDe, string | ((v: V) => string)
 	'import.step3Text': 'Gamestash adds the files to its cache. Stopping half-way does no harm: the next start continues where it left off.',
 	'import.step4': 'Point the DNS at Gamestash',
 	'import.step4Text': 'From then on the PCs get their games from Gamestash, including the old ones from LanCache.',
-	'import.noWayBack':
-		'There is no way back to LanCache afterwards: Gamestash manages the folder itself and deletes old files there when it needs room. Don’t start LanCache on this folder again.',
+	'import.noWayBack': 'Afterwards the folder belongs to Gamestash. Don’t start LanCache on it again.',
 
 	'import.folder': 'Folder',
 	'import.source': 'LanCache cache',
 	'import.notSet': 'not mounted',
 	'import.found': 'found',
 	'import.missing': 'missing',
-	'import.folderHint': 'Mounted in the container as GAMESTASH_IMPORT_DIR. Don’t change this path after the takeover: Gamestash finds the files only there.',
-	'import.notSetHint': 'Mount LanCache’s old cache folder into the container and set GAMESTASH_IMPORT_DIR to that path. The Unraid template does this with the “LanCache cache” field.',
-	'import.missingHint': 'The folder isn’t there in the container. If you come from LanCache: in the Unraid template, mount the old cache folder as “LanCache cache” (for example /mnt/cache/lancache/cache) and restart Gamestash.',
+	'import.folderHint': 'Don’t change this path after the takeover.',
+	'import.notSetHint': 'In the Unraid template, enter the old LanCache folder as “LanCache cache” and restart Gamestash.',
+	'import.missingHint': 'Folder not found. In the Unraid template, enter the old folder as “LanCache cache” (e.g. /mnt/cache/lancache/cache) and restart.',
 	'import.readonlyHint':
 		'Gamestash may not write to this folder. Mount it read-write: Gamestash has to be able to delete old files there later, when the storage is full.',
 	'import.recent': (v: V) => `${v.n} files there changed in the last 10 minutes. Is LanCache still running? Stop the container before taking over.`,
@@ -57,7 +55,7 @@ export const importEn: Record<keyof typeof importDe, string | ((v: V) => string)
 	'import.rateValue': (v: V) => `${v.speed} · ${v.files} files/s`,
 	'import.eta': 'Time left',
 	'import.etaValue': (v: V) => `about ${v.d}`,
-	'import.runHint': 'You can close this; it keeps running. Downloads from the cache come first, which slows it down a little.',
+	'import.runHint': 'Keeps running when you leave the page.',
 
 	'import.checkResult': 'Check result',
 	'import.importResult': 'Takeover',
