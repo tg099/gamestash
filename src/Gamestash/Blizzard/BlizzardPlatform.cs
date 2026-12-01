@@ -90,7 +90,9 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
                 log.LogInformation("Battle.net {Product}: version not read: {Message}", code, e.Message);
                 failed ??= e;
                 // one game the version server doesn't answer for doesn't take the others away: it stays as it was
-                if (store.Game(Key, code) is { Version: { Length: > 0 } last }) titles.Add(new PlatformTitle(code, NameOf(code), tall, wide, last, [], null));
+                // (a game added by hand stays listed even before its first version, rather than turning "gone")
+                if (store.Game(Key, code) is { } known && (!string.IsNullOrEmpty(known.Version) || !IsKnown(code)))
+                    titles.Add(new PlatformTitle(code, NameOf(code), tall, wide, known.Version ?? "", [], null));
             }
         }
         if (failed is not null && titles.Count == 0) throw failed;

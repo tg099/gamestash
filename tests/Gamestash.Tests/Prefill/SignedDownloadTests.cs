@@ -15,10 +15,20 @@ public sealed class SignedDownloadTests : IAsyncLifetime
     {
         public string Service => "other";
         public List<IReadOnlyList<string>> Calls { get; } = [];
+        /// <summary>Refuses the first call like a platform with no account signed in.</summary>
+        public bool RefuseFirst { get; set; }
 
         public Task<IReadOnlyDictionary<string, string>> SignAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct)
         {
-            lock (Calls) Calls.Add(uris);
+            lock (Calls)
+            {
+                if (RefuseFirst)
+                {
+                    RefuseFirst = false;
+                    throw Gamestash.Web.ApiException.Conflict("ubisoft_signin");
+                }
+                Calls.Add(uris);
+            }
             // the first signatures are already expired
             var sig = Calls.Count == 1 ? "old" : "good";
             return Task.FromResult<IReadOnlyDictionary<string, string>>(uris.ToDictionary(u => u, u => $"{u}?sig={sig}"));
@@ -57,5 +67,17 @@ public sealed class SignedDownloadTests : IAsyncLifetime
         // the cache key has no query: a PC asking with its own signature gets the cached file
         var pc = await _app.Get(Host, "/signed/1001");
         Assert.Equal(FakeCdn.Content(0, 1001), pc.Body);
+    }
+
+    [Fact]
+    public async Task A_signer_that_fails_doesnt_stop_the_engine()
+    {
+        _signer.RefuseFirst = true;
+        var id = await _app.Service<IPrefillQueue>().EnqueueAsync(
+            new PrefillJob("other", Host, "game", "Signed game", PrefillReason.Install, 0, null, [], [new PrefillItem(Host, "/signed/2000", 2000)]), CancellationToken.None);
+        // retried after the usual pause, by a worker that is still there
+        var job = await _app.WaitFor(id, j => !JobStates.Open(j.State), 90);
+        Assert.Equal(JobStates.Done, job.State);
+        Assert.Equal(1, job.ItemsDone);
     }
 }

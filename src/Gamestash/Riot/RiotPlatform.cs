@@ -18,7 +18,7 @@ public sealed record RiotProduct(string Id, string Name);
 /// (lol.dyn.riotcdn.net, valorant.dyn.riotcdn.net …); a PC fetches the chunks it needs from them with
 /// range requests, so Gamestash loads the 1 MiB slices of the bundles those chunks lie in.
 /// </summary>
-public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory http, ILogger<RiotPlatform> log) : IGamePlatform
+public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory http, PlatformStore store, ILogger<RiotPlatform> log) : IGamePlatform
 {
     public const string Key = "riot";
     public const string League = "league_of_legends";
@@ -76,11 +76,23 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
     public async Task<IReadOnlyList<PlatformTitle>> TitlesAsync(CancellationToken ct)
     {
         var titles = new List<PlatformTitle>();
+        Exception? failed = null;
         foreach (var p in Known)
         {
-            var r = await ReleaseAsync(p.Id, fresh: true, ct);
-            titles.Add(new PlatformTitle(p.Id, r.Name, null, await CardAsync(r, ct), r.Version, [], null));
+            try
+            {
+                var r = await ReleaseAsync(p.Id, fresh: true, ct);
+                titles.Add(new PlatformTitle(p.Id, r.Name, null, await CardAsync(r, ct), r.Version, [], null));
+            }
+            catch (Exception e) when (e is HttpRequestException or InvalidDataException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                log.LogInformation("Riot {Product}: release not read: {Message}", p.Id, e.Message);
+                failed ??= e;
+                // one game Riot doesn't answer for doesn't hold up the others: it stays as it was
+                if (store.Game(Key, p.Id) is { Version: { Length: > 0 } last } g) titles.Add(new PlatformTitle(p.Id, g.Name, g.Image, g.ImageWide, last, [], null));
+            }
         }
+        if (failed is not null && titles.Count == 0) throw failed;
         return titles;
     }
 

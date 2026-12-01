@@ -592,7 +592,10 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             // without counting as a failure (a whole batch expiring isn't the internet being away)
             if (outcome == Outcome.Failed && status is 401 or 403 && _signers.ContainsKey(job.Service))
             {
-                if (_signed.TryGetValue(job.Id, out var map)) map.TryRemove(item.Uri, out _);
+                // the whole batch it was signed with has expired too: signed again together, not one file at a time
+                if (_signed.TryGetValue(job.Id, out var map) && map.TryGetValue(item.Uri, out var refused))
+                    foreach (var (uri, s) in map)
+                        if (s.At <= refused.At) map.TryRemove(uri, out _);
                 if (_resigned.AddOrUpdate(item.Id, 1, (_, n) => n + 1) <= MaxResign) outcome = Outcome.Resign;
             }
             _partial.AddOrUpdate(job.Id, 0, (_, v) => Math.Max(0, v - partial));
@@ -624,7 +627,16 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             var batch = new List<string> { item.Uri };
             // from a little before this item: the other workers are on its neighbours right now
             batch.AddRange(_store.NextItems(job.Id, Math.Max(0, item.Id - 64), SignBatch).Select(i => i.Uri).Where(u => !Fresh(u, out _)));
-            var signed = await signer.SignAsync(job.GameId, batch.Distinct(StringComparer.Ordinal).Take(SignBatch).ToList(), ct);
+            IReadOnlyDictionary<string, string> signed;
+            try
+            {
+                signed = await signer.SignAsync(job.GameId, batch.Distinct(StringComparer.Ordinal).Take(SignBatch).ToList(), ct);
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                // whatever the platform answers (no account signed in, its service not reached): the file waits and is tried again
+                throw new IOException($"{item.Uri} could not be signed: {e.Message}", e);
+            }
             var at = _time.GetUtcNow();
             foreach (var (uri, path) in signed) map[uri] = (path, at);
             return Fresh(item.Uri, out known) ? known : throw new IOException($"{item.Uri} could not be signed");
@@ -648,7 +660,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private void After(JobRow job, ItemRow item, Outcome outcome, int? status)
     {
         var now = _time.GetUtcNow();
-        if (outcome is Outcome.Done or Outcome.Failed) _resigned.TryRemove(item.Id, out _);
+        if (outcome is not Outcome.Resign) _resigned.TryRemove(item.Id, out _);
         switch (outcome)
         {
             case Outcome.Done:

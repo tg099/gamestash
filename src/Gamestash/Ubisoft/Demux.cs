@@ -17,7 +17,7 @@ internal sealed class Demux : IAsyncDisposable
     private const int Port = 443;
     /// <summary>The Ubisoft Connect build Gamestash introduces itself as.</summary>
     public const uint ClientVersion = 13393;
-    private const int MaxMessage = 64 << 20;
+    internal const int MaxMessage = 64 << 20;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     private readonly TcpClient _tcp;
@@ -237,6 +237,7 @@ internal sealed class DemuxConnection
     internal void Feed(ReadOnlyMemory<byte> data)
     {
         var done = new List<ProtoMessage>();
+        var broken = false;
         lock (_lock)
         {
             _buffer.Write(data.Span);
@@ -244,8 +245,16 @@ internal sealed class DemuxConnection
             {
                 var buf = _buffer.GetBuffer().AsSpan(0, (int)_buffer.Length);
                 if (buf.Length < 4) break;
-                var n = (int)BinaryPrimitives.ReadUInt32BigEndian(buf);
-                if (n < 0 || buf.Length - 4 < n) break;
+                var length = BinaryPrimitives.ReadUInt32BigEndian(buf);
+                if (length > Demux.MaxMessage)
+                {
+                    // not a length this service sends: the stream is out of step, nothing after it can be read
+                    _buffer.SetLength(0);
+                    broken = true;
+                    break;
+                }
+                var n = (int)length;
+                if (buf.Length - 4 < n) break;
                 done.Add(new ProtoMessage(buf.Slice(4, n).ToArray()));
                 var rest = buf[(4 + n)..].ToArray();
                 _buffer.SetLength(0);
@@ -255,6 +264,7 @@ internal sealed class DemuxConnection
         foreach (var m in done)
             if (m.Message(1) is { } rsp && _pending.TryGetValue((uint)rsp.UInt(1), out var tcs))
                 tcs.TrySetResult(rsp);
+        if (broken) Close();
     }
 
     internal void Close()

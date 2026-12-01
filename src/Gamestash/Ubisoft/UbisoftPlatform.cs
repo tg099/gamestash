@@ -16,13 +16,15 @@ namespace Gamestash.Ubisoft;
 public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, ILogger<UbisoftPlatform> log) : IGamePlatform, IUrlSigner, IAsyncDisposable
 {
     public const string Key = "uplay";
+    private const string Downloads = "/uplaypc/downloads/";
 
     // OwnedGame.product_type: Game, PreOrderGame; state: Downloadable, Playable
     private static readonly HashSet<ulong> GameTypes = [0, 2];
     private static readonly HashSet<ulong> InstallableStates = [2, 3];
 
     /// <summary>A game in the library: its manifest, who has it, and every product those accounts own (for DLC chunks).</summary>
-    private sealed record Owned(uint ProductId, string Manifest, List<UbisoftAccount> Accounts, HashSet<uint> AllOwned);
+    /// <param name="OwnedBy">per account, every product it owns (for DLC chunks)</param>
+    private sealed record Owned(uint ProductId, string Manifest, List<UbisoftAccount> Accounts, Dictionary<long, HashSet<uint>> OwnedBy);
 
     private volatile Dictionary<string, Owned> _owned = [];
     private readonly ConcurrentDictionary<uint, (DateTimeOffset At, UbisoftConfig Config)> _configs = new();
@@ -44,9 +46,33 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
         foreach (var a in linked.Where(a => !a.TokenInvalid))
         {
             if (await accounts.SessionAsync(a, ct) is not { } s) continue;
-            await using var demux = await Demux.ConnectAsync(s.Ticket, log, ct);
-            var ownership = await demux.OpenAsync("ownership_service", ct);
-            var games = await OwnedGamesAsync(ownership, s, ct);
+            Demux demux;
+            try
+            {
+                demux = await Demux.ConnectAsync(s.Ticket, log, ct);
+            }
+            catch (UbiApiException e) when (e.StatusCode is System.Net.HttpStatusCode.Unauthorized)
+            {
+                // this account's ticket is refused (or it is banned): the others are still read
+                log.LogInformation("Ubisoft account {Name}: {Message}", a.DisplayName, e.Message);
+                continue;
+            }
+            catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
+            {
+                throw new HttpRequestException($"Ubisoft not reached: {e.Message}", e);
+            }
+            await using var _ = demux;
+            List<ProtoMessage> games;
+            DemuxConnection ownership;
+            try
+            {
+                ownership = await demux.OpenAsync("ownership_service", ct);
+                games = await OwnedGamesAsync(ownership, s, ct);
+            }
+            catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
+            {
+                throw new HttpRequestException($"Ubisoft not reached: {e.Message}", e);
+            }
             reached++;
             // DLC chunks name their products by product or Uplay id: both count
             var all = games.Select(g => (uint)g.UInt(1)).Concat(games.Select(g => (uint)g.UInt(19))).Where(x => x != 0).ToHashSet();
@@ -65,7 +91,7 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
                 var key = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 if (!owned.TryGetValue(key, out var o)) owned[key] = o = new Owned(id, manifest.Trim(), [], []);
                 o.Accounts.Add(a);
-                o.AllOwned.UnionWith(all);
+                o.OwnedBy[a.Id] = all;
             }
             accounts.Synced(a.Id);
         }
@@ -78,6 +104,10 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
                 c.Thumb, c.Background, o.Manifest, o.Accounts.Select(a => a.DisplayName).Distinct().ToList(), null);
         }).ToList();
     }
+
+    /// <summary>Demux not reached or gone mid-way; to the rest of Gamestash that is the platform being unreachable.</summary>
+    private static bool IsNetwork(Exception e) =>
+        e is IOException or TimeoutException or System.Net.Sockets.SocketException or System.Security.Authentication.AuthenticationException;
 
     /// <summary>ownership_service Initialize: every product the account has.</summary>
     private static async Task<List<ProtoMessage>> OwnedGamesAsync(DemuxConnection ownership, UbiSession s, CancellationToken ct)
@@ -115,7 +145,9 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
         var u = new Uri(url);
         var bytes = await files.GetAsync(Key, Key, u.Host.ToLowerInvariant(), u.PathAndQuery, [], 512L << 20, ct);
         var manifest = UbisoftManifest.Parse(bytes);
-        var plan = Plan(title, manifest, u.Host.ToLowerInvariant(), u.AbsolutePath, o.AllOwned, choices);
+        // the DLC of the account whose token signs the downloads: Ubisoft signs only what that account owns
+        var (signer, _) = await SignerAsync(o, ct);
+        var plan = Plan(title, manifest, u.Host.ToLowerInvariant(), u.AbsolutePath, o.OwnedBy[signer.Id], choices);
         return plan with { Items = [new PrefillItem(u.Host.ToLowerInvariant(), u.AbsolutePath, bytes.LongLength), .. plan.Items] };
     }
 
@@ -171,7 +203,13 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
         var marker = $"/{o.ProductId}/";
         var relative = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var uri in uris)
-            if (uri.IndexOf(marker, StringComparison.Ordinal) is var i and >= 0) relative[uri[(i + marker.Length)..]] = uri;
+        {
+            // below the game's download folder, whatever it is called (the plan takes it from the manifest's address)
+            if (uri.StartsWith(Downloads, StringComparison.Ordinal) && uri.IndexOf('/', Downloads.Length) is var end && end > Downloads.Length)
+                relative[uri[(end + 1)..]] = uri;
+            else if (uri.IndexOf(marker, StringComparison.Ordinal) is var i and >= 0)
+                relative[uri[(i + marker.Length)..]] = uri;
+        }
         var signed = await SignAsync(o, [.. relative.Keys], ct);
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (rel, url) in signed)
@@ -191,9 +229,9 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
         {
             for (var attempt = 0; ; attempt++)
             {
-                var s = await SigningAsync(o, ct);
                 try
                 {
+                    var s = await SigningAsync(o, ct);
                     var rsp = await s.Download.RequestAsync(r =>
                     {
                         var req = new ProtoWriter().UInt(1, o.ProductId);
@@ -214,6 +252,11 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
                     // the connection went away: once more with a new one
                     await DropSigningAsync();
                 }
+                catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
+                {
+                    await DropSigningAsync();
+                    throw new HttpRequestException($"Ubisoft's download service not reached: {e.Message}", e);
+                }
             }
         }
         finally
@@ -222,15 +265,23 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
         }
     }
 
+    /// <summary>
+    /// The account that signs a game's downloads (and whose DLC the plan has): of those that have the game
+    /// and are signed in, the one that owns the most of it.
+    /// </summary>
+    private async Task<(UbisoftAccount Account, UbiSession Session)> SignerAsync(Owned o, CancellationToken ct)
+    {
+        foreach (var a in o.Accounts.OrderByDescending(a => o.OwnedBy.TryGetValue(a.Id, out var set) ? set.Count : 0).ThenBy(a => a.Id))
+            if (await accounts.SessionAsync(a, ct) is { } session) return (a, session);
+        throw ApiException.Conflict("ubisoft_signin");
+    }
+
     /// <summary>A download_service connection initialised with an ownership token for the game.</summary>
     private async Task<Signing> SigningAsync(Owned o, CancellationToken ct)
     {
         if (_signing is { } cur && cur.ProductId == o.ProductId && cur.Demux.Alive && cur.Expires - DateTimeOffset.UtcNow > TimeSpan.FromMinutes(2)) return cur;
         await DropSigningAsync();
-        UbiSession? session = null;
-        foreach (var a in o.Accounts)
-            if ((session = await accounts.SessionAsync(a, ct)) is not null) break;
-        if (session is null) throw ApiException.Conflict("ubisoft_signin");
+        var (_, session) = await SignerAsync(o, ct);
         var demux = await Demux.ConnectAsync(session.Ticket, log, ct);
         try
         {
