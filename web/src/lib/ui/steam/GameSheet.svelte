@@ -38,7 +38,10 @@
 			// the sheet moved on to another game meanwhile
 			if (steam.gameId !== id) return;
 			d = next;
-			if (app.user?.is_admin) rev = await api(`/api/steam/games/${id}/reverse`);
+			if (app.user?.is_admin) {
+				const r = await api<typeof rev>(`/api/steam/games/${id}/reverse`);
+				if (steam.gameId === id) rev = r;
+			}
 		} catch (e) {
 			if (!quiet) ui.fail(e);
 		}
@@ -75,6 +78,7 @@
 		if (!steam.gameOpen || steam.gameId === null) return;
 		const id = steam.gameId;
 		d = null;
+		rev = null;
 		preview = null;
 		previewFor = null;
 		load(id);

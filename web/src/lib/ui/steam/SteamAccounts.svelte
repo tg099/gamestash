@@ -4,7 +4,6 @@
 	import Glyph from '../Glyph.svelte';
 	import { t } from '../i18n.svelte.ts';
 	import { ago, ui } from '../ui.svelte.ts';
-	import LinkSheet from './LinkSheet.svelte';
 	import { steam, type Account } from './steam.svelte.ts';
 
 	// Settings page: the Steam accounts linked to this Gamestash user (admins also see the others'),
@@ -107,7 +106,6 @@
 	</section>
 {/if}
 
-<LinkSheet />
 
 <style>
 	.dot {

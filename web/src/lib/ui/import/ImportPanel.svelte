@@ -11,7 +11,11 @@
 	// Admin: take over the old LanCache cache in place. Explains what happens, shows the folder, the check,
 	// the run while it goes, and what came of it.
 	$effect(() => {
-		if (active) importer.load().catch(ui.fail);
+		if (!active) return;
+		// on screen: a running import is followed every second, not every ten
+		importer.open = true;
+		importer.load().catch(ui.fail);
+		return () => (importer.open = false);
 	});
 
 	const st = $derived(importer.status);

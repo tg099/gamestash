@@ -1,6 +1,6 @@
 // Managing what is stored: the storage browser, deletes, checks, devices and the size limit. Admins only,
 // except the device names (shown in the live view). Sheets open through `manage.*Open`.
-import { api, del, post, put } from '#lib/api.ts';
+import { api, del, post, put, type ApiError } from '#lib/api.ts';
 import { bytes, serviceName, waited } from '#lib/format.ts';
 import { i18n, t } from '../i18n.svelte.ts';
 import { ago, ui } from '../ui.svelte.ts';
@@ -263,7 +263,8 @@ class Manage {
 
 	#schedule() {
 		clearTimeout(this.#poll);
-		this.#poll = window.setTimeout(() => this.loadJobs().catch(() => this.#schedule()), 1000);
+		// a hiccup asks again; signed out (or no longer an admin) stops asking
+		this.#poll = window.setTimeout(() => this.loadJobs().catch((e) => ![401, 403].includes((e as ApiError).status) && this.#schedule()), 1000);
 	}
 
 	track(job: Job) {

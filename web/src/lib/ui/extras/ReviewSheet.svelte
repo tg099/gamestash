@@ -18,8 +18,12 @@
 	async function load(y: string) {
 		loaded = y;
 		try {
-			r = await api<Review>(`/api/review?year=${y}`);
+			const next = await api<Review>(`/api/review?year=${y}`);
+			// another year was picked meanwhile: its answer is the one to show
+			if (loaded === y) r = next;
 		} catch (e) {
+			// asked again the next time the sheet opens
+			if (loaded === y) loaded = '';
 			ui.fail(e);
 		}
 	}

@@ -65,7 +65,6 @@ class Cache {
 			document.removeEventListener('visibilitychange', this.#visible);
 		};
 		if (typeof EventSource === 'undefined') return;
-		const es = new EventSource('/api/cache/live');
 		// pages wait for the first frame (or the connection failing) before they show
 		let first = true;
 		const arrived = () => {
@@ -73,7 +72,25 @@ class Cache {
 			first = false;
 		};
 		loads.begin();
-		es.onerror = arrived;
+		this.#arrived = arrived;
+		this.#connect(arrived);
+	}
+
+	#stopChanges = () => {};
+	#arrived = () => {};
+	#retry = 0;
+
+	#connect(arrived: () => void) {
+		const es = new EventSource('/api/cache/live');
+		es.onerror = () => {
+			arrived();
+			// the browser reconnects by itself after a dropped connection, but gives up for good on an
+			// answer that isn't the stream (a proxy's 502 while the server restarts): start over then
+			if (es.readyState !== EventSource.CLOSED || this.#events !== es) return;
+			this.#events = null;
+			clearTimeout(this.#retry);
+			this.#retry = window.setTimeout(() => this.#connect(arrived), 5000);
+		};
 		es.onmessage = (m) => {
 			try {
 				this.live = JSON.parse(m.data);
@@ -90,14 +107,11 @@ class Cache {
 			}
 		});
 		this.#events = es;
-		this.#arrived = arrived;
 	}
-
-	#stopChanges = () => {};
-	#arrived = () => {};
 
 	stop() {
 		clearInterval(this.#timer);
+		clearTimeout(this.#retry);
 		this.#stopChanges();
 		this.#events?.close();
 		this.#events = null;

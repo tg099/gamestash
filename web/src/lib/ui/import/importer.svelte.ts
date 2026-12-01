@@ -1,5 +1,5 @@
 // Taking over the old LanCache cache (admins): state from /api/admin/import, polled while a run is going.
-import { api, post } from '#lib/api.ts';
+import { api, post, type ApiError } from '#lib/api.ts';
 
 export type Tally = { name: string; files: number; bytes: number };
 export type Report = {
@@ -43,6 +43,13 @@ class Importer {
 	async load() {
 		try {
 			this.status = await api<ImportStatus>('/api/admin/import');
+		} catch (e) {
+			// signed out (or no longer an admin): no more asking
+			if ((e as ApiError).status === 401 || (e as ApiError).status === 403) {
+				clearTimeout(this.#timer);
+				this.status = null;
+			}
+			throw e;
 		} finally {
 			this.#poll();
 		}

@@ -97,9 +97,13 @@
 
 	function drop() {
 		if (!drag) return;
-		const { from, to } = drag;
+		const { id, from, to } = drag;
 		drag = null;
-		if (from !== to) place(from, to);
+		if (from === to) return;
+		// the list may have changed under the finger (a job finished, the next poll): move the job that
+		// was grabbed, not whatever sits at its old place now
+		const now = jobs.findIndex((j) => j.id === id);
+		if (now >= 0) place(now, Math.min(to, jobs.length - 1));
 	}
 
 	/** how far a row moves aside while another is dragged past it */

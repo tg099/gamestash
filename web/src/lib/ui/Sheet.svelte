@@ -233,6 +233,9 @@
 	}
 
 	function onkeydown(e: KeyboardEvent) {
+		// a confirmation over the sheet takes the Escape itself (every sheet and alert listens on the window,
+		// so stopPropagation can't keep it from us); it stays in the document while it fades out
+		if (e.key === 'Escape' && document.querySelector('[role="alertdialog"]')) return;
 		if (e.key === 'Escape' && mounted && shown && isTop) {
 			e.stopPropagation();
 			dismiss();

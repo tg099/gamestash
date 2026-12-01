@@ -25,6 +25,8 @@
 	let first: HTMLButtonElement | undefined = $state();
 	let restore: HTMLElement | null = null;
 	const spring = new Spring(0, (v) => (p = v), 0.002);
+	// two of these can be mounted (the app's and the queue's): ids of their own
+	const uid = $props.id();
 
 	$effect(() => {
 		const o = open;
@@ -63,10 +65,10 @@
 	<div class="layer" style:--p={p}>
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 		<div class="scrim" onclick={() => choose()}></div>
-		<div class="box glass strong" role="alertdialog" aria-modal="true" aria-labelledby="as-title" aria-describedby="as-msg">
+		<div class="box glass strong" role="alertdialog" aria-modal="true" aria-labelledby="{uid}-title" aria-describedby={message ? `${uid}-msg` : undefined}>
 			<div class="text">
-				<p id="as-title" class="title">{title}</p>
-				{#if message}<p id="as-msg" class="msg">{message}</p>{/if}
+				<p id="{uid}-title" class="title">{title}</p>
+				{#if message}<p id="{uid}-msg" class="msg">{message}</p>{/if}
 			</div>
 			<div class="acts">
 				{#each actions as a, i}

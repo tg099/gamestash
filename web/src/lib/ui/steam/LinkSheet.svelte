@@ -38,12 +38,18 @@
 		return () => clearInterval(timer);
 	});
 
+	// a sign-in that was started before the sheet closed or the way was switched: its answers are no
+	// longer wanted, and nothing may start polling for it
+	let round = 0;
+	const finished = (r: View) => r.state === 'done' || r.state === 'failed';
+
 	function poll() {
 		clearInterval(timer);
+		const mine = round;
 		timer = window.setInterval(async () => {
 			try {
 				const r = await api<View | null>('/api/steam/login');
-				if (r) apply(r);
+				if (r && mine === round) apply(r);
 			} catch {
 				/* next round */
 			}
@@ -62,10 +68,13 @@
 	}
 
 	async function startQr() {
+		const mine = round;
 		busy = true;
 		try {
-			apply(await post<View>('/api/steam/login/qr'));
-			poll();
+			const r = await post<View>('/api/steam/login/qr');
+			if (mine !== round || !steam.linkOpen) return;
+			apply(r);
+			if (!finished(r)) poll();
 		} catch (e) {
 			ui.fail(e);
 		} finally {
@@ -74,11 +83,14 @@
 	}
 
 	async function signIn() {
+		const mine = round;
 		busy = true;
 		try {
-			apply(await post<View>('/api/steam/login/password', { username, password }));
+			const r = await post<View>('/api/steam/login/password', { username, password });
 			password = '';
-			poll();
+			if (mine !== round || !steam.linkOpen) return;
+			apply(r);
+			if (!finished(r)) poll();
 		} catch (e) {
 			ui.fail(e);
 		} finally {
@@ -87,10 +99,12 @@
 	}
 
 	async function sendCode() {
+		const mine = round;
 		busy = true;
 		try {
-			apply(await post<View>('/api/steam/login/code', { code }));
+			const r = await post<View>('/api/steam/login/code', { code });
 			code = '';
+			if (mine === round && steam.linkOpen) apply(r);
 		} catch (e) {
 			ui.fail(e);
 		} finally {
@@ -101,6 +115,7 @@
 	$effect(() => {
 		if (!steam.linkOpen) return;
 		const h = how;
+		round++;
 		clearInterval(timer);
 		v = null;
 		if (h === 'qr') startQr();
@@ -108,6 +123,7 @@
 	});
 
 	function closed() {
+		round++;
 		clearInterval(timer);
 		if (v?.state !== 'done') del('/api/steam/login').catch(() => {});
 	}
