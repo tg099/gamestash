@@ -9,6 +9,7 @@
 	import { cacheStatus } from '../steam/status.ts';
 	import BlizzardSheet from './BlizzardSheet.svelte';
 	import EpicLinkSheet from './EpicLinkSheet.svelte';
+	import UbisoftLinkSheet from './UbisoftLinkSheet.svelte';
 	import PlatformGameSheet from './PlatformGameSheet.svelte';
 	import { coverOf, platforms, pshare, type PGame, type Service } from './platforms.svelte.ts';
 	import { jobLine, openJob, prefill, progress } from '../prefill/prefill.svelte.ts';
@@ -36,6 +37,9 @@
 	const admin = $derived(!!app.user?.is_admin);
 	const epic = $derived(service === 'epicgames');
 	const bnet = $derived(service === 'blizzard');
+	const ubi = $derived(service === 'uplay');
+	// platforms with accounts to link: the empty state and the error note lead to the link sheet
+	const linked = $derived(epic || ubi);
 	const counts = $derived({
 		all: games.length,
 		cache: games.filter((g) => g.cached > 0).length,
@@ -43,7 +47,13 @@
 		new: games.filter((g) => g.mark === 'new').length
 	});
 	const pending = $derived(games.filter((g) => g.pending));
-	const empty = $derived(epic ? platforms.epicAccounts !== null && platforms.epicAccounts.length === 0 : lib !== null && games.length === 0);
+	const empty = $derived(
+		epic
+			? platforms.epicAccounts !== null && platforms.epicAccounts.length === 0
+			: ubi
+				? platforms.ubisoftAccounts !== null && platforms.ubisoftAccounts.length === 0
+				: lib !== null && games.length === 0
+	);
 
 	const shown = $derived.by(() => {
 		const q = query.trim().toLowerCase();
@@ -81,14 +91,14 @@
 		return null;
 	}
 	const errorText = $derived(
-		!lib?.error ? null : lib.error === 'epic_signin' ? t('plat.error.epic_signin') : t('plat.error', { platform: serviceName(service) })
+		!lib?.error ? null : lib.error === 'epic_signin' ? t('plat.error.epic_signin') : lib.error === 'ubisoft_signin' ? t('plat.error.ubisoft_signin') : t('plat.error', { platform: serviceName(service) })
 	);
 </script>
 
 {#if empty}
-	<EmptyState icon="games" title={t(epic ? 'plat.epic.empty.title' : bnet ? 'plat.bnet.empty.title' : 'plat.riot.empty.title')} text={t(epic ? 'plat.epic.empty.text' : bnet ? 'plat.bnet.empty.text' : 'plat.riot.empty.text')}>
-		{#if epic}
-			<button class="pb pb-fill start" onclick={() => (platforms.linkOpen = true)}><Glyph name="link" size={18} weight={2.2} />{t('plat.epic.link')}</button>
+	<EmptyState icon="games" title={t(epic ? 'plat.epic.empty.title' : ubi ? 'plat.ubi.empty.title' : bnet ? 'plat.bnet.empty.title' : 'plat.riot.empty.title')} text={t(epic ? 'plat.epic.empty.text' : ubi ? 'plat.ubi.empty.text' : bnet ? 'plat.bnet.empty.text' : 'plat.riot.empty.text')}>
+		{#if linked}
+			<button class="pb pb-fill start" onclick={() => (platforms.linkOpen = true)}><Glyph name="link" size={18} weight={2.2} />{t(ubi ? 'plat.ubi.link' : 'plat.epic.link')}</button>
 		{/if}
 	</EmptyState>
 {:else if !lib}
@@ -96,10 +106,10 @@
 {:else}
 	{#if errorText}
 		<div class="section">
-			<button class="note glass press" onclick={() => epic && (platforms.linkOpen = true)}>
+			<button class="note glass press" onclick={() => linked && (platforms.linkOpen = true)}>
 				<span class="tile-icon" style:background="var(--tile-orange)"><Glyph name="alert" size={18} weight={2.2} /></span>
 				<span class="grow"><span class="b t-foot">{errorText}</span></span>
-				{#if epic}<Glyph name="chevronRight" size={18} weight={2.4} />{/if}
+				{#if linked}<Glyph name="chevronRight" size={18} weight={2.4} />{/if}
 			</button>
 		</div>
 	{/if}
@@ -202,7 +212,7 @@
 {/if}
 
 <PlatformGameSheet />
-{#if epic}<EpicLinkSheet />{:else if admin && bnet}<BlizzardSheet />{/if}
+{#if epic}<EpicLinkSheet />{:else if ubi}<UbisoftLinkSheet />{:else if admin && bnet}<BlizzardSheet />{/if}
 
 <style>
 	.loading,

@@ -131,6 +131,19 @@ namespace Gamestash.Prefill
         IReadOnlyList<KeyValuePair<string, string>> Headers,
         IReadOnlyList<PrefillItem> Items);
 
+    /// <summary>
+    /// A platform whose CDN only hands out files under signed, short-lived addresses (Ubisoft). Its plans
+    /// list the plain paths; the prefill engine asks for signatures right before downloading.
+    /// </summary>
+    public interface IUrlSigner
+    {
+        /// <summary>The platform key (prefill job service) this signer is for.</summary>
+        string Service { get; }
+
+        /// <summary>For each given path (without query), the path and query to download it from now.</summary>
+        Task<IReadOnlyDictionary<string, string>> SignAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct);
+    }
+
     public interface IPrefillQueue
     {
         /// <summary>Queues a job and returns its id.</summary>

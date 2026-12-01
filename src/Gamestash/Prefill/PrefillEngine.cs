@@ -54,6 +54,14 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private readonly ConcurrentDictionary<long, long> _partial = new();
     private readonly ConcurrentDictionary<long, long> _partialFetched = new();
     private readonly ConcurrentDictionary<long, IReadOnlyList<KeyValuePair<string, string[]>>> _headers = new();
+    private readonly Dictionary<string, IUrlSigner> _signers;
+    // signed addresses per job: asked for in batches just before they're needed, and only used for a while
+    private readonly ConcurrentDictionary<long, ConcurrentDictionary<string, (string Path, DateTimeOffset At)>> _signed = new();
+    private readonly ConcurrentDictionary<long, SemaphoreSlim> _signing = new();
+    private static readonly TimeSpan SignedFor = TimeSpan.FromMinutes(15);
+    private const int SignBatch = 256;
+    private const int MaxResign = 3;
+    private readonly ConcurrentDictionary<long, int> _resigned = new();
     private volatile HashSet<long> _runnable = [];
     private int _workers;
     private int _desired = 3;
@@ -74,8 +82,9 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
 
     public PrefillEngine(PrefillStore store, CacheStore cache, SliceFetcher fetcher, Traffic traffic, GameMode gameMode,
         PrefillSettingsStore settings, LatencyController latency, IRttProbe probe, PrefillThrottle throttle, INotifier notifier,
-        QueueOrder order, TimeProvider time, ILogger<PrefillEngine> log)
+        QueueOrder order, TimeProvider time, ILogger<PrefillEngine> log, IEnumerable<IUrlSigner>? signers = null)
     {
+        _signers = (signers ?? []).ToDictionary(x => x.Service, StringComparer.Ordinal);
         _store = store;
         _cache = cache;
         _fetcher = fetcher;
@@ -461,6 +470,8 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         _partial.TryRemove(job.Id, out _);
         _partialFetched.TryRemove(job.Id, out _);
         _headers.TryRemove(job.Id, out _);
+        _signed.TryRemove(job.Id, out _);
+        _signing.TryRemove(job.Id, out _);
         if (state is null) return;
         // the list of finished jobs doesn't grow for ever: after a month they go on their own
         _store.PruneFinished(_time.GetUtcNow().ToUnixTimeSeconds() - FinishedKeptDays * 86400L);
@@ -482,7 +493,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             _notifier.Notify(NoticeKind.Problem, t => t.JobFailed(job.Title, done.ItemsTotal));
     }
 
-    private enum Outcome { Done, Failed, Retry, Interrupted }
+    private enum Outcome { Done, Failed, Retry, Interrupted, Resign }
 
     private async Task ProcessAsync(JobRow job, ItemRow item, CancellationToken ct)
     {
@@ -492,7 +503,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         try
         {
             var key = new ObjectKey(job.Ident, item.Uri, job.Service, item.Host);
-            var req = new UpstreamRequest(key, item.Path, _headers.GetOrAdd(job.Id, _ => job.HeaderList()));
+            var req = new UpstreamRequest(key, await PathOfAsync(job, item, ct), _headers.GetOrAdd(job.Id, _ => job.HeaderList()));
             using var scope = _traffic.Begin(Client, job.Service, item.Host, item.Uri, daily: false);
             var meta = _cache.Find(key.Ident, key.Uri);
             var have = meta is null ? new Dictionary<long, long>() : _store.CachedSlices(meta.Id);
@@ -569,16 +580,58 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         {
             outcome = Outcome.Interrupted;
         }
-        catch (Exception e) when (e is IOException or HttpRequestException or UpstreamException or Microsoft.Data.Sqlite.SqliteException)
+        catch (Exception e) when (e is IOException or HttpRequestException or UpstreamException or Microsoft.Data.Sqlite.SqliteException
+                                       or InvalidDataException or TimeoutException)
         {
             _log.LogDebug(e, "Prefill of {Host}{Path} failed", item.Host, item.Path);
             outcome = Outcome.Retry;
         }
         finally
         {
+            // a signed address the CDN refused has expired: signed again and tried at once, a few times,
+            // without counting as a failure (a whole batch expiring isn't the internet being away)
+            if (outcome == Outcome.Failed && status is 401 or 403 && _signers.ContainsKey(job.Service))
+            {
+                if (_signed.TryGetValue(job.Id, out var map)) map.TryRemove(item.Uri, out _);
+                if (_resigned.AddOrUpdate(item.Id, 1, (_, n) => n + 1) <= MaxResign) outcome = Outcome.Resign;
+            }
             _partial.AddOrUpdate(job.Id, 0, (_, v) => Math.Max(0, v - partial));
             _partialFetched.AddOrUpdate(job.Id, 0, (_, v) => Math.Max(0, v - fetched));
             After(job, item, outcome, status);
+        }
+    }
+
+    /// <summary>
+    /// The address to download an item from. Platforms whose CDN wants signed addresses (Ubisoft) sign
+    /// them just before the download, a batch of the job's next items at a time.
+    /// </summary>
+    private async Task<string> PathOfAsync(JobRow job, ItemRow item, CancellationToken ct)
+    {
+        if (!_signers.TryGetValue(job.Service, out var signer)) return item.Path;
+        var map = _signed.GetOrAdd(job.Id, _ => new());
+        bool Fresh(string uri, out string path)
+        {
+            var ok = map.TryGetValue(uri, out var s) && _time.GetUtcNow() - s.At < SignedFor;
+            path = ok ? s.Path : "";
+            return ok;
+        }
+        if (Fresh(item.Uri, out var known)) return known;
+        var gate = _signing.GetOrAdd(job.Id, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (Fresh(item.Uri, out known)) return known;
+            var batch = new List<string> { item.Uri };
+            // from a little before this item: the other workers are on its neighbours right now
+            batch.AddRange(_store.NextItems(job.Id, Math.Max(0, item.Id - 64), SignBatch).Select(i => i.Uri).Where(u => !Fresh(u, out _)));
+            var signed = await signer.SignAsync(job.GameId, batch.Distinct(StringComparer.Ordinal).Take(SignBatch).ToList(), ct);
+            var at = _time.GetUtcNow();
+            foreach (var (uri, path) in signed) map[uri] = (path, at);
+            return Fresh(item.Uri, out known) ? known : throw new IOException($"{item.Uri} could not be signed");
+        }
+        finally
+        {
+            gate.Release();
         }
     }
 
@@ -595,6 +648,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private void After(JobRow job, ItemRow item, Outcome outcome, int? status)
     {
         var now = _time.GetUtcNow();
+        if (outcome is Outcome.Done or Outcome.Failed) _resigned.TryRemove(item.Id, out _);
         switch (outcome)
         {
             case Outcome.Done:

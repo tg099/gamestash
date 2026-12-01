@@ -24,6 +24,7 @@ public sealed class FakeCdn : IAsyncDisposable
     public ConcurrentDictionary<string, int> Requests { get; } = new();
     public ConcurrentQueue<string> Ranges { get; } = new();
     public ConcurrentQueue<string?> LoopHeaders { get; } = new();
+    public ConcurrentQueue<string> Signatures { get; } = new();
     public int Port { get; }
 
     public static byte At(long i) => (byte)((i * 31 + 7) % 251);
@@ -70,6 +71,16 @@ public sealed class FakeCdn : IAsyncDisposable
         }
         ctx.Response.ContentType = "application/octet-stream";
         if (parts[0] == "slow") await Task.Delay(400);
+        // like Ubisoft's CDN: only with a valid signature in the query
+        if (parts[0] == "signed")
+        {
+            Signatures.Enqueue(ctx.Request.Query["sig"].ToString());
+            if (ctx.Request.Query["sig"] != "good")
+            {
+                ctx.Response.StatusCode = 403;
+                return;
+            }
+        }
 
         var range = ctx.Request.Headers.Range.ToString();
         if (parts[0] == "norange" || string.IsNullOrEmpty(range))

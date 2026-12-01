@@ -13,6 +13,9 @@ the work since.
 **Platforms**
 - Epic Games: link accounts (everyone in the household can link their own), library, automatic downloads
   and updates, optional parts per game.
+- Ubisoft Connect: link accounts (also with two-step verification), library with names and pictures,
+  languages and optional content per game. Ubisoft's CDN only hands out files under short-lived signed
+  addresses; Gamestash asks for them in batches right before downloading, also for downloads at night.
 - Battle.net: every Battle.net game is in the library with its picture, without an account; others can be
   added by product code. Choose languages; Gamestash downloads only the parts of Blizzard's archives that a
   client actually reads.

@@ -5,8 +5,8 @@ import { api, post } from '#lib/api.ts';
 import { cache } from '#lib/cache.svelte.ts';
 import type { Mode } from '../steam/steam.svelte.ts';
 
-export type Service = 'epicgames' | 'blizzard' | 'riot';
-export const SERVICES: Service[] = ['epicgames', 'blizzard', 'riot'];
+export type Service = 'epicgames' | 'uplay' | 'blizzard' | 'riot';
+export const SERVICES: Service[] = ['epicgames', 'uplay', 'blizzard', 'riot'];
 
 export type PGame = {
 	id: string;
@@ -40,14 +40,16 @@ export type PDetail = {
 };
 export type PPreview = { download: number; total: number; cached: number; missing_files: number; finish: number | null; free_after: number; exact: boolean; staged: boolean };
 export type EpicAccount = { id: number; user_id: number; user_name: string | null; mine: boolean; display_name: string; state: 'ok' | 'signin'; synced_at: number | null; games: number };
+export type UbisoftAccount = EpicAccount;
 export type BlizzardProduct = { code: string; name: string };
 
 /** the cover component's shape */
 export const coverOf = (g: PGame) => ({ name: g.name, capsule: g.image, header_image: g.image_wide });
 
 class Platforms {
-	libraries = $state<Record<string, PLibrary | null>>({ epicgames: null, blizzard: null, riot: null });
+	libraries = $state<Record<string, PLibrary | null>>({ epicgames: null, uplay: null, blizzard: null, riot: null });
 	epicAccounts = $state<EpicAccount[] | null>(null);
+	ubisoftAccounts = $state<UbisoftAccount[] | null>(null);
 	blizzardProducts = $state<BlizzardProduct[] | null>(null);
 	/** the game whose sheet is open */
 	service = $state<Service>('epicgames');
@@ -73,6 +75,14 @@ class Platforms {
 		}
 	}
 
+	async loadUbisoftAccounts() {
+		try {
+			this.ubisoftAccounts = await api<UbisoftAccount[]>('/api/ubisoft/accounts');
+		} catch {
+			/* idem */
+		}
+	}
+
 	async loadBlizzardProducts() {
 		try {
 			this.blizzardProducts = await api<BlizzardProduct[]>('/api/blizzard/products');
@@ -89,6 +99,7 @@ class Platforms {
 		const round = () => {
 			this.load(service);
 			if (service === 'epicgames') this.loadEpicAccounts();
+			else if (service === 'uplay') this.loadUbisoftAccounts();
 			else if (service === 'blizzard') this.loadBlizzardProducts();
 		};
 		round();

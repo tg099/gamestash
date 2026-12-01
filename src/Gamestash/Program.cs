@@ -17,6 +17,7 @@ using Gamestash.Prefill;
 using Gamestash.Riot;
 using Gamestash.Proxy;
 using Gamestash.Steam;
+using Gamestash.Ubisoft;
 using Gamestash.Updates;
 using Gamestash.Users;
 using Gamestash.Web;
@@ -105,6 +106,7 @@ builder.Services.AddPlatforms();
 builder.Services.AddEpic();
 builder.Services.AddBlizzard();
 builder.Services.AddRiot();
+builder.Services.AddUbisoft();
 builder.Services.AddHealth();
 builder.Services.AddPrometheus();
 // contracts between features: do-nothing defaults unless a feature registered the real one
@@ -182,6 +184,7 @@ app.MapManage();
 app.MapExtras();
 app.MapPlatforms();
 app.MapEpic();
+app.MapUbisoft();
 app.MapBlizzard();
 app.MapFallback("/api/{**path}", () => ApiException.Result(StatusCodes.Status404NotFound, "not_found"));
 

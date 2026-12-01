@@ -21,8 +21,11 @@ public static partial class CacheGroups
     /// <summary>
     /// Steam: the depot. Epic: the build's folder on the CDN, which holds its manifests and chunks and stays
     /// the same across versions ("/Builds/Org/o-…/…/default"). Battle.net: the product's CDN folder
-    /// ("/tpr/wow"). Everything else: the host. Mirrored in the core-004 migration.
+    /// ("/tpr/wow"). Ubisoft: the game's download folder ("/uplaypc/downloads/635"). Everything else: the
+    /// host. Mirrored in the core-004 and ubisoft-001 migrations.
     /// </summary>
+    private const string UplayDownloads = "/uplaypc/downloads/";
+
     public static string Of(string service, string host, string uri)
     {
         switch (service)
@@ -36,6 +39,8 @@ public static partial class CacheGroups
                 return host;
             case "blizzard" when uri.StartsWith("/tpr/", StringComparison.Ordinal) && uri.IndexOf('/', 5) is > 5 and var end:
                 return uri[..end];
+            case "uplay" when uri.StartsWith(UplayDownloads, StringComparison.Ordinal) && uri.IndexOf('/', UplayDownloads.Length) is var folderEnd && folderEnd > UplayDownloads.Length:
+                return uri[..folderEnd];
             default:
                 return host;
         }

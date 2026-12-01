@@ -17,7 +17,8 @@ internal static class Migrations
             .Concat(Gamestash.Manage.ManageFeature.Migrations)
             .Concat(Gamestash.Extras.ExtrasFeature.Migrations)
             .Concat(Gamestash.Platforms.PlatformFeature.Migrations)
-            .Concat(Gamestash.Epic.EpicFeature.Migrations);
+            .Concat(Gamestash.Epic.EpicFeature.Migrations)
+            .Concat(Gamestash.Ubisoft.UbisoftFeature.Migrations);
 
     public static readonly Migration[] Core =
     [

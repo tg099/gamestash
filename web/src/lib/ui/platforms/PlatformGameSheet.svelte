@@ -340,7 +340,7 @@
 								<li>
 									<button class="cell" role="checkbox" aria-checked={o.selected} onclick={() => toggleOption(o.id)}>
 										<span class="grow">
-											<span class="b">{o.label}</span>
+											<span class="b">{o.id === 'optional' && service === 'uplay' ? t('plat.g.optional') : o.label}</span>
 											{#if o.size > 0}<span class="b t-foot t-2">{bytes(o.size)}</span>{/if}
 										</span>
 										{#if o.selected}<span class="tick"><Glyph name="check" size={18} weight={2.6} /></span>{/if}

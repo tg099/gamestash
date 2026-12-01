@@ -50,6 +50,8 @@ Gamestash behält diesen Kern, mit derselben DNS-Einrichtung und demselben Cache
   verschlüsselter Anmeldeschlüssel). Ganze Bibliothek mit Cache-Stand pro Spiel, Sprachen,
   Betriebssystemen, DLC und Beta-Zweigen.
 - Epic Games: Konten verknüpfen, Bibliothek, optionale Teile pro Spiel.
+- Ubisoft Connect: Konten verknüpfen (auch mit Bestätigung in zwei Schritten), Bibliothek, Sprachen und
+  optionale Inhalte pro Spiel; DLC-Inhalte nur, wenn ein Konto sie besitzt.
 - Battle.net: kein Konto nötig; alle Battle.net-Spiele stehen in der Bibliothek, weitere per Produktcode.
   Geladen werden nur die Teile von Blizzards Archiven, die ein Client wirklich liest.
 - Riot: kein Konto nötig; League of Legends, VALORANT, Teamfight Tactics, 2XKO und Legends of Runeterra

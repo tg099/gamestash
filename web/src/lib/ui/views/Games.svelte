@@ -42,11 +42,12 @@
 	let filter = $state<Filter>('all');
 	let query = $state('');
 	let layout = $state<'grid' | 'list'>(readLayout());
-	type Platform = 'steam' | 'epicgames' | 'blizzard' | 'riot';
+	type Platform = 'steam' | 'epicgames' | 'uplay' | 'blizzard' | 'riot';
 	let platform = $state<Platform>(readPlatform());
 	const PLATFORMS: { value: Platform; label: string }[] = $derived([
 		{ value: 'steam', label: t('plat.name.steam') },
 		{ value: 'epicgames', label: t('plat.name.epicgames') },
+		{ value: 'uplay', label: t('plat.name.uplay') },
 		{ value: 'blizzard', label: t('plat.name.blizzard') },
 		{ value: 'riot', label: t('plat.name.riot') }
 	]);
@@ -54,7 +55,7 @@
 	function readPlatform(): Platform {
 		try {
 			const v = localStorage.getItem('gamestash.games.platform');
-			return v === 'epicgames' || v === 'blizzard' || v === 'riot' ? v : 'steam';
+			return v === 'epicgames' || v === 'uplay' || v === 'blizzard' || v === 'riot' ? v : 'steam';
 		} catch {
 			return 'steam';
 		}
@@ -158,8 +159,8 @@
 			</button>
 		{/if}
 		{#if platform !== 'steam'}
-			{#if platform === 'epicgames'}
-				<button class="gbtn round glass lq" onclick={() => (platforms.linkOpen = true)} aria-label={t('plat.epic.accountsBtn')} title={t('plat.epic.accountsBtn')}>
+			{#if platform === 'epicgames' || platform === 'uplay'}
+				<button class="gbtn round glass lq" onclick={() => (platforms.linkOpen = true)} aria-label={t(platform === 'uplay' ? 'plat.ubi.accountsBtn' : 'plat.epic.accountsBtn')} title={t(platform === 'uplay' ? 'plat.ubi.accountsBtn' : 'plat.epic.accountsBtn')}>
 					<Glyph name="link" size={20} weight={2.2} />
 				</button>
 			{:else if admin && platform === 'blizzard'}
@@ -324,8 +325,15 @@
 	.nothing {
 		padding: 8px 2px;
 	}
+	/* five platforms: wide enough that "Battle.net" fits; on a phone the segments give up some padding */
 	.switch {
-		max-width: 420px;
+		max-width: 540px;
+	}
+	@media (max-width: 720px) {
+		.switch :global(.segc button) {
+			padding: 0 2px;
+			font-size: var(--f-foot);
+		}
 	}
 	.start {
 		margin-top: 16px;

@@ -151,7 +151,7 @@
 	});
 
 	// ------------------------------------------------------------ updates: one platform at a time
-	type Plat = 'steam' | 'epicgames' | 'blizzard' | 'riot';
+	type Plat = 'steam' | 'epicgames' | 'uplay' | 'blizzard' | 'riot';
 	let plat = $state<Plat>('steam');
 
 	// ------------------------------------------------------------ about
@@ -279,6 +279,7 @@
 				options={[
 					{ value: 'steam', label: t('plat.name.steam') },
 					{ value: 'epicgames', label: t('plat.name.epicgames') },
+					{ value: 'uplay', label: t('plat.name.uplay') },
 					{ value: 'blizzard', label: t('plat.name.blizzard') },
 					{ value: 'riot', label: t('plat.name.riot') }
 				]}
