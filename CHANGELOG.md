@@ -123,6 +123,8 @@ the work since.
 - Choosing languages on Epic, Battle.net, Riot and Ubisoft games: the list vanished after every click and
   after a restart until the size was checked again, and the size stayed the old one. The list now stays,
   the size is worked out again by itself, and languages show by name instead of codes like "de_DE".
+- Languages can be chosen before a game's size was ever worked out: Riot games show the languages Riot's
+  client offers, Battle.net and Ubisoft games the usual ones until their own list is read.
 - Riot and Ubisoft have default languages in Settings → Updates like Battle.net; codes match whatever the
   platform's spelling ("deDE", "de_DE", "de-DE").
 - Versions read as people know them (Epic's build, Battle.net's version name, short hashes), and the

@@ -59,6 +59,9 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
 
     public IReadOnlyList<KeyValuePair<string, string>> Headers { get; } = [];
 
+    // Battle.net spells them "deDE"; the game's own list replaces these once its download manifest is read
+    public IReadOnlyList<string>? LanguagesOf(PlatformTitle title) => LanguageCodes.Common.Select(t => t.Replace("-", "")).ToList();
+
     private static readonly IReadOnlyList<KeyValuePair<string, string[]>> NoHeaders = [];
 
     public static string NameOf(string code) => Known.FirstOrDefault(p => p.Code == code)?.Name ?? code;

@@ -69,7 +69,7 @@
 	// the file lists are in the cache by then, so this costs no download
 	let filled: string | null = null;
 	async function fillIn() {
-		if (!d || !admin || d.options || d.parts || !d.checked || filled === base) return;
+		if (!d || !admin || !d.checked || filled === base || d.parts || (d.options && !d.options_guessed)) return;
 		filled = base;
 		try {
 			await post(`${base}/check`);
@@ -373,7 +373,7 @@
 								</li>
 							{/each}
 						</ul>
-						<p class="section-foot">{t(`plat.g.optionsFoot.${service}` as Key)}</p>
+						<p class="section-foot">{#if d.options_guessed}{`${t('plat.g.optionsGuessed')} `}{/if}{t(`plat.g.optionsFoot.${service}` as Key)}</p>
 					</section>
 				{/if}
 

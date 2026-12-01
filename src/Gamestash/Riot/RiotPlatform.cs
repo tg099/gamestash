@@ -51,7 +51,7 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
     /// <param name="Tags">the tags a PC here installs with (besides the languages)</param>
     internal sealed record ArtifactRef(string Id, string? Manifest, string? Sieve, IReadOnlyList<string> Tags);
 
-    internal sealed record ProductConfig(string Name, string? Theme, IReadOnlyList<ArtifactRef> Artifacts);
+    internal sealed record ProductConfig(string Name, string? Theme, IReadOnlyList<ArtifactRef> Artifacts, IReadOnlyList<string>? Locales = null);
 
     /// <summary>A manifest that is current right now.</summary>
     internal sealed record Artifact(string Id, string Manifest, string? Version, IReadOnlyList<string> Tags)
@@ -60,7 +60,7 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
     }
 
     /// <summary>What a PC installs of a game right now.</summary>
-    internal sealed record Release(string Product, string Name, string? Theme, IReadOnlyList<Artifact> Artifacts)
+    internal sealed record Release(string Product, string Name, string? Theme, IReadOnlyList<Artifact> Artifacts, IReadOnlyList<string>? Locales = null)
     {
         // numbered releases first ("16.23.8418428 · C6D6240C704B9A8F"): that's the part people know
         public string Version => string.Join(" · ", Artifacts.OrderBy(a => a.Version is null).Select(a => a.Version ?? IdOf(a.Manifest)));
@@ -116,7 +116,7 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
             artifacts.Add(new Artifact(a.Id, manifest, version, a.Tags));
         }
         var name = Known.FirstOrDefault(k => k.Id == product)?.Name ?? config.Name;
-        var info = new Release(product, name, config.Theme, artifacts);
+        var info = new Release(product, name, config.Theme, artifacts, config.Locales);
         _releases[product] = (DateTimeOffset.UtcNow, info);
         return info;
     }
@@ -199,8 +199,18 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
         if (artifacts.Count == 0 && Str(cfg, "patch_url") is { Length: > 0 } single)
             artifacts.Add(new ArtifactRef(product, single, null, tags.Distinct().ToList()));
         if (artifacts.Count == 0) throw new InvalidDataException($"Riot configuration names no manifest for {product}");
-        return new ProductConfig(name, theme, artifacts);
+        // the languages Riot's client offers for the game here (none for games without language files)
+        var locales = Locales(cfg) ?? Locales(live);
+        return new ProductConfig(name, theme, artifacts, locales);
     }
+
+    private static List<string>? Locales(JsonElement e) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty("locale_data", out var ld) && ld.ValueKind == JsonValueKind.Object
+            ? Strings(ld, "available_locales").Where(l => Locale().IsMatch(l)).Distinct().ToList() is { Count: > 0 } list ? list : null
+            : null;
+
+    public IReadOnlyList<string>? LanguagesOf(PlatformTitle title) =>
+        _releases.TryGetValue(title.Id, out var r) ? r.Info.Locales ?? [] : null;
 
     /// <summary>The configuration for the region: "EUW", else what Riot calls Europe, else the default one.</summary>
     private static JsonElement PickRegion(List<JsonElement> configs, string region)

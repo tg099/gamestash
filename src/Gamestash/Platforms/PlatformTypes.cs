@@ -42,6 +42,9 @@ public sealed record PlanInfo(string Version, IReadOnlyList<PlanOption> Options,
 /// </summary>
 public static class LanguageCodes
 {
+    /// <summary>The languages most games have, as BCP 47 tags; offered until a game's own list is known.</summary>
+    public static readonly string[] Common = ["de-DE", "en-US", "en-GB", "fr-FR", "es-ES", "es-MX", "it-IT", "pl-PL", "ru-RU", "pt-BR", "ja-JP", "ko-KR", "zh-TW", "zh-CN"];
+
     public static string Normalize(string code) => code.Replace("_", "").Replace("-", "").ToLowerInvariant();
 
     public static bool Same(string a, string b) => Normalize(a) == Normalize(b);
@@ -74,6 +77,12 @@ public interface IGamePlatform
     /// Tidying up then only removes files earlier versions of the same game had.
     /// </summary>
     bool SharedGroups => false;
+
+    /// <summary>
+    /// The languages a game has as far as known without its file list (Riot's configuration names them),
+    /// so they can be chosen before the size was ever worked out; null: none known yet.
+    /// </summary>
+    IReadOnlyList<string>? LanguagesOf(PlatformTitle title) => null;
 }
 
 /// <summary>The admin's defaults for one platform's games.</summary>

@@ -91,6 +91,7 @@ export const platformsEn: Record<keyof typeof platformsDe, string | ((v: V) => s
 	'plat.g.options.uplay': 'Languages and content',
 	'plat.g.optionsFoot.uplay': 'Files that don’t belong to any language are always included. DLC only if a linked account owns it.',
 	'plat.g.optional': 'Optional content (e.g. HD textures)',
+	'plat.g.optionsGuessed': 'Preliminary list: which languages the game really has, and their sizes, shows once the size is worked out.',
 	'plat.g.parts': 'Parts',
 	'plat.g.unplanned': 'After “Find out the size”, Gamestash shows the parts here and what can be left out.',
 	'plat.g.gone': 'No longer in the library. Anything cached stays until you delete it.',

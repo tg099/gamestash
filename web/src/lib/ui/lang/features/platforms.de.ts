@@ -89,6 +89,7 @@ export const platformsDe = {
 	'plat.g.options.uplay': 'Sprachen und Inhalte',
 	'plat.g.optionsFoot.uplay': 'Dateien, die zu keiner Sprache gehören, lädt Gamestash immer. DLC nur, wenn ein verknüpftes Konto es besitzt.',
 	'plat.g.optional': 'Optionale Inhalte (z. B. HD-Texturen)',
+	'plat.g.optionsGuessed': 'Vorläufige Liste: Welche Sprachen das Spiel wirklich hat und wie groß sie sind, zeigt Gamestash, sobald die Größe ermittelt ist.',
 	'plat.g.parts': 'Bestandteile',
 	'plat.g.unplanned': 'Nach „Größe ermitteln“ zeigt Gamestash hier die Bestandteile und was sich weglassen lässt.',
 	'plat.g.gone': 'Nicht mehr in der Bibliothek. Was im Cache liegt, bleibt, bis du es löschst.',

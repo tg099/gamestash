@@ -96,7 +96,7 @@ public sealed class RiotTests
           "metadata":{"default":{"full_name":"League of Legends","default_theme_manifest":"https://lol.secure.dyn.riotcdn.net/channels/public/rccontent/theme/manifest_default.json"}},
           "platforms":{"win":{"configurations":[
           {"id":"KR","patch_url":"https://lol.secure.dyn.riotcdn.net/channels/public/releases/0DA37F88D3B2C10F.manifest"},
-          {"id":"EUW","patch_url":"https://x/old.manifest",
+          {"id":"EUW","patch_url":"https://x/old.manifest","locale_data":{"available_locales":["de_DE","en_GB","fr_FR","not a locale"],"default_locale":"en_GB"},
            "patch_artifacts":[
              {"id":"league_client","type":"patch_url","patch_url":"https://lol.secure.dyn.riotcdn.net/channels/public/releases/C6D6240C704B9A8F.manifest"},
              {"id":"game_client","type":"patchsieve","tags":["windows"],"patchsieve":{"product":"lol","version_set":"EUW1","parameters":{"artifact_type_id":"lol-game-client","platform":"windows"}}}]}
@@ -115,6 +115,8 @@ public sealed class RiotTests
         Assert.Null(p.Artifacts[1].Manifest);
         Assert.Equal("https://sieve.services.riotcdn.net/api/v1/products/lol/version-sets/EUW1?q[artifact_type_id]=lol-game-client&q[platform]=windows", p.Artifacts[1].Sieve);
         Assert.Contains("windows", p.Artifacts[1].Tags);
+        // the languages to choose from before the file lists are read
+        Assert.Equal(["de_DE", "en_GB", "fr_FR"], p.Locales);
         Assert.Equal("/channels/public/releases/C6D6240C704B9A8F.manifest", RiotPlatform.ManifestPath(p.Artifacts[0].Manifest!));
         Assert.Equal("lol.dyn.riotcdn.net", RiotPlatform.HostOf(p.Artifacts[0].Manifest!));
         Assert.Throws<InvalidDataException>(() => RiotPlatform.ManifestPath("https://x/../etc.manifest"));

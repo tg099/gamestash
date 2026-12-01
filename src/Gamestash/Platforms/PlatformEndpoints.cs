@@ -86,12 +86,23 @@ public static class PlatformFeature
             var plan = loader.KnownPlan(row);
             var info = plan is null ? PlatformStore.PlanInfoOf(row) is { } i && i.Version == row.Version ? i : null : null;
             var settings = loader.SettingsOf(service, row);
+            // not worked out yet: the languages known without the file list, to choose from already
+            List<PlanOption>? guessed = null;
+            if (plan is null && info is null && loader.Platform(service).LanguagesOf(PlatformStore.TitleOf(row)) is { } langs)
+            {
+                // German, else English, as the platforms do without a choice
+                string? First(string prefix) => langs.FirstOrDefault(l => LanguageCodes.Normalize(l).StartsWith(prefix, StringComparison.Ordinal));
+                var preset = First("de") ?? First("en");
+                guessed = langs.Select(l => new PlanOption(l, l, 0, l == preset)).ToList();
+            }
             return new
             {
                 Game = View(row, loader),
                 Settings = settings,
                 Override = PlatformStore.OverrideOf(row),
-                Options = (plan?.Options ?? info?.Options)?.Select(o => new
+                // true: the list is a first guess, the game's own comes with the size
+                OptionsGuessed = guessed is not null,
+                Options = (plan?.Options ?? info?.Options ?? guessed)?.Select(o => new
                 {
                     o.Id, o.Label, o.Size,
                     Selected = settings.Choices is { } chosen ? chosen.Any(c => LanguageCodes.Same(c, o.Id)) : o.Default,

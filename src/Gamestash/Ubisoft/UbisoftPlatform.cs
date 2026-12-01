@@ -38,6 +38,9 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
 
     public IReadOnlyList<KeyValuePair<string, string>> Headers { get; } = [];
 
+    // the game's own list replaces these once its manifest is read
+    public IReadOnlyList<string>? LanguagesOf(PlatformTitle title) => LanguageCodes.Common;
+
     public async Task<IReadOnlyList<PlatformTitle>> TitlesAsync(CancellationToken ct)
     {
         var linked = accounts.All();

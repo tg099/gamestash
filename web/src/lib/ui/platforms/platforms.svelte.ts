@@ -34,6 +34,8 @@ export type PDetail = {
 	settings: PSettings;
 	override: POverride | null;
 	options: { id: string; label: string; size: number; selected: boolean }[] | null;
+	/** the options are a first guess (languages known without the file list); the game's own come with the size */
+	options_guessed?: boolean;
 	parts: { name: string; size: number }[] | null;
 	version: string | null;
 	checked: { version: string; total: number; cached: number; exact: boolean; checked_at: number } | null;
