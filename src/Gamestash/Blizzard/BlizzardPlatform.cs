@@ -46,7 +46,11 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
     private readonly ConcurrentDictionary<string, (DateTimeOffset At, VersionInfo Info)> _versions = new();
     private readonly ConcurrentDictionary<string, (DateTimeOffset At, string? Url)> _art = new();
 
-    private sealed record VersionInfo(string BuildConfig, string CdnConfig, string? Name, string Path, IReadOnlyList<string> Hosts);
+    private sealed record VersionInfo(string BuildConfig, string CdnConfig, string? Name, string Path, IReadOnlyList<string> Hosts)
+    {
+        /// <summary>The version as shown and compared: Blizzard's name for it and the build ("12.1.5.70961 · 505802ef").</summary>
+        public string Label => string.IsNullOrWhiteSpace(Name) ? BuildConfig : $"{Name} · {BuildConfig[..Math.Min(8, BuildConfig.Length)]}";
+    }
 
     public string Service => Key;
 
@@ -83,7 +87,7 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
             try
             {
                 var v = await VersionAsync(code, fresh: true, ct);
-                titles.Add(new PlatformTitle(code, NameOf(code), tall, wide, v.BuildConfig, [], null));
+                titles.Add(new PlatformTitle(code, NameOf(code), tall, wide, v.Label, [], null));
             }
             catch (Exception e) when (e is HttpRequestException or InvalidDataException or TaskCanceledException && !ct.IsCancellationRequested)
             {
@@ -191,7 +195,7 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
         var locales = manifest.Locales();
         var available = locales.Select(l => l.Locale).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var defaults = available.Contains("deDE") ? new[] { "deDE" } : available.Contains("enUS") ? ["enUS"] : available.Take(1).ToArray();
-        var chosen = (choices ?? defaults).Where(available.Contains).ToList();
+        var chosen = LanguageCodes.Pick(choices ?? defaults, available);
         if (chosen.Count == 0) chosen = [.. defaults];
         var options = locales.OrderBy(l => l.Locale, StringComparer.Ordinal)
             .Select(l => new PlanOption(l.Locale, l.Locale, l.Size, defaults.Contains(l.Locale))).ToList();
@@ -250,7 +254,8 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
         // not in any archive: a loose file under its own key
         foreach (var (key, length) in wanted)
             if (!inArchive.Contains(key)) items.Add(new PrefillItem(host, DataPath(v.Path, Hex(key)), length));
-        return new PlatformPlan(title.Version, true, items, [group], options, parts, size);
+        // the part shows what loading costs (whole slices of the archives), the same number as the game's size
+        return new PlatformPlan(title.Version, true, items, [group], options, [new PlanPart(title.Name, items.Sum(i => i.Size))], size);
     }
 
     private static string Hex(UInt128 key)

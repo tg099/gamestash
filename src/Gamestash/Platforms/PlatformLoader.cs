@@ -68,6 +68,8 @@ public sealed class PlatformLoader(
         }
         _plans[(row.Service, row.GameId)] = (time.GetUtcNow(), key, plan);
         if (plan.Groups.Count > 0) store.SetGroups(row.Service, row.GameId, plan.Groups);
+        // what the sheet shows (languages, parts) stays known for this version, whatever is chosen later
+        if (plan.Complete) store.SetPlanInfo(row.Service, row.GameId, new PlanInfo(plan.Version, plan.Options, plan.Parts));
         // where games share folders, tidying up later needs to know what this version was made of
         if (plan.Complete && platform.SharedGroups) history.Record(row.Service, row.GameId, plan);
         return plan;

@@ -304,7 +304,7 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
         var languages = inputs.SelectMany(i => i.Manifest.Languages.Select(l => l.Name)).Where(n => Locale().IsMatch(n))
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         var defaults = languages.Contains("de_DE") ? new[] { "de_DE" } : languages.Contains("en_US") ? ["en_US"] : languages.Take(1).ToArray();
-        var chosen = (choices ?? defaults).Where(languages.Contains).ToList();
+        var chosen = LanguageCodes.Pick(choices ?? defaults, languages);
         if (chosen.Count == 0) chosen = [.. defaults];
 
         var bundles = new Dictionary<(string Host, ulong Id), (long Length, HashSet<long> Slices)>();
@@ -325,6 +325,9 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
 
         var options = languages.Select(l => new PlanOption(l, l, inputs.Sum(i => LanguageSize(i.Manifest, l)), defaults.Contains(l))).ToList();
         var groups = inputs.Select(i => i.Host).Distinct(StringComparer.Ordinal).ToList();
+        // parts in what loading costs (whole 1 MiB slices), so they add up to the game's size
+        var download = items.Sum(i => i.Size);
+        if (total > 0) parts = parts.Select(p => p with { Size = (long)Math.Round(p.Size * (double)download / total) }).ToList();
         return new PlatformPlan(version, true, items, groups, options, parts, total);
     }
 

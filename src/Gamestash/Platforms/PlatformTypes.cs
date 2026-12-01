@@ -33,6 +33,27 @@ public sealed record PlatformPlan(string Version, bool Complete, IReadOnlyList<P
     public long Download => Items.Sum(i => i.Size);
 }
 
+/// <summary>What the sheet shows of a game's last plan: its options and parts, for that version.</summary>
+public sealed record PlanInfo(string Version, IReadOnlyList<PlanOption> Options, IReadOnlyList<PlanPart> Parts);
+
+/// <summary>
+/// Language codes as the platforms write them: Battle.net "deDE", Riot "de_DE", Ubisoft "de-DE". A choice
+/// saved in one form matches the others, so defaults and overrides survive the platform's spelling.
+/// </summary>
+public static class LanguageCodes
+{
+    public static string Normalize(string code) => code.Replace("_", "").Replace("-", "").ToLowerInvariant();
+
+    public static bool Same(string a, string b) => Normalize(a) == Normalize(b);
+
+    /// <summary>The platform's own spelling of each chosen code it has; others are dropped.</summary>
+    public static List<string> Pick(IEnumerable<string> chosen, IEnumerable<string> available)
+    {
+        var byNorm = available.GroupBy(Normalize).ToDictionary(g => g.Key, g => g.First());
+        return chosen.Select(c => byNorm.GetValueOrDefault(Normalize(c))).OfType<string>().Distinct().ToList();
+    }
+}
+
 /// <summary>The questions each platform answers.</summary>
 public interface IGamePlatform
 {
@@ -110,6 +131,7 @@ public sealed class PlatformGameRow
     public string? Pending { get; set; }
     public string? Checked { get; set; }
     public string? Groups { get; set; }
+    public string? PlanInfo { get; set; }
     public long? StageJob { get; set; }
     public long? LastJob { get; set; }
     public long? LastJobAt { get; set; }

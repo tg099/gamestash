@@ -85,7 +85,7 @@ export const platformsDe = {
 	'plat.g.options.blizzard': 'Sprachen',
 	'plat.g.optionsFoot.blizzard': 'Gamestash lädt die Windows-Version (64 Bit). Dateien, die zu keiner Sprache gehören, lädt es immer mit.',
 	'plat.g.options.riot': 'Sprachen',
-	'plat.g.optionsFoot.riot': 'Gamestash lädt die Windows-Version für die Region EUW, mit League-Client und Spiel. Dateien, die zu keiner Sprache gehören, lädt es immer mit.',
+	'plat.g.optionsFoot.riot': 'Gamestash lädt die Windows-Version für die Region EUW. Dateien, die zu keiner Sprache gehören, lädt es immer mit.',
 	'plat.g.options.uplay': 'Sprachen und Inhalte',
 	'plat.g.optionsFoot.uplay': 'Dateien, die zu keiner Sprache gehören, lädt Gamestash immer. DLC nur, wenn ein verknüpftes Konto es besitzt.',
 	'plat.g.optional': 'Optionale Inhalte (z. B. HD-Texturen)',
@@ -99,7 +99,7 @@ export const platformsDe = {
 	'plat.mode.playedText': (v: V) => `Nur Spiele, die in den letzten ${v.n} Tagen jemand gespielt hat (laut Epic).`,
 
 	'plat.set.languages': 'Sprachen',
-	'plat.set.languagesFoot': 'Für alle Battle.net-Spiele ohne eigene Auswahl.',
+	'plat.set.languagesFoot': (v: V) => `Für alle ${v.platform}-Spiele ohne eigene Auswahl. Gibt es eine Sprache in einem Spiel nicht, lädt Gamestash die übrigen.`,
 	'plat.set.sync': 'Jetzt abgleichen',
 
 	'err.platform_unreachable': 'Die Plattform ist gerade nicht erreichbar. Versuch es später noch einmal.',

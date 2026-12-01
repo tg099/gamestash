@@ -136,6 +136,26 @@ public sealed class PlatformStore(Db db, Settings settings, TimeProvider time, W
 
     public void SetStage(string service, string id, long? job) => Set(service, id, "stage_job = @job", new { job });
 
+    public void SetPlanInfo(string service, string id, PlanInfo info)
+    {
+        var json = JsonSerializer.Serialize(info, Json);
+        if (Game(service, id)?.PlanInfo == json) return;
+        Set(service, id, "plan_info = @json", new { json });
+    }
+
+    public static PlanInfo? PlanInfoOf(PlatformGameRow? g)
+    {
+        if (g?.PlanInfo is not { } s) return null;
+        try
+        {
+            return JsonSerializer.Deserialize<PlanInfo>(s, Json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     public void SetGroups(string service, string id, IReadOnlyList<string> groups)
     {
         var json = JsonSerializer.Serialize(groups.Order(StringComparer.Ordinal).ToList(), Json);

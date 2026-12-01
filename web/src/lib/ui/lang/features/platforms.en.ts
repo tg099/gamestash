@@ -87,7 +87,7 @@ export const platformsEn: Record<keyof typeof platformsDe, string | ((v: V) => s
 	'plat.g.options.blizzard': 'Languages',
 	'plat.g.optionsFoot.blizzard': 'Gamestash downloads the Windows version (64-bit). Files that don’t belong to any language are always included.',
 	'plat.g.options.riot': 'Languages',
-	'plat.g.optionsFoot.riot': 'Gamestash downloads the Windows version for the EUW region, with the League client and the game. Files that don’t belong to any language are always included.',
+	'plat.g.optionsFoot.riot': 'Gamestash downloads the Windows version for the EUW region. Files that don’t belong to any language are always included.',
 	'plat.g.options.uplay': 'Languages and content',
 	'plat.g.optionsFoot.uplay': 'Files that don’t belong to any language are always included. DLC only if a linked account owns it.',
 	'plat.g.optional': 'Optional content (e.g. HD textures)',
@@ -101,7 +101,7 @@ export const platformsEn: Record<keyof typeof platformsDe, string | ((v: V) => s
 	'plat.mode.playedText': (v: V) => `Only games someone played in the last ${v.n} days (according to Epic).`,
 
 	'plat.set.languages': 'Languages',
-	'plat.set.languagesFoot': 'For every Battle.net game without its own choice.',
+	'plat.set.languagesFoot': (v: V) => `For every ${v.platform} game without its own choice. If a game doesn’t have a language, Gamestash loads the others.`,
 	'plat.set.sync': 'Sync now',
 
 	'err.platform_unreachable': 'The platform can’t be reached right now. Try again later.',

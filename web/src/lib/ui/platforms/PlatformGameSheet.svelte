@@ -13,13 +13,13 @@
 	import LoadPreview from '../game/LoadPreview.svelte';
 	import SetHead from '../game/SetHead.svelte';
 	import { cacheLine, type Action } from '../game/game.ts';
-	import { t, type Key } from '../i18n.svelte.ts';
+	import { i18n, t, type Key } from '../i18n.svelte.ts';
 	import { manage } from '../manage/index.ts';
 	import { openJob } from '../prefill/prefill.svelte.ts';
 	import type { Mode } from '../steam/steam.svelte.ts';
 	import { when } from '../steam/status.ts';
 	import { ago, nav, ui } from '../ui.svelte.ts';
-	import { coverOf, platforms, type PDetail, type POverride, type PPreview } from './platforms.svelte.ts';
+	import { coverOf, displayVersion, optionNames, platforms, type PDetail, type POverride, type PPreview } from './platforms.svelte.ts';
 
 	// One Epic or Battle.net game as a page, built like the Steam one: cache state and the one thing to
 	// do now on top, "keep up to date" below, the rest behind "Advanced". Loading always shows first what it costs.
@@ -62,8 +62,22 @@
 		d = null;
 		preview = null;
 		previewFor = null;
-		load();
+		load().then(fillIn);
 	});
+
+	// checked before languages and parts were kept (or by an older version): worked out again once, quietly;
+	// the file lists are in the cache by then, so this costs no download
+	let filled: string | null = null;
+	async function fillIn() {
+		if (!d || !admin || d.options || d.parts || !d.checked || filled === base) return;
+		filled = base;
+		try {
+			await post(`${base}/check`);
+			await load(true);
+		} catch {
+			/* "Genau prüfen" is still there */
+		}
+	}
 
 	const g = $derived(d?.game);
 	const known = $derived(!!g && (g.size > 0 || !!d?.checked));
@@ -190,12 +204,23 @@
 		save(o);
 	}
 
-	function toggleOption(id: string) {
+	// a choice shows at once; once saved, the size is worked out again for it (the file lists are cached by then)
+	async function toggleOption(id: string) {
 		if (!d?.options) return;
 		const cur = d.options.filter((o) => o.selected).map((o) => o.id);
 		const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-		patch({ choices: next });
+		const wasKnown = known;
+		d = { ...d, options: d.options.map((o) => (o.id === id ? { ...o, selected: !o.selected } : o)) };
+		await patch({ choices: next });
+		if (wasKnown) await check();
 	}
+	// by name, as people look for them; the platform's order is by code
+	const sortedOptions = $derived(
+		(d?.options ?? []).slice().sort((a, b) => (optionName[a.id] ?? a.label).localeCompare(optionName[b.id] ?? b.label, i18n.locale))
+	);
+	const optionName = $derived(
+		d?.options ? optionNames(d.options.map((o) => o.id), i18n.lang, Object.fromEntries(d.options.map((o) => [o.id, o.id === 'optional' && service === 'uplay' ? t('plat.g.optional') : o.label]))) : {}
+	);
 
 	async function drop() {
 		if (!g) return;
@@ -323,7 +348,7 @@
 								<span class="b tintc">{checking ? t('steam.g.checking') : known ? t('plat.g.recheck') : t('plat.g.check')}</span>
 								{#if known}
 									<span class="b t-foot t-2">
-										{g.exact ? t('steam.g.exact') : t('steam.g.estimate')}{#if d.version}{' · '}{t('plat.g.version', { v: d.version })}{/if}{#if g.checked_at}{' · '}{t('steam.g.updated', { when: when(g.checked_at) })}{/if}
+										{g.exact ? t('steam.g.exact') : t('steam.g.estimate')}{#if d.version}{' · '}{t('plat.g.version', { v: displayVersion(service, d.version) })}{/if}{#if g.checked_at}{' · '}{t('steam.g.updated', { when: when(g.checked_at) })}{/if}
 									</span>
 								{/if}
 							</span>
@@ -336,11 +361,11 @@
 					<section class="section">
 						<SetHead label={t(`plat.g.options.${service}` as Key)} own={own.choices != null} onreset={() => reset('choices')} />
 						<ul class="group">
-							{#each d.options as o (o.id)}
+							{#each sortedOptions as o (o.id)}
 								<li>
 									<button class="cell" role="checkbox" aria-checked={o.selected} onclick={() => toggleOption(o.id)}>
 										<span class="grow">
-											<span class="b">{o.id === 'optional' && service === 'uplay' ? t('plat.g.optional') : o.label}</span>
+											<span class="b">{optionName[o.id] ?? o.label}</span>
 											{#if o.size > 0}<span class="b t-foot t-2">{bytes(o.size)}</span>{/if}
 										</span>
 										{#if o.selected}<span class="tick"><Glyph name="check" size={18} weight={2.6} /></span>{/if}

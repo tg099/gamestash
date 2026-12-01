@@ -43,6 +43,51 @@ export type EpicAccount = { id: number; user_id: number; user_name: string | nul
 export type UbisoftAccount = EpicAccount;
 export type BlizzardProduct = { code: string; name: string };
 
+/** A language code as a platform writes it ("deDE", "de_DE", "de-DE") as a BCP 47 tag ("de-DE"); null if it isn't one. */
+export function languageTag(code: string): string | null {
+	const m = /^([a-z]{2,3})[-_]?([A-Z]{2})$/.exec(code);
+	return m ? `${m[1]}-${m[2]}` : null;
+}
+
+/** Comparable form of a language code, whatever the spelling. */
+export const sameLanguage = (a: string, b: string) => a.replace(/[-_]/g, '').toLowerCase() === b.replace(/[-_]/g, '').toLowerCase();
+
+/**
+ * Names for a list of options: languages by their name in the UI language ("Deutsch"), with the region
+ * only where the list has several of one language ("Englisch (Vereinigtes Königreich)"); anything else
+ * (Epic's install tags) as the platform names it.
+ */
+export function optionNames(ids: string[], uiLang: string, labels: Record<string, string> = {}): Record<string, string> {
+	const out: Record<string, string> = {};
+	const tags = ids.map((id) => [id, languageTag(id)] as const);
+	const perLang = new Map<string, number>();
+	for (const [, tag] of tags) if (tag) perLang.set(tag.split('-')[0], (perLang.get(tag.split('-')[0]) ?? 0) + 1);
+	for (const [id, tag] of tags) {
+		let name: string | undefined;
+		if (tag) {
+			try {
+				const names = new Intl.DisplayNames([uiLang], { type: 'language' });
+				const lang = tag.split('-')[0];
+				name = (perLang.get(lang) ?? 0) > 1 ? names.of(tag) : names.of(lang);
+			} catch {
+				name = undefined;
+			}
+		}
+		out[id] = name && name !== tag ? name : (labels[id] ?? id);
+	}
+	return out;
+}
+
+/**
+ * A version as people read it. Epic's is "App:build|Dlc:build" ("Sugar:++Prime+Update60.1-CL-533021"):
+ * the game's build. Long hashes (Ubisoft's manifest ids) are shortened.
+ */
+export function displayVersion(service: Service, v: string): string {
+	let s = v;
+	if (service === 'epicgames') s = (s.split('|')[0].split(':').slice(1).join(':') || s).replace(/^\+*/, '');
+	return s.replace(/\b[0-9A-Fa-f]{20,}\b/g, (h) => h.slice(0, 8));
+}
+
 /** the cover component's shape */
 export const coverOf = (g: PGame) => ({ name: g.name, capsule: g.image, header_image: g.image_wide });
 

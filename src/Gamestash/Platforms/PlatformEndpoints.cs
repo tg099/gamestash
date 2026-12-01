@@ -38,6 +38,8 @@ public static class PlatformFeature
             PRIMARY KEY (service, game_id)
         ) WITHOUT ROWID;
         """),
+        // the options and parts of a game's last plan: the sheet keeps showing them when a choice changes or after a restart
+        new("platform-002", "ALTER TABLE platform_games ADD COLUMN plan_info TEXT;"),
     ];
 
     public static IServiceCollection AddPlatforms(this IServiceCollection services)
@@ -82,14 +84,19 @@ public static class PlatformFeature
         {
             var row = loader.Row(service, id);
             var plan = loader.KnownPlan(row);
+            var info = plan is null ? PlatformStore.PlanInfoOf(row) is { } i && i.Version == row.Version ? i : null : null;
             var settings = loader.SettingsOf(service, row);
             return new
             {
                 Game = View(row, loader),
                 Settings = settings,
                 Override = PlatformStore.OverrideOf(row),
-                Options = plan?.Options.Select(o => new { o.Id, o.Label, o.Size, Selected = settings.Choices?.Contains(o.Id) ?? o.Default }),
-                Parts = plan?.Parts,
+                Options = (plan?.Options ?? info?.Options)?.Select(o => new
+                {
+                    o.Id, o.Label, o.Size,
+                    Selected = settings.Choices is { } chosen ? chosen.Any(c => LanguageCodes.Same(c, o.Id)) : o.Default,
+                }),
+                Parts = plan?.Parts ?? info?.Parts,
                 row.Version,
                 Checked = PlatformStore.CheckedOf(row),
             };

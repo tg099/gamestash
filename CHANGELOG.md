@@ -120,6 +120,13 @@ the work since.
   name and picture, and their DLC as separate games.
 - Epic: finding out the size and downloading failed with "platform unreachable": the signed manifest
   address was changed on the way and Epic's CDN refused it.
+- Choosing languages on Epic, Battle.net, Riot and Ubisoft games: the list vanished after every click and
+  after a restart until the size was checked again, and the size stayed the old one. The list now stays,
+  the size is worked out again by itself, and languages show by name instead of codes like "de_DE".
+- Riot and Ubisoft have default languages in Settings → Updates like Battle.net; codes match whatever the
+  platform's spelling ("deDE", "de_DE", "de-DE").
+- Versions read as people know them (Epic's build, Battle.net's version name, short hashes), and the
+  parts of a game add up to its size.
 - Requests for several byte ranges at once (Riot's patcher sends them) are answered with one part per
   range, as the CDNs do, instead of the whole file.
 - Passthrough of uncached requests handles aborted connections, and the LanCache import copes with

@@ -77,7 +77,9 @@ public sealed class RiotTests
         Assert.Equal(4, plan.Items.Count);
         Assert.All(plan.Items, i => Assert.Equal("lol.dyn.riotcdn.net", i.Host));
         Assert.Equal(["League Client", "League of Legends"], plan.Parts.Select(p => p.Name));
-        Assert.Equal([400L, MiB + 1000 + 500], plan.Parts.Select(p => p.Size));
+        // parts add up to what loading costs (whole slices), in the proportion of their data
+        Assert.InRange(plan.Parts.Sum(p => p.Size) - plan.Items.Sum(i => i.Size), -1, 1);
+        Assert.True(plan.Parts[0].Size < plan.Parts[1].Size);
 
         PlatformPlanFor(["fr_FR", "xx_XX"], out var french);
         var frenchB = french.Items.Single(i => i.Path.EndsWith("B.bundle", StringComparison.Ordinal));

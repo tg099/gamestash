@@ -165,7 +165,9 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
         var defaults = languages.Where(l => l.StartsWith("de", StringComparison.OrdinalIgnoreCase)).Take(1).ToList();
         if (defaults.Count == 0) defaults = languages.Where(l => l.StartsWith("en", StringComparison.OrdinalIgnoreCase)).Take(1).ToList();
         if (defaults.Count == 0) defaults = languages.Take(1).ToList();
-        var chosen = (choices ?? defaults).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // chosen languages in the manifest's spelling, plus "optional" if it is chosen
+        var chosen = LanguageCodes.Pick(choices ?? defaults, languages).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if ((choices ?? []).Contains(Optional)) chosen.Add(Optional);
         if (!chosen.Overlaps(languages) && languages.Count > 0) chosen.UnionWith(defaults);
 
         bool Owned(UbiChunk c) => c.UplayIds.Count == 0 || c.UplayIds.Any(owned.Contains);
