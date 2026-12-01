@@ -269,8 +269,9 @@ public sealed class PrefillEngineTests : IAsyncLifetime
         Assert.Equal("game_mode", engine.Current.Reason);
         Assert.False(_cdn.Requests.ContainsKey("/file/4300"));
 
-        _app.Service<GameMode>().Report("steam:765611", false, null);
+        // the window closes first: ending game mode wakes the engine, which would otherwise load the file in between
         _app.Unleash(outside: Modes.Off);
+        _app.Service<GameMode>().Report("steam:765611", false, null);
         await Task.Delay(1500);
         Assert.Equal("window", engine.Current.Reason);
         Assert.False(_cdn.Requests.ContainsKey("/file/4300"));
