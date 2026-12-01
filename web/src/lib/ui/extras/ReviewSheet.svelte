@@ -62,9 +62,9 @@
 	});
 </script>
 
-<Sheet bind:open={extras.reviewOpen} label={t('extras.r.title')} fill>
+<Sheet bind:open={extras.reviewOpen} label={t('extras.r.title')}>
 	{#snippet header()}
-		<SheetBar title={t('extras.r.title')} leading={{ label: t('common.done'), run: () => (extras.reviewOpen = false) }} />
+		<SheetBar title={t('extras.r.title')} />
 	{/snippet}
 	<div class="wrap">
 		<header class="hero">
@@ -213,7 +213,7 @@
 
 <style>
 	.wrap {
-		padding: 0 0 calc(var(--safe-bottom) + 40px);
+		padding: 0 0 8px;
 	}
 	.strong {
 		font-weight: 500;

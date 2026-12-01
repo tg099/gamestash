@@ -6,7 +6,9 @@
 	import Field from '#lib/ui/Field.svelte';
 	import { t } from '#lib/ui/i18n.svelte.ts';
 
-	// First start: create the first administrator.
+	// First start: create the first administrator. The setup code from the container's log proves it's
+	// the person running Gamestash, not just whoever opens the page first.
+	let code = $state('');
 	let name = $state('');
 	let username = $state('');
 	let password = $state('');
@@ -25,7 +27,7 @@
 		busy = true;
 		error = '';
 		try {
-			const r = await post('/api/auth/setup', { username: username.trim(), display_name: name.trim(), password });
+			const r = await post('/api/auth/setup', { username: username.trim(), display_name: name.trim(), password, setup_code: code.trim() });
 			app.setupNeeded = false;
 			await app.signedIn(r.user);
 			goto('/');
@@ -41,12 +43,13 @@
 
 <AuthPage title={t('auth.setupTitle')} intro={t('auth.setupText')}>
 	<form class="form" onsubmit={submit}>
+		<Field label={t('auth.setupCode')} bind:value={code} hint={t('auth.setupCodeHint')} placeholder="ABCD-EFGH" mono />
 		<Field label={t('users.name')} bind:value={name} autocomplete="name" />
 		<Field label={t('users.username')} bind:value={username} autocomplete="username" hint={t('auth.usernameHint')} />
 		<Field label={t('auth.password')} type="password" bind:value={password} autocomplete="new-password" />
 		<Field label={t('auth.repeat')} type="password" bind:value={repeat} autocomplete="new-password" error={pwError} />
 		{#if error}<p class="err" role="alert">{error}</p>{/if}
-		<button class="pb glass tint lq" disabled={busy || !name.trim() || !username.trim() || password.length < 8 || repeat !== password}>{t('auth.setupGo')}</button>
+		<button class="pb glass tint lq" disabled={busy || !code.trim() || !name.trim() || !username.trim() || password.length < 8 || repeat !== password}>{t('auth.setupGo')}</button>
 	</form>
 </AuthPage>
 

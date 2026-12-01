@@ -37,11 +37,7 @@
 
 <Sheet bind:open label={t('prefill.manual.title')}>
 	{#snippet header()}
-		<SheetBar
-			title={t('prefill.manual.title')}
-			leading={{ label: t('common.cancel'), run: () => (open = false) }}
-			confirm={{ label: t('prefill.manual.go'), run: save, disabled: !count || busy }}
-		/>
+		<SheetBar title={t('prefill.manual.title')} confirm={{ label: t('prefill.manual.go'), run: save, disabled: !count || busy }} />
 	{/snippet}
 	<div class="wrap">
 		<div class="section">
@@ -72,7 +68,7 @@
 
 <style>
 	.wrap {
-		padding: 4px 0 calc(var(--safe-bottom) + 40px);
+		padding: 4px 0 8px;
 	}
 	.urls {
 		display: block;

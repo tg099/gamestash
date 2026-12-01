@@ -1,0 +1,18 @@
+{
+	"name": "Gamestash",
+	"short_name": "Gamestash",
+	"description": "Game download cache for your home network",
+	"id": "/",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"orientation": "any",
+	"background_color": "#f5f5f7",
+	"theme_color": "#f5f5f7",
+	"categories": ["games", "utilities"],
+	"icons": [
+		{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+		{ "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+		{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+	]
+}

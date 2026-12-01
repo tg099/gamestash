@@ -1,34 +1,44 @@
 <script lang="ts" module>
+	import { getContext } from 'svelte';
+
 	let counter = 0;
+	const KEY = Symbol('page');
+
+	/** for the page's own bar (SheetBar): how to go back */
+	export function pageContext(): { close: () => void } | undefined {
+		return getContext(KEY);
+	}
 </script>
 
 <script lang="ts">
-	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
+	import { onDestroy, setContext, tick, untrack, type Snippet } from 'svelte';
 	import { settled } from '#lib/api.ts';
-	import { project, reducedMotion, rubberband, Spring, VelocityTracker } from './motion.ts';
-	import { ui } from './ui.svelte.ts';
+	import { project, reducedMotion, Spring, VelocityTracker } from './motion.ts';
+	import SheetBar from './SheetBar.svelte';
+	import { pages } from './ui.svelte.ts';
 
-	// A sheet that behaves like a physical card: it tracks the finger 1:1 (header anywhere, or the
-	// content once it is scrolled to the top), throws by momentum, resists upward, and can be
-	// caught mid-flight. Phones: page sheet that pushes the page behind back. Desktop: form sheet.
+	// A page pushed over the current view, the way a navigation stack does it: it slides in from the
+	// right and covers the content area (the sidebar and the phone's tab bar stay), and it has a
+	// history entry of its own, so Back – ours, the browser's, Android's – takes it away again.
+	// Pages opened from a page stack on top of it. Phones: an edge swipe from the left goes back.
 	let {
 		open = $bindable(false),
 		scrollY = $bindable(0),
 		label,
 		class: cls = '',
 		style = '',
-		fill = false,
+		fill: _fill = false,
 		onclosed,
 		header,
 		children
 	}: {
 		open?: boolean;
-		/** how far the body is scrolled, for headers that hand over to a title in the content */
+		/** how far the page is scrolled, for bars that hand over to a title in the content */
 		scrollY?: number;
 		label: string;
 		class?: string;
 		style?: string;
-		/** desktop: as tall as the screen allows instead of fitting the content, for content that lays itself out in the full height */
+		/** no longer used: every page takes the whole content area */
 		fill?: boolean;
 		onclosed?: () => void;
 		header?: Snippet;
@@ -38,34 +48,22 @@
 	const id = ++counter;
 	let mounted = $state(false);
 	let leaving = $state(false);
-	let y = $state(0);
-	let H = 800;
+	/** horizontal offset in px: 0 = in place, W = off to the right */
+	let x = $state(0);
+	let W = 1000;
 	let shown = false;
-	let sheetEl: HTMLElement | undefined = $state();
+	let pageEl: HTMLElement | undefined = $state();
 	let bodyEl: HTMLElement | undefined = $state();
 	let restoreFocus: HTMLElement | null = null;
+	const rm = reducedMotion();
 
-	const spring = new Spring(0, (v) => {
-		y = v;
-		const e = ui.sheets.find((s) => s.id === id);
-		if (e) e.p = Math.min(1, Math.max(0, 1 - v / H));
-	});
+	const spring = new Spring(0, (v) => (x = v));
 
-	const index = $derived(ui.sheets.findIndex((s) => s.id === id));
-	const above = $derived(index >= 0 ? (ui.sheets[index + 1]?.p ?? 0) : 0);
-	const p = $derived(Math.min(1, Math.max(0, 1 - y / H)));
-	const isTop = $derived(index === ui.sheets.length - 1);
-	// Desktop sheets fit their content. A sheet opened from another one is at least as tall as
-	// that one, so the sheet underneath never peeks out above and below it.
-	let ownH = $state(0);
-	$effect(() => {
-		const h = ownH;
-		untrack(() => {
-			const e = ui.sheets.find((s) => s.id === id);
-			if (e && e.h !== h) e.h = h;
-		});
-	});
-	const floorH = $derived(index > 0 ? (ui.sheets[index - 1]?.h ?? 0) : 0);
+	const index = $derived(mounted ? pages.index(id) : -1);
+	const isTop = $derived(mounted && pages.isTop(id));
+	const hidden = $derived(mounted && pages.coveredAbove(id));
+
+	setContext(KEY, { close: () => dismiss() });
 
 	$effect(() => {
 		const o = open;
@@ -79,125 +77,75 @@
 		shown = true;
 		open = true;
 		leaving = false;
+		pages.add(id, close);
 		if (!mounted) {
-			H = window.innerHeight;
+			W = window.innerWidth;
 			restoreFocus = document.activeElement as HTMLElement | null;
-			spring.set(reducedMotion() ? 0 : H);
-			ui.sheets.push({ id, p: reducedMotion() ? 1 : 0 });
+			spring.set(rm ? 0 : W);
 			mounted = true;
+			scrollY = 0;
 			await tick();
-			sheetEl?.focus({ preventScroll: true });
-			// what the sheet shows comes in below the screen: it slides up complete instead of growing
-			// (and, centred on a desktop, moving) while its rows arrive
-			if (!reducedMotion()) {
+			pageEl?.focus({ preventScroll: true });
+			// what the page shows comes in while it is still off screen: it slides in complete
+			// instead of rows arriving and moving under the reader's eyes
+			if (!rm) {
 				await settled(500);
-				if (!shown || from) return;
+				if (!shown || drag) return;
 			}
 		}
-		spring.to(0, { damping: v < -300 ? 0.86 : 1, response: 0.42, velocity: v });
+		if (rm) return arrived();
+		spring.to(0, { damping: 1, response: 0.38, velocity: v }).then((done) => done && arrived());
 	}
 
-	function dismiss(v = 0) {
+	function arrived() {
+		if (shown) pages.setCovers(id, true);
+	}
+
+	function close(instant = false) {
+		dismiss(0, instant);
+	}
+
+	function dismiss(v = 0, instant = false) {
+		if (!shown) return;
 		shown = false;
 		open = false;
-		if (reducedMotion()) {
+		pages.hide(id);
+		if (instant) return finish();
+		if (rm) {
 			leaving = true;
 			setTimeout(finish, 200);
 			return;
 		}
-		spring.to(H, { damping: 1, response: 0.36, velocity: Math.max(v, 0) }).then((done) => done && finish());
+		spring.to(W, { damping: 1, response: 0.34, velocity: Math.max(v, 0) }).then((done) => done && finish());
 	}
 
 	function finish() {
 		if (shown) return;
+		spring.stop();
 		leaving = false;
 		mounted = false;
-		const i = ui.sheets.findIndex((s) => s.id === id);
-		if (i >= 0) ui.sheets.splice(i, 1);
-		restoreFocus?.focus?.({ preventScroll: true });
+		pages.remove(id);
+		if (restoreFocus?.isConnected) restoreFocus.focus({ preventScroll: true });
 		onclosed?.();
 	}
 
 	onDestroy(() => {
 		spring.stop();
-		const i = ui.sheets.findIndex((s) => s.id === id);
-		if (i >= 0) ui.sheets.splice(i, 1);
+		if (shown) pages.hide(id);
+		pages.remove(id);
 	});
 
-	// ------------------------------------------------------------ dragging
+	// ------------------------------------------------------------ edge swipe (phones)
+	// A finger that starts at the left edge and moves right takes the page with it, 1:1; let go and
+	// it either finishes going back or springs into place, by where it would come to rest.
 	const tracker = new VelocityTracker();
-	let from: { y0: number; v0: number } | null = null;
+	let drag: { x0: number; v0: number } | null = null;
+	let t: { x: number; y: number; decided: boolean; active: boolean } | null = null;
 
-	function begin(clientY: number) {
-		spring.stop();
-		from = { y0: clientY, v0: y };
-		tracker.reset();
-		tracker.add(0, clientY);
-		if (!shown) {
-			// caught while closing: it's ours again
-			shown = true;
-			open = true;
-		}
-	}
-	function move(clientY: number) {
-		if (!from) return;
-		const d = from.v0 + clientY - from.y0;
-		spring.set(d < 0 ? -rubberband(-d, H) : d);
-		tracker.add(0, clientY);
-	}
-	function end() {
-		if (!from) return;
-		from = null;
-		const v = tracker.get().y;
-		const close = Math.abs(v) > 500 ? v > 0 : y + project(v) > H * 0.4;
-		if (close) dismiss(v);
-		else present(v);
-	}
-
-	// header: pointer events (mouse + touch). Followed window-wide from the press, so a fast drag
-	// can't outrun the header; it only becomes a drag after a few px, so taps on header buttons stay taps.
-	let pending: { id: number; y: number } | null = null;
-	function hdown(e: PointerEvent) {
-		if (e.button !== 0) return;
-		pending = { id: e.pointerId, y: e.clientY };
-		window.addEventListener('pointermove', hmove);
-		window.addEventListener('pointerup', hup);
-		window.addEventListener('pointercancel', hup);
-	}
-	function hmove(e: PointerEvent) {
-		if (pending && pending.id === e.pointerId && Math.abs(e.clientY - pending.y) > 4) {
-			begin(pending.y);
-			pending = null;
-		}
-		if (from) {
-			e.preventDefault();
-			move(e.clientY);
-		}
-	}
-	function hup() {
-		window.removeEventListener('pointermove', hmove);
-		window.removeEventListener('pointerup', hup);
-		window.removeEventListener('pointercancel', hup);
-		pending = null;
-		end();
-	}
-	onDestroy(() => {
-		window.removeEventListener('pointermove', hmove);
-		window.removeEventListener('pointerup', hup);
-		window.removeEventListener('pointercancel', hup);
-	});
-
-	// content: take over from scrolling only when it is at the top and the finger moves down.
-	// "At the top" counts for every scroller under the finger, so a list inside scrolls back first.
-	let t: { x: number; y: number; atTop: boolean; decided: boolean; active: boolean } | null = null;
-	function atTop(from: EventTarget | null) {
-		for (let n = from instanceof Element ? from : null; n && n !== bodyEl; n = n.parentElement) if (n.scrollTop > 0) return false;
-		return (bodyEl?.scrollTop ?? 0) <= 0;
-	}
 	function tstart(e: TouchEvent) {
-		if (e.touches.length !== 1 || !bodyEl) return;
+		if (rm || e.touches.length !== 1 || !isTop) return;
 		const p0 = e.touches[0];
-		t = { x: p0.clientX, y: p0.clientY, atTop: atTop(e.target), decided: false, active: false };
+		t = p0.clientX < 28 ? { x: p0.clientX, y: p0.clientY, decided: false, active: false } : null;
 	}
 	function tmove(e: TouchEvent) {
 		if (!t) return;
@@ -205,196 +153,169 @@
 		const dx = p0.clientX - t.x;
 		const dy = p0.clientY - t.y;
 		if (!t.decided) {
-			if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+			if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
 			t.decided = true;
-			t.active = t.atTop && dy > 0 && Math.abs(dy) > Math.abs(dx);
-			if (t.active) begin(t.y);
+			t.active = dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.2;
+			if (t.active) {
+				spring.stop();
+				drag = { x0: t.x, v0: x };
+				tracker.reset();
+				tracker.add(t.x, 0);
+				// what lies underneath shows while the page is moved aside
+				pages.setCovers(id, false);
+			}
 		}
-		if (t.active) {
+		if (t.active && drag) {
 			e.preventDefault();
-			move(p0.clientY);
+			spring.set(Math.max(0, drag.v0 + p0.clientX - drag.x0));
+			tracker.add(p0.clientX, 0);
 		}
 	}
 	function tend() {
-		if (t?.active) end();
+		const wasDrag = !!drag;
 		t = null;
+		if (!wasDrag) return;
+		drag = null;
+		const v = tracker.get().x;
+		const back = Math.abs(v) > 500 ? v > 0 : x + project(v) > W * 0.5;
+		if (back) dismiss(v);
+		else spring.to(0, { damping: 1, response: 0.34, velocity: v }).then((done) => done && arrived());
 	}
 	$effect(() => {
-		const el = bodyEl;
+		const el = pageEl;
 		if (!el) return;
 		el.addEventListener('touchmove', tmove, { passive: false });
 		return () => el.removeEventListener('touchmove', tmove);
 	});
 
-	// sheets live above everything: never inside the page they push back (or make inert)
+	// pages live in the shell's content area, above the tab's view (and outside it: the view becomes
+	// inert while it is covered); without the shell, above everything
 	function portal(node: HTMLElement) {
-		document.body.appendChild(node);
+		(document.getElementById('gs-pages') ?? document.body).appendChild(node);
 		return { destroy: () => node.remove() };
 	}
 
 	function onkeydown(e: KeyboardEvent) {
-		// a confirmation over the sheet takes the Escape itself (every sheet and alert listens on the window,
-		// so stopPropagation can't keep it from us); it stays in the document while it fades out
-		if (e.key === 'Escape' && document.querySelector('[role="alertdialog"]')) return;
-		if (e.key === 'Escape' && mounted && shown && isTop) {
-			e.stopPropagation();
-			dismiss();
-		}
+		// an open confirmation takes the Escape itself (every page and confirmation listens on the
+		// window, so stopPropagation can't keep it from us); it stays in the document while it fades out
+		if (e.key !== 'Escape' || e.defaultPrevented || !mounted || !shown || !isTop) return;
+		if (document.querySelector('[role="alertdialog"]')) return;
+		e.preventDefault();
+		dismiss();
 	}
 </script>
 
 <svelte:window {onkeydown} />
 
 {#if mounted}
-	<div class="layer" use:portal class:leaving class:rm={reducedMotion()} style:z-index={200 + index * 2}>
-		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-		<div class="scrim" style:opacity={p * (index === 0 ? 0.32 : 0.18)} onclick={() => dismiss()}></div>
-		<div
-			bind:this={sheetEl}
-			class="sheet {cls}"
-			class:fill
-			role="dialog"
-			aria-modal="true"
-			aria-label={label}
-			tabindex="-1"
-			inert={above > 0.02}
-			bind:offsetHeight={ownH}
-			style="--y:{y}px; --above:{above}; --floor:{floorH}px; {style}"
-		>
-			<!-- svelte-ignore a11y_no_static_element_interactions (drag handle; Escape and the buttons inside close it too) -->
-			<header class="head" onpointerdown={hdown}>
-				<span class="grabber" aria-hidden="true"></span>
-				{@render header?.()}
-			</header>
-			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<div class="body" bind:this={bodyEl} onscroll={() => (scrollY = bodyEl?.scrollTop ?? 0)} ontouchstart={tstart} ontouchend={tend} ontouchcancel={tend}>
-				{@render children?.()}
-			</div>
-			<span class="push-dim" style:opacity={above * 0.25} aria-hidden="true"></span>
+	<section
+		bind:this={pageEl}
+		use:portal
+		class="page {cls}"
+		class:leaving
+		class:rm
+		class:moving={x > 0.5}
+		class:hidden
+		aria-label={label}
+		tabindex="-1"
+		inert={!isTop}
+		aria-hidden={!isTop || undefined}
+		style:z-index={1 + Math.max(index, 0)}
+		style="--x:{x}px; {style}"
+		ontouchstart={tstart}
+		ontouchend={tend}
+		ontouchcancel={tend}
+	>
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div class="scroller" bind:this={bodyEl} onscroll={() => (scrollY = bodyEl?.scrollTop ?? 0)}>
+			<div class="col">{@render children?.()}</div>
 		</div>
-	</div>
+		<header class="head" class:solid={scrollY > 2}>
+			<span class="edge" aria-hidden="true"></span>
+			{#if header}{@render header()}{:else}<SheetBar title={label} />{/if}
+		</header>
+	</section>
 {/if}
 
 <style>
-	.layer {
-		position: fixed;
-		inset: 0;
-	}
-	.scrim {
+	.page {
 		position: absolute;
 		inset: 0;
-		background: var(--scrim);
-	}
-	.sheet {
-		position: absolute;
-		/* floats inside the screen, corners concentric with the device */
-		left: 8px;
-		right: 8px;
-		bottom: max(8px, var(--safe-bottom));
-		top: calc(var(--safe-top) + 10px);
-		display: flex;
-		flex-direction: column;
-		background: var(--sheet);
-		-webkit-backdrop-filter: blur(40px) saturate(1.8);
-		backdrop-filter: blur(40px) saturate(1.8);
+		background: var(--bg);
 		color: var(--label);
-		--cell-grouped: var(--sheet-cell);
-		border-radius: 38px;
-		box-shadow:
-			var(--shadow-sheet),
-			var(--glass-depth),
-			inset 0 0 0 0.5px var(--rim-edge);
-		overflow: hidden;
-		isolation: isolate;
 		outline: none;
-		transform-origin: 50% 0;
-		transform: translate3d(0, var(--y), 0) scale(calc(1 - var(--above) * 0.06));
+		pointer-events: auto;
+		transform: translate3d(var(--x), 0, 0);
+	}
+	/* while it travels, a soft shadow on its leading edge separates it from what it slides over */
+	.page.moving {
+		box-shadow: -10px 0 30px -12px rgb(0 0 0 / 0.28);
 		will-change: transform;
 	}
-	/* same glass as everywhere else: a sheen from above and a rim that catches the light */
-	.sheet::before {
-		content: '';
+	/* under another page that is fully in place: nothing to draw */
+	.page.hidden {
+		visibility: hidden;
+	}
+	.scroller {
 		position: absolute;
 		inset: 0;
-		z-index: -1;
-		border-radius: inherit;
-		background: radial-gradient(130% 60% at 50% -20%, var(--sheen), transparent 62%);
-		pointer-events: none;
-	}
-	.sheet::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		z-index: 1;
-		border-radius: inherit;
-		padding: var(--rim-w, 1px);
-		background: linear-gradient(150deg, var(--rim-hi), var(--rim-mid, transparent) 30%, var(--rim-mid, transparent) 70%, var(--rim-lo));
-		-webkit-mask:
-			linear-gradient(#000 0 0) content-box,
-			linear-gradient(#000 0 0);
-		mask:
-			linear-gradient(#000 0 0) content-box,
-			linear-gradient(#000 0 0);
-		-webkit-mask-composite: xor;
-		mask-composite: exclude;
-		pointer-events: none;
-	}
-	@media (min-width: 721px) {
-		.sheet {
-			top: 50%;
-			left: 50%;
-			right: auto;
-			bottom: auto;
-			width: min(620px, 100vw - 48px);
-			height: auto;
-			min-height: min(var(--floor, 0px), 100dvh - 64px);
-			max-height: min(780px, 100dvh - 64px);
-			border-radius: 30px;
-			transform-origin: 50% 50%;
-			transform: translate3d(-50%, calc(-50% + var(--y)), 0) scale(calc(1 - var(--above) * 0.04));
-		}
-		.sheet.fill {
-			height: min(780px, 100dvh - 64px);
-		}
-	}
-	.head {
-		position: relative;
-		flex: none;
-		touch-action: none;
-		padding-top: 8px;
-		user-select: none;
-		-webkit-user-select: none;
-	}
-	.grabber {
-		display: block;
-		width: 38px;
-		height: 5px;
-		margin: 0 auto 4px;
-		border-radius: 3px;
-		background: var(--label-3);
-	}
-	.body {
-		flex: 1;
-		min-height: 0;
+		isolation: isolate;
 		overflow-y: auto;
-		overscroll-behavior: contain;
+		overscroll-behavior-y: contain;
+		padding-top: calc(var(--safe-top) + var(--bar));
+		padding-left: var(--side);
+		padding-bottom: var(--chrome-bottom, 24px);
 		-webkit-overflow-scrolling: touch;
 	}
-	.push-dim {
+	/* one readable column: rows never stretch across a wide window */
+	.col {
+		max-width: var(--page-col);
+		margin: 0 auto;
+	}
+	.head {
 		position: absolute;
-		inset: 0;
-		background: #000;
+		top: 0;
+		left: var(--side);
+		right: 0;
+		z-index: 5;
+		padding-top: var(--safe-top);
+	}
+	/* scroll edge as on the tabs' pages: blur and a wash of the page colour once content is under it */
+	.edge {
+		position: absolute;
+		inset: 0 0 -28px calc(-1 * var(--side));
+		background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 88%, transparent), color-mix(in srgb, var(--bg) 74%, transparent) calc(100% - 28px), transparent);
+		-webkit-backdrop-filter: blur(10px) saturate(1.6);
+		backdrop-filter: blur(10px) saturate(1.6);
+		-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+		mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent);
+		opacity: 0;
 		pointer-events: none;
+		transition: opacity 260ms var(--ease);
+	}
+	.head.solid .edge {
+		opacity: 1;
+	}
+	.page {
+		--page-col: 100%;
+	}
+	@media (min-width: 721px) {
+		.page {
+			--page-col: 800px;
+		}
+		.scroller {
+			scrollbar-gutter: stable;
+		}
+		.col {
+			padding: 0 16px;
+		}
 	}
 
 	/* reduced motion: a calm cross-fade instead of travel */
-	.rm .sheet {
+	.page.rm {
 		animation: fade 200ms ease both;
 	}
-	.rm .scrim {
-		animation: fade 200ms ease both;
-	}
-	.rm.leaving {
+	.page.rm.leaving {
 		opacity: 0;
 		transition: opacity 180ms var(--ease);
 	}

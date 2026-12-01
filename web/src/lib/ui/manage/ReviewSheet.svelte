@@ -63,7 +63,7 @@
 
 <Sheet bind:open={manage.reviewOpen} label={title || t('manage.cleanup')}>
 	{#snippet header()}
-		<SheetBar title={title} leading={{ label: t('common.back'), icon: 'chevronLeft', run: () => (manage.reviewOpen = false) }} />
+		<SheetBar {title} />
 	{/snippet}
 	<div class="wrap">
 		<p class="intro t-sub t-2">
@@ -113,7 +113,7 @@
 
 <style>
 	.wrap {
-		padding: 4px 0 calc(var(--safe-bottom) + 40px);
+		padding: 4px 0 8px;
 	}
 	.intro {
 		max-width: 620px;

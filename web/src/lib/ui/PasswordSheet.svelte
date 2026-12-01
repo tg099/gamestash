@@ -34,7 +34,7 @@
 
 <Sheet bind:open={ui.passwordOpen} label={t('account.password')} onclosed={() => (current = next = again = error = '')}>
 	{#snippet header()}
-		<SheetBar title={t('account.password')} leading={{ label: t('common.cancel'), run: () => (ui.passwordOpen = false) }} confirm={{ label: t('common.save'), run: save, disabled: !valid || busy }} />
+		<SheetBar title={t('account.password')} confirm={{ label: t('common.save'), run: save, disabled: !valid || busy }} />
 	{/snippet}
 	<form class="wrap" onsubmit={(e) => (e.preventDefault(), save())}>
 		<div class="section">
@@ -65,7 +65,7 @@
 
 <style>
 	.wrap {
-		padding: 12px 0 calc(var(--safe-bottom) + 40px);
+		padding: 12px 0 8px;
 	}
 	.lbl {
 		width: 8.5em !important;

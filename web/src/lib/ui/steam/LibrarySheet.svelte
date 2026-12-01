@@ -94,7 +94,7 @@
 
 <Sheet bind:open label={t('rev.lib.title')}>
 	{#snippet header()}
-		<SheetBar title={t('rev.lib.title')} confirm={{ label: t('common.done'), run: () => (open = false) }} />
+		<SheetBar title={t('rev.lib.title')} />
 	{/snippet}
 	<div class="body">
 		{#if busy}
@@ -150,7 +150,7 @@
 
 <style>
 	.body {
-		padding: 2px 0 calc(var(--safe-bottom) + 32px);
+		padding: 2px 0 8px;
 	}
 	.section {
 		margin-bottom: 24px;

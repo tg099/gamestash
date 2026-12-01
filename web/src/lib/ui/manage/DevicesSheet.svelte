@@ -29,7 +29,7 @@
 
 <Sheet bind:open={manage.devicesOpen} label={t('manage.devices')}>
 	{#snippet header()}
-		<SheetBar title={t('manage.devices')} leading={{ label: t('common.back'), icon: 'chevronLeft', run: () => (manage.devicesOpen = false) }} />
+		<SheetBar title={t('manage.devices')} />
 	{/snippet}
 	<div class="wrap">
 		<div class="section">
@@ -65,7 +65,7 @@
 
 <style>
 	.wrap {
-		padding: 8px 0 calc(var(--safe-bottom) + 40px);
+		padding: 8px 0 8px;
 	}
 	.dev {
 		padding-top: 10px;

@@ -59,7 +59,7 @@
 
 <Sheet bind:open={platforms.linkOpen} label={t('plat.epic.linkTitle')}>
 	{#snippet header()}
-		<SheetBar title={t('plat.epic.linkTitle')} confirm={{ label: t('common.done'), run: () => (platforms.linkOpen = false) }} />
+		<SheetBar title={t('plat.epic.linkTitle')} />
 	{/snippet}
 	<div class="body">
 		<div class="section">
@@ -104,7 +104,7 @@
 
 <style>
 	.body {
-		padding: 2px 0 calc(var(--safe-bottom) + 32px);
+		padding: 2px 0 8px;
 	}
 	.section {
 		margin-bottom: 24px;

@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The signed-in app: sidebar (desktop) or tab bar (phone) and one view per tab.
 	// Every place has a URL: /, /games, /downloads, /settings.
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import Logo from '#lib/components/Logo.svelte';
 	import { app } from '#lib/state.svelte.ts';
@@ -14,7 +14,7 @@
 	import LinkSheet from '#lib/ui/steam/LinkSheet.svelte';
 	import { t } from '#lib/ui/i18n.svelte.ts';
 	import { project, Spring, VelocityTracker } from '#lib/ui/motion.ts';
-	import { nav, TABS, ui, userHue, type NavState, type Tab } from '#lib/ui/ui.svelte.ts';
+	import { nav, pages, TABS, ui, userHue, type NavState, type Tab } from '#lib/ui/ui.svelte.ts';
 	import Downloads from '#lib/ui/views/Downloads.svelte';
 	import Games from '#lib/ui/views/Games.svelte';
 	import Overview from '#lib/ui/views/Overview.svelte';
@@ -32,13 +32,12 @@
 		return () => mq.removeEventListener('change', set);
 	});
 
-	// back / forward: the tab follows the history entry
+	// back / forward: the tab (and the pages pushed over it) follow the history entry
 	$effect(() => {
 		const st = page.state as NavState;
-		if (ready) nav.sync(st);
+		// only a new history entry counts: what sync reads (the open pages) must not re-run it
+		if (ready) untrack(() => nav.sync(st));
 	});
-
-	const push = $derived(ui.sheets[0]?.p ?? 0);
 
 	// ---------------------------------------------------------------- tab bar: a liquid lens you can drag
 	let lens = $state(0);
@@ -115,15 +114,10 @@
 <svelte:head><title>{nav.tab === 'home' ? '' : `${t(TABS.find((x) => x.id === nav.tab)!.label)} – `}Gamestash</title></svelte:head>
 
 {#if ready}
-	<div class="stage" class:pushed={push > 0}>
-		<div
-			class="shell"
-			inert={ui.sheets.length > 0}
-			style:transform={ui.phone && push > 0 ? `translate3d(0, ${push * 10}px, 0) scale(${1 - push * 0.07})` : undefined}
-			style:border-radius={ui.phone && push > 0 ? `${push * 38}px` : undefined}
-			style:--chrome-bottom={ui.phone ? 'calc(var(--safe-bottom) + 110px)' : '100px'}
-		>
-			<main class="content">
+	<div class="stage">
+		<div class="shell" style:--chrome-bottom={ui.phone ? 'calc(var(--safe-bottom) + 110px)' : '100px'}>
+			<!-- under a pushed page the tab's view is out of reach (and, once covered, not drawn) -->
+			<main class="content" class:covered={pages.covered} inert={pages.depth > 0} aria-hidden={pages.depth > 0 || undefined}>
 				{#each TABS as tb (tb.id)}
 					<div class="tab view" class:parked={nav.tab !== tb.id} data-tab={tb.id} aria-hidden={nav.tab !== tb.id ? 'true' : undefined} inert={nav.tab !== tb.id}>
 						{#if tb.id === 'home'}<Overview />
@@ -133,6 +127,8 @@
 					</div>
 				{/each}
 			</main>
+			<!-- pages pushed over the view (Sheet.svelte) land here: in the content area, under the sidebar and tab bar -->
+			<div class="pages" id="gs-pages"></div>
 
 			<!-- desktop: a glass sidebar floating over the content -->
 			<aside class="sidebar glass" aria-label={t('nav.sidebar')}>
@@ -192,15 +188,11 @@
 		background: var(--bg);
 		overflow: hidden;
 	}
-	.stage.pushed {
-		background: #000;
-	}
 	.shell {
 		position: absolute;
 		inset: 0;
 		background: var(--bg);
 		overflow: hidden;
-		transform-origin: 50% 0;
 	}
 
 	/* ------------------------------------------------ views */
@@ -213,8 +205,15 @@
 		position: absolute;
 		inset: 0;
 	}
-	.parked {
+	.parked,
+	.covered {
 		visibility: hidden;
+		pointer-events: none;
+	}
+	.pages {
+		position: absolute;
+		z-index: 10;
+		inset: 0;
 		pointer-events: none;
 	}
 

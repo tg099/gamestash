@@ -39,7 +39,7 @@
 
 <Sheet bind:open={platforms.pickOpen} label={t('plat.bnet.title')}>
 	{#snippet header()}
-		<SheetBar title={t('plat.bnet.title')} confirm={{ label: t('common.done'), run: () => (platforms.pickOpen = false) }} />
+		<SheetBar title={t('plat.bnet.title')} />
 	{/snippet}
 	<div class="body">
 		<div class="section">
@@ -70,7 +70,7 @@
 
 <style>
 	.body {
-		padding: 2px 0 calc(var(--safe-bottom) + 32px);
+		padding: 2px 0 8px;
 	}
 	.section {
 		margin-bottom: 24px;

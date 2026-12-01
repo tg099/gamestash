@@ -39,7 +39,7 @@
 
 <Sheet bind:open label={t('rev.title')}>
 	{#snippet header()}
-		<SheetBar title={t('rev.title')} confirm={{ label: t('common.done'), run: () => (open = false) }} />
+		<SheetBar title={t('rev.title')} />
 	{/snippet}
 	<div class="body">
 		{#if mine}
@@ -71,7 +71,7 @@
 
 <style>
 	.body {
-		padding: 2px 0 calc(var(--safe-bottom) + 32px);
+		padding: 2px 0 8px;
 	}
 	.section {
 		margin-bottom: 24px;

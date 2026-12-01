@@ -2,7 +2,7 @@
 type V = Record<string, string | number>;
 
 export const importDe = {
-	'import.title': 'LanCache übernehmen',
+	'import.title': 'Umstieg von LanCache',
 	'import.cellDone': 'Übernommen',
 	'import.cellRunning': 'Läuft …',
 
@@ -12,8 +12,8 @@ export const importDe = {
 	'import.step2': 'Prüfen',
 	'import.step2Text': 'Gamestash liest alle Dateien und zeigt, was sich übernehmen lässt. Dabei wird nichts verändert.',
 	'import.step3': 'Übernehmen',
-	'import.step3Text': 'Gamestash übernimmt die Dateien in seinen Cache. Ein Abbruch schadet nicht: Beim nächsten Start geht es an derselben Stelle weiter.',
-	'import.step4': 'DNS auf Gamestash umstellen',
+	'import.step3Text': 'Gamestash nimmt die Dateien in seinen Cache auf, ohne sie zu kopieren. Ein Abbruch schadet nicht: Beim nächsten Start geht es an derselben Stelle weiter.',
+	'import.step4': 'DNS auf Gamestash umleiten',
 	'import.step4Text': 'Ab dann laden die PCs ihre Spiele über Gamestash, auch die, die schon im LanCache lagen.',
 	'import.noWayBack': 'Danach gehört der Ordner zu Gamestash. Starte LanCache nicht mehr mit diesem Ordner.',
 
@@ -23,10 +23,11 @@ export const importDe = {
 	'import.found': 'gefunden',
 	'import.missing': 'fehlt',
 	'import.folderHint': 'Diesen Pfad nach der Übernahme nicht mehr ändern.',
-	'import.notSetHint': 'Trag im Unraid-Template den alten LanCache-Ordner unter „LanCache cache“ ein und starte Gamestash neu.',
-	'import.missingHint': 'Ordner nicht gefunden. Trag im Unraid-Template unter „LanCache cache“ den alten Ordner ein (z. B. /mnt/cache/lancache/cache) und starte Gamestash neu.',
+	'import.notSetHint':
+		'Nur nötig, wenn du bisher LanCache nutzt. Dann trag den alten LanCache-Ordner in der Unraid-Vorlage unter „LanCache cache“ ein (mit Docker Compose: GAMESTASH_IMPORT_DIR) und starte Gamestash neu. Ohne LanCache brauchst du hier nichts zu tun.',
+	'import.missingHint': 'Ordner nicht gefunden. Trag den alten Ordner in der Unraid-Vorlage unter „LanCache cache“ ein (z. B. /mnt/cache/lancache/cache) und starte Gamestash neu.',
 	'import.readonlyHint':
-		'Gamestash darf in diesem Ordner nicht schreiben. Binde ihn mit Lese- und Schreibrechten ein, denn Gamestash muss dort später alte Dateien löschen können, wenn der Speicher voll ist.',
+		'Gamestash darf in diesem Ordner nicht schreiben. Binde ihn mit Lese- und Schreibrechten ein, denn Gamestash muss dort später alte Dateien löschen können, wenn der Cache voll ist.',
 	'import.recent': (v: V) =>
 		`In den letzten 10 Minuten haben sich dort ${v.n} Dateien geändert. Läuft LanCache noch? Stoppe den Container, bevor du die Dateien übernimmst.`,
 	'import.blocked': (v: V) =>
@@ -67,7 +68,7 @@ export const importDe = {
 	'import.skippedFoot': 'Übersprungene Dateien bleiben unverändert im Ordner liegen.',
 	'import.cancelled': 'Abgebrochen. Ein neuer Start macht an derselben Stelle weiter.',
 	'import.checkCancelled': 'Prüfung abgebrochen, das Ergebnis ist unvollständig.',
-	'import.error.failed': 'Die Übernahme ist mit einem Fehler abgebrochen. Details stehen im Protokoll des Containers. Ein neuer Start macht an derselben Stelle weiter.',
+	'import.error.failed': 'Die Übernahme ist mit einem Fehler abgebrochen. Details stehen im Log des Containers. Ein neuer Start macht an derselben Stelle weiter.',
 	'import.error.readonly':
 		'Nicht gestartet: Gamestash darf die Dateien lesen, aber nicht löschen. Das braucht es, um später Platz zu schaffen.',
 	'import.doneFoot': (v: V) => `${String(v.ago).charAt(0).toUpperCase()}${String(v.ago).slice(1)} übernommen. Gamestash verwaltet den Ordner jetzt selbst.`,

@@ -55,7 +55,7 @@
 
 <Sheet bind:open={manage.platformOpen} label={name}>
 	{#snippet header()}
-		<SheetBar title={name} leading={{ label: t('common.back'), icon: 'chevronLeft', run: () => (manage.platformOpen = false) }} />
+		<SheetBar title={name} />
 	{/snippet}
 	<div class="wrap">
 		<JobList />
@@ -129,7 +129,7 @@
 
 <style>
 	.wrap {
-		padding: 8px 0 calc(var(--safe-bottom) + 40px);
+		padding: 8px 0 8px;
 	}
 	.tools {
 		display: grid;

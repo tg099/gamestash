@@ -10,9 +10,11 @@
 	import { t } from './i18n.svelte.ts';
 	import { tick, untrack } from 'svelte';
 	import { Spring } from './motion.ts';
+	import { nav, pages } from './ui.svelte.ts';
 
-	// Confirmation for the few genuinely destructive moments. Phone: action sheet from the bottom.
-	// Desktop: a compact alert. Escape or a tap outside cancels.
+	// A question for the few genuinely destructive moments (and a short list of actions): a bar docked
+	// at the bottom of the content area, like the bar for unsaved changes. Nothing is blocked or dimmed;
+	// Escape or "Cancel" puts it away, and moving elsewhere does too.
 	let {
 		open = $bindable(false),
 		title,
@@ -38,12 +40,26 @@
 				first?.focus({ preventScroll: true });
 				spring.to(1, { response: 0.32 });
 			} else if (mounted) {
-				const done = await spring.to(0, { response: 0.26 });
+				const done = await spring.to(0, { response: 0.24 });
 				if (done) {
 					mounted = false;
-					restore?.focus?.({ preventScroll: true });
+					if (restore?.isConnected) restore.focus({ preventScroll: true });
 				}
 			}
+		});
+	});
+
+	// a question about what was on screen: once the place changes (another tab, a page opened or
+	// closed), it no longer belongs to anything
+	let where = '';
+	const here = () => `${nav.tab}|${nav.sub}|${pages.depth}`;
+	$effect(() => {
+		const now = here();
+		const o = open;
+		untrack(() => {
+			if (!o) where = '';
+			else if (!where) where = now;
+			else if (where !== now) open = false;
 		});
 	});
 
@@ -53,115 +69,125 @@
 	}
 	function onkeydown(e: KeyboardEvent) {
 		if (open && e.key === 'Escape') {
+			e.preventDefault();
 			e.stopPropagation();
 			open = false;
 		}
+	}
+
+	// above the pages and the tab bar, outside anything that could be made inert under it
+	function portal(node: HTMLElement) {
+		document.body.appendChild(node);
+		return { destroy: () => node.remove() };
 	}
 </script>
 
 <svelte:window {onkeydown} />
 
 {#if mounted}
-	<div class="layer" style:--p={p}>
-		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-		<div class="scrim" onclick={() => choose()}></div>
-		<div class="box glass strong" role="alertdialog" aria-modal="true" aria-labelledby="{uid}-title" aria-describedby={message ? `${uid}-msg` : undefined}>
+	<div class="dock" use:portal style:--p={p}>
+		<div class="bar glass strong" role="alertdialog" aria-modal="false" aria-labelledby="{uid}-title" aria-describedby={message ? `${uid}-msg` : undefined} inert={!open}>
 			<div class="text">
 				<p id="{uid}-title" class="title">{title}</p>
 				{#if message}<p id="{uid}-msg" class="msg">{message}</p>{/if}
 			</div>
 			<div class="acts">
+				<button class="pb pb-gray" onclick={() => choose()}>{t('common.cancel')}</button>
 				{#each actions as a, i}
 					{#if i === 0}
-						<button bind:this={first} class="act lq {a.role ?? ''}" onclick={() => choose(a)}>{a.label}</button>
+						<button bind:this={first} class="pb {a.role === 'destructive' ? 'danger-fill' : 'pb-gray'}" onclick={() => choose(a)}>{a.label}</button>
 					{:else}
-						<button class="act lq {a.role ?? ''}" onclick={() => choose(a)}>{a.label}</button>
+						<button class="pb {a.role === 'destructive' ? 'danger-fill' : 'pb-gray'}" onclick={() => choose(a)}>{a.label}</button>
 					{/if}
 				{/each}
-				<button class="act lq cancel" onclick={() => choose()}>{t('common.cancel')}</button>
 			</div>
 		</div>
 	</div>
 {/if}
 
 <style>
-	.layer {
+	/* the dock is the bar's own strip at the bottom of the content area (right of the sidebar):
+	   what scrolls beneath fades into it; it takes no taps itself */
+	.dock {
 		position: fixed;
-		inset: 0;
 		z-index: 400;
+		left: var(--side);
+		right: 0;
+		bottom: 0;
+		padding: 32px 16px max(16px, var(--safe-bottom));
+		background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 85%, transparent) 32px);
+		opacity: min(1, calc(var(--p) * 1.4));
+		pointer-events: none;
 	}
-	.scrim {
-		position: absolute;
-		inset: 0;
-		background: rgb(0 0 0 / calc(var(--p) * 0.25));
-	}
-	/* a floating glass card that grows out of the bottom of the screen */
-	.box {
-		position: absolute;
-		left: 10px;
-		right: 10px;
-		bottom: max(10px, var(--safe-bottom));
-		padding: 24px 16px 16px;
-		border-radius: 34px;
-		opacity: min(1, calc(var(--p) * 1.6));
-		transform-origin: 50% 100%;
-		transform: translate3d(0, calc((1 - var(--p)) * 40px), 0) scale(calc(0.9 + var(--p) * 0.1));
+	.bar {
+		pointer-events: auto;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px 16px;
+		max-width: 736px;
+		margin: 0 auto;
+		padding: 12px 12px 12px 22px;
+		border-radius: 28px;
+		transform: translate3d(0, calc((1 - var(--p)) * 28px), 0);
 	}
 	.text {
-		padding: 0 8px 16px;
-		text-align: center;
+		flex: 1 1 260px;
+		min-width: 0;
 	}
 	.title {
 		font-size: var(--f-body);
 		font-weight: 600;
 	}
 	.msg {
-		margin-top: 4px;
-		font-size: var(--f-sub);
+		margin-top: 2px;
+		font-size: var(--f-foot);
+		line-height: 1.35;
 		color: var(--label-2);
 	}
 	.acts {
-		display: grid;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 		gap: 8px;
+		margin-left: auto;
 	}
-	.act {
-		display: block;
-		width: 100%;
-		min-height: 52px;
-		border-radius: 999px;
-		background: var(--ctl);
-		box-shadow: var(--ctl-shadow);
-		font-size: var(--f-body);
-		font-weight: 600;
+	.pb {
+		min-height: 40px;
+		padding: 0 18px;
+		font-size: var(--f-sub);
 	}
-	.act.destructive {
-		background: color-mix(in srgb, var(--red) 14%, transparent);
-		color: var(--red-text);
+	.danger-fill {
+		background: var(--red);
+		color: #fff;
 	}
-	@media (min-width: 721px) {
-		.box {
-			top: 50%;
-			left: 50%;
-			right: auto;
-			bottom: auto;
-			width: 320px;
-			border-radius: 30px;
-			transform-origin: 50% 50%;
-			transform: translate(-50%, -50%) scale(calc(1.1 - var(--p) * 0.1));
+	@media (max-width: 720px) {
+		/* above the floating tab bar, which brings its own edge */
+		.dock {
+			padding: 24px 12px 0;
+			bottom: calc(var(--safe-bottom) + 10px + 64px + 8px);
+			background: none;
 		}
-		.act {
+		.bar {
+			padding: 16px;
+		}
+		/* text over the buttons, the buttons sharing the width */
+		.acts {
+			width: 100%;
+			margin-left: 0;
+		}
+		.acts .pb {
+			flex: 1 1 0;
 			min-height: 44px;
+			padding: 0 12px;
+			white-space: normal;
+			text-align: center;
+			line-height: 1.2;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.box {
+		.bar {
 			transform: none;
-			opacity: var(--p);
-		}
-		@media (min-width: 721px) {
-			.box {
-				transform: translate(-50%, -50%);
-			}
 		}
 	}
 </style>

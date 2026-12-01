@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api, post, put } from '#lib/api.ts';
+	import Segmented from '../Segmented.svelte';
 	import Switch from '../Switch.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
 	import { ago, ui } from '../ui.svelte.ts';
@@ -36,6 +37,23 @@
 	$effect(() => {
 		if (active) api<NotifyState>('/api/admin/notify').then(fill, ui.fail);
 	});
+
+	// the language the server writes notices (and Home Assistant names) in: applies at once, no save bar
+	type Lang = 'de' | 'en';
+	let lang = $state<Lang | null>(null);
+	$effect(() => {
+		if (active) api<{ current: Lang }>('/api/admin/language').then((l) => (lang = l.current), ui.fail);
+	});
+	async function setLang(v: Lang) {
+		const before = lang;
+		lang = v;
+		try {
+			lang = (await put<{ current: Lang }>('/api/admin/language', { language: v })).current;
+		} catch (e) {
+			lang = before;
+			ui.fail(e);
+		}
+	}
 
 	const dirty = $derived(!!st && JSON.stringify(f) !== base);
 
@@ -160,6 +178,23 @@
 				</ul>
 				{#if st.suppressed > 0}<p class="section-foot">{t('extras.n.suppressed', { n: st.suppressed })}</p>{/if}
 			</div>
+
+			{#if lang}
+				<div class="section">
+					<div class="section-head"><span class="caps">{t('extras.n.lang')}</span></div>
+					<div class="group pad">
+						<Segmented
+							bind:value={() => lang!, setLang}
+							label={t('extras.n.lang')}
+							options={[
+								{ value: 'de', label: 'Deutsch' },
+								{ value: 'en', label: 'English' }
+							]}
+						/>
+					</div>
+					<p class="section-foot">{t('extras.n.langFoot')}</p>
+				</div>
+			{/if}
 		{/if}
 	</div>
 
@@ -172,6 +207,9 @@
 	}
 	.strong {
 		font-weight: 500;
+	}
+	.pad {
+		padding: 10px;
 	}
 	.logo {
 		display: grid;

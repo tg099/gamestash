@@ -52,11 +52,7 @@
 
 <Sheet bind:open label={initial ? t('prefill.win.edit') : t('prefill.win.add')}>
 	{#snippet header()}
-		<SheetBar
-			title={initial ? t('prefill.win.edit') : t('prefill.win.add')}
-			leading={{ label: t('common.cancel'), run: () => (open = false) }}
-			confirm={{ label: t('common.save'), run: save, disabled: !valid }}
-		/>
+		<SheetBar title={initial ? t('prefill.win.edit') : t('prefill.win.add')} confirm={{ label: t('common.save'), run: save, disabled: !valid }} />
 	{/snippet}
 	<div class="wrap">
 		<div class="section">
@@ -134,7 +130,7 @@
 
 <style>
 	.wrap {
-		padding: 4px 0 calc(var(--safe-bottom) + 40px);
+		padding: 4px 0 8px;
 	}
 	.pad {
 		padding: 12px;

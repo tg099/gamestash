@@ -1,31 +1,38 @@
 <script lang="ts">
 	import { api, del, post, put } from '#lib/api.ts';
 	import { cache } from '#lib/cache.svelte.ts';
-	import { bytes, percent } from '#lib/format.ts';
+	import { bytes, num } from '#lib/format.ts';
 	import { app } from '#lib/state.svelte.ts';
 	import Glyph from '../Glyph.svelte';
 	import Sheet from '../Sheet.svelte';
 	import SheetBar from '../SheetBar.svelte';
 	import Switch from '../Switch.svelte';
-	import { t } from '../i18n.svelte.ts';
-	import { ago, ui } from '../ui.svelte.ts';
-	import Cover from './Cover.svelte';
+	import Advanced from '../game/Advanced.svelte';
+	import GameHero from '../game/GameHero.svelte';
+	import KeepSection from '../game/KeepSection.svelte';
+	import LoadPreview from '../game/LoadPreview.svelte';
+	import SetHead from '../game/SetHead.svelte';
+	import { cacheLine, type Action } from '../game/game.ts';
+	import { t, type Key } from '../i18n.svelte.ts';
 	import { manage } from '../manage/index.ts';
-	import ModePicker from './ModePicker.svelte';
-	import DownloadState from '../prefill/DownloadState.svelte';
+	import { openJob } from '../prefill/prefill.svelte.ts';
+	import { ago, nav, ui } from '../ui.svelte.ts';
 	import ReverseSheet from './ReverseSheet.svelte';
-	import { num } from '#lib/format.ts';
-	import { languageName, share, steam, type Detail, type Mode, type Override, type Preview } from './steam.svelte.ts';
-	import { cacheStatus, when } from './status.ts';
+	import { languageName, steam, type Detail, type Mode, type Override, type Preview } from './steam.svelte.ts';
+	import { when } from './status.ts';
 
-	// One game: how much of its current version is cached, what Gamestash does with it, and its
-	// own settings. Loading always shows first what it costs: size from the internet, when it would be
-	// done, how much room is left afterwards.
+	// One Steam game as a page: how much of it is cached and the one thing to do now on top, whether
+	// Gamestash keeps it up to date below, everything else (own languages, version, DLC, parts, taking it
+	// from a PC) behind "Advanced". Loading always shows first what it costs.
 	let d = $state<Detail | null>(null);
 	let preview = $state<Preview | null>(null);
-	let previewFor = $state<'follow' | 'once' | 'pending' | null>(null);
+	/** the cost shown before loading: the game, or the update waiting for a decision */
+	let previewFor = $state<'load' | 'pending' | null>(null);
+	/** loading from the preview also keeps the game up to date */
+	let keep = $state(false);
 	let busy = $state(false);
 	let checking = $state(false);
+	let advanced = $state(false);
 	const admin = $derived(!!app.user?.is_admin);
 
 	let revOpen = $state(false);
@@ -35,7 +42,7 @@
 	async function load(id: number, quiet = false) {
 		try {
 			const next = await api<Detail>(`/api/steam/games/${id}`);
-			// the sheet moved on to another game meanwhile
+			// the page moved on to another game meanwhile
 			if (steam.gameId !== id) return;
 			d = next;
 			if (app.user?.is_admin) {
@@ -54,6 +61,32 @@
 			if (steam.gameOpen && steam.gameId !== null) load(steam.gameId, true);
 		});
 	});
+
+	$effect(() => {
+		if (!steam.gameOpen || steam.gameId === null) return;
+		const id = steam.gameId;
+		d = null;
+		rev = null;
+		preview = null;
+		previewFor = null;
+		load(id);
+	});
+
+	const g = $derived(d?.game);
+	const st = $derived(g ? cacheLine(g) : null);
+	const own = $derived<Override>(d?.override ?? {});
+	const job = $derived(g ? openJob('steam', g.app_id) : null);
+
+	async function refresh() {
+		if (steam.gameId !== null) await load(steam.gameId);
+		steam.load();
+	}
+
+	/** a delete from this page is through: its numbers, if it still shows that game, and the library */
+	function deleted(id: number) {
+		if (steam.gameOpen && steam.gameId === id) load(id);
+		steam.load();
+	}
 
 	function undoReverse() {
 		if (!g) return;
@@ -74,31 +107,6 @@
 		};
 	}
 
-	$effect(() => {
-		if (!steam.gameOpen || steam.gameId === null) return;
-		const id = steam.gameId;
-		d = null;
-		rev = null;
-		preview = null;
-		previewFor = null;
-		load(id);
-	});
-
-	const g = $derived(d?.game);
-	const st = $derived(g ? cacheStatus(g) : null);
-	const custom = $derived(!!d?.override);
-
-	async function refresh() {
-		if (steam.gameId !== null) await load(steam.gameId);
-		steam.load();
-	}
-
-	/** a delete from this sheet is through: its numbers, if it still shows that game, and the library */
-	function deleted(id: number) {
-		if (steam.gameOpen && steam.gameId === id) load(id);
-		steam.load();
-	}
-
 	async function check() {
 		if (!g) return;
 		checking = true;
@@ -112,9 +120,10 @@
 		}
 	}
 
-	async function askPreview(kind: 'follow' | 'once' | 'pending') {
+	async function askPreview(kind: 'load' | 'pending', keepIt = false) {
 		if (!g) return;
 		previewFor = kind;
+		keep = keepIt;
 		preview = null;
 		busy = true;
 		try {
@@ -134,7 +143,7 @@
 			const r =
 				previewFor === 'pending'
 					? await post<{ job: number | null; later?: boolean }>(`/api/steam/games/${g.app_id}/pending`)
-					: await post<{ job: number | null; later?: boolean }>(`/api/steam/games/${g.app_id}/load`, { follow: previewFor === 'follow' });
+					: await post<{ job: number | null; later?: boolean }>(`/api/steam/games/${g.app_id}/load`, { follow: !g.follow && keep });
 			ui.say(r.later ? t('steam.g.later') : r.job === null ? t('steam.g.alreadyThere') : t('steam.g.queued', { game: g.name }));
 			previewFor = null;
 			preview = null;
@@ -147,8 +156,22 @@
 	}
 
 	async function setFollow(on: boolean) {
-		if (!g) return;
-		if (on) return askPreview('follow');
+		if (!g || !st) return;
+		if (on) {
+			// something left to load: first what it costs
+			if (previewFor === 'load') return void (keep = true);
+			if (st.tone !== 'good') return askPreview('load', true);
+			try {
+				await put(`/api/steam/games/${g.app_id}/follow`, { follow: true });
+				ui.say(t('steam.g.keptForAll'));
+				await refresh();
+			} catch (e) {
+				ui.fail(e);
+			}
+			return;
+		}
+		// only switched on in the preview so far
+		if (!g.follow) return void (keep = false);
 		try {
 			const r = await put<{ cancelled: number }>(`/api/steam/games/${g.app_id}/follow`, { follow: false });
 			ui.say(r?.cancelled ? t('steam.g.unfollowedStopped') : t('steam.g.unfollowed'));
@@ -212,27 +235,35 @@
 	}
 
 	// ---------------------------------------------------------------- own settings
-	async function save(o: Override | null) {
+	// Each setting on its own: what isn't set here follows all games (Steam → settings).
+	async function save(o: Override) {
 		if (!g) return;
 		try {
-			await put(`/api/steam/games/${g.app_id}/settings`, o ?? {});
+			await put(`/api/steam/games/${g.app_id}/settings`, o);
 			await refresh();
 		} catch (e) {
 			ui.fail(e);
 			await refresh();
 		}
 	}
-	function toggleCustom(on: boolean) {
-		if (!d) return;
-		const s = d.settings;
-		save(on ? { update_mode: s.update_mode, played_days: s.played_days, languages: s.languages, os: s.os, branch: s.branch, dlcs: s.dlcs } : null);
+	const patch = (p: Override) => save({ ...own, ...p });
+	function reset(...keys: (keyof Override)[]) {
+		const o: Override = { ...own };
+		for (const k of keys) delete o[k];
+		save(o);
 	}
-	const patch = (p: Override) => d?.override && save({ ...d.override, ...p });
 
 	function toggleLang(l: string) {
 		if (!d) return;
 		const has = d.settings.languages.includes(l);
 		patch({ languages: has ? d.settings.languages.filter((x) => x !== l) : [...d.settings.languages, l] });
+	}
+	const OS = ['windows', 'linux', 'macos'];
+	function toggleOs(o: string) {
+		if (!d) return;
+		const cur = d.settings.os;
+		const next = cur.includes(o) ? cur.filter((x) => x !== o) : [...cur, o];
+		if (next.length) patch({ os: next });
 	}
 	function toggleDlc(id: number, on: boolean) {
 		if (!d) return;
@@ -242,297 +273,303 @@
 		patch({ dlcs: next.length === owned.length && owned.every((x) => next.includes(x)) ? null : next });
 	}
 
-	const MODES: { value: Mode; label: string }[] = $derived([
-		{ value: 'auto', label: t('steam.mode.auto') },
-		{ value: 'played', label: t('steam.mode.played') },
-		{ value: 'ask', label: t('steam.mode.ask') },
-		{ value: 'never', label: t('steam.mode.never') }
-	]);
-	const modeText = (m: Mode) => MODES.find((x) => x.value === m)?.label ?? m;
+	const modeText = (m: Mode) => t(`steam.mode.${m}` as Key);
 	const branches = $derived((d?.branches ?? []).filter((b) => !b.password_required));
 	const ownedDlcs = $derived((d?.dlcs ?? []).filter((x) => x.owned && x.has_content));
-	const ownerText = $derived(
-		(g?.owners ?? []).map((o) => (o.family ? t('steam.g.family', { name: o.name }) : o.name)).join(' · ')
-	);
-	// the name sits under the artwork; the bar only shows it once that has scrolled under the bar
-	// (offsetTop counts from the sheet's top, the bar is about 60px tall)
-	let scrollY = $state(0);
-	let whoEl: HTMLElement | undefined = $state();
 	const myRequest = $derived(d?.requests.find((r) => r.user_id === app.user?.id && r.status !== 'denied'));
+	const openRequests = $derived((d?.requests ?? []).some((r) => r.status === 'pending'));
+	/** taking it from a PC: while something is missing, or to see and undo what was taken over */
+	const reverseShown = $derived(admin && !!st && (st.tone !== 'good' || (rev?.imported ?? 0) > 0));
+
+	const sub = $derived.by(() => {
+		if (!g) return '';
+		const owners = g.owners.map((o) => (o.family ? t('steam.g.family', { name: o.name }) : o.name));
+		if (g.last_played) owners.push(t('steam.g.played', { ago: ago(g.last_played) }));
+		return owners.join(' · ');
+	});
+	const tags = $derived.by(() => {
+		const x: { text: string; cls: string }[] = [];
+		if (g?.playing) x.push({ text: t('steam.b.playing'), cls: 'accent' });
+		if (g?.preload) x.push({ text: t('steam.b.preload'), cls: 'accent' });
+		return x;
+	});
+
+	// the one thing to do now, and a line about it
+	const hero = $derived.by((): { actions: Action[]; note: string; noteAction?: { label: string; run: () => void } } => {
+		if (!g || !st || previewFor) return { actions: [], note: '' };
+		if (admin) {
+			if (g.pending)
+				return {
+					actions: [
+						{ label: `${t('steam.g.loadUpdate')} · ${bytes(g.pending.bytes)}`, run: () => askPreview('pending'), fill: true },
+						{ label: t('steam.g.skipUpdate'), run: skipPending }
+					],
+					note: t('steam.g.pendingText', { ago: ago(g.pending.detected_at) })
+				};
+			const actions: Action[] = st.tone !== 'good' ? [{ label: t('steam.g.load'), run: () => askPreview('load', g.follow), fill: true }] : [];
+			if (g.mark === 'suggested' || g.mark === 'new')
+				return { actions, note: g.mark === 'new' ? t('steam.g.newText') : t('steam.g.suggestedText'), noteAction: { label: t('steam.g.dismiss'), run: dismiss } };
+			return { actions, note: '' };
+		}
+		if (g.follow) return { actions: [], note: t('steam.g.keptForAll') };
+		if (myRequest) {
+			const at = ago(myRequest.created_at);
+			if (myRequest.status === 'approved') return { actions: [], note: `${t('steam.b.approved')} · ${at}` };
+			return { actions: [], note: `${t('steam.g.waiting')} · ${at}`, noteAction: { label: t('steam.g.withdraw'), run: () => withdraw(myRequest.id) } };
+		}
+		if (st.tone === 'good') return { actions: [], note: '' };
+		return { actions: [{ label: t('steam.g.request'), run: request, fill: true, disabled: busy }], note: t('steam.g.requestText', { size: bytes(g.size) }) };
+	});
+
+	const summary = $derived.by(() => {
+		if (!d) return '';
+		const x = [t('steam.g.check')];
+		if (admin) x.push(t('steam.g.custom'));
+		if (d.depots.length) x.push(t('plat.g.parts'));
+		if (reverseShown) x.push(t('rev.cell'));
+		if (admin && d.requests.length && !openRequests) x.push(t('steam.g.requests'));
+		return x.join(', ');
+	});
+
+	// the name sits under the artwork; the bar only shows it once that has scrolled under the bar
+	// (offsetTop counts from the page's top, the bar is about 60px tall)
+	let scrollY = $state(0);
+	let nameEl: HTMLElement | undefined = $state();
+	const close = () => (steam.gameOpen = false);
 </script>
+
+{#snippet requestList()}
+	{#if d}
+		<section class="section">
+			<div class="section-head"><span class="caps">{t('steam.g.requests')}</span></div>
+			<ul class="group">
+				{#each d.requests as r (r.id)}
+					<li>
+						<div class="cell">
+							<span class="grow">
+								<span class="b">{r.user_name}</span>
+								<span class="b t-foot t-2">{t(`steam.req.${r.status}`)} · {ago(r.created_at)}</span>
+							</span>
+							{#if r.status === 'pending'}
+								<button class="cell-pill" onclick={() => decide(r.id, true)}>{t('steam.req.approve')}</button>
+								<button class="cell-pill" onclick={() => decide(r.id, false)}>{t('steam.req.deny')}</button>
+							{/if}
+						</div>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+{/snippet}
 
 <Sheet bind:open={steam.gameOpen} bind:scrollY label={g?.name ?? t('tab.games')}>
 	{#snippet header()}
-		<SheetBar title={g?.name ?? ''} titleShown={!whoEl || scrollY > whoEl.offsetTop + whoEl.offsetHeight - 60} confirm={{ label: t('common.done'), run: () => (steam.gameOpen = false) }} />
+		<SheetBar
+			title={g?.name ?? ''}
+			titleShown={!nameEl || scrollY > nameEl.offsetTop + nameEl.offsetHeight - 60}
+		/>
 	{/snippet}
 	{#if d && g && st}
 		<div class="game">
-			<div class="hero">
-				<Cover game={g} wide />
-				<div class="who" bind:this={whoEl}>
-					<p class="t-title2">{g.name}</p>
-					<p class="t-sub t-2">{ownerText}</p>
-				</div>
-			</div>
+			<GameHero
+				cover={g}
+				name={g.name}
+				{sub}
+				{tags}
+				status={st}
+				size={g.size}
+				cached={g.cached}
+				{job}
+				onjob={() => {
+					close();
+					nav.select('downloads');
+				}}
+				actions={hero.actions}
+				note={hero.note}
+				noteAction={hero.noteAction}
+				bind:nameEl
+			/>
 
-			<!-- how much of the current version is in the cache -->
-			<div class="section">
-				<div class="group pad status">
-					<div class="big">
-						<span class="t-title1 {st.tone}">{st.text}</span>
-						{#if g.size > 0}<span class="t-sub t-2">{g.cached > 0 ? t('steam.g.ofSize', { cached: bytes(g.cached), size: bytes(g.size) }) : bytes(g.size)}</span>{/if}
-					</div>
-					<div class="meter {st.tone}" role="meter" aria-valuemin="0" aria-valuemax={g.size} aria-valuenow={g.cached} aria-label={t('steam.g.inCache')} title={percent(g.cached, g.size)}>
-						<span style:width="{share(g) * 100}%"></span>
-					</div>
-					<p class="t-foot t-2 line">
-						{g.exact ? t('steam.g.exact') : t('steam.g.estimate')}
-						{#if d.build_id}· {t('steam.g.build', { build: d.build_id })}{/if}
-						{#if d.updated}· {t('steam.g.updated', { when: when(d.updated) })}{/if}
-						{#if d.settings.branch !== 'public'}· {t('steam.g.branch', { branch: d.settings.branch })}{/if}
-					</p>
-					<button class="text-btn check" onclick={check} disabled={checking}>
-						<Glyph name="refresh" size={16} weight={2.4} />{checking ? t('steam.g.checking') : t('steam.g.check')}
-					</button>
-				</div>
-				{#if !g.exact}<p class="section-foot">{t('steam.g.checkHint')}</p>{/if}
-			</div>
-
-			<DownloadState service="steam" gameId={g.app_id} onopen={() => (steam.gameOpen = false)} />
-
-			{#if admin && g.pending && previewFor !== 'pending'}
-				<div class="section">
-					<div class="group pad">
-						<p class="strong">{t('steam.g.pending', { size: bytes(g.pending.bytes) })}</p>
-						<p class="t-sub t-2">{t('steam.g.pendingText', { ago: ago(g.pending.detected_at) })}</p>
-						<div class="btns">
-							<button class="pb pb-fill pb-small" onclick={() => askPreview('pending')}>{t('steam.g.loadUpdate')}</button>
-							<button class="pb pb-gray pb-small" onclick={skipPending}>{t('steam.g.skipUpdate')}</button>
-						</div>
-					</div>
-				</div>
-			{/if}
-
-			<!-- what Gamestash does with it -->
 			{#if previewFor}
-				<div class="section">
-					<div class="section-head"><span class="caps">{previewFor === 'follow' ? t('steam.g.previewFollow') : previewFor === 'pending' ? t('steam.g.previewUpdate') : t('steam.g.previewOnce')}</span></div>
-					<div class="group">
-						{#if !preview}
-							<div class="cell"><span class="grow t-2">{t('steam.g.previewing')}</span></div>
-						{:else}
-							<div class="cell"><span class="grow">{t('steam.g.fromInternet')}</span><span class="value strong-v">{bytes(preview.download)}</span></div>
-							<div class="cell"><span class="grow">{t('steam.g.fromCache')}</span><span class="value">{bytes(preview.cached)}</span></div>
-							<div class="cell"><span class="grow">{t('steam.g.finish')}</span><span class="value">{preview.download <= 0 ? t('steam.g.now') : preview.finish ? when(preview.finish) : t('steam.g.unknown')}</span></div>
-							<div class="cell"><span class="grow">{t('steam.g.freeAfter')}</span><span class="value" class:warn-text={preview.free_after < 0}>{preview.free_after < 0 ? t('steam.g.tooBig') : bytes(preview.free_after)}</span></div>
-						{/if}
-					</div>
-					{#if preview && !preview.exact}<p class="section-foot">{t('steam.g.previewRough')}</p>{/if}
-					{#if previewFor === 'follow'}<p class="section-foot">{t('steam.g.followText', { mode: modeText(d.settings.update_mode) })}</p>{/if}
-					<div class="btns">
-						<button class="pb pb-fill" onclick={go} disabled={busy || !preview}>{previewFor === 'follow' ? t('steam.g.followGo') : t('steam.g.loadGo')}</button>
-						<button class="pb pb-gray" onclick={() => (previewFor = null)}>{t('common.cancel')}</button>
-					</div>
-				</div>
-			{:else if admin}
-				<div class="section">
-					<div class="group">
+				<LoadPreview
+					title={previewFor === 'pending' ? t('steam.g.previewUpdate') : t('steam.g.load')}
+					{preview}
+					notes={[
+						...(preview && !preview.exact ? [t('steam.g.previewRough')] : []),
+						...(previewFor === 'load' && keep && !g.follow ? [t('steam.g.followText', { mode: modeText(d.settings.update_mode) })] : [])
+					]}
+					go={previewFor === 'load' && keep && !g.follow ? t('steam.g.followGo') : t('steam.g.loadGo')}
+					{busy}
+					ongo={go}
+					oncancel={() => (previewFor = null)}
+				>
+					{#if previewFor === 'load' && !g.follow}
 						<div class="cell">
-							<span class="grow">
-								<span class="b">{t('steam.g.follow')}</span>
-								<span class="b t-foot t-2">{g.follow ? t('steam.g.followOn', { mode: modeText(d.settings.update_mode) }) : t('steam.g.followOff')}</span>
-							</span>
-							<Switch checked={g.follow} label={t('steam.g.follow')} onchange={setFollow} />
+							<span class="grow">{t('steam.g.keepToo')}</span>
+							<Switch bind:checked={keep} label={t('steam.g.keepToo')} />
 						</div>
-						{#if !st || st.tone !== 'good'}
-							<button class="cell" onclick={() => askPreview('once')}>
-								<span class="grow tintc">{t('steam.g.loadOnce')}</span>
-								<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
-							</button>
-							<button class="cell" onclick={() => (revOpen = true)}>
-								<span class="grow">
-									<span class="b tintc">{t('rev.cell')}</span>
-									<span class="b t-foot t-2">{t('rev.cellText')}</span>
-								</span>
-								<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
-							</button>
-						{/if}
-						{#if g.mark === 'suggested' || g.mark === 'new'}
-							<button class="cell" onclick={dismiss}>
-								<span class="grow">
-									<span class="b tintc">{t('steam.g.dismiss')}</span>
-									<span class="b t-foot t-2">{g.mark === 'new' ? t('steam.g.newText') : t('steam.g.suggestedText')}</span>
-								</span>
-							</button>
-						{/if}
-					</div>
-				</div>
-			{:else}
-				<div class="section">
-					<div class="group">
-						{#if g.follow}
-							<div class="cell"><Glyph name="check" size={18} weight={2.6} /><span class="grow">{t('steam.g.keptForAll')}</span></div>
-						{:else if myRequest}
-							<div class="cell">
-								<span class="grow">
-									<span class="b">{myRequest.status === 'approved' ? t('steam.b.approved') : t('steam.g.waiting')}</span>
-									<span class="b t-foot t-2">{t('steam.g.requestedAt', { ago: ago(myRequest.created_at) })}</span>
-								</span>
-								{#if myRequest.status === 'pending'}<button class="cell-pill" onclick={() => withdraw(myRequest.id)}>{t('steam.g.withdraw')}</button>{/if}
-							</div>
-						{:else}
-							<button class="cell" onclick={request} disabled={busy}>
-								<span class="grow">
-									<span class="b tintc">{t('steam.g.request')}</span>
-									<span class="b t-foot t-2">{t('steam.g.requestText', { size: bytes(g.size) })}</span>
-								</span>
-							</button>
-						{/if}
-					</div>
-				</div>
+					{/if}
+				</LoadPreview>
 			{/if}
 
-			{#if admin && d.requests.length}
-				<div class="section">
-					<div class="section-head"><span class="caps">{t('steam.g.requests')}</span></div>
-					<ul class="group">
-						{#each d.requests as r (r.id)}
-							<li>
+			<!-- while the preview asks the same, its switch stands in for this one -->
+			{#if admin && !(previewFor === 'load' && !g.follow)}
+				<KeepSection
+					follow={g.follow}
+					mode={d.settings.update_mode}
+					days={d.settings.played_days}
+					own={own.update_mode != null}
+					onfollow={setFollow}
+					onmode={(m, n) => patch({ update_mode: m, played_days: n })}
+					onreset={() => reset('update_mode', 'played_days')}
+				/>
+			{/if}
+
+			{#if admin && openRequests}{@render requestList()}{/if}
+
+			<Advanced bind:open={advanced} {summary}>
+				<section class="section">
+					<div class="group">
+						<button class="cell" onclick={check} disabled={checking}>
+							<span class="tile-icon" style:background="var(--tile-blue)"><Glyph name="refresh" size={17} weight={2.3} /></span>
+							<span class="grow">
+								<span class="b tintc">{checking ? t('steam.g.checking') : t('steam.g.check')}</span>
+								<span class="b t-foot t-2">
+									{g.exact ? t('steam.g.exact') : t('steam.g.estimate')}{#if d.build_id}{' · '}{t('steam.g.build', { build: d.build_id })}{/if}{#if d.updated}{' · '}{t('steam.g.updated', { when: when(d.updated) })}{/if}{#if d.settings.branch !== 'public'}{' · '}{t('steam.g.branch', { branch: d.settings.branch })}{/if}
+								</span>
+							</span>
+						</button>
+					</div>
+					{#if !g.exact}<p class="section-foot">{t('steam.g.checkHint')}</p>{/if}
+				</section>
+
+				{#if admin && d.languages.length}
+					<section class="section">
+						<SetHead label={t('steam.set.languages')} own={own.languages != null} onreset={() => reset('languages')} />
+						<div class="group picks" role="group" aria-label={t('steam.set.languages')}>
+							{#each d.languages as l (l)}
+								<button class="pick" aria-pressed={d.settings.languages.includes(l)} onclick={() => toggleLang(l)}>{languageName(l)}</button>
+							{/each}
+						</div>
+						<p class="section-foot">{t('steam.g.langFoot')}</p>
+					</section>
+				{/if}
+
+				{#if admin}
+					<section class="section">
+						<SetHead label={t('steam.set.os')} own={own.os != null} onreset={() => reset('os')} />
+						<div class="group picks" role="group" aria-label={t('steam.set.os')}>
+							{#each OS as o (o)}
+								<button class="pick" aria-pressed={d.settings.os.includes(o)} onclick={() => toggleOs(o)}>{t(`steam.os.${o}` as Key)}</button>
+							{/each}
+						</div>
+					</section>
+				{/if}
+
+				{#if admin && branches.length > 1}
+					<section class="section">
+						<SetHead label={t('steam.g.branches')} own={!!own.branch} onreset={() => reset('branch')} />
+						<ul class="group">
+							{#each branches as b (b.name)}
+								<li>
+									<button class="cell" role="radio" aria-checked={d.settings.branch === b.name} onclick={() => patch({ branch: b.name })}>
+										<span class="grow">
+											<span class="b">{b.name === 'public' ? t('steam.g.public') : b.name}</span>
+											{#if b.description || b.time_updated}<span class="b t-foot t-2">{b.description ?? ''}{b.description && b.time_updated ? ' · ' : ''}{b.time_updated ? ago(b.time_updated) : ''}</span>{/if}
+										</span>
+										{#if d.settings.branch === b.name}<span class="tick"><Glyph name="check" size={18} weight={2.6} /></span>{/if}
+									</button>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+
+				{#if admin && ownedDlcs.length}
+					<section class="section">
+						<SetHead label={t('steam.g.dlcs')} own={own.dlcs != null} onreset={() => reset('dlcs')} />
+						<details class="group parts">
+							<summary class="cell">
+								<span class="grow">{t('steam.g.dlcsOn', { n: ownedDlcs.filter((x) => x.selected).length, total: ownedDlcs.length })}</span>
+								<span class="chev"><Glyph name="chevronDown" size={18} weight={2.4} /></span>
+							</summary>
+							<ul class="plain-list">
+								{#each ownedDlcs as x (x.app_id)}
+									<li class="cell">
+										<span class="grow">{x.name}</span>
+										<Switch checked={x.selected} label={x.name} onchange={(v) => toggleDlc(x.app_id, v)} />
+									</li>
+								{/each}
+							</ul>
+						</details>
+						<p class="section-foot">{t('steam.g.dlcFoot')}</p>
+					</section>
+				{/if}
+
+				{#if d.depots.length}
+					<section class="section">
+						<details class="group parts">
+							<summary class="cell">
+								<span class="grow">{t('steam.g.parts', { n: d.depots.length })}</span>
+								<span class="value">{bytes(d.depots.reduce((a, x) => a + x.download, 0))}</span>
+								<span class="chev"><Glyph name="chevronDown" size={18} weight={2.4} /></span>
+							</summary>
+							<ul class="plain-list">
+								{#each d.depots as x (x.depot_id)}
+									<li class="cell">
+										<span class="grow">
+											<span class="b">{x.dlc_name ?? x.name ?? (x.shared ? t('steam.g.redist') : t('steam.g.depot', { id: x.depot_id }))}</span>
+											<span class="b t-foot t-2">
+												{t('steam.g.depot', { id: x.depot_id })}{x.language ? ` · ${languageName(x.language)}` : ''}{x.shared ? ` · ${t('steam.g.shared')}` : ''}{x.branch !== 'public' ? ` · ${x.branch}` : ''}
+											</span>
+										</span>
+										<span class="value t-sub">{bytes(x.download)}</span>
+									</li>
+								{/each}
+							</ul>
+						</details>
+					</section>
+				{/if}
+
+				{#if reverseShown}
+					<section class="section">
+						<div class="group">
+							{#if st.tone !== 'good'}
+								<button class="cell" onclick={() => (revOpen = true)}>
+									<span class="tile-icon" style:background="var(--tile-indigo)"><Glyph name="monitor" size={18} weight={2.2} /></span>
+									<span class="grow">
+										<span class="b tintc">{t('rev.cell')}</span>
+										<span class="b t-foot t-2">{t('rev.cellText')}</span>
+									</span>
+									<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
+								</button>
+							{/if}
+							{#if rev && rev.imported > 0}
 								<div class="cell">
 									<span class="grow">
-										<span class="b">{r.user_name}</span>
-										<span class="b t-foot t-2">{t(`steam.req.${r.status}`)} · {ago(r.created_at)}</span>
+										<span class="b t-sub">{t('rev.stats', { n: num(rev.imported), served: num(rev.served), ok: num(rev.accepted), bad: num(rev.rejected) })}</span>
+										{#if rev.rejected > 0}<span class="b t-foot warn-text">{t('rev.rejected')}</span>{/if}
 									</span>
-									{#if r.status === 'pending'}
-										<button class="cell-pill" onclick={() => decide(r.id, true)}>{t('steam.req.approve')}</button>
-										<button class="cell-pill" onclick={() => decide(r.id, false)}>{t('steam.req.deny')}</button>
-									{/if}
 								</div>
-							</li>
-						{/each}
-					</ul>
-				</div>
-			{/if}
-
-			{#if admin}
-				<div class="section">
-					<div class="section-head"><span class="caps">{t('steam.g.settings')}</span></div>
-					<div class="group">
-						<div class="cell">
-							<span class="grow">
-								<span class="b">{t('steam.g.custom')}</span>
-								<span class="b t-foot t-2">{custom ? t('steam.g.customOn') : t('steam.g.customOff')}</span>
-							</span>
-							<Switch checked={custom} label={t('steam.g.custom')} onchange={toggleCustom} />
+								<button class="cell" onclick={undoReverse}><span class="grow tintc">{t('rev.undo')}</span></button>
+							{/if}
 						</div>
-					</div>
-				</div>
-				{#if custom}
-					<div class="section">
-						<div class="section-head"><span class="caps">{t('steam.set.updates')}</span></div>
-						<ModePicker mode={d.settings.update_mode} days={d.settings.played_days} onchange={(m, n) => patch({ update_mode: m, played_days: n })} />
-					</div>
-
-					{#if d.languages.length}
-						<div class="section">
-							<div class="section-head"><span class="caps">{t('steam.set.languages')}</span></div>
-							<ul class="group">
-								{#each d.languages as l (l)}
-									<li>
-										<button class="cell" role="checkbox" aria-checked={d.settings.languages.includes(l)} onclick={() => toggleLang(l)}>
-											<span class="grow">{languageName(l)}</span>
-											{#if d.settings.languages.includes(l)}<span class="tick"><Glyph name="check" size={18} weight={2.6} /></span>{/if}
-										</button>
-									</li>
-								{/each}
-							</ul>
-							<p class="section-foot">{t('steam.g.langFoot')}</p>
-						</div>
-					{/if}
-
-					{#if branches.length > 1}
-						<div class="section">
-							<div class="section-head"><span class="caps">{t('steam.g.branches')}</span></div>
-							<ul class="group">
-								{#each branches as b (b.name)}
-									<li>
-										<button class="cell" role="radio" aria-checked={d.settings.branch === b.name} onclick={() => patch({ branch: b.name })}>
-											<span class="grow">
-												<span class="b clip">{b.name === 'public' ? t('steam.g.public') : b.name}</span>
-												{#if b.description || b.time_updated}<span class="b t-foot t-2 clip">{b.description ?? ''}{b.description && b.time_updated ? ' · ' : ''}{b.time_updated ? ago(b.time_updated) : ''}</span>{/if}
-											</span>
-											{#if d.settings.branch === b.name}<span class="tick"><Glyph name="check" size={18} weight={2.6} /></span>{/if}
-										</button>
-									</li>
-								{/each}
-							</ul>
-						</div>
-					{/if}
-
-					{#if ownedDlcs.length}
-						<div class="section">
-							<div class="section-head"><span class="caps">{t('steam.g.dlcs')}</span></div>
-							<ul class="group">
-								{#each ownedDlcs as x (x.app_id)}
-									<li>
-										<div class="cell">
-											<span class="grow clip">{x.name}</span>
-											<Switch checked={x.selected} label={x.name} onchange={(v) => toggleDlc(x.app_id, v)} />
-										</div>
-									</li>
-								{/each}
-							</ul>
-							<p class="section-foot">{t('steam.g.dlcFoot')}</p>
-						</div>
-					{/if}
+					</section>
 				{/if}
-			{/if}
 
-			<div class="section">
-				<details class="group parts">
-					<summary class="cell">
-						<span class="grow">{t('steam.g.parts', { n: d.depots.length })}</span>
-						<span class="value">{bytes(d.depots.reduce((a, x) => a + x.download, 0))}</span>
-						<span class="chev"><Glyph name="chevronDown" size={18} weight={2.4} /></span>
-					</summary>
-					<ul class="plain-list">
-						{#each d.depots as x (x.depot_id)}
-							<li class="cell">
-								<span class="grow">
-									<span class="b clip">{x.dlc_name ?? x.name ?? (x.shared ? t('steam.g.redist') : t('steam.g.depot', { id: x.depot_id }))}</span>
-									<span class="b t-foot t-2 clip">
-										{t('steam.g.depot', { id: x.depot_id })}{x.language ? ` · ${languageName(x.language)}` : ''}{x.shared ? ` · ${t('steam.g.shared')}` : ''}{x.branch !== 'public' ? ` · ${x.branch}` : ''}
-									</span>
-								</span>
-								<span class="value t-sub">{bytes(x.download)}</span>
-							</li>
-						{/each}
-					</ul>
-				</details>
-				{#if g.last_played}<p class="section-foot">{t('steam.g.lastPlayed', { ago: ago(g.last_played) })}</p>{/if}
-			</div>
-
-			{#if admin && rev && rev.imported > 0}
-				<div class="section">
-					<div class="section-head"><span class="caps">{t('rev.title')}</span></div>
-					<div class="group pad">
-						<p class="t-sub">{t('rev.stats', { n: num(rev.imported), served: num(rev.served), ok: num(rev.accepted), bad: num(rev.rejected) })}</p>
-						{#if rev.rejected > 0}<p class="t-foot warn-text">{t('rev.rejected')}</p>{/if}
-						<div class="btns"><button class="pb pb-gray pb-small" onclick={undoReverse}>{t('rev.undo')}</button></div>
-					</div>
-				</div>
-			{/if}
+				{#if admin && d.requests.length && !openRequests}{@render requestList()}{/if}
+			</Advanced>
 
 			{#if admin && g.cached > 0}
 				<!-- deleting goes through storage management: same preview (space, time to download again) and job -->
-				<div class="section">
+				<section class="section">
 					<div class="group">
 						<button class="cell center" onclick={() => manage.confirmDelete({ service: 'steam', game: String(g.app_id) }, g.name, { done: () => deleted(g.app_id) })}>
 							<span class="grow danger">{t('steam.g.remove')}</span>
 						</button>
 					</div>
 					{#if g.follow}<p class="section-foot">{t('steam.g.removeFollow')}</p>{/if}
-				</div>
+				</section>
 			{/if}
 		</div>
 	{:else}
@@ -546,93 +583,12 @@
 
 <style>
 	.game {
-		padding: 2px 0 calc(var(--safe-bottom) + 32px);
+		container: game / inline-size;
+		padding: 8px 0 calc(var(--safe-bottom) + 32px);
 	}
 	.wait {
 		padding: 24px;
 		text-align: center;
-	}
-	.hero {
-		display: grid;
-		gap: 12px;
-		margin: 0 16px 24px;
-	}
-	.hero :global(.cover) {
-		border-radius: 18px;
-		box-shadow: 0 16px 34px -18px rgb(0 0 0 / 0.55);
-	}
-	.who {
-		display: grid;
-		gap: 2px;
-		padding: 0 4px;
-	}
-	.section {
-		margin-bottom: 24px;
-	}
-	.pad {
-		display: grid;
-		gap: 6px;
-		padding: 16px 20px;
-	}
-	.status {
-		gap: 10px;
-	}
-	.big {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 4px 12px;
-	}
-	.big .good {
-		color: var(--green-text);
-	}
-	.big .empty {
-		color: var(--label-2);
-	}
-	.meter {
-		height: 8px;
-		border-radius: 999px;
-		background: var(--fill-3);
-		overflow: hidden;
-	}
-	.meter span {
-		display: block;
-		height: 100%;
-		min-width: 0;
-		border-radius: 999px;
-		background: var(--accent);
-	}
-	.meter.good span {
-		background: var(--green);
-	}
-	.line {
-		line-height: 1.4;
-	}
-	.check {
-		justify-self: start;
-		gap: 6px;
-		min-height: 36px;
-		font-size: var(--f-sub);
-		font-weight: 600;
-	}
-	.strong {
-		font-weight: 500;
-	}
-	.strong-v {
-		color: var(--label);
-		font-weight: 500;
-	}
-	.btns {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
-		margin-top: 16px;
-	}
-	.pad .btns {
-		margin-top: 8px;
-	}
-	.btns .pb:not(.pb-small) {
-		flex: 1 1 140px;
 	}
 	.tick {
 		color: var(--accent-text);
@@ -643,6 +599,9 @@
 	}
 	.parts summary::-webkit-details-marker {
 		display: none;
+	}
+	.parts .chev {
+		transition: transform 240ms var(--ease);
 	}
 	.parts[open] .chev {
 		transform: rotate(180deg);

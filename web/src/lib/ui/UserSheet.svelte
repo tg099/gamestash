@@ -142,7 +142,7 @@
 
 <Sheet bind:open={ui.userOpen} label={isNew ? t('users.create') : t('users.one')} onclosed={() => ((loadedFor = null), (ui.userEditing = null))}>
 	{#snippet header()}
-		<SheetBar title={isNew ? t('users.create') : (user?.display_name ?? t('users.one'))} leading={{ label: t('common.cancel'), run: () => (ui.userOpen = false) }} {confirm} />
+		<SheetBar title={isNew ? t('users.create') : (user?.display_name ?? t('users.one'))} {confirm} />
 	{/snippet}
 	<div class="wrap">
 		<div class="me">
@@ -219,7 +219,7 @@
 
 <style>
 	.wrap {
-		padding: 4px 0 calc(var(--safe-bottom) + 40px);
+		padding: 4px 0 8px;
 	}
 	.me {
 		display: grid;

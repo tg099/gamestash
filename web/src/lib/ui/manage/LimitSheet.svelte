@@ -50,11 +50,7 @@
 
 <Sheet bind:open={manage.limitOpen} label={t('manage.limit')}>
 	{#snippet header()}
-		<SheetBar
-			title={t('manage.limit')}
-			leading={{ label: t('common.cancel'), run: () => (manage.limitOpen = false) }}
-			confirm={{ label: t('common.save'), run: save, disabled: !valid || busy }}
-		/>
+		<SheetBar title={t('manage.limit')} confirm={{ label: t('common.save'), run: save, disabled: !valid || busy }} />
 	{/snippet}
 	<div class="wrap">
 		{#if st}
@@ -99,7 +95,7 @@
 
 <style>
 	.wrap {
-		padding: 8px 0 calc(var(--safe-bottom) + 40px);
+		padding: 8px 0 8px;
 	}
 	.pad {
 		padding: 10px;

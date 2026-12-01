@@ -133,7 +133,7 @@
 
 <Sheet bind:open={steam.linkOpen} label={t('steam.link.title')} onclosed={closed}>
 	{#snippet header()}
-		<SheetBar title={t('steam.link.title')} leading={{ label: t('common.cancel'), run: () => (steam.linkOpen = false) }} />
+		<SheetBar title={t('steam.link.title')} />
 	{/snippet}
 	<div class="link">
 		{#if !waitingForCode}
@@ -191,7 +191,7 @@
 
 <style>
 	.link {
-		padding: 6px 0 calc(var(--safe-bottom) + 32px);
+		padding: 6px 0 8px;
 	}
 	.section {
 		margin-bottom: 20px;

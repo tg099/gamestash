@@ -21,14 +21,18 @@
 
 {#if r?.has_data}
 	<div class="section">
-		<button class="card glass press" onclick={() => (extras.reviewOpen = true)}>
-			<span class="yr" aria-hidden="true">{r.year}</span>
-			<span class="grow">
-				<span class="b strong">{t('extras.r.card', { year: r.year })}</span>
-				<span class="b t-foot t-2">{t('extras.r.cardText', { hit: bytes(r.hit) })}</span>
-			</span>
-			<Glyph name="chevronRight" size={18} weight={2.4} />
-		</button>
+		<div class="section-head"><h2>{t('extras.r.title')}</h2></div>
+		<!-- the same surface as the lists beside it on the overview -->
+		<div class="group">
+			<button class="cell card" onclick={() => (extras.reviewOpen = true)}>
+				<span class="yr" aria-hidden="true">{r.year}</span>
+				<span class="grow">
+					<span class="b strong">{t('extras.r.card', { year: r.year })}</span>
+					<span class="b t-foot t-2">{t('extras.r.cardText', { hit: bytes(r.hit) })}</span>
+				</span>
+				<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
+			</button>
+		</div>
 	</div>
 {/if}
 
@@ -36,17 +40,13 @@
 
 <style>
 	.card {
-		display: flex;
-		align-items: center;
-		gap: 16px;
-		width: 100%;
-		padding: 16px 16px;
-		border-radius: var(--r-group);
-		text-align: left;
+		gap: 14px;
+		padding-top: 12px;
+		padding-bottom: 12px;
 	}
 	.yr {
 		flex: none;
-		font-size: 1.7rem;
+		font-size: var(--f-t2);
 		font-weight: 600;
 		color: var(--accent-text);
 		font-variant-numeric: tabular-nums;

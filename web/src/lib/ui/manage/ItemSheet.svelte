@@ -39,7 +39,7 @@
 
 <Sheet bind:open={manage.itemOpen} label={name || t('manage.title')}>
 	{#snippet header()}
-		<SheetBar title={name} leading={{ label: t('common.back'), icon: 'chevronLeft', run: () => (manage.itemOpen = false) }} />
+		<SheetBar title={name} />
 	{/snippet}
 	<div class="wrap">
 		{#if it}
@@ -111,7 +111,7 @@
 
 <style>
 	.wrap {
-		padding: 4px 0 calc(var(--safe-bottom) + 40px);
+		padding: 4px 0 8px;
 	}
 	.hero {
 		display: grid;

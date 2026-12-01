@@ -13,6 +13,7 @@
 	import GameModeCard from '../prefill/GameModeCard.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
 	import { importer } from '../import/importer.svelte.ts';
+	import { setupHints } from '../import/setup.svelte.ts';
 	import { ago, nav, ui } from '../ui.svelte.ts';
 	import { ManageHome, ManageLink } from '../manage/index.ts';
 
@@ -20,7 +21,9 @@
 	// and downloads Gamestash can't assign to a platform.
 	loadAbout();
 	$effect(() => {
-		if (app.user?.is_admin) importer.load().catch(() => {});
+		if (!app.user?.is_admin) return;
+		importer.load().catch(() => {});
+		setupHints.load().catch(() => {});
 	});
 	const s = $derived(cache.summary);
 	const live = $derived(cache.live);
@@ -35,11 +38,26 @@
 	const steps = $derived<Step[]>([
 		{ icon: 'user', title: 'setup.account', text: 'setup.accountText', done: true },
 		{ icon: 'disk', title: 'setup.storage', text: 'setup.storageText', done: !!s },
-		{ icon: 'globe', title: 'setup.dns', text: 'setup.dnsText', done: !!s?.traffic_seen },
-		{ icon: 'stash', title: 'setup.import', text: 'setup.importText', done: !!importer.status?.completed_at }
+		{ icon: 'globe', title: 'setup.dns', text: 'setup.dnsText', done: !!s?.traffic_seen }
 	]);
 	const setupLeft = $derived(steps.filter((x) => !x.done).length);
 	const nextStep = $derived(steps.findIndex((x) => !x.done));
+	// taking over an old LanCache is optional: offered while setting up, afterwards only while an old
+	// cache folder is mounted, and never again once an admin said there is none
+	const imp = $derived(importer.status);
+	const offerImport = $derived(
+		!!imp && !imp.completed_at && !!setupHints.hidden && !setupHints.hidden.includes('import') && (setupLeft > 0 || imp.dir_exists || imp.running)
+	);
+	const showSetup = $derived(!!app.user?.is_admin && (setupLeft > 0 || offerImport));
+
+	async function hideImport() {
+		try {
+			await setupHints.set('import', true);
+			ui.say(t('setup.importHidden'), 'check', 'good', () => setupHints.set('import', false).catch(ui.fail));
+		} catch (e) {
+			ui.fail(e);
+		}
+	}
 	const unknownOpen = $derived(cache.unknown.filter((u) => !u.cache || u.bytes > 0));
 
 	async function toggleUnknown(host: string, on: boolean) {
@@ -116,28 +134,49 @@
 		{/if}
 	{/if}
 
-	<!-- the rest side by side as the window allows -->
+	<!-- the rest side by side as the window allows; every block opens with a heading, so boxes in
+	     neighbouring columns start on one line -->
 	<div class="flow">
-		{#if app.user?.is_admin && setupLeft > 0}
+		{#if showSetup}
 			<div class="section">
 				<div class="section-head"><h2>{t('setup.title')}</h2></div>
-				<ol class="group">
-					{#each steps as st, i (st.title)}
-						<li>
-							<div class="cell step" class:done={st.done} style:--inset="60px">
-								<span class="num" class:next={i === nextStep} aria-hidden="true">
-									{#if st.done}<Glyph name="check" size={14} weight={2.6} />{:else}{i + 1}{/if}
+				{#if setupLeft > 0}
+					<ol class="group">
+						{#each steps as st, i (st.title)}
+							<li>
+								<div class="cell step" class:done={st.done} style:--inset="60px">
+									<span class="num" class:next={i === nextStep} aria-hidden="true">
+										{#if st.done}<Glyph name="check" size={14} weight={2.6} />{:else}{i + 1}{/if}
+									</span>
+									<span class="grow">
+										<span class="b strong">{t(st.title)}</span>
+										<span class="b t-foot t-2">{t(st.text)}</span>
+									</span>
+									<span class="sr">{st.done ? t('setup.done') : t('setup.open')}</span>
+								</div>
+							</li>
+						{/each}
+					</ol>
+					{#if s && !s.traffic_seen}<p class="section-foot">{t('setup.dnsFoot', { port: s.cache_port })}</p>{/if}
+				{/if}
+				<!-- apart from the numbered steps: nothing waits for it -->
+				{#if offerImport && imp}
+					<div class="group" class:apart={setupLeft > 0}>
+						<div class="cell step">
+							<span class="num opt" aria-hidden="true"><Glyph name="stash" size={15} weight={2.2} /></span>
+							<span class="grow">
+								<span class="b strong">{t('setup.import')} <span class="tag">{t('setup.optional')}</span></span>
+								<span class="b t-foot t-2">{t('setup.importText')}</span>
+								<span class="acts">
+									<button class="pb pb-gray pb-small" onclick={() => nav.openSettings('import')}>
+										{imp.running ? t('import.cellRunning') : t('setup.importGo')}
+									</button>
+									{#if !imp.running}<button class="text-btn quiet" onclick={hideImport}>{t('setup.noLancache')}</button>{/if}
 								</span>
-								<span class="grow">
-									<span class="b strong">{t(st.title)}</span>
-									<span class="b t-foot t-2">{t(st.text)}</span>
-								</span>
-								<span class="sr">{st.done ? t('setup.done') : t('setup.open')}</span>
-							</div>
-						</li>
-					{/each}
-				</ol>
-				{#if s && !s.traffic_seen}<p class="section-foot">{t('setup.dnsFoot', { port: s.cache_port })}</p>{/if}
+							</span>
+						</div>
+					</div>
+				{/if}
 			</div>
 		{/if}
 
@@ -145,10 +184,22 @@
 
 		<ReviewCard />
 
-		{#if s && s.services.length}
+		{#if s}
 			<div class="section">
-				<div class="section-head"><h2>{t('home.platforms')}</h2><ManageLink /></div>
-				<PlatformBars services={s.services} total={s.used_bytes} />
+				<div class="section-head"><h2>{t('home.platforms')}</h2>{#if s.services.length}<ManageLink />{/if}</div>
+				{#if s.services.length}
+					<PlatformBars services={s.services} total={s.used_bytes} />
+				{:else}
+					<div class="group">
+						<div class="cell empty" style:--inset="60px">
+							<span class="tile-icon" style:background="var(--tile-grey)"><Glyph name="disk" size={18} weight={2.2} /></span>
+							<span class="grow">
+								<span class="b strong">{t('home.platformsEmpty')}</span>
+								<span class="b t-foot t-2">{t('home.platformsEmptyText')}</span>
+							</span>
+						</div>
+					</div>
+				{/if}
 			</div>
 		{/if}
 
@@ -317,6 +368,39 @@
 		background: transparent;
 		box-shadow: inset 0 0 0 1.5px var(--accent);
 		color: var(--accent-text);
+	}
+	/* optional: a dashed ring, never "next", never counted */
+	.num.opt {
+		background: transparent;
+		box-shadow: none;
+		border: 1.5px dashed var(--label-3);
+	}
+	.strong .tag {
+		margin-left: 6px;
+		vertical-align: 2px;
+	}
+	.acts {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 16px;
+		margin-top: 12px;
+	}
+	.apart {
+		margin-top: 16px;
+	}
+	.text-btn.quiet {
+		min-height: 36px;
+		font-size: var(--f-sub);
+	}
+	.empty {
+		padding-top: 14px;
+		padding-bottom: 14px;
+	}
+	/* headings with and without a button ("Manage") take the same height: the boxes under them line up
+	   across the columns */
+	.flow :global(.section-head) {
+		min-height: 48px;
 	}
 	.host {
 		font-size: var(--f-sub);
