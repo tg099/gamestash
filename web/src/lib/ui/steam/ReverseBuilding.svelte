@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { steady } from '../steady.ts';
 	import { bytes, num } from '#lib/format.ts';
 	import Glyph from '../Glyph.svelte';
 	import { t } from '../i18n.svelte.ts';
@@ -39,7 +40,7 @@
 						{#if b.queued > 0}
 							<span class="meter" role="progressbar" aria-label={b.name} aria-valuemin="0" aria-valuemax="1" aria-valuenow={share(b)}><span style:width="{share(b) * 100}%"></span></span>
 						{/if}
-						<span class="b t-foot t-2 clip live">{line(b)}</span>
+						<span class="b t-foot t-2 live" use:steady>{line(b)}</span>
 					</span>
 				</li>
 			{/each}
@@ -49,7 +50,7 @@
 {/if}
 
 <style>
-	/* numbers that run: one line, digits of one width, so the row keeps its height */
+	/* numbers that run: digits of one width (and use:steady), so the row keeps its height */
 	.live {
 		font-variant-numeric: tabular-nums;
 	}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { steady } from '../steady.ts';
 	import { bytes, num, speed } from '#lib/format.ts';
 	import { app } from '#lib/state.svelte.ts';
 	import ActionSheet, { type Action } from '../ActionSheet.svelte';
@@ -166,11 +167,11 @@
 				<div class="cell status" style:--inset="60px">
 					<span class="tile-icon" style:background={statusTile}><Glyph name={statusIcon} size={18} weight={2.2} /></span>
 					<span class="grow">
-						<!-- one line each, and the second one stays while there are jobs: the speed and what is
-						     left change every few seconds, the cell keeps its height -->
-						<span class="b strong clip live">{statusText(d, speed)}</span>
+						<!-- the second line stays while there are jobs, and both only grow: the speed and what
+						     is left change every few seconds, the cell keeps its height -->
+						<span class="b strong live" use:steady>{statusText(d, speed)}</span>
 						{#if jobs.length}
-							<span class="b t-foot t-2 clip live">
+							<span class="b t-foot t-2 live" use:steady>
 								{#if d.total.bytes_needed > 0}{t('prefill.queue.left', { size: bytes(d.total.bytes_needed), n: jobs.length })}{d.total.eta ? ` · ${t('prefill.eta', { when: when(d.total.eta) })}` : ''}{:else}{t('prefill.job.allCached').replace(/^./, (c) => c.toUpperCase())}{/if}
 							</span>
 						{:else}
@@ -219,8 +220,8 @@
 								aria-valuemax="100"
 								aria-valuenow={Math.round(p * 100)}
 							><span style:transform="translateX({(p - 1) * 100}%)"></span></span>
-							<span class="b t-foot t-2 clip live">{line(j)}</span>
-							<span class="b t-foot t-2 clip live">{stateLine(j)}{j.requested_by && j.reason === 'request' ? ` · ${t('prefill.job.by', { name: j.requested_by })}` : ''}</span>
+							<span class="b t-foot t-2 live" use:steady>{line(j)}</span>
+							<span class="b t-foot t-2 live" use:steady>{stateLine(j)}{j.requested_by && j.reason === 'request' ? ` · ${t('prefill.job.by', { name: j.requested_by })}` : ''}</span>
 						</span>
 						{#if j.can_manage}
 							<span class="acts">

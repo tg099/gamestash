@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { steady } from '../steady.ts';
 	import { bytes } from '#lib/format.ts';
 	import Glyph from '../Glyph.svelte';
 	import { t } from '../i18n.svelte.ts';
@@ -36,7 +37,7 @@
 			>
 				<span style:transform="translateX({progress(job) * 100 - 100}%)"></span>
 			</span>
-			<span class="t-foot t-2 clip">
+			<span class="t-foot t-2" use:steady>
 				{t('prefill.job.of', { done: bytes(job.bytes_done), total: bytes(job.bytes_total) })}
 				{#if job.state !== 'paused'}· {job.eta ? t('prefill.eta', { when: when(job.eta) }) : t('prefill.job.etaUnknown')}{/if}
 			</span>

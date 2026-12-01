@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { steady } from '../steady.ts';
 	import { bytes, percent } from '#lib/format.ts';
 	import { t } from '../i18n.svelte.ts';
 	import { ui } from '../ui.svelte.ts';
@@ -40,7 +41,7 @@
 							>
 								<span style:transform="translateX({(j.total > 0 ? Math.min(1, j.done / j.total) : 0) * 100 - 100}%)"></span>
 							</span>
-							<span class="b t-foot t-2 clip live">{detail(j)}</span>
+							<span class="b t-foot t-2 live" use:steady>{detail(j)}</span>
 						</span>
 						<button class="cell-pill" onclick={() => stop(j)}>{t('manage.stop')}</button>
 					</div>
@@ -51,7 +52,7 @@
 {/if}
 
 <style>
-	/* numbers that run: one line, digits of one width, so the row keeps its height */
+	/* numbers that run: digits of one width (and use:steady), so the row keeps its height */
 	.live {
 		font-variant-numeric: tabular-nums;
 	}

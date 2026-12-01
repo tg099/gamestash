@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { steady } from '../steady.ts';
 	import { bytes, num } from '#lib/format.ts';
 	import Glyph from '../Glyph.svelte';
 	import { errorText, t, type Key } from '../i18n.svelte.ts';
@@ -39,7 +40,7 @@
 						<button class="text-btn" onclick={() => reverse.stop()}>{t('rev.stop')}</button>
 					</div>
 					<div class="meter" role="progressbar" aria-label={c.name} aria-valuemin="0" aria-valuemax="1" aria-valuenow={reverse.share}><span style:width="{reverse.share * 100}%"></span></div>
-					<p class="t-foot t-2 clip live">
+					<p class="t-foot t-2 live" use:steady>
 						{#if c.step === 'prepare'}{t('rev.preparing')}{:else}{t('rev.lib.sending', { done: num(c.sent), total: num(c.total) })}{/if}
 						{#if c.need}· {t('rev.lib.need', { size: bytes(c.needBytes) })}{/if}
 					</p>
@@ -72,7 +73,7 @@
 {/if}
 
 <style>
-	/* numbers that run: one line, digits of one width, so the row keeps its height */
+	/* numbers that run: digits of one width (and use:steady), so the row keeps its height */
 	.live {
 		font-variant-numeric: tabular-nums;
 	}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { steady } from '../steady.ts';
 	import { cache, type Session } from '#lib/cache.svelte.ts';
 	import { bytes, percent, serviceName, speed } from '#lib/format.ts';
 	import EmptyState from '../EmptyState.svelte';
@@ -31,8 +32,8 @@
 	<li class="cell dl" class:ahead={s.client === PREFILL}>
 		<span class="grow">
 			<span class="b head"><span class="strong">{serviceName(s.service)}</span><span class="t-2 clip">{what(s)}</span></span>
-			<!-- one line and the bar always there: a row keeps its height while its numbers run -->
-			<span class="b t-foot t-2 clip meta" title={meta}>{meta}</span>
+			<!-- steady, and the bar always there: a row keeps its height while its numbers run -->
+			<span class="b t-foot t-2 meta" use:steady>{meta}</span>
 			<span class="split" aria-hidden="true">
 				<span class="hit" style:flex-grow={s.bytes_hit}></span><span class="miss" style:flex-grow={s.bytes_miss}></span>
 			</span>
@@ -56,7 +57,7 @@
 			<div class="section">
 				<div class="section-head">
 					<h2>{t('downloads.now')}</h2>
-					<span class="t-sub t-2 clip totals">{t('downloads.totals', { hit: speed(hitNow), miss: speed(live?.internet_speed ?? 0) })}</span>
+					<span class="t-sub t-2 totals" use:steady>{t('downloads.totals', { hit: speed(hitNow), miss: speed(live?.internet_speed ?? 0) })}</span>
 				</div>
 				<ul class="group">
 					{#each sessions as s (s.client + s.service + s.group)}{@render row(s, true)}{/each}

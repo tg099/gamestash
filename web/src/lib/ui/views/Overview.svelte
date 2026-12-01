@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { steady } from '../steady.ts';
 	import { about, loadAbout } from '#lib/about.svelte.ts';
 	import { cache } from '#lib/cache.svelte.ts';
 	import { bytes, mbit, percent, speed, waited } from '#lib/format.ts';
@@ -108,7 +109,7 @@
 			<div class="section">
 				<button class="now glass press" onclick={() => nav.select('downloads')}>
 					<span class="pulse" aria-hidden="true"></span>
-					<span class="grow">{t('home.now', { hit: speed(live.sessions.reduce((a, x) => a + x.hit_speed, 0)), miss: speed(live.internet_speed) })}</span>
+					<span class="grow" use:steady>{t('home.now', { hit: speed(live.sessions.reduce((a, x) => a + x.hit_speed, 0)), miss: speed(live.internet_speed) })}</span>
 					<Glyph name="chevronRight" size={18} weight={2.4} />
 				</button>
 			</div>
