@@ -10,7 +10,7 @@ public sealed record DeviceView(string Ip, string? Name, long HitBytes, long Mis
 
 /// <summary>
 /// Remembers every PC that downloaded through the cache (by IP address) with running totals, and the
-/// names admins give them ("Tristans PC"). The counting itself happens in <see cref="Traffic"/>; this
+/// names admins give them ("Sams PC"). The counting itself happens in <see cref="Traffic"/>; this
 /// collects it every half minute.
 /// </summary>
 public sealed class DeviceBook(Db db, Traffic traffic, TimeProvider time, ILogger<DeviceBook> log) : BackgroundService

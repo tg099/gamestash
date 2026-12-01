@@ -92,9 +92,9 @@ public sealed class ReverseSpoolTests
             {
                 before.Steam.Licenses[token] = licenses;
                 var admin = before.Browser();
-                await (await admin.Post("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123", setup_code = TestSetup.Code })).Json();
+                await (await admin.Post("/api/auth/setup", new { username = "sam", display_name = "Sam", password = "geheim123", setup_code = TestSetup.Code })).Json();
                 await (await admin.Post("/api/steam/login/qr")).Json();
-                before.Steam.Qr!.Done.SetResult(new SteamLoginResult("tristan_steam", token));
+                before.Steam.Qr!.Done.SetResult(new SteamLoginResult("sam_steam", token));
                 for (var i = 0; i < 100; i++)
                 {
                     var accounts = await (await admin.GetAsync("/api/steam/accounts")).Json();

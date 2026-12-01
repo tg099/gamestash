@@ -59,7 +59,7 @@ public sealed class ImportApp(int cdnPort, string importDir, string dir) : WebAp
     {
         var web = CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
         web.DefaultRequestHeaders.Add("X-Gamestash", "1");
-        (await web.PostAsJsonAsync("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123", setup_code = TestSetup.Code })).EnsureSuccessStatusCode();
+        (await web.PostAsJsonAsync("/api/auth/setup", new { username = "sam", display_name = "Sam", password = "geheim123", setup_code = TestSetup.Code })).EnsureSuccessStatusCode();
         return web;
     }
 }

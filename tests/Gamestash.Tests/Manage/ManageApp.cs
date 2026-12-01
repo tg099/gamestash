@@ -128,7 +128,7 @@ public sealed class ManageApp(int cdnPort, string dir) : WebApplicationFactory<P
     {
         var c = CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
         c.DefaultRequestHeaders.Add("X-Gamestash", "1");
-        (await c.Post("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123", setup_code = TestSetup.Code })).EnsureSuccessStatusCode();
+        (await c.Post("/api/auth/setup", new { username = "sam", display_name = "Sam", password = "geheim123", setup_code = TestSetup.Code })).EnsureSuccessStatusCode();
         return c;
     }
 

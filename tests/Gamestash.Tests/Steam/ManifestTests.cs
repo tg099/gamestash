@@ -113,7 +113,7 @@ public sealed class LibraryTests
         var fireStrike = new AppInfo(402290, 1, "3DMark Fire Strike benchmark", "dlc", 223850, null, null, null, [], [], [], [], null);
         var tool = new AppInfo(1007, 1, "Some SDK", "tool", null, null, null, null, [], [Depot(1008)], [], [], null);
         var packages = new List<PackageInfo> { new(754127, 1, [223850, 402290, 1007], [223851, 1008]) };
-        var snap = SteamLibrary.Build([mark, fireStrike, tool], packages, [(1, 754127, 1001)], [Acc(1, 10, 1001, "tristan")]);
+        var snap = SteamLibrary.Build([mark, fireStrike, tool], packages, [(1, 754127, 1001)], [Acc(1, 10, 1001, "sam")]);
 
         Assert.Equal([223850u], snap.Games);
         var picked = DepotSelector.Select(mark, GameSettings.Of(new SteamDefaults(), null), snap.App, snap.OwnedDlcs(mark), snap.LicensedDepots)
@@ -132,15 +132,15 @@ public sealed class LibraryTests
             new(1, 1, [730, 440], []),
             new(2, 1, [2279721], []),
         };
-        var tristan = Acc(1, 10, 1001, "tristan");
+        var sam = Acc(1, 10, 1001, "sam");
         var lena = Acc(2, 20, 1002, "lena");
         var licenses = new List<(long, uint, uint)>
         {
             (1, 1, 1001),
-            (2, 1, 1001), // Lena borrows from Tristan's family library
+            (2, 1, 1001), // Lena borrows from Sam's family library
             (2, 2, 1002),
         };
-        var snap = SteamLibrary.Build(apps, packages, licenses, [tristan, lena]);
+        var snap = SteamLibrary.Build(apps, packages, licenses, [sam, lena]);
 
         Assert.Equal([730u, 440], snap.Games); // by name: Counter-Strike 2, Team Fortress 2
         var owners = snap.OwnersOf(730);

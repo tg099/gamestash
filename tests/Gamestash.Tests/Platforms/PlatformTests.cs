@@ -21,7 +21,7 @@ public sealed class FakePlatform : IGamePlatform
     public int Plans;
 
     public Task<IReadOnlyList<PlatformTitle>> TitlesAsync(CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<PlatformTitle>>([new PlatformTitle("game1", "Game One", null, null, Version, ["Tristan"], null)]);
+        Task.FromResult<IReadOnlyList<PlatformTitle>>([new PlatformTitle("game1", "Game One", null, null, Version, ["Sam"], null)]);
 
     public Task<PlatformPlan> PlanAsync(PlatformTitle title, IReadOnlyList<string>? choices, CancellationToken ct)
     {

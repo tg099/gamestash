@@ -122,7 +122,7 @@ public sealed class ManageTests : IAsyncLifetime
         var removals = await (await admin.GetAsync("/api/manage/removals")).Json();
         var r = removals.EnumerateArray().Where(x => x.GetProperty("reason").GetString() == "manual").ToList();
         Assert.Equal(2, r.Count);
-        Assert.All(r, x => Assert.Equal("Tristan", x.GetProperty("user_name").GetString()));
+        Assert.All(r, x => Assert.Equal("Sam", x.GetProperty("user_name").GetString()));
 
         // gone means gone: the next PC loads it from the internet again
         await _app.Get("cache1.steamcontent.com", "/depot/731/chunk/b_500000", ManageApp.Steam);
@@ -336,9 +336,9 @@ public sealed class ManageTests : IAsyncLifetime
         var again = (await (await admin.GetAsync("/api/manage/devices")).Json()).EnumerateArray().Single(d => d.GetProperty("ip").GetString() == "192.168.1.41");
         Assert.Equal(100_000, again.GetProperty("hit_bytes").GetInt64());
 
-        (await admin.Put("/api/manage/devices/192.168.1.40", new { name = "Tristans PC" })).EnsureSuccessStatusCode();
+        (await admin.Put("/api/manage/devices/192.168.1.40", new { name = "Sams PC" })).EnsureSuccessStatusCode();
         var names = await (await admin.GetAsync("/api/manage/device-names")).Json();
-        Assert.Equal("Tristans PC", names.GetProperty("192.168.1.40").GetString());
+        Assert.Equal("Sams PC", names.GetProperty("192.168.1.40").GetString());
         Assert.Equal("not_found", await (await admin.Put("/api/manage/devices/10.0.0.9", new { name = "x" })).Error(HttpStatusCode.NotFound));
         Assert.Equal("manage_name_invalid", await (await admin.Put("/api/manage/devices/192.168.1.40", new { name = new string('x', 61) })).Error(HttpStatusCode.BadRequest));
 

@@ -10,7 +10,7 @@ namespace Gamestash.Tests.Steam;
 
 public sealed class SteamApiTests : IDisposable
 {
-    private const ulong TristanId = 76561198000000001;
+    private const ulong SamId = 76561198000000001;
     private readonly SteamApp _app = new();
 
     public void Dispose() => _app.Dispose();
@@ -18,7 +18,7 @@ public sealed class SteamApiTests : IDisposable
     private async Task<HttpClient> Admin()
     {
         var c = _app.Browser();
-        await (await c.Post("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123", setup_code = TestSetup.Code })).Json();
+        await (await c.Post("/api/auth/setup", new { username = "sam", display_name = "Sam", password = "geheim123", setup_code = TestSetup.Code })).Json();
         return c;
     }
 
@@ -42,11 +42,11 @@ public sealed class SteamApiTests : IDisposable
         return await get();
     }
 
-    /// <summary>Links Tristan's Steam account through the QR flow and waits until the library is there.</summary>
+    /// <summary>Links Sam's Steam account through the QR flow and waits until the library is there.</summary>
     private async Task<(HttpClient Admin, string Token)> Linked()
     {
         var admin = await Admin();
-        var token = FakeSteam.Token(TristanId);
+        var token = FakeSteam.Token(SamId);
         _app.Steam.Licenses[token] = [new LicenseInfo(100, 0, 0, DateTimeOffset.UtcNow.AddYears(-1))];
 
         var start = await (await admin.Post("/api/steam/login/qr")).Json();
@@ -56,7 +56,7 @@ public sealed class SteamApiTests : IDisposable
         _app.Steam.Qr!.Rotate();
         Assert.Equal("https://s.team/q/1/2222", (await (await admin.GetAsync("/api/steam/login")).Json()).GetProperty("url").GetString());
 
-        _app.Steam.Qr.Done.SetResult(new SteamLoginResult("tristan_steam", token));
+        _app.Steam.Qr.Done.SetResult(new SteamLoginResult("sam_steam", token));
         var done = await Until(async () => await (await admin.GetAsync("/api/steam/login")).Json(), v => v.GetProperty("state").GetString() == "done");
         Assert.Equal("done", done.GetProperty("state").GetString());
 
@@ -100,8 +100,8 @@ public sealed class SteamApiTests : IDisposable
 
         var accounts = await (await admin.GetAsync("/api/steam/accounts")).Json();
         var acc = accounts[0];
-        Assert.Equal(TristanId.ToString(), acc.GetProperty("steam_id").GetString());
-        Assert.Equal("tristan_steam (Steam)", acc.GetProperty("persona_name").GetString());
+        Assert.Equal(SamId.ToString(), acc.GetProperty("steam_id").GetString());
+        Assert.Equal("sam_steam (Steam)", acc.GetProperty("persona_name").GetString());
         Assert.Equal(2, acc.GetProperty("games").GetInt32());
 
         // only the encrypted token is stored
@@ -116,7 +116,7 @@ public sealed class SteamApiTests : IDisposable
         var games = lib.GetProperty("games").EnumerateArray().ToList();
         Assert.Equal(["Counter-Strike 2", "Team Fortress 2"], games.Select(g => g.GetProperty("name").GetString()));
         var tf2 = games[1];
-        Assert.Equal("tristan_steam (Steam)", tf2.GetProperty("owners")[0].GetProperty("name").GetString());
+        Assert.Equal("sam_steam (Steam)", tf2.GetProperty("owners")[0].GetProperty("name").GetString());
         Assert.False(tf2.GetProperty("exact").GetBoolean());
         Assert.Equal(0, tf2.GetProperty("cached").GetInt64());
         Assert.True(tf2.GetProperty("last_played").GetInt64() > 0);
@@ -174,7 +174,7 @@ public sealed class SteamApiTests : IDisposable
             Cache(uint.Parse(parts[2]), new ChunkRef(parts[4], (uint)item.Size, 0));
         }
         var watcher = _app.Get<SteamWatcher>();
-        var session = _app.Steam.Sessions["tristan_steam"];
+        var session = _app.Steam.Sessions["sam_steam"];
         await watcher.ChangesAsync(session, default);
         var newManifest = _app.Steam.Bump(440, 441);
         await watcher.ChangesAsync(session, default);
@@ -224,7 +224,7 @@ public sealed class SteamApiTests : IDisposable
 
         // a new version: its chunks come in, the old ones stay behind
         var watcher = _app.Get<SteamWatcher>();
-        var session = _app.Steam.Sessions["tristan_steam"];
+        var session = _app.Steam.Sessions["sam_steam"];
         await watcher.ChangesAsync(session, default);
         var newGid = _app.Steam.Bump(440, 441);
         await watcher.ChangesAsync(session, default);
@@ -325,7 +325,7 @@ public sealed class SteamApiTests : IDisposable
         await Tidied();
         Assert.True(Cached($"/depot/441/chunk/{stray.Sha}"));
 
-        await _app.Get<SteamWatcher>().ChangesAsync(_app.Steam.Sessions["tristan_steam"], default);
+        await _app.Get<SteamWatcher>().ChangesAsync(_app.Steam.Sessions["sam_steam"], default);
         await Tidied();
         Assert.False(Cached($"/depot/441/chunk/{stray.Sha}"));
     }
@@ -359,11 +359,11 @@ public sealed class SteamApiTests : IDisposable
     public async Task Game_mode_follows_what_the_account_plays()
     {
         await Linked();
-        var session = _app.Steam.Sessions["tristan_steam"];
+        var session = _app.Steam.Sessions["sam_steam"];
         session.Play(440);
         session.Play(0);
-        Assert.Contains(_app.Signals.Reports, r => r == ($"steam:{TristanId}", true, "Team Fortress 2"));
-        Assert.Equal(($"steam:{TristanId}", false, null), _app.Signals.Reports[^1]);
+        Assert.Contains(_app.Signals.Reports, r => r == ($"steam:{SamId}", true, "Team Fortress 2"));
+        Assert.Equal(($"steam:{SamId}", false, null), _app.Signals.Reports[^1]);
     }
 
     [Fact]
@@ -385,7 +385,7 @@ public sealed class SteamApiTests : IDisposable
         // a new purchase: marked as new (the default), or loaded right away with "gekauft heißt laden"
         _app.Steam.Apps[500] = KeyValueGame(500, "Neues Spiel");
         _app.Steam.Packages[200] = [500];
-        _app.Steam.Sessions["tristan_steam"].Buy(new LicenseInfo(200, 0, 0, DateTimeOffset.UtcNow));
+        _app.Steam.Sessions["sam_steam"].Buy(new LicenseInfo(200, 0, 0, DateTimeOffset.UtcNow));
         var fresh = await Until(async () => await (await admin.GetAsync("/api/steam/games")).Json(),
             v => v.GetProperty("games").EnumerateArray().Any(g => g.GetProperty("app_id").GetInt64() == 500 && g.GetProperty("mark").ValueKind == JsonValueKind.String));
         Assert.Equal("new", fresh.GetProperty("games").EnumerateArray().Single(g => g.GetProperty("app_id").GetInt64() == 500).GetProperty("mark").GetString());
@@ -395,7 +395,7 @@ public sealed class SteamApiTests : IDisposable
         (await admin.Put("/api/steam/settings", new { update_mode = "auto", played_days = 30, languages = new[] { "german", "english" }, os = new[] { "windows" }, load_purchases = true, suggest_from_cache = true, preload = true })).EnsureSuccessStatusCode();
         _app.Steam.Apps[501] = KeyValueGame(501, "Noch ein Spiel");
         _app.Steam.Packages[201] = [501];
-        _app.Steam.Sessions["tristan_steam"].Buy(new LicenseInfo(201, 0, 0, DateTimeOffset.UtcNow));
+        _app.Steam.Sessions["sam_steam"].Buy(new LicenseInfo(201, 0, 0, DateTimeOffset.UtcNow));
         for (var i = 0; i < 100 && !_app.Queue.Jobs.Any(j => j.GameId == "501"); i++) await Task.Delay(50);
         var job = Assert.Single(_app.Queue.Jobs, j => j.GameId == "501");
         Assert.Equal(PrefillReason.Purchase, job.Reason);
@@ -470,7 +470,7 @@ public sealed class SteamApiTests : IDisposable
         Assert.Equal("forbidden", await (await lena.DeleteAsync($"/api/steam/accounts/{id}")).Error(HttpStatusCode.Forbidden));
 
         _app.Steam.InvalidTokens.Add(token);
-        _app.Steam.Sessions["tristan_steam"].Drop();
+        _app.Steam.Sessions["sam_steam"].Drop();
         var acc = await Until(async () => (await (await admin.GetAsync("/api/steam/accounts")).Json())[0], a => a.GetProperty("state").GetString() == "signin");
         Assert.Equal("signin", acc.GetProperty("state").GetString());
 

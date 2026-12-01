@@ -9,7 +9,7 @@
 	import { manage, type Device } from './manage.svelte.ts';
 
 	// The PCs that downloaded through the cache, by address, with what each got from where. Admins
-	// give them names, so "192.168.1.23" becomes "Tristans PC".
+	// give them names, so "192.168.1.23" becomes "Sams PC".
 	$effect(() => {
 		if (manage.devicesOpen) untrack(() => manage.loadDevices().catch(ui.fail));
 	});

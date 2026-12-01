@@ -211,7 +211,7 @@ export const minutes = (v: string) => {
 	return h * 60 + m;
 };
 
-/** who keeps game mode on: "Tristan", "Steam: spielt Dota 2 · Home Assistant" */
+/** who keeps game mode on: "Sam", "Steam: spielt Dota 2 · Home Assistant" */
 export const whoPlays = (gm: GameMode) => gm.sources.map((s) => (s.reason ? `${s.label}: ${s.reason}` : s.label)).join(' · ');
 
 /** what the engine is doing, in one sentence */

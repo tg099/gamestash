@@ -11,7 +11,7 @@ public sealed class AuthTests : IDisposable
     private async Task<HttpClient> Admin()
     {
         var c = _app.Browser();
-        await (await c.Post("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123", setup_code = TestSetup.Code })).Json();
+        await (await c.Post("/api/auth/setup", new { username = "sam", display_name = "Sam", password = "geheim123", setup_code = TestSetup.Code })).Json();
         return c;
     }
 
@@ -30,12 +30,12 @@ public sealed class AuthTests : IDisposable
         var state = await (await c.GetAsync("/api/auth/state")).Json();
         Assert.True(state.GetProperty("setup_needed").GetBoolean());
 
-        var r = await (await c.Post("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123", setup_code = TestSetup.Code })).Json();
+        var r = await (await c.Post("/api/auth/setup", new { username = "sam", display_name = "Sam", password = "geheim123", setup_code = TestSetup.Code })).Json();
         Assert.True(r.GetProperty("user").GetProperty("is_admin").GetBoolean());
 
         state = await (await c.GetAsync("/api/auth/state")).Json();
         Assert.False(state.GetProperty("setup_needed").GetBoolean());
-        Assert.Equal("tristan", state.GetProperty("user").GetProperty("username").GetString());
+        Assert.Equal("sam", state.GetProperty("user").GetProperty("username").GetString());
 
         var again = _app.Browser();
         Assert.Equal("setup_done", await (await again.Post("/api/auth/setup", new { username = "eve", display_name = "Eve", password = "geheim123", setup_code = TestSetup.Code })).Error(HttpStatusCode.Conflict));
@@ -45,7 +45,7 @@ public sealed class AuthTests : IDisposable
     public async Task Writes_without_the_csrf_header_are_refused()
     {
         var c = _app.CreateClient();
-        var res = await c.Post("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123", setup_code = TestSetup.Code });
+        var res = await c.Post("/api/auth/setup", new { username = "sam", display_name = "Sam", password = "geheim123", setup_code = TestSetup.Code });
         Assert.Equal("csrf", await res.Error(HttpStatusCode.Forbidden));
     }
 
@@ -54,10 +54,10 @@ public sealed class AuthTests : IDisposable
     {
         await Admin();
         var c = _app.Browser();
-        Assert.Equal("invalid_credentials", await (await c.Post("/api/auth/login", new { username = "tristan", password = "falsch" })).Error(HttpStatusCode.Unauthorized));
+        Assert.Equal("invalid_credentials", await (await c.Post("/api/auth/login", new { username = "sam", password = "falsch" })).Error(HttpStatusCode.Unauthorized));
         Assert.Equal("invalid_credentials", await (await c.Post("/api/auth/login", new { username = "niemand", password = "geheim123" })).Error(HttpStatusCode.Unauthorized));
 
-        await (await c.Post("/api/auth/login", new { username = "TRISTAN", password = "geheim123" })).Json();
+        await (await c.Post("/api/auth/login", new { username = "SAM", password = "geheim123" })).Json();
         await (await c.GetAsync("/api/admin/users")).Json();
 
         Assert.Equal(HttpStatusCode.NoContent, (await c.Post("/api/auth/logout")).StatusCode);
@@ -70,8 +70,8 @@ public sealed class AuthTests : IDisposable
         await Admin();
         var c = _app.Browser();
         for (var i = 0; i < 10; i++)
-            await (await c.Post("/api/auth/login", new { username = "tristan", password = "falsch" })).Error(HttpStatusCode.Unauthorized);
-        Assert.Equal("too_many_attempts", await (await c.Post("/api/auth/login", new { username = "tristan", password = "geheim123" })).Error(HttpStatusCode.TooManyRequests));
+            await (await c.Post("/api/auth/login", new { username = "sam", password = "falsch" })).Error(HttpStatusCode.Unauthorized);
+        Assert.Equal("too_many_attempts", await (await c.Post("/api/auth/login", new { username = "sam", password = "geheim123" })).Error(HttpStatusCode.TooManyRequests));
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class AuthTests : IDisposable
     {
         var first = await Admin();
         var second = _app.Browser();
-        await (await second.Post("/api/auth/login", new { username = "tristan", password = "geheim123" })).Json();
+        await (await second.Post("/api/auth/login", new { username = "sam", password = "geheim123" })).Json();
 
         Assert.Equal("password_wrong", await (await first.Put("/api/auth/me/password", new { current = "falsch123", @new = "neuesPasswort" })).Error(HttpStatusCode.BadRequest));
         Assert.Equal("password_short", await (await first.Put("/api/auth/me/password", new { current = "geheim123", @new = "kurz" })).Error(HttpStatusCode.BadRequest));

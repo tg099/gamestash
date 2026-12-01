@@ -189,7 +189,7 @@ public sealed partial class MetricsTests : IAsyncLifetime
         Assert.Equal(200, await app.Download(Blizzard, $"/file/{size}"));
         Assert.Equal(200, await app.Download(Blizzard, $"/file/{size}"));
         var service = app.Service<CacheDomains>().ServiceOf(Blizzard)!;
-        app.Service<GameMode>().Set("user:1", "Tristan", true, "Elden Ring", null);
+        app.Service<GameMode>().Set("user:1", "Sam", true, "Elden Ring", null);
         app.Service<Settings>().Set(IntegrityCheck.ReportKey, new IntegrityReport(1000, 2, 2_000_000, 1, 500, 3, 300, 4, 400, false, 1_780_000_000));
 
         var c = app.CreateClient();

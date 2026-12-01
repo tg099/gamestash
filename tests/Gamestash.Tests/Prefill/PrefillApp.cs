@@ -61,9 +61,9 @@ public sealed class PrefillApp : WebApplicationFactory<Program>
     {
         var c = CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
         c.DefaultRequestHeaders.Add("X-Gamestash", "1");
-        var setup = await c.Post("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123", setup_code = TestSetup.Code });
+        var setup = await c.Post("/api/auth/setup", new { username = "sam", display_name = "Sam", password = "geheim123", setup_code = TestSetup.Code });
         if (setup.StatusCode == HttpStatusCode.Conflict)
-            await (await c.Post("/api/auth/login", new { username = "tristan", password = "geheim123" })).Json();
+            await (await c.Post("/api/auth/login", new { username = "sam", password = "geheim123" })).Json();
         else
             await setup.Json();
         return c;

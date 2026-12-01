@@ -50,7 +50,7 @@ public sealed class GameModeTests : IAsyncLifetime
     public async Task A_time_limit_ends_game_mode_by_itself()
     {
         var gm = _app.Service<GameMode>();
-        gm.Set("user:1", "Tristan", true, null, TimeSpan.FromSeconds(1));
+        gm.Set("user:1", "Sam", true, null, TimeSpan.FromSeconds(1));
         Assert.True(gm.Active);
         await Task.Delay(2100);
         Assert.False(gm.Active);
@@ -62,7 +62,7 @@ public sealed class GameModeTests : IAsyncLifetime
         var admin = await _app.Admin();
         var on = await (await admin.Post("/api/gamemode", new { active = true })).Json();
         Assert.True(on.GetProperty("active").GetBoolean());
-        Assert.Equal("Tristan", on.GetProperty("sources")[0].GetProperty("label").GetString());
+        Assert.Equal("Sam", on.GetProperty("sources")[0].GetProperty("label").GetString());
 
         _app.Service<GameMode>().Report("steam:2", true, null);
         var off = await (await admin.Post("/api/gamemode", new { active = false })).Json();
