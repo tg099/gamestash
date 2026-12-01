@@ -41,7 +41,7 @@ export const prefillDe = {
 
 	// game mode
 	'prefill.gm.title': 'Spielmodus',
-	'prefill.gm.offShort': 'Downloads laufen',
+	'prefill.gm.offShort': 'Aus',
 	'prefill.gm.offLong': 'Schalte ihn beim Spielen ein, dann lädt Gamestash nichts aus dem Internet.',
 	'prefill.gm.onBy': (v: V) => `An (${v.who}). Downloads aus dem Internet sind pausiert.`,
 	'prefill.gm.onToast': 'Spielmodus an, Downloads pausiert',

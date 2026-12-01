@@ -48,7 +48,7 @@
 		<span class="ic" aria-hidden="true"><Glyph name="games" size={19} weight={2} /></span>
 		<span class="grow">
 			<span class="b">{t('prefill.gm.title')}</span>
-			<span class="b t-foot t-2 clip" title={gm?.active ? whoPlays(gm) : undefined}>
+			<span class="b t-foot t-2">
 				{gm?.active ? whoPlays(gm) : t('prefill.gm.offShort')}
 			</span>
 		</span>

@@ -39,7 +39,7 @@ export const prefillEn: Record<keyof typeof prefillDe, string | ((v: V) => strin
 	'prefill.status.paused': 'Paused',
 
 	'prefill.gm.title': 'Game mode',
-	'prefill.gm.offShort': 'Downloads running',
+	'prefill.gm.offShort': 'Off',
 	'prefill.gm.offLong': 'Turn it on while you play, and Gamestash won’t load anything from the internet.',
 	'prefill.gm.onBy': (v: V) => `On (${v.who}). Downloads from the internet are paused.`,
 	'prefill.gm.onToast': 'Game mode on, downloads paused',
