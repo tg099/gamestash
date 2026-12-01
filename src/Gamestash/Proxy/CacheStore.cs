@@ -237,7 +237,10 @@ public sealed class CacheStore : BackgroundService
             var path = PathOf(key.Service, id, idx);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.Move(tempFile, path, overwrite: true);
-            var replaced = c.ExecuteScalar<long?>("SELECT size FROM cache_slices WHERE object_id = @id AND idx = @idx", new { id, idx }, tx) ?? 0;
+            var old = c.QuerySingleOrDefault<(long Size, string? File)>("SELECT size, file FROM cache_slices WHERE object_id = @id AND idx = @idx", new { id, idx }, tx);
+            var replaced = old.Size;
+            // an imported slice replaced by a fresh download: its LanCache file would stay behind unseen
+            if (old.File is { } foreign && OwnsForeignFile(foreign)) TryDelete(foreign);
             c.Execute(
                 "INSERT OR REPLACE INTO cache_slices (object_id, idx, size) VALUES (@id, @idx, @size)",
                 new { id, idx, size }, tx);

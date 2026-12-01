@@ -52,7 +52,11 @@ public sealed class CacheFiles(CacheStore store, SliceFetcher fetcher)
         for (long idx = 0; idx < count; idx++)
         {
             var s = idx == 0 ? s0 : Stored(await fetcher.GetAsync(req, store.Find(ident, uri), idx).WaitAsync(ct), host, uri);
-            Read(s.Location, buf.AsSpan((int)(idx * CacheStore.SliceSize), s.Location.Size));
+            // the file changed on the server between two slices: its parts no longer add up
+            var at = idx * CacheStore.SliceSize;
+            if (s.Total is { } t && t != total || at + s.Location.Size > total)
+                throw new CacheFileException($"{host}{uri}: changed while it was being loaded");
+            Read(s.Location, buf.AsSpan((int)at, s.Location.Size));
         }
         return buf;
     }

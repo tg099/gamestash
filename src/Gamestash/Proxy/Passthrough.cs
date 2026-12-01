@@ -33,8 +33,13 @@ public sealed class Passthrough(IHttpClientFactory http, ILogger<Passthrough> lo
         {
             res = await http.CreateClient(ClientName).SendAsync(msg, HttpCompletionOption.ResponseHeadersRead, ctx.RequestAborted);
         }
-        catch (Exception e) when (e is HttpRequestException or UpstreamException or IOException)
+        catch (OperationCanceledException) when (ctx.RequestAborted.IsCancellationRequested)
         {
+            return; // the PC went away
+        }
+        catch (Exception e) when (e is HttpRequestException or UpstreamException or IOException or OperationCanceledException)
+        {
+            // OperationCanceledException here: the client's timeout, not the PC
             log.LogInformation("Passthrough to {Host} failed: {Message}", host, e.Message);
             ctx.Response.StatusCode = StatusCodes.Status502BadGateway;
             return;
@@ -62,7 +67,11 @@ public sealed class Passthrough(IHttpClientFactory http, ILogger<Passthrough> lo
                     count(n);
                 }
             }
-            catch (Exception e) when (e is IOException or HttpRequestException && !ctx.RequestAborted.IsCancellationRequested)
+            catch (OperationCanceledException) when (ctx.RequestAborted.IsCancellationRequested)
+            {
+                // the PC went away mid-body
+            }
+            catch (Exception e) when ((e is IOException or HttpRequestException or OperationCanceledException) && !ctx.RequestAborted.IsCancellationRequested)
             {
                 ctx.Abort();
             }
