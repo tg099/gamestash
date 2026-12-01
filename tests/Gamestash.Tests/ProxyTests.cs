@@ -257,7 +257,7 @@ public sealed class ProxyTests : IAsyncLifetime
         await _app.Get(Blizzard, "/file/400000");
         var web = _app.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
         web.DefaultRequestHeaders.Add("X-Gamestash", "1");
-        (await web.PostAsJsonAsync("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123" })).EnsureSuccessStatusCode();
+        (await web.PostAsJsonAsync("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123", setup_code = TestSetup.Code })).EnsureSuccessStatusCode();
         var s = JsonDocument.Parse(await web.GetStringAsync("/api/cache/summary")).RootElement;
         Assert.Equal(400_000, s.GetProperty("used_bytes").GetInt64());
         Assert.Equal(400_000, s.GetProperty("today").GetProperty("hit").GetInt64());

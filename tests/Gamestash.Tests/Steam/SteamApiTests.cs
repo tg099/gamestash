@@ -18,7 +18,7 @@ public sealed class SteamApiTests : IDisposable
     private async Task<HttpClient> Admin()
     {
         var c = _app.Browser();
-        await (await c.Post("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123" })).Json();
+        await (await c.Post("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123", setup_code = TestSetup.Code })).Json();
         return c;
     }
 

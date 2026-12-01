@@ -3,6 +3,7 @@ using System.Net;
 using System.Threading.Channels;
 using Gamestash.Data;
 using Gamestash.Notify;
+using Gamestash.Texts;
 
 namespace Gamestash.Extras.Notify;
 
@@ -29,12 +30,14 @@ public sealed class Notifier : BackgroundService, INotifier
     private volatile NotifySettings _current;
     private long _suppressed;
     private int _pending;
+    private readonly ServerLanguage? _language;
 
     public sealed record ChannelStatus(long? LastSentAt, long? LastErrorAt, string? LastError);
 
-    public Notifier(Settings settings, IHttpClientFactory http, TimeProvider time, ILogger<Notifier> log)
+    public Notifier(Settings settings, IHttpClientFactory http, TimeProvider time, ILogger<Notifier> log, ServerLanguage? language = null)
     {
         _settings = settings;
+        _language = language;
         _http = http;
         _time = time;
         _log = log;
@@ -62,6 +65,24 @@ public sealed class Notifier : BackgroundService, INotifier
     {
         _settings.Set(NotifySettings.Key, s);
         _current = s;
+    }
+
+    /// <summary>The texts in the instance's language (German without one, as in tests).</summary>
+    public ServerTexts Texts => _language?.Texts ?? ServerTexts.German;
+
+    public void Notify(NoticeKind kind, Func<ServerTexts, ServerText> text)
+    {
+        ServerText t;
+        try
+        {
+            t = text(Texts);
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning(e, "Notice {Kind} not worded", kind);
+            return;
+        }
+        Notify(kind, t.Title, t.Message);
     }
 
     public void Notify(NoticeKind kind, string title, string message)

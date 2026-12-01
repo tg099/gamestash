@@ -358,9 +358,7 @@ public sealed class LanCacheImporter : BackgroundService
                     _completed = true;
                     try
                     {
-                        _notifier.Notify(NoticeKind.ImportFinished, "LanCache übernommen",
-                            $"{Gb(final.ImportedBytes)} in {final.Imported.ToString("N0", German)} Dateien übernommen, ohne etwas neu zu laden. "
-                            + $"{SkippedFiles(final).ToString("N0", German)} Dateien waren nicht verwendbar.");
+                        _notifier.Notify(NoticeKind.ImportFinished, t => t.ImportFinished(final.ImportedBytes, final.Imported, SkippedFiles(final)));
                     }
                     catch (Exception e)
                     {
@@ -376,11 +374,6 @@ public sealed class LanCacheImporter : BackgroundService
 
     // what couldn't be used; pieces that were already in the cache don't count
     private static long SkippedFiles(ImportReport r) => r.Skipped.Where(x => x.Name != Name(SkipReason.Known)).Sum(x => x.Files);
-
-    // the image runs with invariant globalization: German number format by hand
-    private static readonly System.Globalization.NumberFormatInfo German = new() { NumberGroupSeparator = ".", NumberDecimalSeparator = "," };
-
-    private static string Gb(long bytes) => bytes >= 1e12 ? (bytes / 1e12).ToString("0.00", German) + " TB" : (bytes / 1e9).ToString("0.0", German) + " GB";
 
     /// <summary>
     /// Folders depth-first in ordinal order, each with its files. With <paramref name="resume"/> (the last

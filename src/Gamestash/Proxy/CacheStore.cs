@@ -435,9 +435,8 @@ public sealed class CacheStore : BackgroundService
         if (freed > 0 && Now - Interlocked.Read(ref _fullNoticeAt) >= 86400)
         {
             Interlocked.Exchange(ref _fullNoticeAt, Now);
-            static string Gb(double bytes) => (bytes / 1e9).ToString(bytes < 1e11 ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',');
-            _notifier.Notify(NoticeKind.CacheFull, "Der Cache ist voll",
-                $"Gamestash hat {Gb(freed)} GB Spieldaten gelöscht, die am längsten nicht gebraucht wurden, um Platz für Neues zu schaffen. Belegt sind {Gb(UsedBytes)} von {Gb(limit)} GB.");
+            var used = UsedBytes;
+            _notifier.Notify(NoticeKind.CacheFull, t => t.CacheFull(freed, used, limit));
         }
     }
 }

@@ -165,7 +165,7 @@ public static class PrefillEndpoints
             Limit = double.IsPositiveInfinity(gate.Rate) || !gate.Open ? (double?)null : gate.Rate,
             Speed = engine.Speed,
             engine.Connections,
-            Zone = engine.Zone.Id,
+            Zone = engine.ZoneName,
             Latency = new
             {
                 Phase = lat.State.ToString().ToLowerInvariant(),

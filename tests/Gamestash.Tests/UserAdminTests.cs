@@ -11,7 +11,7 @@ public sealed class UserAdminTests : IDisposable
     private async Task<(HttpClient admin, long adminId)> Admin()
     {
         var c = _app.Browser();
-        var r = await (await c.Post("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123" })).Json();
+        var r = await (await c.Post("/api/auth/setup", new { username = "tristan", display_name = "Tristan", password = "geheim123", setup_code = TestSetup.Code })).Json();
         return (c, r.GetProperty("user").GetProperty("id").GetInt64());
     }
 

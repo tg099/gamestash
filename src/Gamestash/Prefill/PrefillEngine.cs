@@ -102,6 +102,9 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     /// <summary>The time zone the windows are read in (TZ of the container).</summary>
     public TimeZoneInfo Zone => _time.LocalTimeZone;
 
+    /// <summary>The zone's readable name for the UI: .NET may report an alias (Europe/Berlin as Atlantic/Jan_Mayen).</summary>
+    public string ZoneName => Texts.ServerLanguage.ZoneName(_time);
+
     /// <summary>What a job has loaded so far, including files that are half done.</summary>
     public long Partial(long jobId) => _partial.GetValueOrDefault(jobId);
 
@@ -448,16 +451,10 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         if (state == JobStates.Done)
             _notifier.Notify(
                 job.Reason == "update" ? NoticeKind.UpdateCached : NoticeKind.DownloadFinished,
-                job.Reason == "update" ? $"Update im Cache: {job.Title}" : $"Im Cache: {job.Title}",
-                done.ItemsFailed > 0
-                    ? $"{job.Title} liegt im Cache ({Size(done.BytesDone)}), {done.ItemsFailed} Dateien hat der Server nicht geliefert."
-                    : $"{job.Title} liegt jetzt im Cache ({Size(done.BytesDone)}) und lädt in voller LAN-Geschwindigkeit.");
+                t => t.JobDone(job.Title, job.Reason == "update", done.BytesDone, done.ItemsFailed));
         else
-            _notifier.Notify(NoticeKind.Problem, $"Download fehlgeschlagen: {job.Title}", $"Keine der {done.ItemsTotal} Dateien konnte geladen werden.");
+            _notifier.Notify(NoticeKind.Problem, t => t.JobFailed(job.Title, done.ItemsTotal));
     }
-
-    private static string Size(long bytes) =>
-        bytes >= 1e9 ? $"{bytes / 1e9:0.0} GB".Replace('.', ',') : $"{Math.Max(1, bytes / 1_000_000)} MB";
 
     private enum Outcome { Done, Failed, Retry, Interrupted }
 

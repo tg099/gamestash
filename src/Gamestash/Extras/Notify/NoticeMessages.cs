@@ -4,7 +4,10 @@ using Gamestash.Notify;
 
 namespace Gamestash.Extras.Notify;
 
-public sealed record Notice(NoticeKind Kind, string Title, string Message);
+public sealed record Notice(NoticeKind Kind, string Title, string Message)
+{
+    public static Notice From(NoticeKind kind, Texts.ServerText t) => new(kind, t.Title, t.Message);
+}
 
 /// <summary>One notice as each service wants it on the wire.</summary>
 public static class NoticeMessages

@@ -283,5 +283,20 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
         return (hit, miss);
     }
 
-    public string Day(int daysAgo) => time.GetLocalNow().AddDays(-daysAgo).ToString("yyyy-MM-dd");
+    /// <summary>All-time totals per platform, the database plus what hasn't been written yet (metrics).</summary>
+    public Dictionary<string, (long Hit, long Miss)> TotalsByService()
+    {
+        using var c = db.Open();
+        var totals = c.Query<(string Service, long Hit, long Miss)>(
+                "SELECT service, COALESCE(SUM(hit_bytes), 0), COALESCE(SUM(miss_bytes), 0) FROM traffic_daily GROUP BY service")
+            .ToDictionary(r => r.Service, r => (r.Hit, r.Miss));
+        foreach (var ((_, service), n) in _daily)
+        {
+            var (hit, miss) = totals.GetValueOrDefault(service);
+            totals[service] = (hit + Interlocked.Read(ref n.Hit), miss + Interlocked.Read(ref n.Miss));
+        }
+        return totals;
+    }
+
+    public string Day(int daysAgo) =>time.GetLocalNow().AddDays(-daysAgo).ToString("yyyy-MM-dd");
 }

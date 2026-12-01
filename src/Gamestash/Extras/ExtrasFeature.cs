@@ -15,6 +15,9 @@ public static class ExtrasFeature
 
     public static IServiceCollection AddExtras(this IServiceCollection services)
     {
+        // the language notices and Home Assistant names are written in
+        services.AddSingleton<Texts.ServerLanguage>();
+
         // notifications: the real INotifier (Program.cs only adds the do-nothing one if none is registered)
         services.AddSingleton<Notifier>();
         services.AddSingleton<INotifier>(sp => sp.GetRequiredService<Notifier>());

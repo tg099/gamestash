@@ -5,7 +5,7 @@ namespace Gamestash.Auth;
 
 public static class AuthEndpoints
 {
-    public sealed record SetupRequest(string? Username, string? DisplayName, string? Password);
+    public sealed record SetupRequest(string? Username, string? DisplayName, string? Password, string? SetupCode = null);
     public sealed record LoginRequest(string? Username, string? Password);
     public sealed record MeRequest(string? DisplayName, string? Theme, string? Lang, string? Accent = null, string? Look = null);
     public sealed record PasswordRequest(string? Current, string? New);
@@ -20,15 +20,26 @@ public static class AuthEndpoints
             User = ctx.Account()?.ToSelf(),
         });
 
-        // first start: whoever opens the page first becomes the administrator
-        g.MapPost("/setup", (SetupRequest req, HttpContext ctx, UserStore users, Sessions sessions) =>
+        // first start: the administrator is whoever knows the setup code from the container's log
+        g.MapPost("/setup", (SetupRequest req, HttpContext ctx, UserStore users, Sessions sessions, SetupCode code, LoginThrottle throttle) =>
         {
+            if (users.Any()) throw ApiException.Conflict("setup_done");
+            // limited per address and, as the address can be spoofed through X-Forwarded-For, overall
+            var key = "setup:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+            if (throttle.Blocked(key) || throttle.Blocked("setup", LoginThrottle.MaxAccountFailures))
+                return ApiException.Result(StatusCodes.Status429TooManyRequests, "too_many_attempts");
+            if (!code.Matches(req.SetupCode))
+            {
+                throttle.Failed(key);
+                throttle.Failed("setup");
+                return ApiException.Result(StatusCodes.Status403Forbidden, "setup_code_wrong");
+            }
             var user = users.CreateFirstAdmin(
                 UserRules.Username(req.Username),
                 UserRules.DisplayName(req.DisplayName),
                 Passwords.Hash(UserRules.Password(req.Password)));
             ctx.SetSessionCookie(sessions.Create(user.Id));
-            return new { User = user.ToSelf() };
+            return Results.Ok(new { User = user.ToSelf() });
         });
 
         g.MapPost("/login", (LoginRequest req, HttpContext ctx, UserStore users, Sessions sessions, LoginThrottle throttle) =>

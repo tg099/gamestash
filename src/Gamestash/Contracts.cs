@@ -204,6 +204,16 @@ namespace Gamestash.Notify
     public interface INotifier
     {
         void Notify(NoticeKind kind, string title, string message);
+
+        /// <summary>
+        /// The same, worded in the instance's language: the notifier picks German or English texts
+        /// (<see cref="Gamestash.Texts.ServerTexts"/>). Stand-ins without a language get the German ones.
+        /// </summary>
+        void Notify(NoticeKind kind, Func<Gamestash.Texts.ServerTexts, Gamestash.Texts.ServerText> text)
+        {
+            var t = text(Gamestash.Texts.ServerTexts.German);
+            Notify(kind, t.Title, t.Message);
+        }
     }
 
     public sealed class NoNotifier : INotifier

@@ -31,7 +31,7 @@ public sealed class SteamRequests(SteamStore store, SteamLibrary library, GameLo
         var approve = user.IsAdmin || store.Defaults().AutoApprove;
         var row = store.AddRequest(user.Id, appId, size, approve ? "approved" : "pending");
         if (approve) await ApproveAsync(row.Id, user.IsAdmin ? user.Id : null, ct);
-        else notifier.Notify(NoticeKind.GameRequested, $"{user.DisplayName}: {app.Name}", $"{user.DisplayName} möchte {app.Name} im Cache haben ({size / 1e9:F1} GB).");
+        else notifier.Notify(NoticeKind.GameRequested, t => t.GameRequested(user.DisplayName, app.Name, size));
         return store.Request(row.Id)!;
     }
 

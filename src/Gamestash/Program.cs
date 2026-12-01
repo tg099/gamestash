@@ -7,8 +7,10 @@ using Gamestash.Epic;
 using Gamestash.Blizzard;
 using Gamestash.Extras;
 using Gamestash.Games;
+using Gamestash.Health;
 using Gamestash.Import;
 using Gamestash.Manage;
+using Gamestash.Metrics;
 using Gamestash.Notify;
 using Gamestash.Platforms;
 using Gamestash.Prefill;
@@ -39,6 +41,9 @@ if (args is ["healthcheck"])
     }
 }
 
+// account rescue from the shell, next to the running server: "docker exec gamestash dotnet Gamestash.dll reset-password <name>"
+if (UserCli.Handles(args)) Environment.Exit(UserCli.Run(args, startup, Console.Out, Console.Error));
+
 builder.WebHost.ConfigureKestrel(k =>
 {
     k.AddServerHeader = false;
@@ -55,6 +60,7 @@ builder.Services.AddSingleton<Settings>();
 builder.Services.AddSingleton<UserStore>();
 builder.Services.AddSingleton<Sessions>();
 builder.Services.AddSingleton<LoginThrottle>();
+builder.Services.AddSingleton<SetupCode>();
 builder.Services.AddSingleton<UpdateChecker>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateChecker>());
 builder.Services.AddHttpClient(nameof(UpdateChecker), (sp, c) =>
@@ -97,6 +103,8 @@ builder.Services.AddExtras();
 builder.Services.AddPlatforms();
 builder.Services.AddEpic();
 builder.Services.AddBlizzard();
+builder.Services.AddHealth();
+builder.Services.AddPrometheus();
 // contracts between features: do-nothing defaults unless a feature registered the real one
 builder.Services.TryAddSingleton<IGameCatalog, GameCatalog>();
 builder.Services.TryAddSingleton<IPrefillQueue, NoPrefillQueue>();
@@ -122,6 +130,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 
 var app = builder.Build();
 var config = app.Services.GetRequiredService<GamestashConfig>();
+// a folder Gamestash can't write to: one clear line instead of a stack trace from SQLite or the cache
+if (!HealthFeature.FoldersUsable(config, app.Logger))
+{
+    Environment.ExitCode = 1;
+    return;
+}
 app.Services.GetRequiredService<Db>().Migrate();
 
 // requests on the cache port never touch the web UI's pipeline
@@ -151,7 +165,8 @@ app.Use(async (ctx, next) =>
 
 app.UseAccounts();
 
-app.MapGet("/api/health", (GamestashConfig c) => new { Status = "ok", c.Version, c.Source });
+app.MapHealth();
+app.MapPrometheus();
 app.MapAuth();
 app.MapAdminUsers();
 UpdateChecker.Map(app);
@@ -189,8 +204,7 @@ if (Directory.Exists(config.WebDir))
     });
 }
 
-app.Logger.LogInformation("Gamestash {Version} · web UI on port {Port} · cache on port {CachePort} in {CacheDir} · data in {DataDir}",
-    config.Version, config.WebPort, config.CachePort, config.CacheDir, config.DataDir);
+HealthFeature.LogSummary(app.Services, app.Logger);
 app.Run();
 
 // Connections to the real servers: resolved through the upstream DNS (never the LanCache DNS), many

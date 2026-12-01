@@ -41,33 +41,35 @@ public static class HaDiscovery
     public const string Availability = Base + "/availability";
     public const string GameModeCommand = Base + "/game_mode/set";
 
-    public sealed record Entity(string Id, string Component, string Name, string? Unit = null, string? DeviceClass = null,
+    /// <summary>One entity; its name comes from <see cref="Texts.ServerTexts.HaName"/> in the instance's language.</summary>
+    public sealed record Entity(string Id, string Component, string? Unit = null, string? DeviceClass = null,
         string? StateClass = null, string? Icon = null, int? Precision = null);
 
     public static readonly Entity[] Entities =
     [
-        new("cache_used", "sensor", "Cache belegt", "GB", "data_size", "measurement", "mdi:harddisk", 1),
-        new("cache_used_percent", "sensor", "Cache-Füllstand", "%", null, "measurement", "mdi:gauge", 0),
-        new("today_from_cache", "sensor", "Heute aus dem Cache", "GB", "data_size", "total_increasing", "mdi:download-network", 2),
-        new("today_from_internet", "sensor", "Heute aus dem Internet", "GB", "data_size", "total_increasing", "mdi:web", 2),
-        new("saved_time", "sensor", "Gesparte Wartezeit", "h", "duration", "total_increasing", "mdi:timer-sand-complete", 1),
-        new("speed_from_cache", "sensor", "Geschwindigkeit aus dem Cache", "MB/s", "data_rate", "measurement", "mdi:speedometer", 1),
-        new("speed_from_internet", "sensor", "Geschwindigkeit aus dem Internet", "MB/s", "data_rate", "measurement", "mdi:speedometer-slow", 1),
-        new("line_speed", "sensor", "Internetleitung", "Mbit/s", "data_rate", "measurement", "mdi:wan", 0),
-        new("active_downloads", "sensor", "Laufende Downloads", null, null, "measurement", "mdi:download", 0),
-        new("update_available", "binary_sensor", "Neue Version verfügbar", null, "update"),
-        new("game_mode", "switch", "Spielmodus", null, null, null, "mdi:controller"),
+        new("cache_used", "sensor", "GB", "data_size", "measurement", "mdi:harddisk", 1),
+        new("cache_used_percent", "sensor", "%", null, "measurement", "mdi:gauge", 0),
+        new("today_from_cache", "sensor", "GB", "data_size", "total_increasing", "mdi:download-network", 2),
+        new("today_from_internet", "sensor", "GB", "data_size", "total_increasing", "mdi:web", 2),
+        new("saved_time", "sensor", "h", "duration", "total_increasing", "mdi:timer-sand-complete", 1),
+        new("speed_from_cache", "sensor", "MB/s", "data_rate", "measurement", "mdi:speedometer", 1),
+        new("speed_from_internet", "sensor", "MB/s", "data_rate", "measurement", "mdi:speedometer-slow", 1),
+        new("line_speed", "sensor", "Mbit/s", "data_rate", "measurement", "mdi:wan", 0),
+        new("active_downloads", "sensor", null, null, "measurement", "mdi:download", 0),
+        new("update_available", "binary_sensor", null, "update"),
+        new("game_mode", "switch", null, null, null, "mdi:controller"),
     ];
 
     public static string StateTopic(string id) => $"{Base}/{id}";
 
     public static string ConfigTopic(string prefix, Entity e) => $"{prefix.Trim('/')}/{e.Component}/{Base}/{e.Id}/config";
 
-    public static string Config(Entity e, string version, string source)
+    public static string Config(Entity e, string version, string source, Texts.ServerTexts? texts = null)
     {
+        texts ??= Texts.ServerTexts.German;
         var p = new Dictionary<string, object?>
         {
-            ["name"] = e.Name,
+            ["name"] = texts.HaName(e.Id),
             ["unique_id"] = $"{Base}_{e.Id}",
             ["default_entity_id"] = $"{e.Component}.{Base}_{e.Id}",
             ["state_topic"] = StateTopic(e.Id),
@@ -77,7 +79,7 @@ public static class HaDiscovery
                 ["identifiers"] = new[] { Base },
                 ["name"] = "Gamestash",
                 ["manufacturer"] = "Gamestash",
-                ["model"] = "Spiele-Cache",
+                ["model"] = texts.HaModel,
                 ["sw_version"] = version,
             },
             ["origin"] = new Dictionary<string, object> { ["name"] = "Gamestash", ["sw"] = version, ["url"] = source },

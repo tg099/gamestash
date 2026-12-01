@@ -32,7 +32,7 @@ public static partial class HaEndpoints
         Password = Secret.Mask(b.Current.Password),
         b.Current.Prefix,
         Status = b.Status,
-        Entities = HaDiscovery.Entities.Select(e => new { Id = $"{e.Component}.{HaDiscovery.Base}_{e.Id}", e.Name }),
+        Entities = HaDiscovery.Entities.Select(e => new { Id = $"{e.Component}.{HaDiscovery.Base}_{e.Id}", Name = b.Texts.HaName(e.Id) }),
     };
 
     internal static HaSettings Apply(HaSettings s, In f)

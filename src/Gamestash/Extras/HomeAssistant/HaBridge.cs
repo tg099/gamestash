@@ -2,6 +2,7 @@ using System.Net.Sockets;
 using Gamestash.Data;
 using Gamestash.Prefill;
 using Gamestash.Proxy;
+using Gamestash.Texts;
 using Gamestash.Updates;
 using MQTTnet;
 using MQTTnet.Adapter;
@@ -55,6 +56,7 @@ public sealed class HaBridge : BackgroundService
     private readonly GamestashConfig _config;
     private readonly TimeProvider _time;
     private readonly ILogger<HaBridge> _log;
+    private readonly ServerLanguage? _language;
     private readonly SemaphoreSlim _kick = new(0);
     private readonly Dictionary<string, string> _sent = [];
     private readonly Lock _lock = new();
@@ -67,8 +69,16 @@ public sealed class HaBridge : BackgroundService
     public sealed record State(string Status, string? Error, string? Detail, long? Since, long? LastPublish, long Messages);
 
     public HaBridge(Settings settings, IHaReadings readings, IGameModeSignals signals, Func<IMqttConnection> connect,
-        GamestashConfig config, TimeProvider time, ILogger<HaBridge> log)
+        GamestashConfig config, TimeProvider time, ILogger<HaBridge> log, ServerLanguage? language = null)
     {
+        _language = language;
+        // entity names follow the instance's language: announce them again when it changes
+        if (language is not null)
+            language.Changed += () =>
+            {
+                _announce = true;
+                _kick.Release();
+            };
         _settings = settings;
         _readings = readings;
         _signals = signals;
@@ -82,6 +92,9 @@ public sealed class HaBridge : BackgroundService
     public HaSettings Current => _current;
 
     public State Status => _state;
+
+    /// <summary>Entity names in the instance's language (German without one, as in tests).</summary>
+    public ServerTexts Texts => _language?.Texts ?? ServerTexts.German;
 
     internal static string ClientId => "gamestash-" + new string(Environment.MachineName.ToLowerInvariant().Where(char.IsAsciiLetterOrDigit).Take(16).ToArray());
 
@@ -177,9 +190,10 @@ public sealed class HaBridge : BackgroundService
         {
             _announce = false;
             lock (_sent) _sent.Clear();
+            var texts = Texts;
             foreach (var e in HaDiscovery.Entities)
             {
-                await conn.PublishAsync(HaDiscovery.ConfigTopic(s.Prefix, e), HaDiscovery.Config(e, _config.Version, _config.Source), retain: true, ct);
+                await conn.PublishAsync(HaDiscovery.ConfigTopic(s.Prefix, e), HaDiscovery.Config(e, _config.Version, _config.Source, texts), retain: true, ct);
                 count++;
             }
             await conn.PublishAsync(HaDiscovery.Availability, "online", retain: true, ct);

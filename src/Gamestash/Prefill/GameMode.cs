@@ -17,7 +17,7 @@ public sealed class GameMode : IGameModeSignals, IGameModeState
     private readonly ConcurrentDictionary<string, Source> _sources = new();
 
     /// <param name="Id">who reports, e.g. "user:3", "key:1", "steam:7656…"</param>
-    /// <param name="Label">who that is, for people: "Tristan", "Home Assistant"</param>
+    /// <param name="Label">who that is, for people: "Alex", "Home Assistant"</param>
     /// <param name="Until">ends by itself then (unix seconds), if set</param>
     public sealed record Source(string Id, string Label, string? Reason, long Since, long? Until);
 

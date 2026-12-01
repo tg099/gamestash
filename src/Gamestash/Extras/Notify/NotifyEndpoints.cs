@@ -1,5 +1,6 @@
 using Gamestash.Auth;
 using Gamestash.Notify;
+using Gamestash.Texts;
 using Gamestash.Web;
 
 namespace Gamestash.Extras.Notify;
@@ -7,10 +8,21 @@ namespace Gamestash.Extras.Notify;
 public static class NotifyEndpoints
 {
     public sealed record TestRequest(string Channel, NotifyForm.In? Form);
+    public sealed record LanguageRequest(string? Language);
 
     public static void MapNotify(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/admin/notify").RequireAccount(admin: true);
+
+        // the language notices and Home Assistant names are written in; null follows the default again
+        var lang = app.MapGroup("/api/admin/language").RequireAccount(admin: true);
+        lang.MapGet("", (ServerLanguage l) => LanguageView(l));
+        lang.MapPut("", (LanguageRequest req, ServerLanguage l) =>
+        {
+            if (req.Language is not null && !ServerLanguage.All.Contains(req.Language)) throw ApiException.BadRequest("input_invalid");
+            l.Set(req.Language);
+            return LanguageView(l);
+        });
 
         g.MapGet("", (Notifier n) => NotifyForm.Out(n.Current, n.Status, n.Suppressed));
 
@@ -32,11 +44,12 @@ public static class NotifyEndpoints
                 Telegram = s.Telegram with { Enabled = true },
             };
             if (!on.ActiveChannels().Contains(req.Channel)) throw ApiException.BadRequest($"extras_{req.Channel}_incomplete");
-            var r = await n.SendAsync(req.Channel, on, new Notice(NoticeKind.NewVersion, "Gamestash: Testnachricht",
-                "Wenn du das liest, kommen die Benachrichtigungen von Gamestash an. Alles bereit."), ct);
+            var r = await n.SendAsync(req.Channel, on, Notice.From(NoticeKind.NewVersion, n.Texts.Test()), ct);
             return new { r.Ok, r.Status, r.Detail };
         });
     }
+
+    private static object LanguageView(ServerLanguage l) => new { l.Current, l.Default, l.Chosen };
 
     // validation of "enabled without topic" is for saving; a test only needs the one channel complete
     private static NotifyForm.In Off(NotifyForm.In f) => f with

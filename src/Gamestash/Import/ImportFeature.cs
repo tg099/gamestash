@@ -46,6 +46,8 @@ public static class ImportFeature
             importer.Cancel();
             return importer.Current();
         });
+        // the overview's checklist: "I have no LanCache" puts this step away for every admin
+        app.MapSetupHints();
         return app;
     }
 }
