@@ -33,7 +33,8 @@ public sealed class SteamApiTests : IDisposable
 
     private static async Task<JsonElement> Until(Func<Task<JsonElement>> get, Func<JsonElement, bool> ok)
     {
-        for (var i = 0; i < 100; i++)
+        // up to 20 s: a full parallel test run can slow the background work down
+        for (var i = 0; i < 400; i++)
         {
             var v = await get();
             if (ok(v)) return v;
@@ -396,7 +397,8 @@ public sealed class SteamApiTests : IDisposable
         _app.Steam.Apps[501] = KeyValueGame(501, "Noch ein Spiel");
         _app.Steam.Packages[201] = [501];
         _app.Steam.Sessions["sam_steam"].Buy(new LicenseInfo(201, 0, 0, DateTimeOffset.UtcNow));
-        for (var i = 0; i < 100 && !_app.Queue.Jobs.Any(j => j.GameId == "501"); i++) await Task.Delay(50);
+        // under a full parallel test run the purchase can take a few seconds to arrive
+        for (var i = 0; i < 400 && !_app.Queue.Jobs.Any(j => j.GameId == "501"); i++) await Task.Delay(50);
         var job = Assert.Single(_app.Queue.Jobs, j => j.GameId == "501");
         Assert.Equal(PrefillReason.Purchase, job.Reason);
     }
