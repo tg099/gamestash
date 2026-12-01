@@ -214,6 +214,17 @@
 			{/if}
 		</div>
 	</section>
+
+	<section class="section">
+		<div class="section-head"><span class="caps">{t('prefill.order.title')}</span></div>
+		<div class="group">
+			<div class="cell">
+				<span class="grow"><span class="b">{t('prefill.order.switch')}</span></span>
+				<Switch bind:checked={s.smart_order} label={t('prefill.order.switch')} onchange={() => save()} />
+			</div>
+		</div>
+		<p class="section-foot">{t('prefill.order.foot')}</p>
+	</section>
 {/if}
 
 <WindowSheet bind:open={windowOpen} window={editing !== null && editing >= 0 && s ? s.windows[editing] : null} onsave={putWindow} ondelete={editing !== null && editing >= 0 ? dropWindow : undefined} />

@@ -7,7 +7,7 @@
 	import { t, type Key } from '../i18n.svelte.ts';
 	import { ago, nav, ui } from '../ui.svelte.ts';
 	import ManualSheet from './ManualSheet.svelte';
-	import { prefill, progress, statusText, when, type Job } from './prefill.svelte.ts';
+	import { hintText, prefill, progress, statusText, when, type Job } from './prefill.svelte.ts';
 
 	// Downloads tab, top: what Gamestash loads ahead from the internet, in the order it does it.
 	$effect(() => prefill.use(nav.tab === 'downloads'));
@@ -43,10 +43,26 @@
 	}
 
 	function stateLine(j: Job): string {
-		if (j.state === 'paused') return t('prefill.job.paused');
-		const eta = j.eta ? t('prefill.eta', { when: when(j.eta) }) : t('prefill.job.etaUnknown');
-		const what = j.state === 'running' && d?.status.state === 'running' ? t('prefill.job.running') : t('prefill.job.waiting');
-		return `${what} · ${eta}`;
+		const parts: string[] = [];
+		if (j.state === 'paused') parts.push(t('prefill.job.paused'));
+		else {
+			const what = j.state === 'running' && d?.status.state === 'running' ? t('prefill.job.running') : t('prefill.job.waiting');
+			parts.push(what, j.eta ? t('prefill.eta', { when: when(j.eta) }) : t('prefill.job.etaUnknown'));
+		}
+		if (j.requested_by && j.reason === 'request') parts.push(t('prefill.job.by', { name: j.requested_by }));
+		const hint = hintText(j);
+		if (hint) parts.push(hint);
+		return parts.join(' · ');
+	}
+
+	const placed = $derived(admin && !!d?.smart_order && jobs.some((j) => j.placed));
+	async function autoOrder() {
+		try {
+			await prefill.autoOrder();
+			ui.say(t('prefill.queue.autoToast'), 'check');
+		} catch (e) {
+			ui.fail(e);
+		}
 	}
 
 	function finishedLine(j: Job): string {
@@ -130,7 +146,7 @@
 		ids.splice(to, 0, id);
 		pending = ids;
 		try {
-			await prefill.reorder(ids);
+			await prefill.reorder(ids, id);
 		} catch (e) {
 			ui.fail(e);
 		} finally {
@@ -225,7 +241,7 @@
 								aria-valuenow={Math.round(p * 100)}
 							><span style:transform="translateX({(p - 1) * 100}%)"></span></span>
 							<span class="b t-foot t-2 live" use:steady>{line(j)}</span>
-							<span class="b t-foot t-2 live" use:steady>{stateLine(j)}{j.requested_by && j.reason === 'request' ? ` · ${t('prefill.job.by', { name: j.requested_by })}` : ''}</span>
+							<span class="b t-foot t-2 live" use:steady>{stateLine(j)}</span>
 						</span>
 						{#if j.can_manage}
 							<span class="acts">
@@ -246,8 +262,19 @@
 					</div>
 				</li>
 			{/each}
+			{#if placed}
+				<li>
+					<button class="cell center" onclick={autoOrder}>
+						<span class="grow tintc">{t('prefill.queue.auto')}</span>
+					</button>
+				</li>
+			{/if}
 		</ul>
-		{#if jobs.length > 1}<p class="section-foot">{canOrder ? t('prefill.queue.footDrag') : t('prefill.queue.foot')}</p>{/if}
+		{#if jobs.length > 1}
+			<p class="section-foot">
+				{d.smart_order ? t(canOrder ? 'prefill.queue.footSmartDrag' : 'prefill.queue.footSmart') : t(canOrder ? 'prefill.queue.footDrag' : 'prefill.queue.foot')}
+			</p>
+		{/if}
 	</div>
 
 	{#if finished.length}

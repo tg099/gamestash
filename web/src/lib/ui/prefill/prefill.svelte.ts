@@ -28,7 +28,12 @@ export type Job = {
 	eta: number | null;
 	requested_by: string | null;
 	can_manage: boolean;
+	/** moved by hand: sorting by play habits leaves it where it is */
+	placed: boolean;
+	/** why it sits where it is (sorting by play habits) */
+	hint: Hint | null;
 };
+export type Hint = { kind: 'recent' | 'weekday' | 'often' | 'rare'; days: number | null; weekday: number | null };
 export type GateReason = 'idle' | 'game_mode' | 'window' | 'live' | 'offline';
 export type Status = {
 	state: 'running' | 'starting' | 'idle' | 'paused';
@@ -47,6 +52,7 @@ export type GameMode = { active: boolean; sources: GameSource[] };
 export type Overview = {
 	status: Status;
 	game_mode: GameMode;
+	smart_order: boolean;
 	jobs: Job[];
 	finished: Job[];
 	total: { bytes_needed: number; eta: number | null };
@@ -54,7 +60,14 @@ export type Overview = {
 
 export type Mode = 'off' | 'limited' | 'full';
 export type Window = { days: number[]; start: string; end: string; mode: Mode; mbit: number | null };
-export type Settings = { windows: Window[]; outside: Mode; outside_mbit: number | null; latency_control: boolean; live_first: boolean };
+export type Settings = {
+	windows: Window[];
+	outside: Mode;
+	outside_mbit: number | null;
+	latency_control: boolean;
+	live_first: boolean;
+	smart_order: boolean;
+};
 export type ApiKey = { id: number; name: string; created_at: number; last_used_at: number | null };
 
 class Prefill {
@@ -118,9 +131,15 @@ class Prefill {
 		await this.load();
 	}
 
-	/** the open jobs in a new order, top first (admins) */
-	async reorder(ids: number[]) {
-		await put('/api/prefill/order', { ids });
+	/** the open jobs in a new order, top first (admins); `moved` is the one dragged, it stays there */
+	async reorder(ids: number[], moved?: number) {
+		await put('/api/prefill/order', { ids, moved });
+		await this.load();
+	}
+
+	/** downloads moved by hand are sorted by play habits again (admins) */
+	async autoOrder() {
+		await post('/api/prefill/order/auto');
 		await this.load();
 	}
 
@@ -210,6 +229,26 @@ export const minutes = (v: string) => {
 	const [h, m] = v.split(':').map(Number);
 	return h * 60 + m;
 };
+
+const ON_KEYS: Key[] = ['prefill.on.1', 'prefill.on.2', 'prefill.on.3', 'prefill.on.4', 'prefill.on.5', 'prefill.on.6', 'prefill.on.7'];
+
+/** why a download sits where it is: "gestern gespielt", "oft dienstags gespielt", "von Hand verschoben" */
+export function hintText(j: Job): string | null {
+	if (j.placed) return t('prefill.hint.placed');
+	const h = j.hint;
+	if (!h) return null;
+	switch (h.kind) {
+		case 'recent':
+			return t('prefill.hint.recent', { n: h.days ?? 0 });
+		case 'weekday':
+			return h.weekday ? t('prefill.hint.weekday', { day: t(ON_KEYS[h.weekday - 1]) }) : null;
+		case 'often':
+			return t('prefill.hint.often', { n: h.days ?? 0 });
+		case 'rare':
+			return t('prefill.hint.rare');
+	}
+	return null;
+}
 
 /** who keeps game mode on: "Sam", "Steam: spielt Dota 2 · Home Assistant" */
 export const whoPlays = (gm: GameMode) => gm.sources.map((s) => (s.reason ? `${s.label}: ${s.reason}` : s.label)).join(' · ');

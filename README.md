@@ -57,7 +57,8 @@ that core, compatible with the same DNS setup and the same cache layout, and bui
 - Steam download servers are measured daily and the fastest one is used.
 
 **Downloads**
-- One queue for all platforms, reorderable by drag and drop.
+- One queue for all platforms, sorted by play habits: games that will probably be played today (played
+  recently, often, or usually on this weekday) come first. Downloads can still be dragged to a fixed place.
 - A weekly schedule with time slots: full speed, limited to a set speed, or no downloads.
 - "PCs come first": Gamestash's own downloads wait while a PC downloads from the internet.
 - Sharing the connection: Gamestash watches the connection's response time and slows down when someone

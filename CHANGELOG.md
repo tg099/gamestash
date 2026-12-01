@@ -31,6 +31,11 @@ the work since.
 
 **Downloads and storage**
 - The download queue can be reordered by drag and drop (or arrow keys on the handle).
+- The queue sorts itself by play habits: games that will probably be played today come first, going by
+  when each was last played, on how many days and on which weekdays (from Steam's "playing now" and
+  "last played", and Epic's library). Each download says why ("played yesterday", "often played on
+  Tuesdays"). The running download finishes first; downloads dragged by hand stay where they were put
+  until *Sort automatically again*. Switch: *Settings → Internet connection → Order*.
 - Old versions of games are tidied away automatically, daily and a few minutes after each finished
   download, for Steam, Epic and Battle.net. Whatever a PC downloaded in the last three days stays.
 - *Settings → Storage → Tidy up*: switch for the automatic tidy-up, "Tidy up now" and the last result.

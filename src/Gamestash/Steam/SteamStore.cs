@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using Gamestash.Data;
+using Gamestash.Prefill;
 
 namespace Gamestash.Steam;
 
@@ -54,7 +55,7 @@ public sealed class RequestRow
 }
 
 /// <summary>The Steam tables. Small, plain queries; the in-memory view is <see cref="SteamLibrary"/>.</summary>
-public sealed class SteamStore(Db db, Settings settings, TimeProvider time, Web.Changes changes)
+public sealed class SteamStore(Db db, Settings settings, TimeProvider time, Web.Changes changes, IPlayLog plays)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private long Now => time.GetUtcNow().ToUnixTimeSeconds();
@@ -212,6 +213,7 @@ public sealed class SteamStore(Db db, Settings settings, TimeProvider time, Web.
                 """,
                 new { accountId, app = (long)g.AppId, last = g.LastPlayed?.ToUnixTimeSeconds(), min = g.Minutes }, tx);
         tx.Commit();
+        plays.Played("steam", games.Where(g => g.LastPlayed is not null).Select(g => (g.AppId.ToString(), g.LastPlayed!.Value)));
     }
 
     public void SetPlayedNow(long accountId, uint appId)
@@ -223,6 +225,7 @@ public sealed class SteamStore(Db db, Settings settings, TimeProvider time, Web.
             ON CONFLICT (account_id, app_id) DO UPDATE SET last_played = @now
             """,
             new { accountId, app = (long)appId, now = Now });
+        plays.Played("steam", [(appId.ToString(), time.GetUtcNow())]);
     }
 
     /// <summary>Per app: when anyone last played it.</summary>

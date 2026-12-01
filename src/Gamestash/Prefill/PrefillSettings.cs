@@ -8,12 +8,14 @@ namespace Gamestash.Prefill;
 /// <param name="Outside">what applies outside of every window</param>
 /// <param name="LatencyControl">hold back as soon as the line's round-trip time rises (on by default)</param>
 /// <param name="LiveFirst">pause while a PC is downloading from the internet</param>
+/// <param name="SmartOrder">sort the queue by what will probably be played today (<see cref="QueueOrder"/>)</param>
 public sealed record PrefillSettings(
     IReadOnlyList<TimeWindow> Windows,
     string Outside,
     double? OutsideMbit,
     bool LatencyControl,
-    bool LiveFirst)
+    bool LiveFirst,
+    bool SmartOrder = true)
 {
     public const int MaxWindows = 24;
 
@@ -35,7 +37,7 @@ public sealed record PrefillSettings(
             windows.Add(new TimeWindow(w.Days.Distinct().Order().ToArray(), w.Start, w.End, w.Mode, w.Mode == Modes.Limited ? Mbit(w.Mbit) : null));
         }
         if (!Modes.Valid(Outside)) throw ApiException.BadRequest("prefill_window_invalid");
-        return new PrefillSettings(windows, Outside, Outside == Modes.Limited ? Mbit(OutsideMbit) : null, LatencyControl, LiveFirst);
+        return new PrefillSettings(windows, Outside, Outside == Modes.Limited ? Mbit(OutsideMbit) : null, LatencyControl, LiveFirst, SmartOrder);
     }
 
     private static double Mbit(double? v) =>

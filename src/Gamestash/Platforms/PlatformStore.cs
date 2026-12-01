@@ -1,12 +1,13 @@
 using System.Text.Json;
 using Dapper;
 using Gamestash.Data;
+using Gamestash.Prefill;
 using Gamestash.Games;
 
 namespace Gamestash.Platforms;
 
 /// <summary>Games of Epic, Battle.net & co. in SQLite: one row per game, settings and states as JSON.</summary>
-public sealed class PlatformStore(Db db, Settings settings, TimeProvider time, Web.Changes changes)
+public sealed class PlatformStore(Db db, Settings settings, TimeProvider time, Web.Changes changes, IPlayLog plays)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private long Now => time.GetUtcNow().ToUnixTimeSeconds();
@@ -76,6 +77,7 @@ public sealed class PlatformStore(Db db, Settings settings, TimeProvider time, W
         foreach (var id in known.Where(k => !ids.Contains(k)))
             c.Execute("UPDATE platform_games SET gone = 1 WHERE service = @service AND game_id = @id", new { service, id }, tx);
         tx.Commit();
+        plays.Played(service, titles.Where(t => t.LastPlayed is not null).Select(t => (t.Id, DateTimeOffset.FromUnixTimeSeconds(t.LastPlayed!.Value))));
         changes.Games();
         return added;
     }

@@ -29,6 +29,8 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private const double LiveMissSpeed = 20_000;
     private static readonly TimeSpan LiveHold = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan Horizon = TimeSpan.FromDays(21);
+    /// <summary>Seconds between two sorts of the queue by play habits.</summary>
+    private const int SortEvery = 15 * 60;
 
     private readonly PrefillStore _store;
     private readonly CacheStore _cache;
@@ -40,6 +42,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private readonly IRttProbe _probe;
     private readonly PrefillThrottle _throttle;
     private readonly INotifier _notifier;
+    private readonly QueueOrder _order;
     private readonly TimeProvider _time;
     private readonly ILogger<PrefillEngine> _log;
 
@@ -71,7 +74,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
 
     public PrefillEngine(PrefillStore store, CacheStore cache, SliceFetcher fetcher, Traffic traffic, GameMode gameMode,
         PrefillSettingsStore settings, LatencyController latency, IRttProbe probe, PrefillThrottle throttle, INotifier notifier,
-        TimeProvider time, ILogger<PrefillEngine> log)
+        QueueOrder order, TimeProvider time, ILogger<PrefillEngine> log)
     {
         _store = store;
         _cache = cache;
@@ -83,6 +86,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         _probe = probe;
         _throttle = throttle;
         _notifier = notifier;
+        _order = order;
         _time = time;
         _log = log;
         // game mode and new settings act at once, not with the next tick
@@ -90,6 +94,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         settings.Changed += () =>
         {
             _segments = null;
+            Sort();
             Wake();
         };
     }
@@ -125,8 +130,22 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 Forget(old);
                 _log.LogInformation("Job {Old} of {Title} replaced by {New}", old, job.Title, id);
             }
+        Sort();
         Wake();
         return id;
+    }
+
+    /// <summary>Sorts the queue by play habits (if that is on); a failure leaves the order as it is.</summary>
+    private void Sort()
+    {
+        try
+        {
+            _order.Apply();
+        }
+        catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)
+        {
+            _log.LogWarning(e, "Sorting the queue failed");
+        }
     }
 
     public event Action<FinishedJob>? JobFinished;
@@ -220,6 +239,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _store.ResetRunning();
+        Sort();
         _lastBytes = _throttle.Bytes;
         var probing = ProbeAsync(stoppingToken);
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), _time);
@@ -236,6 +256,12 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                     _speed = _speed * 0.5 + delta * 0.5;
                     Evaluate(delta);
                     if (++tick % 5 == 0) Adapt();
+                    // what will probably be played changes with the hour and with every game started
+                    if (tick % SortEvery == 0)
+                    {
+                        _order.Prune();
+                        Sort();
+                    }
                     Spawn(stoppingToken);
                 }
                 catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)

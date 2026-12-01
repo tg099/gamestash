@@ -13,17 +13,20 @@ public static class PrefillEndpoints
     public sealed record ManualRequest(string? Title, string? Urls);
     public sealed record GameModeRequest(bool Active, string? Reason, int? Minutes, bool All = false);
     public sealed record KeyRequest(string? Name);
-    public sealed record OrderRequest(long[]? Ids);
+    public sealed record OrderRequest(long[]? Ids, long? Moved = null);
 
     public static void MapPrefillApi(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/prefill").RequireAccount();
 
-        g.MapGet("", (HttpContext ctx, PrefillStore store, PrefillEngine engine, GameMode gameMode, UserStore users) =>
+        g.MapGet("", (HttpContext ctx, PrefillStore store, PrefillEngine engine, GameMode gameMode, UserStore users,
+            QueueOrder order, PrefillSettingsStore settings) =>
         {
             var me = ctx.Account()!;
             var open = store.Open();
             var finishes = engine.Finishes(open);
+            var smart = settings.Current.SmartOrder;
+            var chances = smart ? order.Chances(open) : [];
             var names = new Dictionary<long, string?>();
             string? NameOf(long? id) => id is { } i ? names.TryGetValue(i, out var n) ? n : names[i] = users.Get(i)?.DisplayName : null;
             object View(JobRow j, DateTimeOffset? eta) => new
@@ -48,11 +51,14 @@ public static class PrefillEndpoints
                 Eta = eta?.ToUnixTimeSeconds(),
                 RequestedBy = NameOf(j.RequestedBy),
                 CanManage = me.IsAdmin || j.RequestedBy == me.Id,
+                Placed = JobStates.Open(j.State) && j.Placed,
+                Hint = chances.GetValueOrDefault(j.Id)?.Hint,
             };
             return new
             {
                 Status = Status(engine),
                 GameMode = GameModeView(gameMode),
+                SmartOrder = smart,
                 Jobs = open.Select(j => View(j, finishes.GetValueOrDefault(j.Id))),
                 Finished = store.Finished(20).Select(j => View(j, null)),
                 Total = new
@@ -80,7 +86,16 @@ public static class PrefillEndpoints
         admin.MapPut("/order", (OrderRequest req, PrefillStore store, PrefillEngine engine) =>
         {
             if (req.Ids is not { Length: > 0 }) throw ApiException.BadRequest("prefill_order_empty");
-            store.Reorder(req.Ids);
+            store.Reorder(req.Ids, req.Moved);
+            engine.Wake();
+            return Results.NoContent();
+        });
+
+        // downloads moved by hand go back to being sorted by play habits
+        admin.MapPost("/order/auto", (PrefillStore store, QueueOrder order, PrefillEngine engine) =>
+        {
+            store.Unplace();
+            order.Apply();
             engine.Wake();
             return Results.NoContent();
         });

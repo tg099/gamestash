@@ -109,6 +109,7 @@ builder.Services.AddPrometheus();
 builder.Services.TryAddSingleton<IGameCatalog, GameCatalog>();
 builder.Services.TryAddSingleton<IPrefillQueue, NoPrefillQueue>();
 builder.Services.TryAddSingleton<IGameModeSignals, NoGameModeSignals>();
+builder.Services.TryAddSingleton<IPlayLog, NoPlayLog>();
 builder.Services.TryAddSingleton<INotifier, NoNotifier>();
 builder.Services.TryAddSingleton<ICacheGuard, NoCacheGuard>();
 

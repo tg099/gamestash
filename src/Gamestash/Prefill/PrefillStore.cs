@@ -40,6 +40,8 @@ public sealed class JobRow
     public long BytesDone { get; set; }
     public long BytesNeeded { get; set; }
     public long BytesFetched { get; set; }
+    /// <summary>Someone moved it to its place by hand: sorting by play habits leaves it there.</summary>
+    public bool Placed { get; set; }
 
     public IReadOnlyList<KeyValuePair<string, string[]>> HeaderList() =>
         (JsonSerializer.Deserialize<string[][]>(Headers) ?? [])
@@ -75,7 +77,7 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
 
     private const string JobColumns = """
         id, service, ident, game_id, title, reason, priority, requested_by, headers, state, created_at, started_at,
-        finished_at, items_total, items_done, items_failed, bytes_total, bytes_done, bytes_needed, bytes_fetched
+        finished_at, items_total, items_done, items_failed, bytes_total, bytes_done, bytes_needed, bytes_fetched, placed
         """;
 
     private long Now => time.GetUtcNow().ToUnixTimeSeconds();
@@ -299,20 +301,35 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
 
     public bool Resume(long id) => Exec("UPDATE prefill_jobs SET state = 'waiting' WHERE id = @id AND state = 'paused'", id);
 
-    /// <summary>To the top of the queue: above the highest priority of all open jobs.</summary>
-    public bool Top(long id) => Exec(
-        """
-        UPDATE prefill_jobs SET priority = (SELECT MAX(priority) FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused') AND id <> @id) + 1
-        WHERE id = @id AND state IN ('waiting', 'running', 'paused')
-          AND priority <= (SELECT MAX(priority) FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused') AND id <> @id)
-        """, id);
+    /// <summary>To the top of the queue: above the highest priority of all open jobs. It stays there (placed by hand).</summary>
+    public bool Top(long id)
+    {
+        using var c = db.Open();
+        c.Execute("UPDATE prefill_jobs SET placed = 1 WHERE id = @id AND state IN ('waiting', 'running', 'paused')", new { id });
+        return Exec(
+            """
+            UPDATE prefill_jobs SET priority = (SELECT MAX(priority) FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused') AND id <> @id) + 1
+            WHERE id = @id AND state IN ('waiting', 'running', 'paused')
+              AND priority <= (SELECT MAX(priority) FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused') AND id <> @id)
+            """, id);
+    }
+
+    /// <summary>Downloads moved by hand may be sorted again. Returns how many there were.</summary>
+    public int Unplace()
+    {
+        using var c = db.Open();
+        var n = c.Execute("UPDATE prefill_jobs SET placed = 0 WHERE placed = 1 AND state IN ('waiting', 'running', 'paused')");
+        if (n > 0) changes.Jobs();
+        return n;
+    }
 
     /// <summary>
     /// Puts the open jobs in this order (ids not listed keep their place after the listed ones). Priorities
     /// stay close to what they were, just strictly falling from top to bottom, so jobs queued later still
     /// land where their reason puts them. A job that was running and is no longer first waits again.
+    /// <paramref name="moved"/>: the job someone dragged; it keeps its place from now on.
     /// </summary>
-    public void Reorder(IReadOnlyList<long> ids)
+    public void Reorder(IReadOnlyList<long> ids, long? moved = null)
     {
         using var c = db.Open();
         using var tx = c.BeginTransaction();
@@ -329,6 +346,7 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
             c.Execute("UPDATE prefill_jobs SET priority = @p WHERE id = @id", new { p = priority[i], id = order[i] }, tx);
         var first = order.FirstOrDefault(id => open.First(j => j.Id == id).State != JobStates.Paused);
         c.Execute("UPDATE prefill_jobs SET state = 'waiting' WHERE state = 'running' AND id <> @first", new { first }, tx);
+        if (moved is { } m && known.Contains(m)) c.Execute("UPDATE prefill_jobs SET placed = 1 WHERE id = @m", new { m }, tx);
         tx.Commit();
         changes.Jobs();
     }

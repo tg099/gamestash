@@ -57,12 +57,25 @@ public static class PrefillFeature
         """),
         // parts of a file only (Battle.net archives): the slice numbers to load, NULL for the whole file
         new("prefill-002", "ALTER TABLE prefill_items ADD COLUMN slices TEXT;"),
+        // sorting by play habits: downloads moved by hand stay put, and the days each game was played
+        new("prefill-003", """
+        ALTER TABLE prefill_jobs ADD COLUMN placed INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE play_days (
+            service TEXT    NOT NULL,
+            game_id TEXT    NOT NULL,
+            day     INTEGER NOT NULL,
+            PRIMARY KEY (service, game_id, day)
+        ) WITHOUT ROWID;
+        """),
     ];
 
     public static IServiceCollection AddPrefill(this IServiceCollection services)
     {
         services.AddSingleton<PrefillStore>();
         services.AddSingleton<PrefillSettingsStore>();
+        services.AddSingleton<PlayLog>();
+        services.AddSingleton<IPlayLog>(sp => sp.GetRequiredService<PlayLog>());
+        services.AddSingleton<QueueOrder>();
         services.AddSingleton<GameMode>();
         services.AddSingleton<IGameModeSignals>(sp => sp.GetRequiredService<GameMode>());
         services.AddSingleton<IGameModeState>(sp => sp.GetRequiredService<GameMode>());

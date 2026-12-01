@@ -60,7 +60,8 @@ Gamestash behält diesen Kern, mit derselben DNS-Einrichtung und demselben Cache
 - Die Steam-Downloadserver werden täglich gemessen, der schnellste wird benutzt.
 
 **Downloads**
-- Eine Warteschlange für alle Plattformen, per Ziehen umsortierbar.
+- Eine Warteschlange für alle Plattformen, sortiert nach Spielgewohnheiten: Was heute wahrscheinlich gespielt
+  wird (zuletzt, oft oder meist an diesem Wochentag), kommt zuerst. Per Ziehen lässt sich ein Download festlegen.
 - Ein Zeitplan mit Zeitfenstern pro Wochentag: volle Geschwindigkeit, auf einen Wert begrenzt oder keine
   Downloads.
 - „PCs haben Vorrang“: Die eigenen Downloads von Gamestash warten, solange ein PC aus dem Internet lädt.

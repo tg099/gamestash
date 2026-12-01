@@ -181,6 +181,21 @@ namespace Gamestash.Prefill
     {
         public void Report(string source, bool active, string? reason) { }
     }
+
+    /// <summary>
+    /// When games were played, so the queue can put first what will probably be played today. Owned by
+    /// Prefill; Steam and the platforms report what they learn ("is playing", "last played"). Reporting the
+    /// same day twice is harmless.
+    /// </summary>
+    public interface IPlayLog
+    {
+        void Played(string service, IEnumerable<(string GameId, DateTimeOffset At)> plays);
+    }
+
+    public sealed class NoPlayLog : IPlayLog
+    {
+        public void Played(string service, IEnumerable<(string GameId, DateTimeOffset At)> plays) { }
+    }
 }
 
 namespace Gamestash.Users
