@@ -36,8 +36,18 @@ jobs:
 
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        env:
+          # multi-arch images: GHCR reads the description from the index annotations
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
         with:
           images: ${{ env.IMAGE }}
+          # GitHub reports the custom license as NOASSERTION; name it like the Dockerfile does
+          labels: |
+            org.opencontainers.image.title=Gamestash
+            org.opencontainers.image.licenses=LicenseRef-PolyForm-Strict-1.0.0
+          annotations: |
+            org.opencontainers.image.title=Gamestash
+            org.opencontainers.image.licenses=LicenseRef-PolyForm-Strict-1.0.0
           flavor: |
             latest=false
           tags: |
@@ -109,6 +119,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
           build-args: |
             VERSION=${{ steps.meta.outputs.version }}
           provenance: mode=max

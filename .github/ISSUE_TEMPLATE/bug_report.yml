@@ -1,0 +1,75 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Before you post logs, remove anything private: IP addresses, host names,
+        account names, tokens. Security problems go [here](https://github.com/tg099/gamestash/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to …
+        2. Click …
+        3. See …
+  - type: input
+    id: version
+    attributes:
+      label: Gamestash version
+      description: Settings → About Gamestash, or the first line of the log.
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run it?
+      options:
+        - Unraid template
+        - Docker Compose
+        - docker run
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: dns
+    attributes:
+      label: DNS
+      options:
+        - Technitium with the LanCache app
+        - lancache-dns container
+        - Pi-hole / AdGuard Home / dnsmasq with cache-domains
+        - Other
+        - Not relevant
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform concerned
+      multiple: true
+      options:
+        - Steam
+        - Epic Games
+        - Battle.net
+        - Other platform
+        - Not platform specific
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The two lines Gamestash logs at start (settings in effect) and anything around the problem. On Unraid, Docker tab → Gamestash → Logs.
+      render: text
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, browser, client OS, network setup.

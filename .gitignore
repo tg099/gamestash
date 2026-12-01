@@ -6,8 +6,11 @@ obj/
 *.user
 .vs/
 .idea/
+.vscode/
 TestResults/
 web/node_modules/
 web/build/
 web/.svelte-kit/
 /.claude/
+/.impeccable/
+/docker-compose.yml

@@ -1,12 +1,18 @@
+# Only src/ and web/ go into the image (see Dockerfile); everything else stays out of the build context.
 .git
 .github
+.claude
+.impeccable
 data
 docs
 tests
 unraid
+*.md
+docker-compose*.yml
 **/bin
 **/obj
-web/node_modules
+**/node_modules
 web/build
 web/.svelte-kit
 .env
+.DS_Store

@@ -1,0 +1,138 @@
+# Changelog
+
+All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
+candidates (`-rc.N`) are published with the `testing` image tag.
+
+## 0.2.0 (upcoming)
+
+The first public release. It collects everything from the release candidates `0.2.0-rc.1` to `-rc.14` and
+the work since.
+
+### New
+
+**Platforms**
+- Epic Games: link accounts (everyone in the household can link their own), library, automatic downloads
+  and updates, optional parts per game.
+- Battle.net: pick games without an account, choose languages; Gamestash downloads only the parts of Blizzard's
+  archives that a client actually reads.
+- Steam programs of the type "application" (for example 3DMark, Wallpaper Engine) appear in the library like
+  games, including DLC such as benchmarks that can be deselected one by one.
+
+**Copying games from a PC**
+- Copy a single Steam game or a whole Steam library from a PC where it is installed: open Gamestash on
+  that PC, choose the `steamapps` folder, and Gamestash shows per game what is missing from the cache and
+  copies over only those parts. Nothing on the PC is changed.
+- The transfer runs in the background while the rest of the UI stays usable. The PC only sends; the server
+  checks each part, stores it and rebuilds Steam's chunks afterwards, also across restarts. Once everything
+  is transferred, the PC can be switched off.
+- Parts that can't be rebuilt exactly are downloaded from the internet afterwards, so the game ends up
+  complete in the cache.
+- Works with older LZMA and ZIP depots (Counter-Strike 2 and others).
+
+**Downloads and storage**
+- The download queue can be reordered by drag and drop (or arrow keys on the handle).
+- Old versions of games are tidied away automatically, daily and a few minutes after each finished
+  download, for Steam, Epic and Battle.net. Whatever a PC downloaded in the last three days stays.
+- *Settings → Storage → Tidy up*: switch for the automatic tidy-up, "Tidy up now" and the last result.
+- *Settings → Storage → Empty the whole cache*, with the size and the time a new download would take.
+- Game cards and pages show running downloads directly ("Downloading · 45 %", "Update waiting", "Paused").
+- The UI updates itself when a download finishes, something is deleted or the queue changes.
+
+**Setup and accounts**
+- Creating the first account needs a one-time setup code from the container log (or
+  `GAMESTASH_SETUP_CODE`), so nobody else on the network can claim the admin account.
+- The overview shows a setup checklist (admin account, storage, DNS) with an optional step for switching
+  from LanCache, which can be hidden.
+- Locked-out admins can reset a password from the server: `dotnet Gamestash.dll list-users` and
+  `reset-password <username>` via `docker exec`.
+- Notifications and Home Assistant entity names in English or German (`GAMESTASH_LANGUAGE`, or
+  *Settings → Notifications*).
+
+**Interface**
+- Pages instead of popups: settings have one page per area, and games, storage details and other dialogs
+  open as their own pages.
+- Redesigned game page.
+- Reworked wording in both languages, with consistent terms across all screens (see
+  [docs/glossary.md](docs/glossary.md)).
+- Overview, Games and Downloads use the full window width; lists split into columns on wide screens.
+- Accent colour of your choice, and more than 140 themes in 15 categories, each with a light and a dark
+  side. All fonts are bundled, nothing is loaded from the internet.
+- Can be installed to the home screen on phones and as an app on desktops (web app manifest).
+
+**Operations**
+- Stricter health check: `/api/health` checks that the database is readable and the data and cache folders
+  are writable, and answers `503` otherwise, so Docker's health check and monitoring tools see real problems.
+- A data or cache folder that isn't writable stops the start with one clear log line, including the user
+  the container runs as.
+- At start, Gamestash logs the settings in effect (cache limit, ports, upstream DNS, metrics, secret key
+  source, user).
+- Optional Prometheus metrics at `/metrics` (`GAMESTASH_METRICS`, `GAMESTASH_METRICS_TOKEN`), see
+  [docs/metrics.md](docs/metrics.md).
+- Container images carry OCI labels (source, license, documentation).
+
+**Documentation**
+- New README, guides for [DNS](docs/dns.md), [Unraid](docs/unraid.md) and
+  [switching from LanCache](docs/lancache-import.md), a Docker Compose example, contributing and security
+  guidelines, issue templates.
+
+### Fixed
+
+**Steam**
+- Two Gamestash installations with the same Steam account no longer sign each other out; each signs in
+  with its own ID, and the "no connection" note only appears after two minutes and says why.
+- Counter-Strike 2 and other games with old, no longer licensed depots can be downloaded again: Gamestash picks
+  only depots that one of your licenses contains, as the Steam client does.
+- When Steam refuses a depot's file list, Gamestash shows an understandable message instead of an error 500.
+- DLC depots whose number equals the DLC's app were wrongly skipped as "not licensed".
+- A game whose data Steam refuses no longer holds up the update round for all others.
+- After a long downtime, Gamestash fetches version info for all games at once instead of the next day, so
+  updates from that time aren't missed.
+
+**Cache status and downloads**
+- Games showed "about 1 %" although nothing of them was cached: shared Steam redistributables counted for
+  every game. They now count only when something of the game itself is there.
+- After deleting, a game kept showing "complete"; checks from before a deletion no longer count.
+- After a finished download a game showed the old state for up to ten minutes; it is now counted again
+  right away. Epic and Battle.net games that a PC downloads update every two minutes.
+- Turning off "Keep up to date" stops the game's running download; deleting a game cancels its queued
+  download instead of downloading it again.
+- Changing languages or DLC while a game downloads continues with the new selection.
+- Game mode no longer stays on after a restart in the middle of a game.
+- Copying from a PC: interrupted parts are retried with growing pauses instead of being lost, a server
+  restart mid-transfer resumes with a new session, and the page stays responsive during large transfers.
+- Passthrough of uncached requests handles aborted connections, and the LanCache import copes with
+  files that change or are replaced during the import.
+
+**Interface**
+- Several input fields reset themselves while typing (including the download limit), caused by a reload
+  loop that also flooded the server with requests.
+- Number fields accept both comma and period. The storage limit was pre-filled with a thousands separator
+  ("1.900"), so saving without a change would have set it to 1.9 GB.
+- Text no longer jumps while pages load or live values change; rows with live numbers keep their height.
+- The "unsaved changes" bar no longer covers the end of a list.
+- Deleted users' Steam connections are stopped, and the user dialog no longer shows old unsaved input.
+- Saving Steam defaults no longer hangs while all games kept up to date are checked again.
+- The game mode switch in the sidebar is no longer cut off.
+
+### Security
+- The first account can only be created with the setup code (see above).
+- Sign-in attempts are limited per account as well as per address, so a spoofed `X-Forwarded-For` from
+  inside the LAN doesn't lift the limit.
+
+## 0.1.0 (2026-11-30)
+
+First version.
+
+- Transparent cache for every platform on the LanCache domain list, with HTTPS passthrough, live view and
+  statistics.
+- Fail-safe through Technitium's Failover app (`/lancache-heartbeat`).
+- Users with sign-in, admin and member roles, German and English UI, light and dark mode.
+- Zero-copy import of an existing LanCache cache.
+- Steam: linked accounts, library with cache status, languages, update detection, automatic downloads on
+  a schedule, latency-based throttling, game mode, requests with quotas, fastest download server.
+- Storage management: delete per game and depot, size limit, cleanup suggestions, integrity and read speed
+  checks, device names.
+- Notifications (ntfy, Discord, Telegram), Home Assistant over MQTT, DNS check through the Technitium API,
+  year in review.
+- Update check against GitHub releases.
+- Docker image for `amd64` and `arm64`, Unraid template.

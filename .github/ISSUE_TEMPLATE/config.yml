@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/tg099/gamestash/security/advisories/new
+    about: Please report security problems privately, not as a public issue.
+  - name: Setup guides (DNS, Unraid, switching from LanCache)
+    url: https://github.com/tg099/gamestash#quick-start
+    about: Most setup questions are answered in the README and the guides in docs/.

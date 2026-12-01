@@ -1,0 +1,59 @@
+# Gamestash with Docker Compose.
+#
+# Gamestash needs its own IP address on your LAN, like LanCache: your DNS sends the game download domains
+# to that address, and Gamestash answers there on ports 80 (cache) and 443 (HTTPS passthrough).
+# The web UI is on port 8080 of the same address.
+#
+# Copy this file to docker-compose.yml, change the lines marked "change", then: docker compose up -d
+# Setup guide: https://github.com/tg099/gamestash#quick-start
+
+services:
+  gamestash:
+    image: ghcr.io/tg099/gamestash:latest   # or :testing for release candidates
+    container_name: gamestash
+    restart: unless-stopped
+    networks:
+      lan:
+        ipv4_address: 192.168.1.20         # change: a free address outside your router's DHCP range
+    environment:
+      TZ: Europe/Berlin                    # change: your time zone (used by the download schedule)
+      # DNS for the real download servers. Never the DNS that points game domains at Gamestash.
+      GAMESTASH_UPSTREAM_DNS: "1.1.1.1,9.9.9.9"
+      # Size limit in GB. Unset: the whole disk minus 5 %. Can also be set in the web UI.
+      # GAMESTASH_CACHE_MAX_GB: "2000"
+      # Key for the Steam/Epic sign-in tokens. Unset: a random one is kept as secret.key in /data.
+      # GAMESTASH_SECRET_KEY: "change-me"
+      # Prometheus metrics at /metrics on port 8080, see docs/metrics.md.
+      # GAMESTASH_METRICS: "true"
+      # GAMESTASH_METRICS_TOKEN: "change-me"
+      # Language of notifications and Home Assistant names (de or en). Unset: the first admin's UI language.
+      # GAMESTASH_LANGUAGE: "en"
+      # Code for creating the first account. Unset: a random one is printed in the log at every start.
+      # GAMESTASH_SETUP_CODE: "change-me"
+      # Only to import an old LanCache cache (also uncomment the volume below).
+      # GAMESTASH_IMPORT_DIR: /lancache
+    volumes:
+      - /srv/gamestash/cache:/cache        # change: a fast disk (NVMe/SSD), as large as you like
+      - /srv/gamestash/data:/data          # change: database and settings, small; back this up
+      # - /srv/lancache/cache:/lancache    # the old LanCache cache folder (read-write)
+    # The image runs as uid 99 / gid 100. Either give the folders above to that user
+    # (sudo chown -R 99:100 /srv/gamestash), or run as the folders' owner:
+    # user: "1000:1000"
+
+networks:
+  lan:
+    driver: macvlan
+    driver_opts:
+      parent: eth0                         # change: the host's LAN interface (ip -br link)
+    ipam:
+      config:
+        - subnet: 192.168.1.0/24           # change: your LAN
+          gateway: 192.168.1.1             # change: your router
+
+# Alternative without macvlan: use the host's address. Ports 80, 443 and 8080 must be free on the host.
+# Remove the "networks:" parts above and add to the service:
+#
+#     network_mode: host
+#
+# Note on macvlan: the Docker host itself can't reach the container's address. That only matters if the
+# DNS server (e.g. Technitium for the fail-safe) runs on the same host outside that network.

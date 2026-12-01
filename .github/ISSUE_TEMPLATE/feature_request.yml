@@ -1,0 +1,20 @@
+name: Feature request
+description: An idea for something Gamestash should do or do differently.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: The situation and what's missing or in the way. A real example helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: Your idea, if you have one. Rough is fine.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?

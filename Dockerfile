@@ -19,8 +19,12 @@ RUN dotnet publish src/Gamestash -c Release -a $TARGETARCH --no-restore -o /app 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Gamestash" \
-      org.opencontainers.image.description="Game download cache for your home network, behind a LanCache DNS" \
-      org.opencontainers.image.version="${VERSION}"
+      org.opencontainers.image.description="Game download cache for your home network, a LanCache replacement with preloading and management" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.source="https://github.com/tg099/gamestash" \
+      org.opencontainers.image.url="https://github.com/tg099/gamestash" \
+      org.opencontainers.image.documentation="https://github.com/tg099/gamestash#readme" \
+      org.opencontainers.image.licenses="LicenseRef-PolyForm-Strict-1.0.0"
 ENV GAMESTASH_VERSION=${VERSION} \
     GAMESTASH_DATA_DIR=/data \
     GAMESTASH_CACHE_DIR=/cache \
