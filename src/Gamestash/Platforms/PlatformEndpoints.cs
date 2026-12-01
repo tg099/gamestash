@@ -102,11 +102,7 @@ public static class PlatformFeature
                 Override = PlatformStore.OverrideOf(row),
                 // true: the list is a first guess, the game's own comes with the size
                 OptionsGuessed = guessed is not null,
-                Options = (plan?.Options ?? info?.Options ?? guessed)?.Select(o => new
-                {
-                    o.Id, o.Label, o.Size,
-                    Selected = settings.Choices is { } chosen ? chosen.Any(c => LanguageCodes.Same(c, o.Id)) : o.Default,
-                }),
+                Options = Selection(plan?.Options ?? info?.Options ?? guessed, settings.Choices),
                 Parts = plan?.Parts ?? info?.Parts,
                 row.Version,
                 Checked = PlatformStore.CheckedOf(row),
@@ -205,6 +201,22 @@ public static class PlatformFeature
             return watcher.StatusOf(service);
         });
         return app;
+    }
+
+    /// <summary>
+    /// Which options a plan with these choices loads, as the platforms decide: nothing chosen, or nothing
+    /// the game has (only default languages of other games), means its defaults; an empty choice means none.
+    /// </summary>
+    internal static IEnumerable<object>? Selection(IReadOnlyList<PlanOption>? options, IReadOnlyList<string>? choices)
+    {
+        if (options is null) return null;
+        bool Chosen(PlanOption o) => choices!.Any(c => c == o.Id || LanguageCodes.Same(c, o.Id));
+        var any = choices is { Count: > 0 } && options.Any(Chosen);
+        return options.Select(o => new
+        {
+            o.Id, o.Label, o.Size,
+            Selected = choices is null ? o.Default : choices.Count == 0 ? false : any ? Chosen(o) : o.Default,
+        });
     }
 
     public sealed record GameView(

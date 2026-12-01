@@ -12,7 +12,7 @@ namespace Gamestash.Epic;
 /// their game), and per build the chunk files the Epic launcher downloads, read from the build's
 /// manifest. Optional parts (install tags) can be left out per game.
 /// </summary>
-public sealed class EpicPlatform(EpicAccounts accounts, EpicApi api, Db db, CacheFiles files, TimeProvider time, ILogger<EpicPlatform> log) : IGamePlatform
+public sealed class EpicPlatform(EpicAccounts accounts, EpicApi api, Db db, CacheFiles files, EpicSdl sdl, TimeProvider time, ILogger<EpicPlatform> log) : IGamePlatform
 {
     public const string Key = "epicgames";
 
@@ -34,8 +34,13 @@ public sealed class EpicPlatform(EpicAccounts accounts, EpicApi api, Db db, Cach
 
     private long Now => time.GetUtcNow().ToUnixTimeSeconds();
 
+    /// <summary>Languages from the game's download definition, choosable before its manifest is read.</summary>
+    public IReadOnlyList<string>? LanguagesOf(PlatformTitle title) =>
+        sdl.For(title.Id) is { } defs && defs.Any(d => d.Language is not null) ? defs.Where(d => d.Language is not null).Select(d => d.Id).ToList() : null;
+
     public async Task<IReadOnlyList<PlatformTitle>> TitlesAsync(CancellationToken ct)
     {
+        await sdl.RefreshAsync(ct);
         var linked = accounts.All();
         var owned = new Dictionary<string, Owned>(StringComparer.Ordinal);
         string? anyToken = null;
@@ -161,11 +166,7 @@ public sealed class EpicPlatform(EpicAccounts accounts, EpicApi api, Db db, Cach
             builds.Add(new Build(app, names.GetValueOrDefault(o.Asset.CatalogItemId) ?? app, url.Host, url.Path[..slash], pathAndQuery, bytes.LongLength, manifest));
         }
 
-        var tagSizes = new Dictionary<string, long>(StringComparer.Ordinal);
-        foreach (var b in builds)
-            foreach (var (tag, size) in b.Manifest.TagSizes())
-                tagSizes[tag] = tagSizes.GetValueOrDefault(tag) + size;
-        var selected = choices is null ? null : new HashSet<string>(choices, StringComparer.Ordinal);
+        var (options, selectedOf) = Choices(title.Id, builds.Select(b => (b.App, b.Manifest)).ToList(), choices, sdl.For(title.Id));
 
         var items = new List<PrefillItem>();
         var parts = new List<PlanPart>();
@@ -173,15 +174,53 @@ public sealed class EpicPlatform(EpicAccounts accounts, EpicApi api, Db db, Cach
         {
             items.Add(new PrefillItem(b.Host, b.ManifestPath, b.ManifestSize));
             long size = 0;
-            foreach (var chunk in b.Manifest.ChunksFor(selected))
+            foreach (var chunk in b.Manifest.ChunksFor(selectedOf(b.App)))
             {
                 items.Add(new PrefillItem(b.Host, $"{b.BasePath}/{chunk.PathIn(b.Manifest.ChunkDir)}", chunk.FileSize));
                 size += chunk.FileSize;
             }
             parts.Add(new PlanPart(b.App == title.Id ? title.Name : b.Name, size));
         }
-        var options = tagSizes.OrderBy(t => t.Key, StringComparer.OrdinalIgnoreCase).Select(t => new PlanOption(t.Key, t.Key, t.Value, true)).ToList();
         return new PlatformPlan(title.Version, true, items, builds.Select(b => b.BasePath).Distinct().ToList(), options, parts, items.Sum(i => i.Size));
+    }
+
+    /// <summary>
+    /// What can be chosen and which install tags that means per build. With a download definition: its
+    /// languages (German by default) and optional content (off by default), for the game and its DLC
+    /// (they use the same tags); the required tags, files without a tag and tags the definition doesn't
+    /// mention always load.
+    /// Without one: the install tags themselves, all chosen by default; chosen ids that aren't tags of
+    /// the game (a default language) don't count.
+    /// </summary>
+    internal static (List<PlanOption> Options, Func<string, IReadOnlySet<string>?> SelectedOf) Choices(
+        string mainApp, IReadOnlyList<(string App, EpicManifest Manifest)> builds, IReadOnlyList<string>? choices, IReadOnlyList<SdlEntry>? defs)
+    {
+        var sizes = new Dictionary<string, long>(StringComparer.Ordinal);
+        foreach (var (_, m) in builds)
+            foreach (var (tag, size) in m.TagSizes())
+                sizes[tag] = sizes.GetValueOrDefault(tag) + size;
+        if (defs is { Count: > 0 })
+        {
+            var extras = defs.Where(d => d.Key != EpicSdl.Required && d.Tags.Any(sizes.ContainsKey)).ToList();
+            var preset = extras.FirstOrDefault(e => e.Language is { } l && LanguageCodes.PrimaryOf(l) == "de");
+            var options = extras.Select(e => new PlanOption(e.Id, e.Name, e.Tags.Distinct().Sum(t => sizes.GetValueOrDefault(t)), e == preset)).ToList();
+            var chosen = choices is null
+                ? options.Where(o => o.Default).Select(o => o.Id).ToHashSet()
+                : options.Where(o => choices.Any(c => c == o.Id || LanguageCodes.Same(c, o.Id))).Select(o => o.Id).ToHashSet();
+            var mentioned = defs.SelectMany(d => d.Tags).ToHashSet(StringComparer.Ordinal);
+            var tags = new HashSet<string>(StringComparer.Ordinal) { "" };
+            tags.UnionWith(defs.Where(d => d.Key == EpicSdl.Required).SelectMany(d => d.Tags));
+            tags.UnionWith(extras.Where(e => chosen.Contains(e.Id)).SelectMany(e => e.Tags));
+            tags.UnionWith(sizes.Keys.Where(t => !mentioned.Contains(t)));
+            return (options, _ => tags);
+        }
+
+        var tagSizes = sizes;
+        var plain = tagSizes.OrderBy(t => t.Key, StringComparer.OrdinalIgnoreCase).Select(t => new PlanOption(t.Key, t.Key, t.Value, true)).ToList();
+        var picked = choices?.Where(tagSizes.ContainsKey).ToHashSet(StringComparer.Ordinal);
+        // nothing chosen that the game has (only default languages, say): everything, as without a choice
+        IReadOnlySet<string>? selected = picked is { Count: > 0 } || choices is { Count: 0 } ? picked : null;
+        return (plain, _ => selected);
     }
 
     private Dictionary<string, string> ItemNames()

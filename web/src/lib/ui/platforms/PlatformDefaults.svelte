@@ -8,11 +8,11 @@
 	import { optionNames, sameLanguage, type PSettings, type Service } from './platforms.svelte.ts';
 
 	// Settings page, admins: a platform's defaults for all its games: how updates are handled and
-	// (Battle.net, Riot, Ubisoft) which languages are loaded. A game's own choice wins.
+	// which languages are loaded (Epic: for games whose language packs are known). A game's own choice wins.
 	let { service, active }: { service: Service; active: boolean } = $props();
 	let s = $state<PSettings | null>(null);
 	const LOCALES = ['de-DE', 'en-US', 'en-GB', 'fr-FR', 'es-ES', 'es-MX', 'it-IT', 'pl-PL', 'ru-RU', 'pt-BR', 'ja-JP', 'ko-KR', 'zh-TW', 'zh-CN'];
-	const languages = $derived(service === 'blizzard' || service === 'riot' || service === 'uplay');
+	const languages = $derived(service === 'blizzard' || service === 'riot' || service === 'uplay' || service === 'epicgames');
 	/** the platform's own spelling: Battle.net "deDE", Riot "de_DE", Ubisoft "de-DE" */
 	const codeOf = (tag: string) => (service === 'blizzard' ? tag.replace('-', '') : service === 'riot' ? tag.replace('-', '_') : tag);
 	const names = $derived(optionNames(LOCALES, i18n.lang));

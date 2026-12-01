@@ -123,6 +123,10 @@ the work since.
 - Choosing languages on Epic, Battle.net, Riot and Ubisoft games: the list vanished after every click and
   after a restart until the size was checked again, and the size stayed the old one. The list now stays,
   the size is worked out again by itself, and languages show by name instead of codes like "de_DE".
+- Epic: languages and optional content (HD textures …) by name, for the games whose language packs are
+  known (Cyberpunk 2077 with Phantom Liberty, Marvel Rivals, Fortnite …): German by default, optional
+  content off. The definitions come from the public list kept by legendary, fetched whole once a week.
+  Default languages for Epic in Settings → Updates.
 - Languages can be chosen before a game's size was ever worked out: Riot games show the languages Riot's
   client offers, Battle.net and Ubisoft games the usual ones until their own list is read.
 - Riot and Ubisoft have default languages in Settings → Updates like Battle.net; codes match whatever the

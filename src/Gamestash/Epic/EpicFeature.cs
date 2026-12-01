@@ -45,6 +45,7 @@ public static class EpicFeature
     public static IServiceCollection AddEpic(this IServiceCollection services)
     {
         services.AddSingleton<EpicApi>();
+        services.AddSingleton<EpicSdl>();
         services.AddSingleton<EpicAccounts>();
         services.AddPlatform<EpicPlatform>(EpicPlatform.Key);
         return services;

@@ -47,13 +47,26 @@ public static class LanguageCodes
 
     public static string Normalize(string code) => code.Replace("_", "").Replace("-", "").ToLowerInvariant();
 
-    public static bool Same(string a, string b) => Normalize(a) == Normalize(b);
+    /// <summary>The language part of a code: "de" of "de_DE", "deDE", "de-DE" and "de".</summary>
+    public static string PrimaryOf(string code)
+    {
+        var sep = code.IndexOfAny(['-', '_']);
+        if (sep > 0) return code[..sep].ToLowerInvariant();
+        // Battle.net's "deDE": the language, then the region in capitals
+        return code.Length == 4 && char.IsLower(code[0]) && char.IsUpper(code[2]) ? code[..2] : code.ToLowerInvariant();
+    }
 
-    /// <summary>The platform's own spelling of each chosen code it has; others are dropped.</summary>
+    /// <summary>The same language; a code without a region ("de") matches every region of its language.</summary>
+    public static bool Same(string a, string b) =>
+        Normalize(a) == Normalize(b) || (PrimaryOf(a) == Normalize(a) || PrimaryOf(b) == Normalize(b)) && PrimaryOf(a) == PrimaryOf(b);
+
+    /// <summary>The platform's own spelling of each chosen code it has (the exact one first); others are dropped.</summary>
     public static List<string> Pick(IEnumerable<string> chosen, IEnumerable<string> available)
     {
-        var byNorm = available.GroupBy(Normalize).ToDictionary(g => g.Key, g => g.First());
-        return chosen.Select(c => byNorm.GetValueOrDefault(Normalize(c))).OfType<string>().Distinct().ToList();
+        var list = available.ToList();
+        var byNorm = list.GroupBy(Normalize).ToDictionary(g => g.Key, g => g.First());
+        return chosen.SelectMany(c => byNorm.TryGetValue(Normalize(c), out var exact) ? [exact] : list.Where(a => Same(c, a)))
+            .Distinct().ToList();
     }
 }
 

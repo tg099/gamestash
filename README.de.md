@@ -49,7 +49,8 @@ Gamestash behält diesen Kern, mit derselben DNS-Einrichtung und demselben Cache
 - Steam: Konten per QR-Code oder Passwort mit Steam Guard verknüpfen (gespeichert wird nur ein
   verschlüsselter Anmeldeschlüssel). Ganze Bibliothek mit Cache-Stand pro Spiel, Sprachen,
   Betriebssystemen, DLC und Beta-Zweigen.
-- Epic Games: Konten verknüpfen, Bibliothek, optionale Teile pro Spiel.
+- Epic Games: Konten verknüpfen, Bibliothek, Sprachen (wo die Sprachpakete bekannt sind) und optionale
+  Teile pro Spiel.
 - Ubisoft Connect: Konten verknüpfen (auch mit Bestätigung in zwei Schritten), Bibliothek, Sprachen und
   optionale Inhalte pro Spiel; DLC-Inhalte nur, wenn ein Konto sie besitzt.
 - Battle.net: kein Konto nötig; alle Battle.net-Spiele stehen in der Bibliothek, weitere per Produktcode.

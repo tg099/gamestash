@@ -46,7 +46,8 @@ that core, compatible with the same DNS setup and the same cache layout, and bui
 **Libraries and automatic downloads**
 - Steam: link accounts by QR code or password with Steam Guard (only a sign-in token is stored, encrypted).
   Full library with cache status per game, languages, operating systems, DLC and beta branches.
-- Epic Games: link accounts, library, optional parts per game.
+- Epic Games: link accounts, library, languages (where the language packs are known) and optional parts per
+  game.
 - Ubisoft Connect: link accounts (with two-step verification), library, languages and optional content per
   game; DLC content only when an account owns it.
 - Battle.net: no account needed; every Battle.net game is in the library, others can be added by product

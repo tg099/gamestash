@@ -209,6 +209,8 @@
 		if (!d?.options) return;
 		const cur = d.options.filter((o) => o.selected).map((o) => o.id);
 		const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+		// Battle.net, Riot and Ubisoft always install one language: the last one stays
+		if (next.length === 0 && service !== 'epicgames') return;
 		const wasKnown = known;
 		d = { ...d, options: d.options.map((o) => (o.id === id ? { ...o, selected: !o.selected } : o)) };
 		await patch({ choices: next });

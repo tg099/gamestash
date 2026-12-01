@@ -47,12 +47,16 @@ export type BlizzardProduct = { code: string; name: string };
 
 /** A language code as a platform writes it ("deDE", "de_DE", "de-DE") as a BCP 47 tag ("de-DE"); null if it isn't one. */
 export function languageTag(code: string): string | null {
-	const m = /^([a-z]{2,3})[-_]?([A-Z]{2})$/.exec(code);
-	return m ? `${m[1]}-${m[2]}` : null;
+	const m = /^([a-z]{2})(?:[-_]?([A-Z]{2}))?$/.exec(code);
+	return m ? (m[2] ? `${m[1]}-${m[2]}` : m[1]) : null;
 }
 
-/** Comparable form of a language code, whatever the spelling. */
-export const sameLanguage = (a: string, b: string) => a.replace(/[-_]/g, '').toLowerCase() === b.replace(/[-_]/g, '').toLowerCase();
+const norm = (c: string) => c.replace(/[-_]/g, '').toLowerCase();
+const primary = (c: string) => (/^[a-z]{2}[A-Z]{2}$/.test(c) ? c.slice(0, 2) : c.split(/[-_]/)[0].toLowerCase());
+
+/** The same language, whatever the spelling; a code without a region ("de") matches every region of its language. */
+export const sameLanguage = (a: string, b: string) =>
+	norm(a) === norm(b) || ((primary(a) === norm(a) || primary(b) === norm(b)) && primary(a) === primary(b));
 
 /**
  * Names for a list of options: languages by their name in the UI language ("Deutsch"), with the region
