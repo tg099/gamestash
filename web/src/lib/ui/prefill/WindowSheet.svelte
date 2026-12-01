@@ -3,12 +3,12 @@
 	import Sheet from '../Sheet.svelte';
 	import SheetBar from '../SheetBar.svelte';
 	import { untrack } from 'svelte';
-	import { parseDecimal } from '#lib/format.ts';
+	import { parseDecimal, serviceName } from '#lib/format.ts';
 	import { i18n, t } from '../i18n.svelte.ts';
-	import { dayShort, minutes, type Mode, type Window } from './prefill.svelte.ts';
+	import { dayShort, minutes, PLATFORMS, type Kind, type Mode, type Window } from './prefill.svelte.ts';
 
-	// One time window: which days, from when to when, how fast. Native time pickers, which are the most
-	// pleasant thing on a phone; days as a row of round toggles.
+	// One time window: which days, from when to when, how fast, and for which downloads. Native time
+	// pickers, which are the most pleasant thing on a phone; days and platforms as rows of toggles.
 	let {
 		open = $bindable(false),
 		window: initial,
@@ -21,6 +21,9 @@
 	let end = $state('08:00');
 	let mode = $state<Mode>('full');
 	let mbitText = $state('8');
+	let kind = $state<'all' | Kind>('all');
+	/** the platforms it is for; empty: all */
+	let services = $state<string[]>([]);
 
 	// starts from the window each time the sheet opens (not again while it is open)
 	$effect(() => {
@@ -31,6 +34,8 @@
 			end = initial?.end ?? '08:00';
 			mode = initial?.mode ?? 'full';
 			mbitText = (initial?.mbit ?? 8).toLocaleString(i18n.locale, { maximumFractionDigits: 1, useGrouping: false });
+			kind = initial?.kinds?.length === 1 ? initial.kinds[0] : 'all';
+			services = initial?.services ? [...initial.services] : [];
 		});
 	});
 
@@ -39,13 +44,27 @@
 	const valid = $derived(days.length > 0 && /^\d\d:\d\d$/.test(start) && /^\d\d:\d\d$/.test(end) && (mode !== 'limited' || mbitOk));
 	const overnight = $derived(minutes(end) <= minutes(start));
 
+	function toggleService(p: string) {
+		services = services.includes(p) ? services.filter((x) => x !== p) : [...services, p];
+		// every platform is the same as no limit
+		if (services.length === PLATFORMS.length) services = [];
+	}
+
 	function toggle(d: number) {
 		days = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => a - b);
 	}
 
 	function save() {
 		if (!valid) return;
-		onsave({ days: [...days].sort((a, b) => a - b), start, end, mode, mbit: mode === 'limited' ? Math.round(mbit * 10) / 10 : null });
+		onsave({
+			days: [...days].sort((a, b) => a - b),
+			start,
+			end,
+			mode,
+			mbit: mode === 'limited' ? Math.round(mbit * 10) / 10 : null,
+			kinds: kind === 'all' ? null : [kind],
+			services: services.length ? [...services] : null
+		});
 		open = false;
 	}
 </script>
@@ -110,6 +129,27 @@
 				{#if !mbitOk}<p class="section-foot warn">{t('err.prefill_mbit_invalid')}</p>{/if}
 			{/if}
 			<p class="section-foot">{t(mode === 'full' ? 'prefill.win.fullHint' : mode === 'limited' ? 'prefill.win.limitedHint' : 'prefill.win.offHint')}</p>
+		</div>
+
+		<div class="section">
+			<div class="section-head"><span class="caps">{t('prefill.win.for')}</span></div>
+			<div class="group pad">
+				<Segmented
+					bind:value={kind}
+					label={t('prefill.win.for')}
+					options={[
+						{ value: 'all', label: t('prefill.win.forAll') },
+						{ value: 'update', label: t('prefill.win.forUpdates') },
+						{ value: 'new', label: t('prefill.win.forNew') }
+					]}
+				/>
+				<div class="plats" role="group" aria-label={t('prefill.win.platforms')}>
+					{#each PLATFORMS as p (p)}
+						<button type="button" class="pick" aria-pressed={services.includes(p)} onclick={() => toggleService(p)}>{serviceName(p)}</button>
+					{/each}
+				</div>
+			</div>
+			<p class="section-foot">{services.length ? t('prefill.win.platformsSome') : t('prefill.win.platformsAll')}</p>
 		</div>
 
 		{#if initial && ondelete}
@@ -192,5 +232,11 @@
 	}
 	.cap {
 		margin-top: 10px;
+	}
+	.plats {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 12px;
 	}
 </style>

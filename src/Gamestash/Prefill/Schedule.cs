@@ -12,12 +12,31 @@ public static class Modes
     public static bool Valid(string? mode) => mode is Off or Limited or Full;
 }
 
+/// <summary>The kinds of download a time window can be limited to.</summary>
+public static class Kinds
+{
+    /// <summary>A new version of a game that is in the cache already.</summary>
+    public const string Update = "update";
+    /// <summary>Everything else: installs, purchases, requests, preloads, loads started by hand.</summary>
+    public const string New = "new";
+
+    public static string Of(string reason) => reason == "update" ? Update : New;
+
+    public static bool Valid(string? kind) => kind is Update or New;
+}
+
 /// <summary>
 /// A stretch of the week in local wall-clock time, e.g. every night 01:00–08:00 at full speed.
 /// <see cref="Days"/>: 1 = Monday … 7 = Sunday, the days the window starts on. An end at or before the
 /// start runs over midnight into the next day; start = end is a whole day from that time on.
+/// <paramref name="Kinds"/> and <paramref name="Services"/> limit the window to some downloads
+/// ("only updates", "only Battle.net"); null: all.
 /// </summary>
-public sealed record TimeWindow(int[] Days, string Start, string End, string Mode, double? Mbit);
+public sealed record TimeWindow(int[] Days, string Start, string End, string Mode, double? Mbit, string[]? Kinds = null, string[]? Services = null)
+{
+    public bool AppliesTo(string? kind, string? service) =>
+        (Kinds is null || kind is not null && Kinds.Contains(kind)) && (Services is null || service is not null && Services.Contains(service));
+}
 
 /// <summary>What applies at one moment: off, limited to a rate, or full speed.</summary>
 public readonly record struct Rule(string Mode, double? Mbit)
@@ -45,9 +64,11 @@ public sealed class WeekSchedule
     private readonly (bool[] Days, int Start, int End, Rule Rule)[] _windows;
     private readonly Rule _outside;
 
-    public WeekSchedule(IEnumerable<TimeWindow> windows, string outside, double? outsideMbit)
+    /// <param name="kind">the kind of download the plan is for (<see cref="Kinds"/>); windows limited to other kinds don't count</param>
+    /// <param name="service">the platform the plan is for; windows limited to other platforms don't count</param>
+    public WeekSchedule(IEnumerable<TimeWindow> windows, string outside, double? outsideMbit, string? kind = null, string? service = null)
     {
-        _windows = windows.Select(w =>
+        _windows = windows.Where(w => w.AppliesTo(kind, service)).Select(w =>
         {
             var days = new bool[8];
             foreach (var d in w.Days) days[d] = true;
@@ -56,7 +77,7 @@ public sealed class WeekSchedule
         _outside = new Rule(outside, outside == Modes.Limited ? outsideMbit : null);
     }
 
-    public static WeekSchedule Of(PrefillSettings s) => new(s.Windows, s.Outside, s.OutsideMbit);
+    public static WeekSchedule Of(PrefillSettings s, string? kind = null, string? service = null) => new(s.Windows, s.Outside, s.OutsideMbit, kind, service);
 
     /// <summary>"HH:mm" as minutes after midnight; throws for anything else (use <see cref="TryMinutes"/> to check).</summary>
     public static int Minutes(string hhmm) => TryMinutes(hhmm, out var m) ? m : throw new FormatException(hhmm);

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { cache } from '#lib/cache.svelte.ts';
-	import { mbit, parseDecimal, speed } from '#lib/format.ts';
+	import { bytes, mbit, parseDecimal, serviceName, speed } from '#lib/format.ts';
 	import Glyph from '../Glyph.svelte';
 	import Segmented from '../Segmented.svelte';
 	import Switch from '../Switch.svelte';
@@ -8,7 +8,7 @@
 	import { ui } from '../ui.svelte.ts';
 	import WeekStrip from './WeekStrip.svelte';
 	import WindowSheet from './WindowSheet.svelte';
-	import { daysText, hhmm, modeText, prefill, statusText, type Mode, type Settings, type Window } from './prefill.svelte.ts';
+	import { daysText, hhmm, modeText, prefill, statusText, type Mode, type Priority, type Settings, type Window } from './prefill.svelte.ts';
 
 	// Settings page, admins: when and how fast Gamestash may load from the internet on its own.
 	// Every change is saved at once.
@@ -88,6 +88,55 @@
 		save();
 	}
 
+	// the daily limit as typed: kept as text while someone types, saved when they leave the field
+	let gbText = $state('');
+	let gbError = $state(false);
+	$effect(() => {
+		if (s && !gbError && document.activeElement?.id !== 'daily-gb') gbText = s.daily_gb == null ? '' : s.daily_gb.toLocaleString(i18n.locale, { maximumFractionDigits: 1, useGrouping: false });
+	});
+	function setDaily(on: boolean) {
+		if (!s) return;
+		s.daily_gb = on ? (s.daily_gb ?? 50) : null;
+		gbError = false;
+		save();
+	}
+	function commitGb() {
+		if (!s) return;
+		const v = parseDecimal(gbText);
+		if (!Number.isFinite(v) || v < 1 || v > 100000) {
+			gbError = true;
+			return;
+		}
+		gbError = false;
+		const rounded = Math.round(v * 10) / 10;
+		if (rounded === s.daily_gb) return;
+		s.daily_gb = rounded;
+		save();
+	}
+
+	// priority: which downloads skip the plan (the server's defaults until something is saved)
+	const prio = $derived<Priority>(s?.priority ?? { purchase: true, request: false, manual: false, preload: false, played: false, played_days: 3 });
+	function setPrio(p: Partial<Priority>) {
+		if (!s) return;
+		s.priority = { ...prio, ...p };
+		save();
+	}
+	const PRIO: { key: 'purchase' | 'request' | 'manual' | 'preload' | 'played'; label: Parameters<typeof t>[0]; foot: Parameters<typeof t>[0] }[] = [
+		{ key: 'purchase', label: 'prefill.prio.purchase', foot: 'prefill.prio.purchaseFoot' },
+		{ key: 'request', label: 'prefill.prio.request', foot: 'prefill.prio.requestFoot' },
+		{ key: 'manual', label: 'prefill.prio.manual', foot: 'prefill.prio.manualFoot' },
+		{ key: 'preload', label: 'prefill.prio.preload', foot: 'prefill.prio.preloadFoot' },
+		{ key: 'played', label: 'prefill.prio.played', foot: 'prefill.prio.playedFoot' }
+	];
+
+	/** "nur Updates · Steam, Epic" for a window limited to some downloads */
+	function forText(w: Window): string {
+		const parts: string[] = [];
+		if (w.kinds?.length === 1) parts.push(t(w.kinds[0] === 'update' ? 'prefill.win.onlyUpdates' : 'prefill.win.onlyNew'));
+		if (w.services?.length) parts.push(w.services.map(serviceName).join(', '));
+		return parts.join(' · ');
+	}
+
 	function editWindow(i: number) {
 		editing = i;
 		windowOpen = true;
@@ -142,7 +191,7 @@
 					</span>
 					<span class="grow">
 						<span class="b">{daysText(w.days)} · {hhmm(w.start)}–{hhmm(w.end)}</span>
-						<span class="b t-foot t-2">{modeText(w.mode, w.mbit)}</span>
+						<span class="b t-foot t-2">{modeText(w.mode, w.mbit)}{#if forText(w)}{` · ${forText(w)}`}{/if}</span>
 					</span>
 					<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
 				</button>
@@ -190,6 +239,62 @@
 	</section>
 
 	<section class="section">
+		<div class="section-head"><span class="caps">{t('prefill.daily.title')}</span></div>
+		<div class="group">
+			<div class="cell">
+				<span class="grow">
+					<span class="b">{t('prefill.daily.switch')}</span>
+					{#if d}<span class="b t-foot t-2">{t('prefill.daily.today', { amount: bytes(d.status.today ?? 0) })}</span>{/if}
+				</span>
+				<Switch checked={s.daily_gb != null} label={t('prefill.daily.switch')} onchange={setDaily} />
+			</div>
+			{#if s.daily_gb != null}
+				<label class="cell">
+					<span class="grow">{t('prefill.daily.atMost')}</span>
+					<input
+						id="daily-gb"
+						class="num"
+						class:bad={gbError}
+						type="text"
+						inputmode="decimal"
+						autocomplete="off"
+						bind:value={gbText}
+						oninput={() => (gbError = false)}
+						onchange={commitGb}
+						onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+						aria-invalid={gbError}
+					/>
+					<span class="t-2">GB</span>
+				</label>
+			{/if}
+		</div>
+		<p class="section-foot">{gbError ? t('err.prefill_daily_invalid') : t('prefill.daily.foot')}</p>
+	</section>
+
+	<section class="section">
+		<div class="section-head"><span class="caps">{t('prefill.prio.title')}</span></div>
+		<div class="group">
+			{#each PRIO as p (p.key)}
+				<div class="cell">
+					<span class="grow"><span class="b">{t(p.label)}</span><span class="b t-foot t-2">{p.key === 'played' ? t('prefill.prio.playedFoot', { n: prio.played_days }) : t(p.foot)}</span></span>
+					<Switch checked={prio[p.key]} label={t(p.label)} onchange={(v) => setPrio({ [p.key]: v })} />
+				</div>
+			{/each}
+			{#if prio.played}
+				<div class="cell">
+					<span class="grow">{t('prefill.prio.days')}</span>
+					<span class="stepper">
+						<button class="icon-btn sm" onclick={() => setPrio({ played_days: Math.max(1, prio.played_days - 1) })} disabled={prio.played_days <= 1} aria-label="−">−</button>
+						<span class="value">{prio.played_days}</span>
+						<button class="icon-btn sm" onclick={() => setPrio({ played_days: Math.min(60, prio.played_days + 1) })} disabled={prio.played_days >= 60} aria-label="+">+</button>
+					</span>
+				</div>
+			{/if}
+		</div>
+		<p class="section-foot">{t('prefill.prio.foot')}</p>
+	</section>
+
+	<section class="section">
 		<div class="section-head"><span class="caps">{t('prefill.lat.title')}</span></div>
 		<div class="group">
 			<div class="cell">
@@ -230,6 +335,16 @@
 <WindowSheet bind:open={windowOpen} window={editing !== null && editing >= 0 && s ? s.windows[editing] : null} onsave={putWindow} ondelete={editing !== null && editing >= 0 ? dropWindow : undefined} />
 
 <style>
+	.stepper {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.stepper .value {
+		min-width: 2ch;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
+	}
 	.strip {
 		padding: 16px;
 	}

@@ -64,7 +64,10 @@ that core, compatible with the same DNS setup and the same cache layout, and bui
 **Downloads**
 - One queue for all platforms, sorted by play habits: games that will probably be played today (played
   recently, often, or usually on this weekday) come first. Downloads can still be dragged to a fixed place.
-- A weekly schedule with time slots: full speed, limited to a set speed, or no downloads.
+- A weekly schedule with time slots: full speed, limited to a set speed, or no downloads; a slot can apply
+  to updates or new games only, and to some platforms. An optional daily limit in GB.
+- Priority for newly bought games, approved requests, downloads started by hand, preloads or updates of
+  recently played games: they skip the schedule and the limits.
 - "PCs come first": Gamestash's own downloads wait while a PC downloads from the internet.
 - Sharing the connection: Gamestash watches the connection's response time and slows down when someone
   else needs bandwidth.

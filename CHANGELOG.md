@@ -123,6 +123,12 @@ the work since.
 - Choosing languages on Epic, Battle.net, Riot and Ubisoft games: the list vanished after every click and
   after a restart until the size was checked again, and the size stayed the old one. The list now stays,
   the size is worked out again by itself, and languages show by name instead of codes like "de_DE".
+- Time windows can be limited to updates or to new games, and to some platforms ("Battle.net only at
+  night"). The week bars show the plan for everything.
+- Daily limit: at most this many GB from the internet per day; after that Gamestash waits until midnight.
+- Priority: newly bought games (on by default), approved requests, downloads started by hand, preloads
+  and updates of recently played games can each skip time windows, speed limits and the daily limit.
+  Game mode and making room for PCs still apply.
 - Epic: languages and optional content (HD textures …) by name, for the games whose language packs are
   known (Cyberpunk 2077 with Phantom Liberty, Marvel Rivals, Fortnite …): German by default, optional
   content off. The definitions come from the public list kept by legendary, fetched whole once a week.

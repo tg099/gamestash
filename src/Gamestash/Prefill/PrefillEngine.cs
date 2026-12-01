@@ -71,10 +71,15 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private DateTimeOffset _liveUntil = DateTimeOffset.MinValue;
     private DateTimeOffset _offlineUntil = DateTimeOffset.MinValue;
     private (DateTimeOffset At, List<Segment> List)? _segments;
+    // the plan per kind of download and platform (windows can be limited to some), a minute at a time
+    private readonly ConcurrentDictionary<(string Kind, string Service), (DateTimeOffset At, List<Segment> List)> _plans = new();
     private volatile Gate _gate = new(false, "idle", null, 0, null);
+    private readonly PlayLog? _plays;
+    private PrefillSettingsStore.Today _today;
+    private int _todaySavedAt;
 
     /// <param name="Open">new slices may start</param>
-    /// <param name="Reason">why not (game_mode, window, live, offline), or idle; null while loading</param>
+    /// <param name="Reason">why not (game_mode, window, daily, live, offline), or idle; null while loading</param>
     /// <param name="Until">when that ends, if known</param>
     /// <param name="Rate">bytes per second allowed now (infinity: no limit)</param>
     /// <param name="Rule">the time window's rule now</param>
@@ -82,8 +87,10 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
 
     public PrefillEngine(PrefillStore store, CacheStore cache, SliceFetcher fetcher, Traffic traffic, GameMode gameMode,
         PrefillSettingsStore settings, LatencyController latency, IRttProbe probe, PrefillThrottle throttle, INotifier notifier,
-        QueueOrder order, TimeProvider time, ILogger<PrefillEngine> log, IEnumerable<IUrlSigner>? signers = null)
+        QueueOrder order, TimeProvider time, ILogger<PrefillEngine> log, IEnumerable<IUrlSigner>? signers = null, PlayLog? plays = null)
     {
+        _plays = plays;
+        _today = settings.LoadToday();
         _signers = (signers ?? []).ToDictionary(x => x.Service, StringComparer.Ordinal);
         _store = store;
         _cache = cache;
@@ -103,12 +110,39 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         settings.Changed += () =>
         {
             _segments = null;
+            _plans.Clear();
             Sort();
             Wake();
         };
     }
 
     public Gate Current => _gate;
+
+    /// <summary>What prefill loaded from the internet today (local calendar day).</summary>
+    public long BytesToday => _today.Day == TodayNumber() ? _today.Bytes : 0;
+
+    private int TodayNumber() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _time.LocalTimeZone).DateTime).DayNumber;
+
+    /// <summary>Counts what came from the internet towards today, and keeps it now and then (it survives a restart).</summary>
+    private void CountToday(long bytes)
+    {
+        var day = TodayNumber();
+        if (_today.Day != day) _today = new PrefillSettingsStore.Today(day, 0);
+        if (bytes > 0) _today = _today with { Bytes = _today.Bytes + bytes };
+        if (++_todaySavedAt >= 30)
+        {
+            _todaySavedAt = 0;
+            _settings.SaveToday(_today);
+        }
+    }
+
+    /// <summary>The next local midnight, when the daily limit starts again.</summary>
+    private DateTimeOffset NextMidnight()
+    {
+        var zone = _time.LocalTimeZone;
+        var local = TimeZoneInfo.ConvertTime(_time.GetUtcNow(), zone).DateTime.Date.AddDays(1);
+        return new DateTimeOffset(local, zone.GetUtcOffset(local));
+    }
     public int Connections => Volatile.Read(ref _workers);
     public double Speed => _speed;
     public LatencyController Latency => _latency;
@@ -235,6 +269,32 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         return list;
     }
 
+    /// <summary>The plan for one kind of download on one platform: the windows that apply to it.</summary>
+    private List<Segment> SegmentsFor(string kind, string service, DateTimeOffset now)
+    {
+        var s = _settings.Current;
+        // no window limited to anything: the same plan for every download
+        if (s.Windows.All(w => w.Kinds is null && w.Services is null)) return Segments(now);
+        if (_plans.TryGetValue((kind, service), out var c) && now - c.At < TimeSpan.FromMinutes(1) && now >= c.At) return Trim(c.List, now);
+        var list = WeekSchedule.Of(s, kind, service).Segments(now, Horizon, _time.LocalTimeZone);
+        _plans[(kind, service)] = (now, list);
+        return list;
+    }
+
+    /// <summary>
+    /// What applies to one download now: full speed if it has priority, else its time window, or off
+    /// once the daily limit is reached; with why and until when it is off.
+    /// </summary>
+    private (Rule Rule, string? Why, DateTimeOffset? Until) RuleOf(JobRow job, DateTimeOffset now, PrefillSettings s, IReadOnlySet<(string, string)> played)
+    {
+        if (s.Rules.Skips(job.Reason, () => played.Contains((job.Service, job.GameId)))) return (Rule.Full, null, null);
+        var segments = SegmentsFor(Kinds.Of(job.Reason), job.Service, now);
+        var rule = segments[0].Rule;
+        if (rule.Mode == Modes.Off) return (rule, "window", WeekSchedule.NextOpen(segments));
+        if (s.DailyGb is { } gb && BytesToday >= gb * 1e9) return (Rule.Off, "daily", NextMidnight());
+        return (rule, null, segments[0].End);
+    }
+
     private static List<Segment> Trim(List<Segment> list, DateTimeOffset now)
     {
         var i = list.FindIndex(s => s.End > now);
@@ -263,6 +323,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                     var delta = bytes - _lastBytes;
                     _lastBytes = bytes;
                     _speed = _speed * 0.5 + delta * 0.5;
+                    CountToday(delta);
                     Evaluate(delta);
                     if (++tick % 5 == 0) Adapt();
                     // what will probably be played changes with the hour and with every game started
@@ -303,21 +364,37 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     {
         var now = _time.GetUtcNow();
         var s = _settings.Current;
-        var open = _store.Open();
-        _runnable = open.Where(j => j.State != JobStates.Paused).Select(j => j.Id).ToHashSet();
-        var segments = Segments(now);
-        var rule = segments[0].Rule;
+        var open = _store.Open().Where(j => j.State != JobStates.Paused).ToList();
+
+        // each download's own rule: windows can be limited to some downloads, some have priority. Those
+        // with the most generous rule load (with priority: alone, at full speed); the others wait.
+        IReadOnlySet<(string, string)> played = s.Rules.Played && _plays is { } p
+            ? p.Since(p.Today - s.Rules.PlayedDays + 1).Keys.ToHashSet()
+            : new HashSet<(string, string)>();
+        var rules = open.Select(j => (Job: j, R: RuleOf(j, now, s, played))).ToList();
+        var allowed = rules.Where(x => x.R.Rule.Mode != Modes.Off).ToList();
+        var best = allowed.Count > 0 ? allowed.MaxBy(x => x.R.Rule.Strictness).R : default;
+        var active = allowed.Where(x => x.R.Rule.Strictness == best.Rule.Strictness).Select(x => x.Job.Id).ToHashSet();
+        _runnable = active;
+        var rule = allowed.Count > 0 ? best.Rule : rules.Count > 0 ? rules[0].R.Rule : Segments(now)[0].Rule;
 
         if (s.LiveFirst && _traffic.Current.Sessions.Any(x => x.Client != Client && x.Active && x.MissSpeed > LiveMissSpeed))
             _liveUntil = now + LiveHold;
 
         Gate gate;
-        if (_runnable.Count == 0) gate = new Gate(false, "idle", null, PausedRate, rule);
+        if (open.Count == 0) gate = new Gate(false, "idle", null, PausedRate, rule);
         else if (_gameMode.Active) gate = new Gate(false, "game_mode", null, PausedRate, rule);
-        else if (rule.Mode == Modes.Off) gate = new Gate(false, "window", WeekSchedule.NextOpen(segments), PausedRate, rule);
+        else if (allowed.Count == 0)
+        {
+            // everything waits: said as for the first download in the queue (its window, or the daily limit),
+            // until the first moment any of them may go on
+            var why = rules[0].R.Why ?? "window";
+            var until = rules.Select(x => x.R.Until).Where(u => u is not null).DefaultIfEmpty(null).Min();
+            gate = new Gate(false, why, until, PausedRate, rule);
+        }
         else if (s.LiveFirst && now < _liveUntil) gate = new Gate(false, "live", null, PausedRate, rule);
         else if (now < _offlineUntil) gate = new Gate(false, "offline", _offlineUntil, PausedRate, rule);
-        else gate = new Gate(true, null, segments[0].End, rule.CapBytesPerSecond ?? double.PositiveInfinity, rule);
+        else gate = new Gate(true, null, best.Until, rule.CapBytesPerSecond ?? double.PositiveInfinity, rule);
 
         if (bytesLastSecond is { } achieved)
         {
@@ -409,9 +486,12 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         lock (_lock)
         {
             var now = _time.GetUtcNow();
+            var runnable = _runnable;
             foreach (var job in _store.Open())
             {
                 if (job.State == JobStates.Paused) continue;
+                // another download has the more generous rule right now (priority, or a window for it)
+                if (!runnable.Contains(job.Id)) continue;
                 if (TakeFrom(job, now) is { } item)
                 {
                     if (job.State == JobStates.Waiting) _store.Started(job.Id);

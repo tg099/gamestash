@@ -34,7 +34,7 @@ export type Job = {
 	hint: Hint | null;
 };
 export type Hint = { kind: 'recent' | 'weekday' | 'often' | 'rare'; days: number | null; weekday: number | null };
-export type GateReason = 'idle' | 'game_mode' | 'window' | 'live' | 'offline';
+export type GateReason = 'idle' | 'game_mode' | 'window' | 'daily' | 'live' | 'offline';
 export type Status = {
 	state: 'running' | 'starting' | 'idle' | 'paused';
 	reason: GateReason | null;
@@ -45,6 +45,8 @@ export type Status = {
 	speed: number;
 	connections: number;
 	zone: string;
+	/** bytes from the internet today, for the daily limit */
+	today: number;
 	latency: { phase: 'learning' | 'rising' | 'holding' | 'backing' | 'quiet'; base_ms: number | null; current_ms: number | null; target: number };
 };
 export type GameSource = { id: string; label: string; reason: string | null; since: number; until: number | null };
@@ -59,7 +61,13 @@ export type Overview = {
 };
 
 export type Mode = 'off' | 'limited' | 'full';
-export type Window = { days: number[]; start: string; end: string; mode: Mode; mbit: number | null };
+export type Kind = 'update' | 'new';
+/** the platforms a time window can be limited to (cache keys) */
+export const PLATFORMS = ['steam', 'epicgames', 'uplay', 'blizzard', 'riot'];
+/** `kinds`, `services`: the window is only for these downloads (null: all) */
+export type Window = { days: number[]; start: string; end: string; mode: Mode; mbit: number | null; kinds?: Kind[] | null; services?: string[] | null };
+/** downloads that skip windows, limits and the daily limit */
+export type Priority = { purchase: boolean; request: boolean; manual: boolean; preload: boolean; played: boolean; played_days: number };
 export type Settings = {
 	windows: Window[];
 	outside: Mode;
@@ -67,6 +75,9 @@ export type Settings = {
 	latency_control: boolean;
 	live_first: boolean;
 	smart_order: boolean;
+	/** at most this many GB per day; null: no limit */
+	daily_gb: number | null;
+	priority: Priority | null;
 };
 export type ApiKey = { id: number; name: string; created_at: number; last_used_at: number | null };
 
@@ -264,6 +275,8 @@ export function statusText(o: Overview, speedText: (bps: number) => string): str
 			return t('prefill.status.gameMode', { who: whoPlays(o.game_mode) });
 		case 'window':
 			return s.until ? t('prefill.status.window', { when: when(s.until) }) : t('prefill.status.windowNever');
+		case 'daily':
+			return t('prefill.status.daily', { when: s.until ? when(s.until) : '' });
 		case 'live':
 			return t('prefill.status.live');
 		case 'offline':

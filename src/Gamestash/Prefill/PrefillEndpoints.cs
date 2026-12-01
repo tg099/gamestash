@@ -181,6 +181,8 @@ public static class PrefillEndpoints
             Speed = engine.Speed,
             engine.Connections,
             Zone = engine.ZoneName,
+            // the daily limit: what came from the internet today
+            Today = engine.BytesToday,
             Latency = new
             {
                 Phase = lat.State.ToString().ToLowerInvariant(),

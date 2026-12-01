@@ -69,6 +69,10 @@ Gamestash behält diesen Kern, mit derselben DNS-Einrichtung und demselben Cache
   wird (zuletzt, oft oder meist an diesem Wochentag), kommt zuerst. Per Ziehen lässt sich ein Download festlegen.
 - Ein Zeitplan mit Zeitfenstern pro Wochentag: volle Geschwindigkeit, auf einen Wert begrenzt oder keine
   Downloads.
+  Ein Zeitfenster kann nur für Updates oder neue Spiele und nur für einzelne Plattformen gelten. Dazu auf
+  Wunsch ein Tageslimit in GB.
+- Vorrang für neu gekaufte Spiele, freigegebene Anfragen, von Hand gestartete Downloads, Vorab-Downloads
+  oder Updates kürzlich gespielter Spiele: Sie umgehen Zeitplan und Limits.
 - „PCs haben Vorrang“: Die eigenen Downloads von Gamestash warten, solange ein PC aus dem Internet lädt.
 - Leitung teilen: Gamestash beobachtet die Antwortzeit der Leitung und bremst, wenn jemand anderes
   Bandbreite braucht.

@@ -2,16 +2,18 @@
 	import { t } from '../i18n.svelte.ts';
 	import { dayShort, minutes, type Mode, type Settings } from './prefill.svelte.ts';
 
-	// The week at a glance: one bar per day, midnight to midnight, coloured by what applies when.
+	// The week at a glance: one bar per day, midnight to midnight, coloured by what applies when. Windows
+	// for some downloads only (updates, a platform) aren't drawn: the bars show the plan for everything.
 	let { settings, zone }: { settings: Settings; zone?: string } = $props();
 
 	const STRICT: Record<Mode, number> = { off: 0, limited: 1, full: 2 };
+	const general = $derived(settings.windows.filter((w) => !w.kinds && !w.services));
 
 	/** the rule at a minute of a day, as the server decides it: the stricter window wins */
 	function at(day: number, m: number): { mode: Mode; mbit: number | null } {
 		const yesterday = day === 1 ? 7 : day - 1;
 		let best: { mode: Mode; mbit: number | null } | null = null;
-		for (const w of settings.windows) {
+		for (const w of general) {
 			const s = minutes(w.start);
 			const e = minutes(w.end);
 			const inside = s < e ? w.days.includes(day) && m >= s && m < e : (w.days.includes(day) && m >= s) || (w.days.includes(yesterday) && m < e);
@@ -25,7 +27,7 @@
 	const days = $derived(
 		[1, 2, 3, 4, 5, 6, 7].map((day) => {
 			const cuts = new Set([0, 1440]);
-			for (const w of settings.windows) {
+			for (const w of general) {
 				cuts.add(minutes(w.start));
 				cuts.add(minutes(w.end));
 			}
