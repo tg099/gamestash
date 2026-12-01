@@ -23,8 +23,9 @@
 	<div class="nb-row">
 		<div class="lead">
 			{#if back}
-				<button class="gbtn round glass lq" onclick={back.run} aria-label={t('nav.back', { label: back.label })} title={t('nav.back', { label: back.label })}>
-					<Glyph name="chevronLeft" size={22} weight={2.6} />
+				<button class="gbtn glass lq back" onclick={back.run} aria-label={t('nav.back', { label: back.label })}>
+					<Glyph name="chevronLeft" size={20} weight={2.6} />
+					<span class="clip">{back.label}</span>
 				</button>
 			{/if}
 		</div>
@@ -65,7 +66,8 @@
 	.nb-row {
 		position: relative;
 		display: grid;
-		grid-template-columns: 1fr auto 1fr;
+		/* the buttons keep their words ("‹ Einstellungen"); the title in between gives way */
+		grid-template-columns: auto minmax(0, 1fr) auto;
 		align-items: center;
 		height: var(--bar);
 		padding: 0 16px;
@@ -86,12 +88,22 @@
 	.trail {
 		justify-content: flex-end;
 	}
+	/* "‹ Einstellungen": the same way back as on every pushed page (SheetBar) */
+	.lead > .back {
+		flex: 0 1 auto;
+		min-width: 0;
+		max-width: 58vw; /* a long name is cut, not the title pushed out */
+		padding: 0 14px 0 8px;
+		gap: 2px;
+		grid-template-columns: auto minmax(0, 1fr);
+	}
 	.lead > :global(*),
 	.trail > :global(*) {
 		flex: none;
 	}
 	.title {
-		max-width: calc(100vw - 260px);
+		justify-self: center;
+		max-width: 100%;
 		font-size: var(--f-body);
 		font-weight: 600;
 		opacity: 0;

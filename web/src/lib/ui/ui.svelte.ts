@@ -187,6 +187,8 @@ class Nav {
 	tab = $state<Tab>('home');
 	/** the open settings area, null = the list (phone) or the first area (desktop) */
 	sub = $state<string | null>(null);
+	/** the settings area on screen, as the list names it (the start of a page's path) */
+	areaLabel = $state('');
 
 	init(path: string) {
 		pages.reset();
@@ -246,7 +248,22 @@ type PageEntry = {
 	/** fully in place: what lies underneath can't be seen */
 	covers: boolean;
 	close: (instant?: boolean) => void;
+	/** what the page is called in the path of the pages above it */
+	label: string;
 };
+
+/** One step of a page's path: where it was opened from, and how to get back there. */
+export type Crumb = { label: string; run: () => void };
+
+/** Desktop settings: pages open beside the list of areas, which stays (the shell moves their layer). */
+export const inPane = () => !ui.phone && nav.tab === 'settings';
+
+/** The path to a page: the tab (or the settings area) and the pages it was opened from. */
+export function crumbsOf(id: number): Crumb[] {
+	const tab = TABS.find((x) => x.id === nav.tab)!;
+	const root = nav.tab === 'settings' && nav.areaLabel ? nav.areaLabel : t(tab.label);
+	return [{ label: root, run: () => pages.popAll() }, ...pages.below(id).map((p) => ({ label: p.label, run: () => pages.closeAbove(p.id) }))];
+}
 
 class Pages {
 	/** bottom → top, including pages still sliding out */
@@ -289,11 +306,29 @@ class Pages {
 		return this.stack.findIndex((p) => p.id === id);
 	}
 
-	add(id: number, close: (instant?: boolean) => void) {
+	add(id: number, close: (instant?: boolean) => void, label = '') {
 		const e = this.stack.find((p) => p.id === id);
 		if (e) e.shown = true;
-		else this.stack.push({ id, shown: true, covers: false, close });
+		else this.stack.push({ id, shown: true, covers: false, close, label });
 		this.#schedule();
+	}
+
+	setLabel(id: number, label: string) {
+		const e = this.stack.find((p) => p.id === id);
+		if (e && e.label !== label) e.label = label;
+	}
+
+	/** the open pages under this one, bottom first */
+	below(id: number) {
+		const i = this.stack.findIndex((p) => p.id === id);
+		return i < 0 ? [] : this.stack.slice(0, i).filter((p) => p.shown);
+	}
+
+	/** back to this page: the ones opened from it close */
+	closeAbove(id: number) {
+		const i = this.stack.findIndex((p) => p.id === id);
+		const next = this.stack.slice(i + 1).find((p) => p.shown);
+		next?.close();
 	}
 
 	setCovers(id: number, covers: boolean) {

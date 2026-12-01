@@ -14,7 +14,7 @@
 	import LinkSheet from '#lib/ui/steam/LinkSheet.svelte';
 	import { t } from '#lib/ui/i18n.svelte.ts';
 	import { project, Spring, VelocityTracker } from '#lib/ui/motion.ts';
-	import { nav, pages, TABS, ui, userHue, type NavState, type Tab } from '#lib/ui/ui.svelte.ts';
+	import { inPane, nav, pages, TABS, ui, userHue, type NavState, type Tab } from '#lib/ui/ui.svelte.ts';
 	import Downloads from '#lib/ui/views/Downloads.svelte';
 	import Games from '#lib/ui/views/Games.svelte';
 	import Overview from '#lib/ui/views/Overview.svelte';
@@ -116,8 +116,9 @@
 {#if ready}
 	<div class="stage">
 		<div class="shell" style:--chrome-bottom={ui.phone ? 'calc(var(--safe-bottom) + 110px)' : '100px'}>
-			<!-- under a pushed page the tab's view is out of reach (and, once covered, not drawn) -->
-			<main class="content" class:covered={pages.covered} inert={pages.depth > 0} aria-hidden={pages.depth > 0 || undefined}>
+			<!-- under a pushed page the tab's view is out of reach (and, once covered, not drawn); in the
+			     desktop's settings the pages only cover the open area, and the list beside it stays -->
+			<main class="content" class:covered={pages.covered && !inPane()} inert={pages.depth > 0 && !inPane()} aria-hidden={(pages.depth > 0 && !inPane()) || undefined}>
 				{#each TABS as tb (tb.id)}
 					<div class="tab view" class:parked={nav.tab !== tb.id} data-tab={tb.id} aria-hidden={nav.tab !== tb.id ? 'true' : undefined} inert={nav.tab !== tb.id}>
 						{#if tb.id === 'home'}<Overview />
@@ -128,7 +129,7 @@
 				{/each}
 			</main>
 			<!-- pages pushed over the view (Sheet.svelte) land here: in the content area, under the sidebar and tab bar -->
-			<div class="pages" id="gs-pages"></div>
+			<div class="pages" class:in-pane={inPane()} id="gs-pages"></div>
 
 			<!-- desktop: a glass sidebar floating over the content -->
 			<aside class="sidebar glass" aria-label={t('nav.sidebar')}>
@@ -215,6 +216,15 @@
 		z-index: 10;
 		inset: 0;
 		pointer-events: none;
+	}
+	/* desktop settings: beside the list of areas (Settings.svelte: 32px inset + 280px list); the
+	   page's own inset (32px) then puts its title where the area's boxes start */
+	.shell {
+		--pane-x: calc(var(--side) + 312px);
+	}
+	.pages.in-pane {
+		left: var(--pane-x);
+		--side: 0px;
 	}
 
 	/* ------------------------------------------------ dock (phone) */

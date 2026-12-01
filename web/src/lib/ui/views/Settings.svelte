@@ -15,7 +15,7 @@
 	import ThemePicker from '../ThemePicker.svelte';
 	import UsersPanel from '../UsersPanel.svelte';
 	import { i18n, t, type Key, type LangPref } from '../i18n.svelte.ts';
-	import { ago, nav, ui, userHue } from '../ui.svelte.ts';
+	import { ago, nav, pages, ui, userHue } from '../ui.svelte.ts';
 	import DnsPanel from '../extras/DnsPanel.svelte';
 	import HaPanel from '../extras/HaPanel.svelte';
 	import NotifyPanel from '../extras/NotifyPanel.svelte';
@@ -64,6 +64,11 @@
 	// desktop always shows an area; the phone shows the list until one is picked
 	const current = $derived(shown.find((a) => a.id === nav.sub) ?? (ui.phone ? null : shown[0]));
 
+	// pages opened from an area name it in their path ("Personen › Alex")
+	$effect(() => {
+		nav.areaLabel = current ? t(current.label) : t('tab.settings');
+	});
+
 	$effect(() => {
 		if (!onTab) return;
 		loadAbout();
@@ -97,7 +102,7 @@
 		if (!p || !l) return;
 		const fit = () => {
 			const first = p.querySelector('.section-head, .group, .plat');
-			const box = l.querySelector('.group');
+			const box = l.querySelector('.areas');
 			headRoom = first && !first.matches('.section-head') && box ? box.getBoundingClientRect().top - l.getBoundingClientRect().top : 0;
 		};
 		fit();
@@ -174,6 +179,26 @@
 							<span class="grow clip">{t(a.label)}</span>
 							{#if badge(a.id)}<span class="dot" title={t('set.needsLook')}></span>{/if}
 							<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	{/each}
+{/snippet}
+
+<!-- desktop: a second sidebar beside the first, in its style – no boxes, no coloured tiles -->
+{#snippet sideList()}
+	{#each groups as g (g.label)}
+		{#if g.areas.length}
+			<p class="list-head">{t(g.label)}</p>
+			<ul class="areas">
+				{#each g.areas as a (a.id)}
+					<li>
+						<button class="area" aria-current={current?.id === a.id ? 'page' : undefined} onclick={() => nav.openSettings(a.id)}>
+							<Glyph name={a.icon} size={18} weight={2} />
+							<span class="grow clip">{t(a.label)}</span>
+							{#if badge(a.id)}<span class="dot" title={t('set.needsLook')}></span>{/if}
 						</button>
 					</li>
 				{/each}
@@ -343,9 +368,10 @@
 			{/if}
 		{:else}
 			<div class="split">
-				<nav class="list" aria-label={t('tab.settings')} bind:this={listEl}>{@render list()}</nav>
+				<nav class="list" aria-label={t('tab.settings')} bind:this={listEl}>{@render sideList()}</nav>
 				{#if current}
-					<div class="pane" bind:this={pane} style:padding-top="{headRoom}px">
+					<!-- a page opened from the area covers it (the shell puts it there); the list stays -->
+					<div class="pane" bind:this={pane} style:padding-top="{headRoom}px" inert={pages.depth > 0}>
 						{#key current.id}<Settle>{@render area(current)}</Settle>{/key}
 					</div>
 				{/if}
@@ -401,13 +427,43 @@
 		   list has above it at rest (~9px), or a long area pushes it down and the page jumps. */
 		top: 0;
 	}
-	.split .areas .cell {
-		min-height: 46px;
-		padding-top: 7px;
-		padding-bottom: 7px;
+	.split .list-head {
+		padding: 0 12px 6px;
+		font-size: var(--f-foot);
 	}
-	.split .areas .chev {
-		display: none;
+	.split .areas {
+		display: grid;
+		gap: 2px;
+		margin: 0 0 20px;
+		padding: 0;
+		list-style: none;
+	}
+	.area {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		min-height: 36px;
+		padding: 0 12px;
+		border-radius: 999px;
+		color: var(--label);
+		font-size: var(--f-sub);
+		text-align: left;
+		transition: background 160ms var(--ease);
+	}
+	.area :global(.glyph) {
+		flex: none;
+		color: var(--label-2);
+	}
+	.area:hover {
+		background: var(--fill-3);
+	}
+	.area[aria-current='page'] {
+		background: var(--fill-2);
+		font-weight: 500;
+	}
+	.area[aria-current='page'] :global(.glyph) {
+		color: var(--accent-text);
 	}
 	/* one width for every area: rows stay readable, boxes line up from area to area */
 	.pane {

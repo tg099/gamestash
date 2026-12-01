@@ -12,6 +12,7 @@ export const de = {
 	'tab.home': 'Übersicht',
 	'tab.games': 'Spiele',
 	'tab.downloads': 'Downloads',
+	'nav.path': 'Pfad',
 	'nav.back': 'Zurück zu {label}',
 	'nav.sidebar': 'Seitenleiste',
 	'nav.tabs': 'Bereiche',

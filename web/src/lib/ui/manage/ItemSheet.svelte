@@ -44,11 +44,8 @@
 	<div class="wrap">
 		{#if it}
 			<div class="hero">
-				{#if it.image_url}
-					<img src={it.image_url} alt="" />
-					<p class="t-title3 strong">{name}</p>
-				{/if}
 				<p class="t-sub t-2">{serviceName(service)}{it.game_id ? ` · ${t('manage.gameId', { id: it.game_id })}` : ''}</p>
+				{#if it.image_url}<img src={it.image_url} alt="" />{/if}
 			</div>
 
 			<div class="section">
@@ -113,23 +110,19 @@
 	.wrap {
 		padding: 4px 0 8px;
 	}
+	/* under the large title: what it is, then its artwork */
 	.hero {
 		display: grid;
-		justify-items: center;
-		gap: 4px;
-		padding: 4px 24px 24px;
-		text-align: center;
+		justify-items: start;
+		gap: 16px;
+		margin: -8px 16px 28px;
 	}
 	.hero img {
-		width: min(100%, 320px);
+		width: min(100%, 360px);
 		aspect-ratio: 460 / 215;
-		margin-bottom: 10px;
 		border-radius: 14px;
 		object-fit: cover;
 		box-shadow: 0 12px 30px -14px rgb(0 0 0 / 0.45);
-	}
-	.strong {
-		font-weight: 500;
 	}
 	.part {
 		gap: 8px;

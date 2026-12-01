@@ -50,7 +50,10 @@ the work since.
 
 **Interface**
 - Pages instead of popups: settings have one page per area, and games, storage details and other dialogs
-  open as their own pages.
+  open as their own pages. Every page starts the same way: its title on the left, with the path to it above
+  on the desktop ("Settings › People") and "‹ People" on phones. On the desktop, pages opened from the
+  settings appear next to the list of areas, which stays in place.
+- Changes to a person are saved as they are made; there is no Save button any more.
 - Redesigned game page.
 - Reworked wording in both languages, with consistent terms across all screens (see
   [docs/glossary.md](docs/glossary.md)).

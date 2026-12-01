@@ -14,6 +14,7 @@ export const en: Record<keyof typeof de, string | ((v: V) => string)> = {
 	'tab.home': 'Overview',
 	'tab.games': 'Games',
 	'tab.downloads': 'Downloads',
+	'nav.path': 'Path',
 	'nav.back': 'Back to {label}',
 	'nav.sidebar': 'Sidebar',
 	'nav.tabs': 'Sections',

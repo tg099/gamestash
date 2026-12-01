@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { del, post, put } from '#lib/api.ts';
 	import { app } from '#lib/state.svelte.ts';
 	import Glyph from './Glyph.svelte';
@@ -36,9 +37,14 @@
 	let tried = $state(false);
 	let loadedFor: number | null = null;
 
-	// closed: the next opening starts from the stored values again, even for the same person
+	// closed: what was still being typed is kept, and the next opening starts from the stored
+	// values again, even for the same person
 	$effect(() => {
-		if (!ui.userOpen) loadedFor = null;
+		if (ui.userOpen) return;
+		untrack(() => {
+			if (loadedFor) saveEdit();
+		});
+		loadedFor = null;
 	});
 	$effect(() => {
 		if (!ui.userOpen || editing === null || loadedFor === editing) return;
@@ -68,32 +74,47 @@
 	const valid = $derived(!nameErr && !userErr);
 	const dirty = $derived(!user || name.trim() !== user.display_name || username !== user.username || admin !== user.is_admin);
 
-	async function save() {
+	/** a new person: created with "Anlegen" (the start password comes back once) */
+	async function create() {
 		tried = true;
 		if (!valid || busy) return;
-		if (startPw && isNew) return (ui.userOpen = false); // created already, this is "Done"
+		if (startPw) return done(); // created already, this is "Done"
 		busy = true;
 		try {
-			if (isNew) {
-				const r = await post<{ id: number; password: string }>('/api/admin/users', { display_name: name.trim(), username, is_admin: admin });
-				startPw = r.password;
-				await users.load();
-				ui.say(t('users.created', { name: name.trim() }), 'users');
-			} else if (user) {
-				if (name.trim() !== user.display_name || username !== user.username)
-					await put(`/api/admin/users/${user.id}`, { display_name: name.trim(), username });
-				if (admin !== user.is_admin && !lastAdmin && !isMe) await put(`/api/admin/users/${user.id}/admin`, { is_admin: admin });
-				await users.load();
-				if (isMe) await app.boot();
-				ui.say(t('toast.saved'));
-				ui.userOpen = false;
-			}
+			const r = await post<{ id: number; password: string }>('/api/admin/users', { display_name: name.trim(), username, is_admin: admin });
+			startPw = r.password;
+			await users.load();
+			ui.say(t('users.created', { name: name.trim() }), 'users');
 		} catch (e) {
 			ui.fail(e);
 		} finally {
 			busy = false;
 		}
 	}
+
+	/** someone who exists: every change is kept as it is made (a field when it is left, Admin at once) */
+	async function saveEdit() {
+		const u = user;
+		if (!u || isNew || busy || !dirty) return;
+		tried = true;
+		if (!valid) return;
+		busy = true;
+		try {
+			if (name.trim() !== u.display_name || username !== u.username) await put(`/api/admin/users/${u.id}`, { display_name: name.trim(), username });
+			if (admin !== u.is_admin && !lastAdmin && !isMe) await put(`/api/admin/users/${u.id}/admin`, { is_admin: admin });
+			await users.load();
+			if (isMe) await app.boot();
+			ui.say(t('toast.saved'));
+		} catch (e) {
+			ui.fail(e);
+			name = u.display_name;
+			username = u.username;
+			admin = u.is_admin;
+		} finally {
+			busy = false;
+		}
+	}
+	const leave = (e: KeyboardEvent) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur();
 	function reset() {
 		if (!user || isMe) return;
 		const u = user;
@@ -131,12 +152,9 @@
 			}
 		};
 	}
+	const done = () => void (ui.userOpen = false);
 	const confirm = $derived(
-		isNew
-			? startPw
-				? { label: t('common.done'), run: () => (ui.userOpen = false) }
-				: { label: t('users.createShort'), run: save, disabled: !valid || busy }
-			: { label: t('common.save'), run: save, disabled: !valid || busy || !dirty }
+		isNew ? (startPw ? { label: t('common.done'), run: done } : { label: t('users.createShort'), run: create, disabled: !valid || busy }) : undefined
 	);
 </script>
 
@@ -147,9 +165,10 @@
 	<div class="wrap">
 		<div class="me">
 			<span class="av uav" style:--uh={userHue(user?.id ?? (username || 'new'))}>{(name || '?').charAt(0).toUpperCase()}</span>
-			{#if user}
-				<p class="t-sub t-2">{user.must_change_password ? t('users.neverSignedIn') : t('users.seen', { ago: ago(user.last_seen_at) })}</p>
-			{/if}
+			<p class="t-sub t-2">
+				{#if user}{user.must_change_password ? t('users.neverSignedIn') : t('users.seen', { ago: ago(user.last_seen_at) })}
+				{:else}{t('users.startPwBefore')}{/if}
+			</p>
 		</div>
 
 		{#if startPw}
@@ -170,12 +189,12 @@
 				<div class="group">
 					<label class="cell">
 						<span class="lbl">{t('users.name')}</span>
-						<input class="in" bind:value={name} placeholder={t('users.namePh')} maxlength="60" autocomplete="off" />
+						<input class="in" bind:value={name} onblur={saveEdit} onkeydown={leave} placeholder={t('users.namePh')} maxlength="60" autocomplete="off" />
 					</label>
 					<label class="cell">
 						<span class="lbl">{t('users.username')}</span>
 						<span class="at">@</span>
-						<input class="in" bind:value={username} oninput={() => (userTouched = true)} maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false" />
+						<input class="in" bind:value={username} oninput={() => (userTouched = true)} onblur={saveEdit} onkeydown={leave} maxlength="32" autocapitalize="off" autocomplete="off" spellcheck="false" />
 					</label>
 				</div>
 				{#if (tried || name) && nameErr}<p class="section-foot warn">{nameErr}</p>{/if}
@@ -189,7 +208,7 @@
 						{#if lastAdmin || isMe}
 							<span class="value">{admin ? t('common.yes') : t('common.no')}</span>
 						{:else}
-							<Switch bind:checked={admin} label={t('users.admin')} />
+							<Switch bind:checked={() => admin, (v) => ((admin = v), saveEdit())} label={t('users.admin')} />
 						{/if}
 					</div>
 				</div>
@@ -197,9 +216,7 @@
 			</div>
 		{/if}
 
-		{#if isNew && !startPw}
-			<p class="section-foot pre">{t('users.startPwBefore')}</p>
-		{:else if user && !isMe}
+		{#if user && !isMe}
 			<div class="section">
 				<div class="group">
 					<button class="cell" onclick={reset}><span class="grow">{t('users.resetPw')}</span></button>
@@ -221,22 +238,22 @@
 	.wrap {
 		padding: 4px 0 8px;
 	}
+	/* under the large title: who it is, at a glance */
 	.me {
-		display: grid;
-		justify-items: center;
-		gap: 8px;
-		padding: 4px 16px 24px;
-		text-align: center;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin: -8px 16px 24px;
 	}
 	.av {
 		display: grid;
 		place-items: center;
-		width: 76px;
-		height: 76px;
+		flex: none;
+		width: 44px;
+		height: 44px;
 		border-radius: 50%;
-		font-size: 2rem;
+		font-size: 1.2rem;
 		font-weight: 600;
-		box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.35);
 	}
 	.at {
 		color: var(--label-2);

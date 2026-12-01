@@ -4,23 +4,37 @@
 	let counter = 0;
 	const KEY = Symbol('page');
 
-	/** for the page's own bar (SheetBar): how to go back */
-	export function pageContext(): { close: () => void } | undefined {
+	export type PageContext = {
+		/** back one page */
+		close: () => void;
+		/** where the page was opened from: the tab or settings area, then the pages under it */
+		readonly crumbs: Crumb[];
+		/** the page's large title has scrolled away under the bar */
+		readonly titleGone: boolean;
+		/** the bar names the page; `own`: the content shows that name itself (a game's hero) */
+		setTitle: (title: string, own: boolean) => void;
+	};
+
+	/** for the page's own bar (SheetBar) */
+	export function pageContext(): PageContext | undefined {
 		return getContext(KEY);
 	}
 </script>
 
 <script lang="ts">
 	import { onDestroy, setContext, tick, untrack, type Snippet } from 'svelte';
+	import type { Crumb } from './ui.svelte.ts';
 	import { settled } from '#lib/api.ts';
 	import { project, reducedMotion, Spring, VelocityTracker } from './motion.ts';
 	import SheetBar from './SheetBar.svelte';
-	import { pages } from './ui.svelte.ts';
+	import { crumbsOf, pages } from './ui.svelte.ts';
 
 	// A page pushed over the current view, the way a navigation stack does it: it slides in from the
-	// right and covers the content area (the sidebar and the phone's tab bar stay), and it has a
-	// history entry of its own, so Back – ours, the browser's, Android's – takes it away again.
-	// Pages opened from a page stack on top of it. Phones: an edge swipe from the left goes back.
+	// right and covers the content area (the sidebar and the phone's tab bar stay; in the desktop's
+	// settings also the list of areas), and it has a history entry of its own, so Back – ours, the
+	// browser's, Android's – takes it away again. Pages opened from a page stack on top of it.
+	// Phones: an edge swipe from the left goes back. Every page starts like a tab's page: its large
+	// title on the left, with the path to it above (desktop) or "‹ where you came from" (phone).
 	let {
 		open = $bindable(false),
 		scrollY = $bindable(0),
@@ -63,7 +77,31 @@
 	const isTop = $derived(mounted && pages.isTop(id));
 	const hidden = $derived(mounted && pages.coveredAbove(id));
 
-	setContext(KEY, { close: () => dismiss() });
+	let barTitle = $state('');
+	let ownTitle = $state(false);
+	let titleEl: HTMLElement | undefined = $state();
+	let headEl: HTMLElement | undefined = $state();
+	const title = $derived(barTitle || label);
+	const crumbs = $derived(mounted ? crumbsOf(id) : []);
+	const titleGone = $derived(!!titleEl && !!headEl && scrollY > titleEl.offsetTop + titleEl.offsetHeight - headEl.offsetHeight);
+
+	setContext<PageContext>(KEY, {
+		close: () => dismiss(),
+		get crumbs() {
+			return crumbs;
+		},
+		get titleGone() {
+			return titleGone;
+		},
+		setTitle: (t, own) => {
+			barTitle = t;
+			ownTitle = own;
+		}
+	});
+
+	$effect(() => {
+		if (mounted) pages.setLabel(id, title);
+	});
 
 	$effect(() => {
 		const o = open;
@@ -77,7 +115,7 @@
 		shown = true;
 		open = true;
 		leaving = false;
-		pages.add(id, close);
+		pages.add(id, close, title);
 		if (!mounted) {
 			W = window.innerWidth;
 			restoreFocus = document.activeElement as HTMLElement | null;
@@ -228,9 +266,12 @@
 	>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="scroller" bind:this={bodyEl} onscroll={() => (scrollY = bodyEl?.scrollTop ?? 0)}>
-			<div class="col">{@render children?.()}</div>
+			<div class="col">
+				{#if !ownTitle}<h1 class="t-large ptitle" bind:this={titleEl}>{title}</h1>{/if}
+				{@render children?.()}
+			</div>
 		</div>
-		<header class="head" class:solid={scrollY > 2}>
+		<header class="head" class:solid={scrollY > 2} bind:this={headEl}>
 			<span class="edge" aria-hidden="true"></span>
 			{#if header}{@render header()}{:else}<SheetBar title={label} />{/if}
 		</header>
@@ -267,10 +308,13 @@
 		padding-bottom: var(--chrome-bottom, 24px);
 		-webkit-overflow-scrolling: touch;
 	}
-	/* one readable column: rows never stretch across a wide window */
+	/* one readable column on the left, where every page starts: rows never stretch across a wide window */
 	.col {
 		max-width: var(--page-col);
-		margin: 0 auto;
+	}
+	.ptitle {
+		padding: 0 16px 20px;
+		overflow-wrap: anywhere;
 	}
 	.head {
 		position: absolute;
@@ -301,7 +345,11 @@
 	}
 	@media (min-width: 721px) {
 		.page {
-			--page-col: 800px;
+			/* the settings' area column (920px) and its inset */
+			--page-col: 952px;
+		}
+		.ptitle {
+			padding-bottom: 28px;
 		}
 		.scroller {
 			scrollbar-gutter: stable;
