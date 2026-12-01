@@ -14,6 +14,7 @@ using Gamestash.Metrics;
 using Gamestash.Notify;
 using Gamestash.Platforms;
 using Gamestash.Prefill;
+using Gamestash.Riot;
 using Gamestash.Proxy;
 using Gamestash.Steam;
 using Gamestash.Updates;
@@ -103,6 +104,7 @@ builder.Services.AddExtras();
 builder.Services.AddPlatforms();
 builder.Services.AddEpic();
 builder.Services.AddBlizzard();
+builder.Services.AddRiot();
 builder.Services.AddHealth();
 builder.Services.AddPrometheus();
 // contracts between features: do-nothing defaults unless a feature registered the real one

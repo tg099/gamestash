@@ -11,7 +11,7 @@
 	let { service, active }: { service: Service; active: boolean } = $props();
 	let s = $state<PSettings | null>(null);
 	const LOCALES = ['deDE', 'enUS', 'enGB', 'frFR', 'esES', 'itIT', 'plPL', 'ruRU', 'ptBR', 'koKR', 'zhTW', 'zhCN'];
-	const MODES: Mode[] = $derived(service === 'blizzard' ? ['auto', 'ask', 'never'] : ['auto', 'played', 'ask', 'never']);
+	const MODES: Mode[] = $derived(service === 'epicgames' ? ['auto', 'played', 'ask', 'never'] : ['auto', 'ask', 'never']);
 	const textOf = (m: Mode) => (m === 'auto' || m === 'played' ? `plat.mode.${m}Text` : `steam.mode.${m}Text`) as Key;
 
 	$effect(() => {

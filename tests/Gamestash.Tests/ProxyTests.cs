@@ -127,6 +127,47 @@ public sealed class ProxyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Several_ranges_are_answered_in_parts_like_a_cdn()
+    {
+        // Riot's patcher asks for several pieces of a bundle at once and wants 206 with one part per range
+        const int size = 3_000_000;
+        foreach (var round in new[] { "miss", "hit" })
+        {
+            var r = await _app.Get("lol.dyn.riotcdn.net", $"/file/{size}", "bytes=1048000-1049999,10-19,15-24,2999990-");
+            Assert.Equal(206, r.Status);
+            var type = r.Headers.ContentType.ToString();
+            Assert.StartsWith("multipart/byteranges; boundary=", type);
+            Assert.Equal(r.Body.Length, r.Headers.ContentLength);
+            var parts = ReadParts(r.Body, type["multipart/byteranges; boundary=".Length..]);
+            Assert.Equal(["bytes 10-24/3000000", "bytes 1048000-1049999/3000000", "bytes 2999990-2999999/3000000"], parts.Select(p => p.Range));
+            Assert.Equal(FakeCdn.Content(10, 15), parts[0].Body);
+            Assert.Equal(FakeCdn.Content(1_048_000, 2000), parts[1].Body);
+            Assert.Equal(FakeCdn.Content(2_999_990, 10), parts[2].Body);
+        }
+
+        // ranges that touch become one: a plain 206
+        var one = await _app.Get("lol.dyn.riotcdn.net", $"/file/{size}", "bytes=0-9,10-19");
+        Assert.Equal(206, one.Status);
+        Assert.Equal($"bytes 0-19/{size}", one.Headers.ContentRange.ToString());
+        Assert.Equal(FakeCdn.Content(0, 20), one.Body);
+    }
+
+    private static List<(string Range, byte[] Body)> ReadParts(byte[] body, string boundary)
+    {
+        var text = System.Text.Encoding.Latin1.GetString(body);
+        Assert.EndsWith($"\r\n--{boundary}--\r\n", text);
+        var parts = new List<(string, byte[])>();
+        foreach (var chunk in text[..text.LastIndexOf($"\r\n--{boundary}--", StringComparison.Ordinal)].Split($"--{boundary}\r\n").Skip(1))
+        {
+            var part = chunk.EndsWith("\r\n", StringComparison.Ordinal) ? chunk[..^2] : chunk;
+            var split = part.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            var range = part[..split].Split("\r\n").Single(h => h.StartsWith("Content-Range: ", StringComparison.Ordinal))["Content-Range: ".Length..];
+            parts.Add((range, System.Text.Encoding.Latin1.GetBytes(part[(split + 4)..])));
+        }
+        return parts;
+    }
+
+    [Fact]
     public async Task Upstream_is_always_asked_in_whole_slices_with_the_loop_header()
     {
         await _app.Get(Blizzard, "/file/1500000", "bytes=10-20");

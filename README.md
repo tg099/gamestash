@@ -49,6 +49,8 @@ that core, compatible with the same DNS setup and the same cache layout, and bui
 - Epic Games: link accounts, library, optional parts per game.
 - Battle.net: no account needed; pick the games installed in your home and their languages. Only the parts
   of Blizzard's archives that a client actually reads are downloaded.
+- League of Legends: no account needed; always there in the Riot library. Client and game for Windows
+  (region EUW) in the chosen languages, kept on the newest version.
 - Keep games up to date: every update automatically, only for recently played games, after asking you, or
   never.
 - Newly bought games can be downloaded right away, pre-ordered ones before release.

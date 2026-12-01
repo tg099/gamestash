@@ -11,8 +11,8 @@ namespace Gamestash.Tests.Platforms;
 /// <summary>A platform whose games and files the test decides; it stands in for Epic and Battle.net.</summary>
 public sealed class FakePlatform : IGamePlatform
 {
-    public const string Host = "l3cdn.riotgames.com"; // a host on the "riot" list: cache key "riot"
-    public string Service => "riot";
+    public const string Host = "uplaypc-s-ubisoft.cdn.ubi.com"; // a host on the "uplay" list: cache key "uplay"
+    public string Service => "uplay";
     public IReadOnlyList<KeyValuePair<string, string>> Headers => [];
     public string Version = "v1";
     public List<PrefillItem> Files = [new(Host, "/file/2500000", 2_500_000), new(Host, "/file/3000", 3000)];
@@ -48,11 +48,11 @@ public sealed class PlatformTests : IAsyncLifetime
     {
         SliceFetcher.Stall = TimeSpan.FromSeconds(5);
         _cdn = await FakeCdn.StartAsync();
-        _app = new PrefillApp(_cdn.Port, extra: s => s.AddPlatform<FakePlatform>("riot").AddSingleton(_platform));
+        _app = new PrefillApp(_cdn.Port, extra: s => s.AddPlatform<FakePlatform>("uplay").AddSingleton(_platform));
         _app.Unleash();
         _admin = await _app.Admin();
         var files = _app.Service<CacheFiles>();
-        _platform.Cached = path => files.TryCached("riot", path, 1 << 30) is not null;
+        _platform.Cached = path => files.TryCached("uplay", path, 1 << 30) is not null;
     }
 
     public async Task DisposeAsync()
@@ -61,10 +61,10 @@ public sealed class PlatformTests : IAsyncLifetime
         await _cdn.DisposeAsync();
     }
 
-    private Task Sync() => _app.Service<PlatformWatcher>().SyncAsync(_app.Service<PlatformLoader>().Platform("riot"), CancellationToken.None);
+    private Task Sync() => _app.Service<PlatformWatcher>().SyncAsync(_app.Service<PlatformLoader>().Platform("uplay"), CancellationToken.None);
 
     private async Task<System.Text.Json.JsonElement> Game() =>
-        (await (await _admin.GetAsync("/api/platforms/riot/games")).Json()).GetProperty("games").EnumerateArray().Single();
+        (await (await _admin.GetAsync("/api/platforms/uplay/games")).Json()).GetProperty("games").EnumerateArray().Single();
 
     [Fact]
     public async Task A_game_is_listed_checked_loaded_and_then_comes_from_the_cache()
@@ -74,17 +74,17 @@ public sealed class PlatformTests : IAsyncLifetime
         Assert.Equal("Game One", g.GetProperty("name").GetString());
         Assert.False(g.GetProperty("follow").GetBoolean());
 
-        var check = await (await _admin.Post("/api/platforms/riot/games/game1/check")).Json();
+        var check = await (await _admin.Post("/api/platforms/uplay/games/game1/check")).Json();
         Assert.Equal(2_503_000, check.GetProperty("total").GetInt64());
         Assert.Equal(0, check.GetProperty("cached").GetInt64());
-        var preview = await (await _admin.GetAsync("/api/platforms/riot/games/game1/preview")).Json();
+        var preview = await (await _admin.GetAsync("/api/platforms/uplay/games/game1/preview")).Json();
         Assert.Equal(2_503_000, preview.GetProperty("download").GetInt64());
 
-        var load = await (await _admin.Post("/api/platforms/riot/games/game1/load", new { follow = true })).Json();
+        var load = await (await _admin.Post("/api/platforms/uplay/games/game1/load", new { follow = true })).Json();
         var job = await _app.WaitFor(load.GetProperty("job").GetInt64(), j => j.State == JobStates.Done);
         Assert.Equal(2_503_000, job.BytesFetched);
 
-        await _admin.Post("/api/platforms/riot/games/game1/check");
+        await _admin.Post("/api/platforms/uplay/games/game1/check");
         g = await Game();
         Assert.True(g.GetProperty("follow").GetBoolean());
         Assert.True(g.GetProperty("complete").GetBoolean());
@@ -93,7 +93,7 @@ public sealed class PlatformTests : IAsyncLifetime
         Assert.Equal(3, _cdn.Requests["/file/2500000"]);
 
         // the storage view knows the game by its group
-        var item = await (await _admin.GetAsync("/api/manage/storage/riot")).Json();
+        var item = await (await _admin.GetAsync("/api/manage/storage/uplay")).Json();
         Assert.Contains("Game One", item.ToString());
     }
 
@@ -107,7 +107,7 @@ public sealed class PlatformTests : IAsyncLifetime
     private async Task Updated()
     {
         await Sync();
-        var first = await (await _admin.Post("/api/platforms/riot/games/game1/load", new { follow = true })).Json();
+        var first = await (await _admin.Post("/api/platforms/uplay/games/game1/load", new { follow = true })).Json();
         await _app.WaitFor(first.GetProperty("job").GetInt64(), j => j.State == JobStates.Done);
         _platform.Version = "v2";
         _platform.Files = [new(FakePlatform.Host, "/file/3000", 3000), new(FakePlatform.Host, "/file/4000", 4000)];
@@ -163,7 +163,7 @@ public sealed class PlatformTests : IAsyncLifetime
     public async Task A_new_version_of_a_followed_game_is_loaded_or_asked_about_as_its_mode_says()
     {
         await Sync();
-        var first = await (await _admin.Post("/api/platforms/riot/games/game1/load", new { follow = true })).Json();
+        var first = await (await _admin.Post("/api/platforms/uplay/games/game1/load", new { follow = true })).Json();
         await _app.WaitFor(first.GetProperty("job").GetInt64(), j => j.State == JobStates.Done);
 
         // auto (the default): the update is queued by itself
@@ -176,7 +176,7 @@ public sealed class PlatformTests : IAsyncLifetime
         Assert.Equal(4000, done.BytesFetched);
 
         // ask: shown with its size, loaded when the admin says so
-        Assert.Equal(HttpStatusCode.NoContent, (await _admin.Put("/api/platforms/riot/games/game1/settings", new { update_mode = "ask" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await _admin.Put("/api/platforms/uplay/games/game1/settings", new { update_mode = "ask" })).StatusCode);
         _platform.Version = "v3";
         _platform.Files = [.. _platform.Files, new(FakePlatform.Host, "/file/5000", 5000)];
         await Sync();
@@ -184,7 +184,7 @@ public sealed class PlatformTests : IAsyncLifetime
         Assert.Equal(5000, g.GetProperty("pending").GetProperty("bytes").GetInt64());
         Assert.Single(queue.Finished(10).Concat(queue.Open()), j => j.Reason == "update");
 
-        var go = await (await _admin.Post("/api/platforms/riot/games/game1/pending")).Json();
+        var go = await (await _admin.Post("/api/platforms/uplay/games/game1/pending")).Json();
         await _app.WaitFor(go.GetProperty("job").GetInt64(), j => j.State == JobStates.Done);
         Assert.Equal(System.Text.Json.JsonValueKind.Null, (await Game()).GetProperty("pending").ValueKind);
     }
@@ -194,7 +194,7 @@ public sealed class PlatformTests : IAsyncLifetime
     {
         _platform.First = [new(FakePlatform.Host, "/file/1500", 1500)];
         await Sync();
-        var load = await (await _admin.Post("/api/platforms/riot/games/game1/load", new { follow = false })).Json();
+        var load = await (await _admin.Post("/api/platforms/uplay/games/game1/load", new { follow = false })).Json();
         Assert.True(load.GetProperty("staged").GetBoolean());
         await _app.WaitFor(load.GetProperty("job").GetInt64(), j => j.State == JobStates.Done);
         Assert.True((await Game()).GetProperty("staged").GetBoolean());
@@ -211,17 +211,17 @@ public sealed class PlatformTests : IAsyncLifetime
     public async Task Parts_of_a_file_load_only_those_slices()
     {
         var size = 5 * CacheStore.SliceSize + 1000;
-        var job = new PrefillJob("riot", "riot", "game1", "Archive", PrefillReason.Manual, 0, null, [],
+        var job = new PrefillJob("uplay", "uplay", "game1", "Archive", PrefillReason.Manual, 0, null, [],
             [new PrefillItem(FakePlatform.Host, $"/file/{size}", 2L * CacheStore.SliceSize, "1,3")]);
         var id = await _app.Service<IPrefillQueue>().EnqueueAsync(job, CancellationToken.None);
         var done = await _app.WaitFor(id, j => j.State == JobStates.Done);
         Assert.Equal(2L * CacheStore.SliceSize, done.BytesFetched);
         Assert.Equal(2, _cdn.Requests[$"/file/{size}"]);
-        var meta = _app.Service<CacheStore>().Find("riot", $"/file/{size}")!;
+        var meta = _app.Service<CacheStore>().Find("uplay", $"/file/{size}")!;
         Assert.Equal([1L, 3L], _app.Service<PrefillStore>().CachedSlices(meta.Id).Keys.Order());
 
         // what a PC then asks for in that range comes from the cache
-        var diff = _app.Service<PlatformLoader>().Diff("riot", new PlatformPlan("x", true,
+        var diff = _app.Service<PlatformLoader>().Diff("uplay", new PlatformPlan("x", true,
             [new PrefillItem(FakePlatform.Host, $"/file/{size}", 3L * CacheStore.SliceSize, "1,2,3")], [FakePlatform.Host], [], [], 0));
         var missing = Assert.Single(diff.Missing);
         Assert.Equal("2", missing.Slices);

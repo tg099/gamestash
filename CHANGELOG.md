@@ -15,6 +15,9 @@ the work since.
   and updates, optional parts per game.
 - Battle.net: pick games without an account, choose languages; Gamestash downloads only the parts of Blizzard's
   archives that a client actually reads.
+- League of Legends: listed in the Riot library without an account. Gamestash loads the League client
+  and the newest game build for Windows (region EUW) in the chosen languages, only the parts of Riot's
+  bundles a client reads, and keeps them up to date.
 - Steam programs of the type "application" (for example 3DMark, Wallpaper Engine) appear in the library like
   games, including DLC such as benchmarks that can be deselected one by one.
 
@@ -108,6 +111,8 @@ the work since.
 - Game mode no longer stays on after a restart in the middle of a game.
 - Copying from a PC: interrupted parts are retried with growing pauses instead of being lost, a server
   restart mid-transfer resumes with a new session, and the page stays responsive during large transfers.
+- Requests for several byte ranges at once (Riot's patcher sends them) are answered with one part per
+  range, as the CDNs do, instead of the whole file.
 - Passthrough of uncached requests handles aborted connections, and the LanCache import copes with
   files that change or are replaced during the import.
 

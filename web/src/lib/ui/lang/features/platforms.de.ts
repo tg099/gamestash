@@ -6,6 +6,7 @@ export const platformsDe = {
 	'plat.name.steam': 'Steam',
 	'plat.name.epicgames': 'Epic',
 	'plat.name.blizzard': 'Battle.net',
+	'plat.name.riot': 'Riot',
 	'plat.loading': 'Wird geladen …',
 	'plat.search': 'Spiele durchsuchen',
 	'plat.f.label': 'Filter',
@@ -53,6 +54,9 @@ export const platformsDe = {
 	'plat.bnet.codeHint': 'Steht in Battle.net-Datenbanken, z. B. „wow“ oder „pro“.',
 	'plat.bnet.add': 'Hinzufügen',
 
+	'plat.riot.empty.title': 'League of Legends erscheint gleich',
+	'plat.riot.empty.text': 'Für Riot brauchst du kein Konto. Sobald Riot erreichbar ist, steht League of Legends hier. Gamestash lädt es dann in den Cache und hält es aktuell.',
+
 	'plat.g.check': 'Größe ermitteln',
 	'plat.g.recheck': 'Genau prüfen',
 	'plat.g.checkFirst': 'Für die Größe lädt Gamestash einmalig die Dateiliste des Spiels. Das sind meist nur wenige MB, bei Battle.net etwas mehr.',
@@ -63,6 +67,8 @@ export const platformsDe = {
 	'plat.g.optionsFoot.epicgames': 'Dateien ohne Kennzeichnung lädt Gamestash immer. Die Namen der Teile kommen von Epic.',
 	'plat.g.options.blizzard': 'Sprachen',
 	'plat.g.optionsFoot.blizzard': 'Gamestash lädt die Windows-Version (64 Bit). Dateien, die zu keiner Sprache gehören, lädt es immer mit.',
+	'plat.g.options.riot': 'Sprachen',
+	'plat.g.optionsFoot.riot': 'Gamestash lädt die Windows-Version für die Region EUW, mit League-Client und Spiel. Dateien, die zu keiner Sprache gehören, lädt es immer mit.',
 	'plat.g.parts': 'Bestandteile',
 	'plat.g.unplanned': 'Nach „Größe ermitteln“ zeigt Gamestash hier die Bestandteile und was sich weglassen lässt.',
 	'plat.g.gone': 'Nicht mehr in der Bibliothek. Was im Cache liegt, bleibt, bis du es löschst.',

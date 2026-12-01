@@ -42,18 +42,19 @@
 	let filter = $state<Filter>('all');
 	let query = $state('');
 	let layout = $state<'grid' | 'list'>(readLayout());
-	type Platform = 'steam' | 'epicgames' | 'blizzard';
+	type Platform = 'steam' | 'epicgames' | 'blizzard' | 'riot';
 	let platform = $state<Platform>(readPlatform());
 	const PLATFORMS: { value: Platform; label: string }[] = $derived([
 		{ value: 'steam', label: t('plat.name.steam') },
 		{ value: 'epicgames', label: t('plat.name.epicgames') },
-		{ value: 'blizzard', label: t('plat.name.blizzard') }
+		{ value: 'blizzard', label: t('plat.name.blizzard') },
+		{ value: 'riot', label: t('plat.name.riot') }
 	]);
 
 	function readPlatform(): Platform {
 		try {
 			const v = localStorage.getItem('gamestash.games.platform');
-			return v === 'epicgames' || v === 'blizzard' ? v : 'steam';
+			return v === 'epicgames' || v === 'blizzard' || v === 'riot' ? v : 'steam';
 		} catch {
 			return 'steam';
 		}
@@ -161,13 +162,13 @@
 				<button class="gbtn round glass lq" onclick={() => (platforms.linkOpen = true)} aria-label={t('plat.epic.accountsBtn')} title={t('plat.epic.accountsBtn')}>
 					<Glyph name="link" size={20} weight={2.2} />
 				</button>
-			{:else if admin}
+			{:else if admin && platform === 'blizzard'}
 				<button class="gbtn round glass lq" onclick={() => (platforms.pickOpen = true)} aria-label={t('plat.bnet.pick')} title={t('plat.bnet.pick')}>
 					<Glyph name="plus" size={20} weight={2.4} />
 				</button>
 			{/if}
 			{#if admin}
-				<button class="gbtn round glass lq" onclick={() => platforms.sync(platform as 'epicgames' | 'blizzard').catch(ui.fail)} disabled={platforms.syncing} aria-label={t('plat.set.sync')} title={t('plat.set.sync')}>
+				<button class="gbtn round glass lq" onclick={() => platforms.sync(platform as Exclude<Platform, 'steam'>).catch(ui.fail)} disabled={platforms.syncing} aria-label={t('plat.set.sync')} title={t('plat.set.sync')}>
 					<Glyph name="refresh" size={20} weight={2.2} />
 				</button>
 			{/if}

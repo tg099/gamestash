@@ -1,11 +1,12 @@
 // Epic, Battle.net & co. as the UI sees them: one library per platform, the open game sheet, and
-// each platform's own way of getting games in (Epic: linked accounts; Battle.net: games picked by hand).
+// each platform's own way of getting games in (Epic: linked accounts; Battle.net: games picked by hand;
+// Riot: League of Legends is simply there).
 import { api, post } from '#lib/api.ts';
 import { cache } from '#lib/cache.svelte.ts';
 import type { Mode } from '../steam/steam.svelte.ts';
 
-export type Service = 'epicgames' | 'blizzard';
-export const SERVICES: Service[] = ['epicgames', 'blizzard'];
+export type Service = 'epicgames' | 'blizzard' | 'riot';
+export const SERVICES: Service[] = ['epicgames', 'blizzard', 'riot'];
 
 export type PGame = {
 	id: string;
@@ -45,7 +46,7 @@ export type BlizzardProduct = { code: string; name: string; added: boolean };
 export const coverOf = (g: PGame) => ({ name: g.name, capsule: g.image, header_image: g.image_wide });
 
 class Platforms {
-	libraries = $state<Record<string, PLibrary | null>>({ epicgames: null, blizzard: null });
+	libraries = $state<Record<string, PLibrary | null>>({ epicgames: null, blizzard: null, riot: null });
 	epicAccounts = $state<EpicAccount[] | null>(null);
 	blizzardProducts = $state<BlizzardProduct[] | null>(null);
 	/** the game whose sheet is open */
@@ -88,7 +89,7 @@ class Platforms {
 		const round = () => {
 			this.load(service);
 			if (service === 'epicgames') this.loadEpicAccounts();
-			else this.loadBlizzardProducts();
+			else if (service === 'blizzard') this.loadBlizzardProducts();
 		};
 		round();
 		this.#timer = window.setInterval(round, 20000);

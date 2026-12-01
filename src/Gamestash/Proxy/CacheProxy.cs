@@ -145,24 +145,53 @@ public sealed partial class CacheProxy(
         }
 
         var res = ctx.Response;
-        var range = RequestedRange(ctx.Request, total.Value);
-        if (range is null)
+        var ranges = RequestedRanges(ctx.Request, total.Value);
+        if (ranges is null)
         {
             res.StatusCode = StatusCodes.Status416RangeNotSatisfiable;
             res.Headers.ContentRange = $"bytes */{total}";
             return;
         }
-        var (from, to) = range.Value;
+        res.Headers.AcceptRanges = "bytes";
+        if (meta!.ContentEncoding is { } enc) res.Headers.ContentEncoding = enc;
+        if (meta.LastModified is { } lm) res.Headers.LastModified = lm;
+
+        // several ranges at once (Riot's patcher asks like this): one part per range, as the CDNs answer
+        if (ranges.Count > 1)
+        {
+            var boundary = Guid.NewGuid().ToString("N");
+            var heads = ranges.Select((r, i) => System.Text.Encoding.ASCII.GetBytes(
+                (i == 0 ? "" : "\r\n") + $"--{boundary}\r\n"
+                + (meta.ContentType is { } t ? $"Content-Type: {t}\r\n" : "")
+                + $"Content-Range: bytes {r.From}-{r.To}/{total}\r\n\r\n")).ToList();
+            var tail = System.Text.Encoding.ASCII.GetBytes($"\r\n--{boundary}--\r\n");
+            res.StatusCode = StatusCodes.Status206PartialContent;
+            res.ContentType = $"multipart/byteranges; boundary={boundary}";
+            res.ContentLength = heads.Sum(h => (long)h.Length) + ranges.Sum(r => r.To - r.From + 1) + tail.Length;
+            if (HttpMethods.IsHead(ctx.Request.Method)) return;
+            for (var i = 0; i < ranges.Count; i++)
+            {
+                await res.Body.WriteAsync(heads[i], ctx.RequestAborted);
+                if (!await SendRangeAsync(ctx, key, upstream, meta, first, ranges[i].From, ranges[i].To, scope)) return;
+            }
+            await res.Body.WriteAsync(tail, ctx.RequestAborted);
+            return;
+        }
+
+        var (from, to) = ranges[0];
         var partial = ctx.Request.Headers.Range.Count > 0 && (from > 0 || to < total - 1);
         res.StatusCode = partial ? StatusCodes.Status206PartialContent : StatusCodes.Status200OK;
         if (partial) res.Headers.ContentRange = $"bytes {from}-{to}/{total}";
         res.ContentLength = total == 0 ? 0 : to - from + 1;
-        res.Headers.AcceptRanges = "bytes";
-        if (meta!.ContentType is { } type) res.ContentType = type;
-        if (meta.ContentEncoding is { } enc) res.Headers.ContentEncoding = enc;
-        if (meta.LastModified is { } lm) res.Headers.LastModified = lm;
+        if (meta.ContentType is { } type) res.ContentType = type;
         if (HttpMethods.IsHead(ctx.Request.Method) || total == 0) return;
+        await SendRangeAsync(ctx, key, upstream, meta, first, from, to, scope);
+    }
 
+    /// <summary>Sends bytes <paramref name="from"/> to <paramref name="to"/>; false if the connection had to be cut.</summary>
+    private async Task<bool> SendRangeAsync(HttpContext ctx, ObjectKey key, UpstreamRequest upstream, ObjectMeta meta, SliceResult? first,
+        long from, long to, Traffic.Scope scope)
+    {
         var firstSlice = from / CacheStore.SliceSize;
         var lastSlice = to / CacheStore.SliceSize;
         var window = new Queue<(long Idx, Task<SliceResult> Task)>();
@@ -187,7 +216,7 @@ public sealed partial class CacheProxy(
                 // headers are out already: all that's left is to cut the connection, the client retries
                 log.LogInformation("Slice {Idx} of {Host}{Uri} failed mid-transfer", idx, key.Host, key.Uri);
                 ctx.Abort();
-                return;
+                return false;
             }
             var sliceStart = idx * CacheStore.SliceSize;
             var offset = Math.Max(from, sliceStart) - sliceStart;
@@ -199,13 +228,14 @@ public sealed partial class CacheProxy(
                 if (again is not StoredSlice retry || !await SendSlice(ctx, meta.Id, idx, retry, offset, count))
                 {
                     ctx.Abort();
-                    return;
+                    return false;
                 }
                 stored = retry;
             }
             if (stored.FromCache) scope.Hit(count);
             else scope.Miss(count);
         }
+        return true;
     }
 
     private async Task<bool> SendSlice(HttpContext ctx, long objectId, long idx, StoredSlice slice, long offset, long count)
@@ -222,28 +252,47 @@ public sealed partial class CacheProxy(
         }
     }
 
-    /// <summary>The single byte range asked for, the whole file without a Range header, null if unsatisfiable.</summary>
-    internal static (long From, long To)? RequestedRange(HttpRequest req, long total)
+    /// <summary>More ranges than this in one request are answered with the whole file.</summary>
+    private const int MaxRanges = 512;
+
+    /// <summary>
+    /// The byte ranges asked for, sorted with overlapping or touching ones joined; the whole file without
+    /// a Range header; null if none can be satisfied.
+    /// </summary>
+    internal static IReadOnlyList<(long From, long To)>? RequestedRanges(HttpRequest req, long total)
     {
         var header = req.Headers.Range.ToString();
-        if (total == 0) return (0, -1);
+        if (total == 0) return [(0, -1)];
         if (string.IsNullOrEmpty(header) || !RangeHeaderValue.TryParse(header, out var parsed)
-            || !string.Equals(parsed.Unit.Value, "bytes", StringComparison.OrdinalIgnoreCase) || parsed.Ranges.Count != 1)
-            return (0, total - 1); // no range, or several: the whole file (allowed by RFC 9110)
-        var r = parsed.Ranges.First();
-        long from, to;
-        if (r.From is null)
+            || !string.Equals(parsed.Unit.Value, "bytes", StringComparison.OrdinalIgnoreCase) || parsed.Ranges.Count > MaxRanges)
+            return [(0, total - 1)]; // no usable range: the whole file (allowed by RFC 9110)
+        var list = new List<(long From, long To)>();
+        foreach (var r in parsed.Ranges)
         {
-            if (r.To is null or 0) return null;
-            from = Math.Max(0, total - r.To.Value);
-            to = total - 1;
+            long from, to;
+            if (r.From is null)
+            {
+                if (r.To is null or 0) continue;
+                from = Math.Max(0, total - r.To.Value);
+                to = total - 1;
+            }
+            else
+            {
+                from = r.From.Value;
+                to = Math.Min(r.To ?? total - 1, total - 1);
+            }
+            if (from < total && from <= to) list.Add((from, to));
         }
-        else
+        if (list.Count == 0) return null;
+        list.Sort();
+        var merged = new List<(long From, long To)> { list[0] };
+        foreach (var r in list.Skip(1))
         {
-            from = r.From.Value;
-            to = Math.Min(r.To ?? total - 1, total - 1);
+            var last = merged[^1];
+            if (r.From <= last.To + 1) merged[^1] = (last.From, Math.Max(last.To, r.To));
+            else merged.Add(r);
         }
-        return from >= total || from > to ? null : (from, to);
+        return merged;
     }
 
     private static List<KeyValuePair<string, string[]>> ForwardHeaders(HttpRequest req)

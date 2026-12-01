@@ -68,7 +68,8 @@
 	const st = $derived(g ? cacheLine(g, known ? undefined : t('plat.st.unknown')) : null);
 	const own = $derived<POverride>(d?.override ?? {});
 	const job = $derived(g ? openJob(service, g.id) : null);
-	const MODES: Mode[] = $derived(service === 'blizzard' ? ['auto', 'ask', 'never'] : ['auto', 'played', 'ask', 'never']);
+	// Battle.net and Riot don't say who played when
+	const MODES: Mode[] = $derived(service === 'epicgames' ? ['auto', 'played', 'ask', 'never'] : ['auto', 'ask', 'never']);
 	const modeText = (m: Mode) => t(`steam.mode.${m}` as Key);
 	const textOf = (m: Mode) => (m === 'auto' || m === 'played' ? `plat.mode.${m}Text` : `steam.mode.${m}Text`) as Key;
 	/** something is left to load, or nobody knows yet */

@@ -35,6 +35,7 @@
 	const games = $derived(lib?.games ?? []);
 	const admin = $derived(!!app.user?.is_admin);
 	const epic = $derived(service === 'epicgames');
+	const bnet = $derived(service === 'blizzard');
 	const counts = $derived({
 		all: games.length,
 		cache: games.filter((g) => g.cached > 0).length,
@@ -85,10 +86,10 @@
 </script>
 
 {#if empty}
-	<EmptyState icon="games" title={t(epic ? 'plat.epic.empty.title' : 'plat.bnet.empty.title')} text={t(epic ? 'plat.epic.empty.text' : 'plat.bnet.empty.text')}>
+	<EmptyState icon="games" title={t(epic ? 'plat.epic.empty.title' : bnet ? 'plat.bnet.empty.title' : 'plat.riot.empty.title')} text={t(epic ? 'plat.epic.empty.text' : bnet ? 'plat.bnet.empty.text' : 'plat.riot.empty.text')}>
 		{#if epic}
 			<button class="pb pb-fill start" onclick={() => (platforms.linkOpen = true)}><Glyph name="link" size={18} weight={2.2} />{t('plat.epic.link')}</button>
-		{:else if admin}
+		{:else if admin && bnet}
 			<button class="pb pb-fill start" onclick={() => (platforms.pickOpen = true)}><Glyph name="plus" size={18} weight={2.4} />{t('plat.bnet.pick')}</button>
 		{/if}
 	</EmptyState>
@@ -203,7 +204,7 @@
 {/if}
 
 <PlatformGameSheet />
-{#if epic}<EpicLinkSheet />{:else if admin}<BlizzardSheet />{/if}
+{#if epic}<EpicLinkSheet />{:else if admin && bnet}<BlizzardSheet />{/if}
 
 <style>
 	.loading,
