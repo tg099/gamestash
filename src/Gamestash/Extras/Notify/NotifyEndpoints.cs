@@ -33,7 +33,7 @@ public static class NotifyEndpoints
             };
             if (!on.ActiveChannels().Contains(req.Channel)) throw ApiException.BadRequest($"extras_{req.Channel}_incomplete");
             var r = await n.SendAsync(req.Channel, on, new Notice(NoticeKind.NewVersion, "Gamestash: Testnachricht",
-                "Wenn du das liest, kommen die Benachrichtigungen von Gamestash an."), ct);
+                "Wenn du das liest, kommen die Benachrichtigungen von Gamestash an. Alles bereit."), ct);
             return new { r.Ok, r.Status, r.Detail };
         });
     }

@@ -703,7 +703,7 @@ public sealed class ReverseGuard : ICacheGuard
         {
             Interlocked.Exchange(ref _noticeAt, now);
             _notifier.Notify(NoticeKind.Problem, "Steam lehnt übernommene Dateien ab",
-                "Ein PC hat eine Datei, die Gamestash aus den Spieldateien eines PCs gebaut hat, gleich noch einmal angefordert. Gamestash lädt sie jetzt aus dem Internet. Prüfe den Rückwärts-Import beim Spiel.");
+                "Ein PC hat eine Datei, die Gamestash aus den Spieldateien eines PCs zusammengesetzt hat, sofort noch einmal angefordert. Gamestash lädt sie jetzt aus dem Internet. Prüf beim Spiel die Übernahme vom PC.");
         }
         _log.LogWarning("Rebuilt chunk {Uri} asked for again by {Client}: counted as rejected", key.Uri, client);
         return true;

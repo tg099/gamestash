@@ -51,7 +51,7 @@ public sealed class UpdateChecker(GamestashConfig config, Settings settings, IHt
                 settings.Set(Key, new Last(tag, release?.HtmlUrl, now, null));
                 // told once, when a newer release shows up for the first time
                 if (tag is not null && tag != seen && SemVer.TryParse(tag, out var l) && SemVer.TryParse(config.Version, out var c) && l > c)
-                    notifier.Notify(NoticeKind.NewVersion, $"Gamestash {tag} ist da",
+                    notifier.Notify(NoticeKind.NewVersion, $"Gamestash {tag} ist verfügbar",
                         $"Installiert ist {config.Version}. Unraid holt die neue Version, wenn du den Container aktualisierst.");
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)

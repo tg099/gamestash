@@ -359,7 +359,7 @@ public sealed class LanCacheImporter : BackgroundService
                     {
                         _notifier.Notify(NoticeKind.ImportFinished, "LanCache übernommen",
                             $"{Gb(final.ImportedBytes)} in {final.Imported.ToString("N0", German)} Dateien übernommen, ohne etwas neu zu laden. "
-                            + $"{SkippedFiles(final).ToString("N0", German)} Dateien waren nicht zu gebrauchen.");
+                            + $"{SkippedFiles(final).ToString("N0", German)} Dateien waren nicht verwendbar.");
                     }
                     catch (Exception e)
                     {

@@ -448,12 +448,12 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         if (state == JobStates.Done)
             _notifier.Notify(
                 job.Reason == "update" ? NoticeKind.UpdateCached : NoticeKind.DownloadFinished,
-                job.Reason == "update" ? $"Update geladen: {job.Title}" : $"Im Cache: {job.Title}",
+                job.Reason == "update" ? $"Update im Cache: {job.Title}" : $"Im Cache: {job.Title}",
                 done.ItemsFailed > 0
-                    ? $"{job.Title} liegt im Cache ({Size(done.BytesDone)}); {done.ItemsFailed} Dateien gab der Server nicht her."
-                    : $"{job.Title} liegt jetzt im Cache ({Size(done.BytesDone)}) und lädt mit voller LAN-Geschwindigkeit.");
+                    ? $"{job.Title} liegt im Cache ({Size(done.BytesDone)}), {done.ItemsFailed} Dateien hat der Server nicht geliefert."
+                    : $"{job.Title} liegt jetzt im Cache ({Size(done.BytesDone)}) und lädt in voller LAN-Geschwindigkeit.");
         else
-            _notifier.Notify(NoticeKind.Problem, $"Vorladen fehlgeschlagen: {job.Title}", $"Keine der {done.ItemsTotal} Dateien ließ sich laden.");
+            _notifier.Notify(NoticeKind.Problem, $"Download fehlgeschlagen: {job.Title}", $"Keine der {done.ItemsTotal} Dateien konnte geladen werden.");
     }
 
     private static string Size(long bytes) =>
