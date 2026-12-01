@@ -177,7 +177,7 @@ export const en: Record<keyof typeof de, string | ((v: V) => string)> = {
 	'update.failed': 'Check failed',
 	'update.dev': 'Development build, not checked',
 	'update.off': 'Checking is turned off',
-	'update.badge': 'New version',
+	'update.badge': 'new version',
 
 	// users
 	'users.title': 'People',

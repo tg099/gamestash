@@ -108,8 +108,12 @@
 	.totals {
 		font-variant-numeric: tabular-nums;
 	}
+	/* takes the room beside the heading, so its width stays put while the numbers change and
+	   use:steady can hold its height */
 	.totals {
+		flex: 1;
 		min-width: 0;
+		text-align: right;
 	}
 	/* phone: the totals get a line of their own under the heading, instead of wrapping beside it
 	   into one line or two as the numbers change */
@@ -120,6 +124,7 @@
 		}
 		.totals {
 			flex-basis: 100%;
+			text-align: left;
 		}
 	}
 	.rate {

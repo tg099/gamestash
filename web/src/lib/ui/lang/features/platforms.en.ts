@@ -151,8 +151,8 @@ export const platformsEn: Record<keyof typeof platformsDe, string | ((v: V) => s
 	'rev.lib.noFiles': 'No files of the game found in the picked folder',
 	'rev.lib.tooLarge': (v: V) => `${v.n} parts too large`,
 	'rev.lib.failedParts': (v: V) => `${v.n} parts failed`,
-	'rev.lib.fromNet': 'The rest comes from the internet, see the queue',
-	'rev.lib.busy': (v: V) => `${v.game} is being taken over right now. This game is next after that.`,
+	'rev.lib.fromNet': 'the rest comes from the internet, see the queue',
+	'rev.lib.busy': (v: V) => `${v.game} is being taken over right now. Once that's done, you can take over this game.`,
 	'rev.side': (v: V) => `From the PC · ${v.pct} %`,
 	'rev.sideTitle': 'Taking over from a PC',
 	'rev.again': 'Pick another folder'

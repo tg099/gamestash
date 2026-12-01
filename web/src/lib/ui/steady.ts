@@ -1,15 +1,23 @@
 // Text that changes every second (speeds, progress, time left) wraps onto one line, then two, then
 // one again as its numbers grow and shrink, and everything below moves with it. `use:steady` lets
-// such an element grow but not shrink back while its width stays the same; a new width starts over.
+// such an element grow but not shrink back while its width and its wording stay the same: a new
+// width, or other words around the numbers ("Lädt mit …" → "Pausiert"), start over.
+// the words of five letters or more: numbers and units (KB/s → MB/s, Min. → Std.) don't count
+const wording = (node: HTMLElement) => ((node.textContent ?? '').match(/\p{L}{5,}/gu) ?? []).join(' ');
+
 export function steady(node: HTMLElement) {
 	let width = -1;
+	let words = wording(node);
 	let tallest = 0;
+	const reset = () => {
+		tallest = 0;
+		node.style.minHeight = '';
+	};
 	const ro = new ResizeObserver(() => {
 		const w = node.offsetWidth;
 		if (w !== width) {
 			width = w;
-			tallest = 0;
-			node.style.minHeight = '';
+			reset();
 		}
 		const h = node.offsetHeight;
 		if (h > tallest) {
@@ -17,6 +25,21 @@ export function steady(node: HTMLElement) {
 			node.style.minHeight = `${h}px`;
 		}
 	});
+	const mo = new MutationObserver(() => {
+		const next = wording(node);
+		if (next === words) return;
+		words = next;
+		reset();
+		const h = node.offsetHeight;
+		tallest = h;
+		node.style.minHeight = `${h}px`;
+	});
 	ro.observe(node);
-	return { destroy: () => ro.disconnect() };
+	mo.observe(node, { characterData: true, childList: true, subtree: true });
+	return {
+		destroy: () => {
+			ro.disconnect();
+			mo.disconnect();
+		}
+	};
 }

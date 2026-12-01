@@ -175,7 +175,7 @@ export const de = {
 	'update.failed': 'Prüfung fehlgeschlagen',
 	'update.dev': 'Entwicklerversion, wird nicht geprüft',
 	'update.off': 'Prüfung ist ausgeschaltet',
-	'update.badge': 'Neue Version',
+	'update.badge': 'neue Version',
 
 	// users
 	'users.title': 'Personen',

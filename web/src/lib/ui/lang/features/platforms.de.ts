@@ -150,7 +150,7 @@ export const platformsDe = {
 	'rev.lib.tooLarge': (v: V) => `${v.n} Teile zu groß`,
 	'rev.lib.failedParts': (v: V) => `${v.n} Teile fehlgeschlagen`,
 	'rev.lib.fromNet': 'Rest kommt aus dem Internet, siehe Warteschlange',
-	'rev.lib.busy': (v: V) => `Gerade wird ${v.game} übernommen. Danach ist dieses Spiel dran.`,
+	'rev.lib.busy': (v: V) => `Gerade wird ${v.game} übernommen. Ist das fertig, kannst du dieses Spiel übernehmen.`,
 	'rev.side': (v: V) => `Vom PC · ${v.pct} %`,
 	'rev.sideTitle': 'Übernahme vom PC',
 	'rev.again': 'Anderen Ordner wählen'
