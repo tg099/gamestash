@@ -4,16 +4,20 @@ namespace Gamestash.Auth;
 
 /// <summary>
 /// Slows down password guessing: after 10 failed sign-ins from one address within 15 minutes, that address
-/// has to wait until the window has passed. A successful sign-in clears the count.
+/// has to wait until the window has passed. A successful sign-in clears the count. Accounts are counted too
+/// (with a higher limit), because the address can be spoofed through X-Forwarded-For from inside the LAN.
 /// </summary>
 public sealed class LoginThrottle(TimeProvider time)
 {
     private const int MaxFailures = 10;
+
+    /// <summary>Failures per account from all addresses together before that account is held back.</summary>
+    public const int MaxAccountFailures = 50;
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
     private readonly ConcurrentDictionary<string, (int Count, DateTimeOffset Since)> _failures = new();
 
-    public bool Blocked(string key) =>
-        _failures.TryGetValue(key, out var f) && f.Count >= MaxFailures && time.GetUtcNow() - f.Since < Window;
+    public bool Blocked(string key, int max = MaxFailures) =>
+        _failures.TryGetValue(key, out var f) && f.Count >= max && time.GetUtcNow() - f.Since < Window;
 
     public void Failed(string key)
     {

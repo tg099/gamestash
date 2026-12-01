@@ -212,16 +212,19 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
 
     private void Flush()
     {
+        // taken out of the counters first; if the write fails they go back, so nothing is lost
+        var days = new List<(string Day, string Service, Counter N, long Hit, long Miss)>();
+        foreach (var ((day, service), n) in _daily)
+            days.Add((day, service, n, Interlocked.Exchange(ref n.Hit, 0), Interlocked.Exchange(ref n.Miss, 0)));
+        var hosts = new List<(string Host, Counter N, long Bytes, long Requests)>();
+        foreach (var (host, n) in _unknown)
+            hosts.Add((host, n, Interlocked.Exchange(ref n.Miss, 0), Interlocked.Exchange(ref n.Requests, 0)));
         try
         {
             using var c = db.Open();
             using var tx = c.BeginTransaction();
-            foreach (var ((day, service), n) in _daily)
+            foreach (var (day, service, _, hit, miss) in days)
             {
-                var hit = Interlocked.Exchange(ref n.Hit, 0);
-                var miss = Interlocked.Exchange(ref n.Miss, 0);
-                Interlocked.Exchange(ref n.Requests, 0);
-                if (day != Today) _daily.TryRemove((day, service), out _);
                 if (hit == 0 && miss == 0) continue;
                 c.Execute(
                     """
@@ -231,10 +234,8 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
                     new { day, service, hit, miss }, tx);
             }
             var now = Now;
-            foreach (var (host, n) in _unknown)
+            foreach (var (host, _, bytes, requests) in hosts)
             {
-                var bytes = Interlocked.Exchange(ref n.Miss, 0);
-                var requests = Interlocked.Exchange(ref n.Requests, 0);
                 if (requests == 0) continue;
                 c.Execute(
                     """
@@ -244,11 +245,25 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
                     new { host, bytes, requests, now }, tx);
             }
             tx.Commit();
+            // past days are written: their counters go
+            var today = Today;
+            foreach (var (day, service, n, _, _) in days)
+                if (day != today) _daily.TryRemove(new KeyValuePair<(string, string), Counter>((day, service), n));
             if (_line > 0) settings.Set(LineKey, _line);
         }
         catch (Microsoft.Data.Sqlite.SqliteException e)
         {
             log.LogWarning(e, "Traffic statistics not saved");
+            foreach (var (_, _, n, hit, miss) in days)
+            {
+                Interlocked.Add(ref n.Hit, hit);
+                Interlocked.Add(ref n.Miss, miss);
+            }
+            foreach (var (_, n, bytes, requests) in hosts)
+            {
+                Interlocked.Add(ref n.Miss, bytes);
+                Interlocked.Add(ref n.Requests, requests);
+            }
         }
     }
 

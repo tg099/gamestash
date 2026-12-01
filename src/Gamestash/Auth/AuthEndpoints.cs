@@ -34,12 +34,17 @@ public static class AuthEndpoints
         g.MapPost("/login", (LoginRequest req, HttpContext ctx, UserStore users, Sessions sessions, LoginThrottle throttle) =>
         {
             var key = ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-            if (throttle.Blocked(key)) return ApiException.Result(StatusCodes.Status429TooManyRequests, "too_many_attempts");
+            // the address comes from X-Forwarded-For when a LAN host sends one: guesses at one account are
+            // counted across addresses as well, so rotating that header doesn't lift the limit
+            var account = string.IsNullOrWhiteSpace(req.Username) ? null : "account:" + req.Username.Trim().ToLowerInvariant();
+            if (throttle.Blocked(key) || (account is not null && throttle.Blocked(account, LoginThrottle.MaxAccountFailures)))
+                return ApiException.Result(StatusCodes.Status429TooManyRequests, "too_many_attempts");
             var user = string.IsNullOrWhiteSpace(req.Username) ? null : users.FindByUsername(req.Username.Trim());
             // verified even without a user, so the answer takes as long for an unknown name as for a wrong password
             if (!Passwords.Verify(req.Password ?? "", user?.PasswordHash) || user is null)
             {
                 throttle.Failed(key);
+                if (account is not null) throttle.Failed(account);
                 return ApiException.Result(StatusCodes.Status401Unauthorized, "invalid_credentials");
             }
             throttle.Succeeded(key);

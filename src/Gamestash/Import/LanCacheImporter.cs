@@ -328,8 +328,9 @@ public sealed class LanCacheImporter : BackgroundService
         {
             Finish(report, import, cancelled: true, error: null);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or SqliteException)
+        catch (Exception e)
         {
+            // anything else as well: the job must end, or every later start answers "busy" until a restart
             _log.LogError(e, "LanCache {Mode} failed", import ? "import" : "check");
             Finish(report, import, cancelled: false, error: "failed");
         }

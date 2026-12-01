@@ -232,14 +232,16 @@ public static partial class NginxCacheFile
         if (status == 206)
         {
             if (contentRange is null || ContentRange().Match(contentRange) is not { Success: true } cr) return Skip(SkipReason.Header);
-            from = long.Parse(cr.Groups[1].ValueSpan, CultureInfo.InvariantCulture);
-            var to = long.Parse(cr.Groups[2].ValueSpan, CultureInfo.InvariantCulture);
-            total = long.Parse(cr.Groups[3].ValueSpan, CultureInfo.InvariantCulture);
+            // numbers too long for a long are damage, not a reason to stop the whole import
+            if (!long.TryParse(cr.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out from)
+                || !long.TryParse(cr.Groups[2].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var to)
+                || !long.TryParse(cr.Groups[3].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out total))
+                return Skip(SkipReason.Header);
             if (to < from || to >= total) return Skip(SkipReason.Header);
             if (to - from + 1 != body) return Skip(SkipReason.Length);
             if (keyFrom is null || keyFrom != from) return Skip(SkipReason.Slice);
-            // a whole slice, or the last one of the file
-            if (body != CacheStore.SliceSize && to != total - 1) return Skip(SkipReason.Slice);
+            // a whole slice, or the last one of the file: never more than one slice, the proxy serves it as one
+            if (body > CacheStore.SliceSize || (body != CacheStore.SliceSize && to != total - 1)) return Skip(SkipReason.Slice);
         }
         else if (status == 200)
         {

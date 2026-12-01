@@ -23,11 +23,7 @@ public sealed class Notifier : BackgroundService, INotifier
     private readonly IHttpClientFactory _http;
     private readonly TimeProvider _time;
     private readonly ILogger<Notifier> _log;
-    private readonly Channel<Notice> _queue = Channel.CreateBounded<Notice>(new BoundedChannelOptions(100)
-    {
-        FullMode = BoundedChannelFullMode.DropOldest,
-        SingleReader = true,
-    });
+    private readonly Channel<Notice> _queue;
     private readonly NoticeGate _gate;
     private readonly ConcurrentDictionary<string, ChannelStatus> _status = new();
     private volatile NotifySettings _current;
@@ -42,6 +38,12 @@ public sealed class Notifier : BackgroundService, INotifier
         _http = http;
         _time = time;
         _log = log;
+        // a full queue drops its oldest notice: that one is no longer pending either
+        _queue = Channel.CreateBounded<Notice>(new BoundedChannelOptions(100)
+        {
+            FullMode = BoundedChannelFullMode.DropOldest,
+            SingleReader = true,
+        }, _ => Interlocked.Decrement(ref _pending));
         _current = settings.Get<NotifySettings>(NotifySettings.Key) ?? NotifySettings.Default;
         _gate = new NoticeGate(settings.Get<Dictionary<NoticeKind, DateTimeOffset>>(CooldownKey), time.GetUtcNow());
     }

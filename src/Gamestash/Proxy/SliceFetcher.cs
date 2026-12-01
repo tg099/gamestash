@@ -159,12 +159,20 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
                 {
                     // the server ignores ranges and sends the whole file
                     var length = res.Content.Headers.ContentLength;
-                    if (length is null || length > CacheStore.SliceSize || got > 0)
+                    if (length is null || length > CacheStore.SliceSize)
                     {
                         _noRanges.TryAdd((req.Key.Ident, req.Key.Uri), 0);
                         return new UncacheableSlice();
                     }
                     if (idx > 0) return new FailedSlice(416, [], null);
+                    if (got > 0)
+                    {
+                        // a resume answered with the whole (small) file: start the slice over instead of
+                        // marking a file that fits in one slice as uncacheable
+                        file.SetLength(0);
+                        file.Position = 0;
+                        got = 0;
+                    }
                     meta = MetaOf(res, length);
                     expected = length;
                 }

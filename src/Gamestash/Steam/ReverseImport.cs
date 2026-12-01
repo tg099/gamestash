@@ -475,6 +475,13 @@ public sealed class ReverseImport : BackgroundService
                     _log.LogWarning(e, "Packing a chunk from a PC failed");
                     outcome = Outcome.Retry;
                 }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    // anything else (a damaged depot key, the packer or SteamKit throwing): this chunk failed, but
+                    // the worker carries on and the chunk is counted, else the game would wait for it for ever
+                    _log.LogWarning(e, "Packing a chunk from a PC failed");
+                    outcome = Outcome.Failed;
+                }
                 Count(w, outcome);
             }
         }
