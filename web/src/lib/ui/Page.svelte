@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import Avatar from './Avatar.svelte';
 	import NavBar from './NavBar.svelte';
+	import Settle from './Settle.svelte';
 	import { ui } from './ui.svelte.ts';
 
 	// A page that scrolls edge to edge under floating glass. Large title (or a custom hero, its
@@ -112,7 +113,7 @@
 				{#if avatar}<span class="av"><Avatar /></span>{/if}
 			</header>
 		{/if}
-		{@render children()}
+		<Settle>{@render children()}</Settle>
 	</div>
 </div>
 
@@ -148,6 +149,8 @@
 		align-items: center;
 		gap: 8px;
 		margin: 0 -4px 2px auto;
+		/* as tall as its buttons before they arrive, or the title moves when they do */
+		min-height: 44px;
 		transition: opacity 200ms var(--ease);
 	}
 	/* the large title's row (with avatar) when there is no bar */

@@ -25,7 +25,10 @@
 	const live = $derived(cache.live);
 	const fill = $derived(s && s.limit_bytes > 0 ? s.used_bytes / s.limit_bytes : 0);
 	const todayAll = $derived(s ? s.today.hit + s.today.miss : 0);
-	const busy = $derived(!!live && live.sessions.some((x) => x.active));
+	// a download counts as running until it has been quiet for a while (the server moves it to
+	// "recent" then), not only while a request is open: that flips between Steam's chunks every
+	// moment, and the card came and went with it, moving everything below
+	const busy = $derived(!!live && live.sessions.length > 0);
 
 	type Step = { icon: GlyphName; title: Key; text: Key; done: boolean };
 	const steps = $derived<Step[]>([
@@ -184,6 +187,10 @@
 	.grow {
 		flex: 1;
 		min-width: 0;
+	}
+	/* the speeds change every second: digits of one width, so the line doesn't wrap back and forth */
+	.now .grow {
+		font-variant-numeric: tabular-nums;
 	}
 	.strong {
 		font-weight: 500;

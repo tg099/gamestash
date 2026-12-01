@@ -166,12 +166,14 @@
 				<div class="cell status" style:--inset="60px">
 					<span class="tile-icon" style:background={statusTile}><Glyph name={statusIcon} size={18} weight={2.2} /></span>
 					<span class="grow">
-						<span class="b strong">{statusText(d, speed)}</span>
-						{#if jobs.length && d.total.bytes_needed > 0}
-							<span class="b t-foot t-2">
-								{t('prefill.queue.left', { size: bytes(d.total.bytes_needed), n: jobs.length })}{d.total.eta ? ` · ${t('prefill.eta', { when: when(d.total.eta) })}` : ''}
+						<!-- one line each, and the second one stays while there are jobs: the speed and what is
+						     left change every few seconds, the cell keeps its height -->
+						<span class="b strong clip live">{statusText(d, speed)}</span>
+						{#if jobs.length}
+							<span class="b t-foot t-2 clip live">
+								{#if d.total.bytes_needed > 0}{t('prefill.queue.left', { size: bytes(d.total.bytes_needed), n: jobs.length })}{d.total.eta ? ` · ${t('prefill.eta', { when: when(d.total.eta) })}` : ''}{:else}{t('prefill.job.allCached').replace(/^./, (c) => c.toUpperCase())}{/if}
 							</span>
-						{:else if !jobs.length}
+						{:else}
 							<span class="b t-foot t-2">{t('prefill.queue.emptyText')}</span>
 						{/if}
 					</span>
@@ -217,8 +219,8 @@
 								aria-valuemax="100"
 								aria-valuenow={Math.round(p * 100)}
 							><span style:transform="translateX({(p - 1) * 100}%)"></span></span>
-							<span class="b t-foot t-2">{line(j)}</span>
-							<span class="b t-foot t-2">{stateLine(j)}{j.requested_by && j.reason === 'request' ? ` · ${t('prefill.job.by', { name: j.requested_by })}` : ''}</span>
+							<span class="b t-foot t-2 clip live">{line(j)}</span>
+							<span class="b t-foot t-2 clip live">{stateLine(j)}{j.requested_by && j.reason === 'request' ? ` · ${t('prefill.job.by', { name: j.requested_by })}` : ''}</span>
 						</span>
 						{#if j.can_manage}
 							<span class="acts">
@@ -285,6 +287,9 @@
 />
 
 <style>
+	.live {
+		font-variant-numeric: tabular-nums;
+	}
 	.strong {
 		font-weight: 500;
 	}

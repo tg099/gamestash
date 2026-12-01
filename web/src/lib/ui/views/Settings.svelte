@@ -8,6 +8,7 @@
 	import Glyph, { type GlyphName } from '../Glyph.svelte';
 	import Page from '../Page.svelte';
 	import Segmented from '../Segmented.svelte';
+	import Settle from '../Settle.svelte';
 	import AccentPicker from '../AccentPicker.svelte';
 	import LookPicker from '../LookPicker.svelte';
 	import { LOOKS, LOOK_LIST } from '#lib/themes/looks.ts';
@@ -336,7 +337,7 @@
 	<div class="root" bind:this={root}>
 		{#if ui.phone}
 			{#if current}
-				<div class="pane">{#key current.id}{@render area(current)}{/key}</div>
+				<div class="pane">{#key current.id}<Settle>{@render area(current)}</Settle>{/key}</div>
 			{:else}
 				<div class="list phone">{@render list()}</div>
 			{/if}
@@ -345,7 +346,7 @@
 				<nav class="list" aria-label={t('tab.settings')} bind:this={listEl}>{@render list()}</nav>
 				{#if current}
 					<div class="pane" bind:this={pane} style:padding-top="{headRoom}px">
-						{#key current.id}{@render area(current)}{/key}
+						{#key current.id}<Settle>{@render area(current)}</Settle>{/key}
 					</div>
 				{/if}
 			</div>

@@ -40,7 +40,7 @@
 							>
 								<span style:transform="translateX({(j.total > 0 ? Math.min(1, j.done / j.total) : 0) * 100 - 100}%)"></span>
 							</span>
-							<span class="b t-foot t-2">{detail(j)}</span>
+							<span class="b t-foot t-2 clip live">{detail(j)}</span>
 						</span>
 						<button class="cell-pill" onclick={() => stop(j)}>{t('manage.stop')}</button>
 					</div>
@@ -51,6 +51,10 @@
 {/if}
 
 <style>
+	/* numbers that run: one line, digits of one width, so the row keeps its height */
+	.live {
+		font-variant-numeric: tabular-nums;
+	}
 	.job {
 		padding-top: 12px;
 		padding-bottom: 12px;

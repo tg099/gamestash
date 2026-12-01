@@ -1,5 +1,5 @@
 // The cache as the UI sees it: totals (polled while the app is open) and the live view (server-sent events).
-import { api, del, put } from './api.ts';
+import { api, del, loads, put } from './api.ts';
 
 export type Bytes = { hit: number; miss: number };
 export type Summary = {
@@ -66,12 +66,21 @@ class Cache {
 		};
 		if (typeof EventSource === 'undefined') return;
 		const es = new EventSource('/api/cache/live');
+		// pages wait for the first frame (or the connection failing) before they show
+		let first = true;
+		const arrived = () => {
+			if (first) loads.end();
+			first = false;
+		};
+		loads.begin();
+		es.onerror = arrived;
 		es.onmessage = (m) => {
 			try {
 				this.live = JSON.parse(m.data);
 			} catch {
 				/* a broken frame: the next one comes in a second */
 			}
+			arrived();
 		};
 		es.addEventListener('changes', (m) => {
 			try {
@@ -81,15 +90,18 @@ class Cache {
 			}
 		});
 		this.#events = es;
+		this.#arrived = arrived;
 	}
 
 	#stopChanges = () => {};
+	#arrived = () => {};
 
 	stop() {
 		clearInterval(this.#timer);
 		this.#stopChanges();
 		this.#events?.close();
 		this.#events = null;
+		this.#arrived();
 		this.#revisions = null;
 	}
 

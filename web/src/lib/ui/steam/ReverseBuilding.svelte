@@ -39,7 +39,7 @@
 						{#if b.queued > 0}
 							<span class="meter" role="progressbar" aria-label={b.name} aria-valuemin="0" aria-valuemax="1" aria-valuenow={share(b)}><span style:width="{share(b) * 100}%"></span></span>
 						{/if}
-						<span class="b t-foot t-2">{line(b)}</span>
+						<span class="b t-foot t-2 clip live">{line(b)}</span>
 					</span>
 				</li>
 			{/each}
@@ -49,6 +49,10 @@
 {/if}
 
 <style>
+	/* numbers that run: one line, digits of one width, so the row keeps its height */
+	.live {
+		font-variant-numeric: tabular-nums;
+	}
 	.grow {
 		flex: 1;
 		min-width: 0;

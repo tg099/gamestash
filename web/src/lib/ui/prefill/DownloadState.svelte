@@ -36,7 +36,7 @@
 			>
 				<span style:transform="translateX({progress(job) * 100 - 100}%)"></span>
 			</span>
-			<span class="t-foot t-2">
+			<span class="t-foot t-2 clip">
 				{t('prefill.job.of', { done: bytes(job.bytes_done), total: bytes(job.bytes_total) })}
 				{#if job.state !== 'paused'}· {job.eta ? t('prefill.eta', { when: when(job.eta) }) : t('prefill.job.etaUnknown')}{/if}
 			</span>

@@ -27,15 +27,15 @@
 
 {#snippet row(s: Session, now: boolean)}
 	{@const total = s.bytes_hit + s.bytes_miss}
+	{@const meta = `${who(s)} · ${bytes(total)}${s.client === PREFILL ? '' : ` · ${t('downloads.cached', { share: percent(s.bytes_hit, total) })}`}${now ? '' : ` · ${ago(s.last_seen)}`}`}
 	<li class="cell dl" class:ahead={s.client === PREFILL}>
 		<span class="grow">
 			<span class="b head"><span class="strong">{serviceName(s.service)}</span><span class="t-2 clip">{what(s)}</span></span>
-			<span class="b t-foot t-2">{who(s)} · {bytes(total)}{s.client === PREFILL ? '' : ` · ${t('downloads.cached', { share: percent(s.bytes_hit, total) })}`}{now ? '' : ` · ${ago(s.last_seen)}`}</span>
-			{#if total > 0}
-				<span class="split" aria-hidden="true">
-					<span class="hit" style:flex-grow={s.bytes_hit}></span><span class="miss" style:flex-grow={s.bytes_miss}></span>
-				</span>
-			{/if}
+			<!-- one line and the bar always there: a row keeps its height while its numbers run -->
+			<span class="b t-foot t-2 clip meta" title={meta}>{meta}</span>
+			<span class="split" aria-hidden="true">
+				<span class="hit" style:flex-grow={s.bytes_hit}></span><span class="miss" style:flex-grow={s.bytes_miss}></span>
+			</span>
 		</span>
 		{#if now}
 			<span class="rate">
@@ -56,7 +56,7 @@
 			<div class="section">
 				<div class="section-head">
 					<h2>{t('downloads.now')}</h2>
-					<span class="t-sub t-2">{t('downloads.totals', { hit: speed(hitNow), miss: speed(live?.internet_speed ?? 0) })}</span>
+					<span class="t-sub t-2 clip totals">{t('downloads.totals', { hit: speed(hitNow), miss: speed(live?.internet_speed ?? 0) })}</span>
 				</div>
 				<ul class="group">
 					{#each sessions as s (s.client + s.service + s.group)}{@render row(s, true)}{/each}
@@ -102,6 +102,24 @@
 	.strong {
 		font-weight: 500;
 		white-space: nowrap;
+	}
+	.meta,
+	.totals {
+		font-variant-numeric: tabular-nums;
+	}
+	.totals {
+		min-width: 0;
+	}
+	/* phone: the totals get a line of their own under the heading, instead of wrapping beside it
+	   into one line or two as the numbers change */
+	@media (max-width: 720px) {
+		.section-head:has(.totals) {
+			flex-wrap: wrap;
+			row-gap: 4px;
+		}
+		.totals {
+			flex-basis: 100%;
+		}
 	}
 	.rate {
 		flex: none;

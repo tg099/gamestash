@@ -4,6 +4,7 @@
 
 <script lang="ts">
 	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
+	import { settled } from '#lib/api.ts';
 	import { project, reducedMotion, rubberband, Spring, VelocityTracker } from './motion.ts';
 	import { ui } from './ui.svelte.ts';
 
@@ -86,6 +87,12 @@
 			mounted = true;
 			await tick();
 			sheetEl?.focus({ preventScroll: true });
+			// what the sheet shows comes in below the screen: it slides up complete instead of growing
+			// (and, centred on a desktop, moving) while its rows arrive
+			if (!reducedMotion()) {
+				await settled(500);
+				if (!shown || from) return;
+			}
 		}
 		spring.to(0, { damping: v < -300 ? 0.86 : 1, response: 0.42, velocity: v });
 	}
