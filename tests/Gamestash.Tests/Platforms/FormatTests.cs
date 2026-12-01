@@ -9,6 +9,16 @@ namespace Gamestash.Tests.Platforms;
 
 public sealed class EpicManifestTests
 {
+    [Fact]
+    public void A_signed_manifest_query_is_passed_on_unchanged()
+    {
+        // escaping the signature makes the CDN refuse the manifest with 403
+        using var doc = System.Text.Json.JsonDocument.Parse("""
+            [{"name":"__token__","value":"exp=1796130000~acl=/Builds/Org/o-x/*~hmac=ab12"},{"name":"f","value":"a b+c"}]
+            """);
+        Assert.Equal("__token__=exp=1796130000~acl=/Builds/Org/o-x/*~hmac=ab12&f=a b+c", EpicApi.SignedQuery(doc.RootElement));
+    }
+
     private static void U32(Stream s, uint v)
     {
         Span<byte> b = stackalloc byte[4];

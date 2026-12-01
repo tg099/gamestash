@@ -1,111 +1,206 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Gamestash.Platforms;
 using Gamestash.Prefill;
 using Gamestash.Proxy;
 
 namespace Gamestash.Riot;
 
+/// <summary>A Riot game Gamestash knows: its product id in Riot's client configuration.</summary>
+public sealed record RiotProduct(string Id, string Name);
+
 /// <summary>
-/// League of Legends for the shared platform part. No account is needed: Riot's client configuration,
-/// release list and CDN are open. A PC installs two things: the League client (its manifest comes with
-/// the region's configuration) and the game (newest release of the region's version set). Each release
-/// manifest lists bundles on lol.dyn.riotcdn.net; a PC fetches the chunks it needs from them with range
-/// requests, so Gamestash loads the 1 MiB slices of the bundles those chunks lie in.
+/// Riot's games for the shared platform part. No account is needed: Riot's client configuration, release
+/// lists and CDN are open, and every game is listed. Each game is one or more artifacts (League: its
+/// client and the game), each a release manifest that is either named in the configuration or the
+/// newest release of a version set. A manifest lists bundles on the product's host
+/// (lol.dyn.riotcdn.net, valorant.dyn.riotcdn.net …); a PC fetches the chunks it needs from them with
+/// range requests, so Gamestash loads the 1 MiB slices of the bundles those chunks lie in.
 /// </summary>
-public sealed class RiotPlatform(CacheFiles files, IHttpClientFactory http, ILogger<RiotPlatform> log) : IGamePlatform
+public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory http, ILogger<RiotPlatform> log) : IGamePlatform
 {
     public const string Key = "riot";
     public const string League = "league_of_legends";
     private const string Region = "EUW";
-    private const string BundleHost = "lol.dyn.riotcdn.net";
+    /// <summary>Where the PCs are, for tags Riot gives by country (Valorant's "mature").</summary>
+    private const string Country = "DEU";
     private const string BundlePath = "/channels/public/bundles/";
     private const string ReleasePath = "/channels/public/releases/";
-    private const string ConfigUrl = "https://clientconfig.rpg.riotgames.com/api/v1/config/public?namespace=keystone.products.league_of_legends.patchlines";
 
-    /// <summary>The tag Riot's configuration gives the game's Windows files; manifests list it next to the languages.</summary>
-    private const string PlatformTag = "windows";
+    public static readonly RiotProduct[] Known =
+    [
+        new(League, "League of Legends"),
+        new("valorant", "VALORANT"),
+        new("teamfighttactics", "Teamfight Tactics"),
+        new("lion", "2XKO"),
+        new("bacon", "Legends of Runeterra"),
+    ];
 
-    private readonly Lock _lock = new();
-    private (DateTimeOffset At, Release Info)? _release;
+    /// <summary>Tags a Windows PC always has; manifests list them next to the languages.</summary>
+    private static readonly string[] AlwaysTags = ["windows"];
 
-    /// <summary>What a PC installs right now: the client's and the game's manifest.</summary>
-    internal sealed record Release(string ClientManifest, string GameManifest, string GameVersion)
+    private readonly ConcurrentDictionary<string, (DateTimeOffset At, Release Info)> _releases = new();
+    private readonly ConcurrentDictionary<string, (DateTimeOffset At, string? Card)> _art = new();
+
+    [GeneratedRegex("^[a-z]{2}_[A-Z]{2}$", RegexOptions.CultureInvariant)]
+    private static partial Regex Locale();
+
+    /// <summary>One manifest of a game as its configuration names it.</summary>
+    /// <param name="Manifest">the manifest's URL; null while it still has to be asked for (<paramref name="Sieve"/>)</param>
+    /// <param name="Tags">the tags a PC here installs with (besides the languages)</param>
+    internal sealed record ArtifactRef(string Id, string? Manifest, string? Sieve, IReadOnlyList<string> Tags);
+
+    internal sealed record ProductConfig(string Name, string? Theme, IReadOnlyList<ArtifactRef> Artifacts);
+
+    /// <summary>A manifest that is current right now.</summary>
+    internal sealed record Artifact(string Id, string Manifest, string? Version, IReadOnlyList<string> Tags)
     {
-        public string Version => $"{GameVersion} · {IdOf(ClientManifest)}";
+        public string Host => HostOf(Manifest);
+    }
+
+    /// <summary>What a PC installs of a game right now.</summary>
+    internal sealed record Release(string Product, string Name, string? Theme, IReadOnlyList<Artifact> Artifacts)
+    {
+        // numbered releases first ("16.23.8418428 · C6D6240C704B9A8F"): that's the part people know
+        public string Version => string.Join(" · ", Artifacts.OrderBy(a => a.Version is null).Select(a => a.Version ?? IdOf(a.Manifest)));
     }
 
     public string Service => Key;
 
-    // all of Riot's bundles lie in one folder, shared between versions
+    // all of a host's bundles lie in one folder, shared between versions
     public bool SharedGroups => true;
 
     public IReadOnlyList<KeyValuePair<string, string>> Headers { get; } = [new("User-Agent", "RiotNetwork/1.0.0")];
 
     public async Task<IReadOnlyList<PlatformTitle>> TitlesAsync(CancellationToken ct)
     {
-        var r = await ReleaseAsync(fresh: true, ct);
-        return [new PlatformTitle(League, "League of Legends", null, null, r.Version, [], null)];
+        var titles = new List<PlatformTitle>();
+        foreach (var p in Known)
+        {
+            var r = await ReleaseAsync(p.Id, fresh: true, ct);
+            titles.Add(new PlatformTitle(p.Id, r.Name, null, await CardAsync(r, ct), r.Version, [], null));
+        }
+        return titles;
     }
 
-    private async Task<Release> ReleaseAsync(bool fresh, CancellationToken ct)
+    private async Task<Release> ReleaseAsync(string product, bool fresh, CancellationToken ct)
     {
-        lock (_lock)
-            if (!fresh && _release is { } known && DateTimeOffset.UtcNow - known.At < TimeSpan.FromMinutes(10)) return known.Info;
+        if (!fresh && _releases.TryGetValue(product, out var known) && DateTimeOffset.UtcNow - known.At < TimeSpan.FromMinutes(10)) return known.Info;
         var client = http.CreateClient(PlatformHttp.Name);
-        using var cfg = JsonDocument.Parse(await client.GetStringAsync(ConfigUrl, ct));
-        var (clientManifest, sieveUrl, fallbackGame) = ReadConfig(cfg.RootElement, Region);
-        string gameManifest, gameVersion;
-        try
+        using var cfg = JsonDocument.Parse(await client.GetStringAsync(
+            $"https://clientconfig.rpg.riotgames.com/api/v1/config/public?namespace=keystone.products.{Uri.EscapeDataString(product)}.patchlines", ct));
+        var config = ReadProduct(cfg.RootElement, product, Region, Country);
+        var artifacts = new List<Artifact>();
+        foreach (var a in config.Artifacts)
         {
-            using var sieve = JsonDocument.Parse(await client.GetStringAsync(sieveUrl, ct));
-            (gameManifest, gameVersion) = NewestRelease(sieve.RootElement);
+            if (a.Manifest is not null)
+            {
+                artifacts.Add(new Artifact(a.Id, a.Manifest, null, a.Tags));
+                continue;
+            }
+            using var sieve = JsonDocument.Parse(await client.GetStringAsync(a.Sieve!, ct));
+            var (manifest, version) = NewestRelease(sieve.RootElement);
+            artifacts.Add(new Artifact(a.Id, manifest, version, a.Tags));
         }
-        catch (Exception e) when (fallbackGame is not null && e is HttpRequestException or JsonException or InvalidDataException)
-        {
-            log.LogInformation("Riot: release list not read ({Message}), using the configured game manifest", e.Message);
-            (gameManifest, gameVersion) = (fallbackGame, IdOf(fallbackGame));
-        }
-        var info = new Release(clientManifest, gameManifest, gameVersion);
-        lock (_lock) _release = (DateTimeOffset.UtcNow, info);
+        var name = Known.FirstOrDefault(k => k.Id == product)?.Name ?? config.Name;
+        var info = new Release(product, name, config.Theme, artifacts);
+        _releases[product] = (DateTimeOffset.UtcNow, info);
         return info;
     }
 
-    /// <summary>From the client configuration: the League client's manifest, where to ask for the game's releases, and the older fixed game manifest.</summary>
-    internal static (string Client, string SieveUrl, string? FallbackGame) ReadConfig(JsonElement root, string region)
+    /// <summary>The picture Riot's own client shows for the game in its library, from the game's theme; asked for once a day.</summary>
+    private async Task<string?> CardAsync(Release r, CancellationToken ct)
     {
-        if (!root.TryGetProperty("keystone.products.league_of_legends.patchlines.live", out var live)
-            || !live.TryGetProperty("platforms", out var platforms) || !platforms.TryGetProperty("win", out var win)
-            || !win.TryGetProperty("configurations", out var configs) || configs.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException("Riot configuration has no League patchline");
-        var list = configs.EnumerateArray().ToList();
-        var cfg = list.FirstOrDefault(c => Str(c, "id") == region);
-        if (cfg.ValueKind == JsonValueKind.Undefined) cfg = list.FirstOrDefault(c => Str(c, "id") is "EUW1" or "NA" or "NA1");
-        if (cfg.ValueKind == JsonValueKind.Undefined) cfg = list.FirstOrDefault();
-        if (cfg.ValueKind == JsonValueKind.Undefined) throw new InvalidDataException("Riot configuration has no regions");
-
-        string? client = null, sieve = null, fallback = null;
-        if (cfg.TryGetProperty("patch_artifacts", out var artifacts) && artifacts.ValueKind == JsonValueKind.Array)
-            foreach (var a in artifacts.EnumerateArray())
+        if (_art.TryGetValue(r.Product, out var known) && DateTimeOffset.UtcNow - known.At < TimeSpan.FromDays(1)) return known.Card;
+        string? card = known.Card;
+        if (r.Theme is { } theme && Uri.TryCreate(theme, UriKind.Absolute, out var themeUri))
+        {
+            try
             {
-                if (Str(a, "id") == "league_client" && Str(a, "patch_url") is { Length: > 0 } u) client = u;
-                if (Str(a, "id") == "game_client" && Str(a, "type") == "patchsieve" && a.TryGetProperty("patchsieve", out var ps))
-                {
-                    var p = ps.TryGetProperty("parameters", out var pp) ? pp : default;
-                    sieve = $"https://sieve.services.riotcdn.net/api/v1/products/{Uri.EscapeDataString(Str(ps, "product") ?? "lol")}"
-                        + $"/version-sets/{Uri.EscapeDataString(Str(ps, "version_set") ?? "EUW1")}"
-                        + $"?q[artifact_type_id]={Uri.EscapeDataString(Str(p, "artifact_type_id") ?? "lol-game-client")}"
-                        + $"&q[platform]={Uri.EscapeDataString(Str(p, "platform") ?? "windows")}";
-                }
+                using var doc = JsonDocument.Parse(await http.CreateClient(PlatformHttp.Name).GetStringAsync(themeUri, ct));
+                card = CardOf(doc.RootElement, themeUri) ?? card;
             }
-        client ??= Str(cfg, "patch_url");
-        if (cfg.TryGetProperty("secondary_patchlines", out var secondary) && secondary.ValueKind == JsonValueKind.Array)
-            fallback = secondary.EnumerateArray().Where(s => Str(s, "id") == "game_patch").Select(s => Str(s, "url")).FirstOrDefault(u => !string.IsNullOrEmpty(u));
-        if (string.IsNullOrEmpty(client)) throw new InvalidDataException("Riot configuration names no League client manifest");
-        sieve ??= "https://sieve.services.riotcdn.net/api/v1/products/lol/version-sets/EUW1?q[artifact_type_id]=lol-game-client&q[platform]=windows";
-        return (client, sieve, fallback);
+            catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                log.LogDebug("Riot theme of {Product} not read: {Message}", r.Product, e.Message);
+            }
+        }
+        _art[r.Product] = (DateTimeOffset.UtcNow, card);
+        return card;
     }
 
-    /// <summary>The newest game release in a version set: its manifest and version ("16.23.8418428").</summary>
+    /// <summary>The library card of a theme manifest, as an absolute HTTPS URL.</summary>
+    internal static string? CardOf(JsonElement theme, Uri themeUri)
+    {
+        var rel = theme.TryGetProperty("game_library", out var gl) ? Str(gl, "game_card_image") ?? Str(gl, "product_card_image") : null;
+        rel ??= theme.TryGetProperty("product_details", out var pd) ? Str(pd, "background_image") : null;
+        if (string.IsNullOrEmpty(rel) || !Uri.TryCreate(themeUri, rel, out var url) || url.Scheme != Uri.UriSchemeHttps) return null;
+        return url.ToString();
+    }
+
+    /// <summary>From the client configuration: the game's name, theme, and manifests for this region.</summary>
+    internal static ProductConfig ReadProduct(JsonElement root, string product, string region, string country)
+    {
+        if (!root.TryGetProperty($"keystone.products.{product}.patchlines.live", out var live)
+            || !live.TryGetProperty("platforms", out var platforms) || !platforms.TryGetProperty("win", out var win)
+            || !win.TryGetProperty("configurations", out var configs) || configs.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException($"Riot configuration has no Windows patchline for {product}");
+        var cfg = PickRegion(configs.EnumerateArray().ToList(), region);
+
+        var md = live.TryGetProperty("metadata", out var m) && m.TryGetProperty("default", out var d) ? d : default;
+        var name = Str(md, "full_name") ?? product;
+        var theme = Str(md, "theme_manifest") ?? Str(md, "default_theme_manifest");
+
+        // tags of the configuration, and those Riot gives by country
+        var tags = new List<string>(AlwaysTags);
+        tags.AddRange(Strings(cfg, "tags"));
+        if (cfg.TryGetProperty("dynamic_tags", out var dynamic) && dynamic.ValueKind == JsonValueKind.Array)
+            foreach (var t in dynamic.EnumerateArray())
+            {
+                if (!t.TryGetProperty("heuristics", out var h) || h.ValueKind != JsonValueKind.Object) continue;
+                // only rules Gamestash understands: a list of countries
+                if (h.EnumerateObject().Any(p => p.Name != "countries")) continue;
+                if (Strings(h, "countries").Contains(country)) tags.AddRange(Strings(t, "tags"));
+            }
+
+        var artifacts = new List<ArtifactRef>();
+        if (cfg.TryGetProperty("patch_artifacts", out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var a in list.EnumerateArray())
+            {
+                var id = Str(a, "id") ?? product;
+                var own = tags.Concat(Strings(a, "tags")).Distinct().ToList();
+                if (Str(a, "type") == "patch_url" && Str(a, "patch_url") is { Length: > 0 } url)
+                    artifacts.Add(new ArtifactRef(id, url, null, own));
+                else if (Str(a, "type") == "patchsieve" && a.TryGetProperty("patchsieve", out var ps))
+                {
+                    var p = ps.TryGetProperty("parameters", out var pp) ? pp : default;
+                    if (Str(ps, "product") is not { } sp || Str(ps, "version_set") is not { } vs) continue;
+                    var query = p.ValueKind == JsonValueKind.Object
+                        ? string.Concat(p.EnumerateObject().Where(x => x.Value.ValueKind == JsonValueKind.String)
+                            .Select(x => $"&q[{Uri.EscapeDataString(x.Name)}]={Uri.EscapeDataString(x.Value.GetString()!)}"))
+                        : "";
+                    artifacts.Add(new ArtifactRef(id, null,
+                        $"https://sieve.services.riotcdn.net/api/v1/products/{Uri.EscapeDataString(sp)}/version-sets/{Uri.EscapeDataString(vs)}" + (query.Length > 0 ? "?" + query[1..] : ""), own));
+                }
+            }
+        if (artifacts.Count == 0 && Str(cfg, "patch_url") is { Length: > 0 } single)
+            artifacts.Add(new ArtifactRef(product, single, null, tags.Distinct().ToList()));
+        if (artifacts.Count == 0) throw new InvalidDataException($"Riot configuration names no manifest for {product}");
+        return new ProductConfig(name, theme, artifacts);
+    }
+
+    /// <summary>The configuration for the region: "EUW", else what Riot calls Europe, else the default one.</summary>
+    private static JsonElement PickRegion(List<JsonElement> configs, string region)
+    {
+        string[] wanted = [region, region + "1", "eu", "live-" + region + "1", "default"];
+        foreach (var w in wanted)
+            if (configs.FirstOrDefault(c => string.Equals(Str(c, "id"), w, StringComparison.OrdinalIgnoreCase)) is { ValueKind: JsonValueKind.Object } hit)
+                return hit;
+        return configs.FirstOrDefault() is { ValueKind: JsonValueKind.Object } first ? first : throw new InvalidDataException("Riot configuration has no regions");
+    }
+
+    /// <summary>The newest release in a version set: its manifest and version ("16.23.8418428").</summary>
     internal static (string Manifest, string Version) NewestRelease(JsonElement root)
     {
         if (!root.TryGetProperty("releases", out var releases) || releases.ValueKind != JsonValueKind.Array)
@@ -118,76 +213,114 @@ public sealed class RiotPlatform(CacheFiles files, IHttpClientFactory http, ILog
                 if (r.TryGetProperty("release", out var rel) && rel.TryGetProperty("labels", out var labels)
                     && labels.TryGetProperty("riot:artifact_version_id", out var v) && v.TryGetProperty("values", out var vs) && vs.GetArrayLength() > 0)
                     label = vs[0].GetString();
-                return (Url: url, Label: label, Parsed: ParseVersion(label));
+                return (Url: url, Parsed: ParseVersion(label));
             })
             .Where(r => !string.IsNullOrEmpty(r.Url) && r.Parsed is not null)
-            .OrderByDescending(r => r.Parsed)
+            .OrderByDescending(r => r.Parsed!.Value.Order)
             .FirstOrDefault();
         if (best.Url is null) throw new InvalidDataException("Riot release list has no usable release");
-        return (best.Url, best.Parsed!.ToString());
+        return (best.Url, best.Parsed!.Value.Text);
     }
 
-    /// <summary>"16.23.8418428+branch…" → 16.23.8418428.</summary>
-    internal static Version? ParseVersion(string? label)
+    /// <summary>"16.23.8418428+branch…" → 16.23.8418428; "rls-18.6.0.5895859.Set18…" → 18.6.0.5895859; "6006946" → 6006946.</summary>
+    internal static (Version Order, string Text)? ParseVersion(string? label)
     {
         if (string.IsNullOrEmpty(label)) return null;
         var s = label.Split('+')[0];
         if (s.StartsWith("rls-", StringComparison.Ordinal)) s = s[4..];
-        return Version.TryParse(string.Join('.', s.Split('.').Take(4)), out var v) ? v : null;
+        var parts = s.Split('.').TakeWhile(p => p.Length > 0 && p.All(char.IsAsciiDigit)).Take(4).ToList();
+        if (parts.Count == 0 || !parts.All(p => int.TryParse(p, out _))) return null;
+        var text = string.Join('.', parts);
+        return (Version.Parse(parts.Count == 1 ? text + ".0" : text), text);
     }
 
     private static string? Str(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
+    private static IEnumerable<string> Strings(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
+            ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!)
+            : [];
+
     /// <summary>"https://…/releases/C6D6240C704B9A8F.manifest" → "C6D6240C704B9A8F".</summary>
     internal static string IdOf(string manifestUrl) => Path.GetFileNameWithoutExtension(new Uri(manifestUrl).AbsolutePath);
 
-    public async Task<PlatformPlan> PlanAsync(PlatformTitle title, IReadOnlyList<string>? choices, CancellationToken ct)
+    /// <summary>
+    /// The plain host a manifest's bundles are on: Riot announces manifests on "lol.secure.dyn.riotcdn.net",
+    /// the same files and the bundles lie on "lol.dyn.riotcdn.net", which PCs use through a cache.
+    /// </summary>
+    internal static string HostOf(string manifestUrl)
     {
-        var r = await ReleaseAsync(fresh: false, ct);
-        if (r.Version != title.Version) r = await ReleaseAsync(fresh: true, ct);
-        var clientData = await ManifestAsync(r.ClientManifest, ct);
-        var gameData = await ManifestAsync(r.GameManifest, ct);
-        var plan = Plan(r.Version, RmanManifest.Parse(clientData), RmanManifest.Parse(gameData), choices);
-        // the manifests belong to the version too (PCs that go through the cache fetch them from there)
-        return plan with
-        {
-            Items = [new(BundleHost, ManifestPath(r.ClientManifest), clientData.Length), new(BundleHost, ManifestPath(r.GameManifest), gameData.Length), .. plan.Items],
-        };
+        var host = new Uri(manifestUrl).Host.ToLowerInvariant().Replace(".secure.dyn.", ".dyn.", StringComparison.Ordinal);
+        if (!host.EndsWith(".dyn.riotcdn.net", StringComparison.Ordinal)) throw new InvalidDataException($"Riot manifest on unexpected host {host}");
+        return host;
     }
 
-    /// <summary>
-    /// The plan for both manifests: every file without a language, the game's Windows files, and the files
-    /// of the chosen languages. A chunk that several bundles hold is loaded from all of them: which one a
-    /// PC picks isn't known, and it's a few percent more.
-    /// </summary>
-    internal static PlatformPlan Plan(string version, RmanManifest client, RmanManifest game, IReadOnlyList<string>? choices)
+    public async Task<PlatformPlan> PlanAsync(PlatformTitle title, IReadOnlyList<string>? choices, CancellationToken ct)
     {
-        var languages = game.Languages.Select(l => l.Name).Concat(client.Languages.Select(l => l.Name))
-            .Where(n => n != PlatformTag).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal).ToList();
+        var r = await ReleaseAsync(title.Id, fresh: false, ct);
+        if (r.Version != title.Version) r = await ReleaseAsync(title.Id, fresh: true, ct);
+        var inputs = new List<PlanInput>();
+        var manifests = new List<PrefillItem>();
+        foreach (var a in r.Artifacts)
+        {
+            var data = await ManifestAsync(a, ct);
+            manifests.Add(new PrefillItem(a.Host, ManifestPath(a.Manifest), data.Length));
+            inputs.Add(new PlanInput(PartName(a, r), RmanManifest.Parse(data), a.Host, a.Tags));
+        }
+        var plan = Plan(r.Version, inputs, choices);
+        // the manifests belong to the version too (PCs that go through the cache fetch them from there)
+        return plan with { Items = [.. manifests, .. plan.Items] };
+    }
+
+    private static string PartName(Artifact a, Release r) => a.Id switch
+    {
+        "league_client" => "League Client",
+        _ => r.Name,
+    };
+
+    /// <summary>One manifest to plan with: the name of the part it is, and where its bundles are.</summary>
+    internal sealed record PlanInput(string Part, RmanManifest Manifest, string Host, IReadOnlyList<string> Tags);
+
+    /// <summary>
+    /// The plan for a game's manifests: every file without a language or tag, the files of the PC's tags,
+    /// and the files of the chosen languages. A chunk that several bundles hold is loaded from all of them:
+    /// which one a PC picks isn't known, and it's a few percent more.
+    /// </summary>
+    internal static PlatformPlan Plan(string version, IReadOnlyList<PlanInput> inputs, IReadOnlyList<string>? choices)
+    {
+        var languages = inputs.SelectMany(i => i.Manifest.Languages.Select(l => l.Name)).Where(n => Locale().IsMatch(n))
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         var defaults = languages.Contains("de_DE") ? new[] { "de_DE" } : languages.Contains("en_US") ? ["en_US"] : languages.Take(1).ToArray();
-        var chosen = (choices ?? defaults).Where(c => languages.Contains(c, StringComparer.OrdinalIgnoreCase)).ToList();
+        var chosen = (choices ?? defaults).Where(languages.Contains).ToList();
         if (chosen.Count == 0) chosen = [.. defaults];
 
-        var bundles = new Dictionary<ulong, (long Length, HashSet<long> Slices, long Bytes)>();
-        long clientSize = Add(client, chosen, bundles);
-        long gameSize = Add(game, chosen, bundles);
+        var bundles = new Dictionary<(string Host, ulong Id), (long Length, HashSet<long> Slices)>();
+        var parts = new List<PlanPart>();
+        long total = 0;
+        foreach (var i in inputs)
+        {
+            var size = Add(i, chosen, bundles);
+            parts.Add(new PlanPart(i.Part, size));
+            total += size;
+        }
 
-        var items = bundles.OrderBy(b => b.Key).Select(b =>
+        var items = bundles.OrderBy(b => b.Key.Host, StringComparer.Ordinal).ThenBy(b => b.Key.Id).Select(b =>
         {
             var size = b.Value.Slices.Sum(i => Math.Min(CacheStore.SliceSize, b.Value.Length - i * CacheStore.SliceSize));
-            return new PrefillItem(BundleHost, $"{BundlePath}{b.Key:X16}.bundle", size, SliceSpec.Format(b.Value.Slices));
+            return new PrefillItem(b.Key.Host, $"{BundlePath}{b.Key.Id:X16}.bundle", size, SliceSpec.Format(b.Value.Slices));
         }).ToList();
 
-        var options = languages.Select(l => new PlanOption(l, l, LanguageSize(client, l) + LanguageSize(game, l), defaults.Contains(l))).ToList();
-        var parts = new List<PlanPart> { new("League Client", clientSize), new("League of Legends", gameSize) };
-        return new PlatformPlan(version, true, items, [BundleHost], options, parts, clientSize + gameSize);
+        var options = languages.Select(l => new PlanOption(l, l, inputs.Sum(i => LanguageSize(i.Manifest, l)), defaults.Contains(l))).ToList();
+        var groups = inputs.Select(i => i.Host).Distinct(StringComparer.Ordinal).ToList();
+        return new PlatformPlan(version, true, items, groups, options, parts, total);
     }
 
     /// <summary>Adds what one manifest needs to the bundles to load; returns the bytes of its chunks.</summary>
-    private static long Add(RmanManifest m, IReadOnlyList<string> chosen, Dictionary<ulong, (long Length, HashSet<long> Slices, long Bytes)> bundles)
+    private static long Add(PlanInput input, IReadOnlyList<string> chosen, Dictionary<(string, ulong), (long Length, HashSet<long> Slices)> bundles)
     {
-        var mask = m.Languages.Where(l => l.Name == PlatformTag || chosen.Contains(l.Name, StringComparer.OrdinalIgnoreCase))
+        var m = input.Manifest;
+        var mask = m.Languages.Where(l => input.Tags.Contains(l.Name) || chosen.Contains(l.Name))
             .Aggregate(0UL, (acc, l) => acc | RmanManifest.FlagOf(l));
         var wanted = new HashSet<ulong>();
         foreach (var f in m.Files)
@@ -203,7 +336,7 @@ public sealed class RiotPlatform(CacheFiles files, IHttpClientFactory http, ILog
             {
                 if (c.CompressedSize > 0 && wanted.Contains(c.Id))
                 {
-                    if (!bundles.TryGetValue(b.Id, out var entry)) bundles[b.Id] = entry = (length, [], 0);
+                    if (!bundles.TryGetValue((input.Host, b.Id), out var entry)) bundles[(input.Host, b.Id)] = entry = (length, []);
                     for (var i = at / CacheStore.SliceSize; i <= (at + c.CompressedSize - 1) / CacheStore.SliceSize; i++) entry.Slices.Add(i);
                     sizes.TryAdd(c.Id, c.CompressedSize);
                 }
@@ -216,10 +349,10 @@ public sealed class RiotPlatform(CacheFiles files, IHttpClientFactory http, ILog
     /// <summary>What one language adds: the chunks only its files have.</summary>
     private static long LanguageSize(RmanManifest m, string language)
     {
-        var lang = m.Languages.FirstOrDefault(l => string.Equals(l.Name, language, StringComparison.OrdinalIgnoreCase));
+        var lang = m.Languages.FirstOrDefault(l => l.Name == language);
         if (lang is null) return 0;
         var flag = RmanManifest.FlagOf(lang);
-        var chunks = m.Files.Where(f => f.LanguageFlags != 0 && (f.LanguageFlags & flag) != 0).SelectMany(f => f.ChunkIds).ToHashSet();
+        var chunks = m.Files.Where(f => (f.LanguageFlags & flag) != 0).SelectMany(f => f.ChunkIds).ToHashSet();
         var sizes = new Dictionary<ulong, long>();
         foreach (var c in m.Bundles.SelectMany(b => b.Chunks))
             if (chunks.Contains(c.Id)) sizes.TryAdd(c.Id, c.CompressedSize);
@@ -227,7 +360,7 @@ public sealed class RiotPlatform(CacheFiles files, IHttpClientFactory http, ILog
     }
 
     // ------------------------------------------------------------------ manifests
-    /// <summary>Where a release manifest lies on the bundle host ("/channels/public/releases/C6D6240C704B9A8F.manifest").</summary>
+    /// <summary>Where a release manifest lies on the plain host ("/channels/public/releases/C6D6240C704B9A8F.manifest").</summary>
     internal static string ManifestPath(string url)
     {
         var id = IdOf(url);
@@ -235,10 +368,7 @@ public sealed class RiotPlatform(CacheFiles files, IHttpClientFactory http, ILog
         return ReleasePath + id.ToUpperInvariant() + ".manifest";
     }
 
-    /// <summary>
-    /// A release manifest, read through the cache: Riot announces them on its HTTPS host, the same files
-    /// lie on the plain one. A manifest never changes under its id.
-    /// </summary>
-    private Task<byte[]> ManifestAsync(string url, CancellationToken ct) =>
-        files.GetAsync(Key, Key, BundleHost, ManifestPath(url), [.. Headers.Select(h => new KeyValuePair<string, string[]>(h.Key, [h.Value]))], 256L << 20, ct);
+    /// <summary>A release manifest, read through the cache. A manifest never changes under its id.</summary>
+    private Task<byte[]> ManifestAsync(Artifact a, CancellationToken ct) =>
+        files.GetAsync(Key, Key, a.Host, ManifestPath(a.Manifest), [.. Headers.Select(h => new KeyValuePair<string, string[]>(h.Key, [h.Value]))], 256L << 20, ct);
 }

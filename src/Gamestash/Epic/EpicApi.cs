@@ -84,7 +84,8 @@ public sealed class EpicApi(IHttpClientFactory http)
         var result = new Dictionary<string, EpicItem>(StringComparer.Ordinal);
         foreach (var chunk in ids.Chunk(50))
         {
-            var url = $"{Catalog}/catalog/api/shared/namespace/{Uri.EscapeDataString(ns)}/bulk/items?id={string.Join(',', chunk.Select(Uri.EscapeDataString))}"
+            // one id= per item: a comma-separated list is read as a single id and finds nothing
+            var url = $"{Catalog}/catalog/api/shared/namespace/{Uri.EscapeDataString(ns)}/bulk/items?{string.Join('&', chunk.Select(id => "id=" + Uri.EscapeDataString(id)))}"
                       + "&includeDLCDetails=true&includeMainGameDetails=true&country=DE&locale=de-DE";
             using var doc = await GetAsync(url, token, ct);
             foreach (var p in doc.RootElement.EnumerateObject())
@@ -127,13 +128,18 @@ public sealed class EpicApi(IHttpClientFactory http)
         foreach (var m in el.GetProperty("manifests").EnumerateArray())
         {
             if (!Uri.TryCreate(Str(m, "uri"), UriKind.Absolute, out var u)) continue;
-            var query = m.TryGetProperty("queryParams", out var qp)
-                ? string.Join('&', qp.EnumerateArray().Select(p => $"{Uri.EscapeDataString(Str(p, "name") ?? "")}={Uri.EscapeDataString(Str(p, "value") ?? "")}"))
-                : "";
+            var query = m.TryGetProperty("queryParams", out var qp) ? SignedQuery(qp) : "";
             urls.Add(new EpicManifestUrl(u.Host.ToLowerInvariant(), u.AbsolutePath, query));
         }
         return (Str(el, "buildVersion") ?? a.BuildVersion, urls);
     }
+
+    /// <summary>
+    /// The signed query of a manifest URL, exactly as Epic gives it: the CDN checks the signature against
+    /// these characters, so escaping them again ("=" → "%3D") makes it refuse the download (403).
+    /// </summary>
+    internal static string SignedQuery(JsonElement queryParams) =>
+        string.Join('&', queryParams.EnumerateArray().Select(p => $"{Str(p, "name") ?? ""}={Str(p, "value") ?? ""}"));
 
     private static string? Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 

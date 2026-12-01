@@ -4,7 +4,7 @@ using Gamestash.Web;
 
 namespace Gamestash.Blizzard;
 
-/// <summary>Step 6: Battle.net games, picked by the admin (the shared part is in Platforms/).</summary>
+/// <summary>Step 6: Battle.net games, all known ones listed, others added by the admin (the shared part is in Platforms/).</summary>
 public static class BlizzardFeature
 {
     public static IServiceCollection AddBlizzard(this IServiceCollection services)
@@ -20,18 +20,15 @@ public static class BlizzardFeature
         var g = app.MapGroup("/api/blizzard").RequireAccount();
         var admin = app.MapGroup("/api/blizzard").RequireAccount(admin: true);
 
+        // the games added by product code (the known ones are always listed)
         g.MapGet("/products", (BlizzardPlatform platform) =>
-        {
-            var added = platform.Products().ToHashSet();
-            var known = BlizzardPlatform.Known.Select(p => new { p.Code, p.Name, Added = added.Contains(p.Code) }).ToList();
-            var other = added.Where(c => BlizzardPlatform.Known.All(k => k.Code != c)).Select(c => new { Code = c, Name = c, Added = true });
-            return known.Concat(other);
-        });
+            platform.Products().Select(c => new { Code = c, Name = BlizzardPlatform.NameOf(c) }));
 
         admin.MapPost("/products", async (ProductInput req, BlizzardPlatform platform, PlatformStore store, PlatformWatcher watcher, CancellationToken ct) =>
         {
             var code = req.Code?.Trim().ToLowerInvariant();
             if (!BlizzardPlatform.ValidCode(code)) throw ApiException.BadRequest("input_invalid");
+            if (BlizzardPlatform.IsKnown(code!)) return Results.NoContent();
             platform.SetProducts([.. platform.Products(), code!]);
             store.Ensure(BlizzardPlatform.Key, new PlatformTitle(code!, BlizzardPlatform.NameOf(code!), null, null, "", [], null));
             await watcher.SyncAsync(platform, ct);
@@ -48,6 +45,7 @@ public static class BlizzardFeature
 
         admin.MapDelete("/products/{code}", async (string code, BlizzardPlatform platform, PlatformStore store, PlatformWatcher watcher, CancellationToken ct) =>
         {
+            if (BlizzardPlatform.IsKnown(code)) throw ApiException.BadRequest("blizzard_known");
             platform.SetProducts(platform.Products().Where(c => c != code));
             store.SetFollow(BlizzardPlatform.Key, code, false);
             await watcher.SyncAsync(platform, ct);

@@ -32,6 +32,8 @@
 	let advanced = $state(false);
 	const admin = $derived(!!app.user?.is_admin);
 	const service = $derived(platforms.service);
+	// a Battle.net game added by product code can be taken out again; the known ones are always listed
+	const added = $derived(service === 'blizzard' && !!platforms.blizzardProducts?.some((p) => p.code === platforms.gameId));
 	const base = $derived(`/api/platforms/${service}/games/${encodeURIComponent(platforms.gameId ?? '')}`);
 
 	/** `quiet`: a reload in the background, which says nothing when it fails (the next one tries again) */
@@ -370,7 +372,7 @@
 				{/if}
 			</Advanced>
 
-			{#if admin && (g.cached > 0 || service === 'blizzard')}
+			{#if admin && (g.cached > 0 || added)}
 				<section class="section">
 					<div class="group">
 						{#if g.cached > 0}
@@ -378,7 +380,7 @@
 								<span class="grow danger">{t('steam.g.remove')}</span>
 							</button>
 						{/if}
-						{#if service === 'blizzard'}
+						{#if added}
 							<button class="cell center" onclick={drop}><span class="grow danger">{t('plat.g.drop')}</span></button>
 						{/if}
 					</div>

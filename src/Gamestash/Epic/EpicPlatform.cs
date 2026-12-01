@@ -116,6 +116,8 @@ public sealed class EpicPlatform(EpicAccounts accounts, EpicApi api, Db db, Cach
                     log.LogInformation("Epic catalog for {Namespace} not read: {Message}", ns.Key, e.Message);
                     continue;
                 }
+                foreach (var miss in ns.Where(x => !fetched.ContainsKey(x.CatalogItemId)))
+                    log.LogInformation("Epic catalog has no item {Id} ({App}) in {Namespace}", miss.CatalogItemId, miss.AppName, ns.Key);
                 foreach (var i in fetched.Values)
                 {
                     c.Execute(

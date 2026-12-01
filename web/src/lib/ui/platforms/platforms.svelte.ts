@@ -40,7 +40,7 @@ export type PDetail = {
 };
 export type PPreview = { download: number; total: number; cached: number; missing_files: number; finish: number | null; free_after: number; exact: boolean; staged: boolean };
 export type EpicAccount = { id: number; user_id: number; user_name: string | null; mine: boolean; display_name: string; state: 'ok' | 'signin'; synced_at: number | null; games: number };
-export type BlizzardProduct = { code: string; name: string; added: boolean };
+export type BlizzardProduct = { code: string; name: string };
 
 /** the cover component's shape */
 export const coverOf = (g: PGame) => ({ name: g.name, capsule: g.image, header_image: g.image_wide });

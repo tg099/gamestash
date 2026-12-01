@@ -47,10 +47,10 @@ that core, compatible with the same DNS setup and the same cache layout, and bui
 - Steam: link accounts by QR code or password with Steam Guard (only a sign-in token is stored, encrypted).
   Full library with cache status per game, languages, operating systems, DLC and beta branches.
 - Epic Games: link accounts, library, optional parts per game.
-- Battle.net: no account needed; pick the games installed in your home and their languages. Only the parts
-  of Blizzard's archives that a client actually reads are downloaded.
-- League of Legends: no account needed; always there in the Riot library. Client and game for Windows
-  (region EUW) in the chosen languages, kept on the newest version.
+- Battle.net: no account needed; every Battle.net game is in the library, others can be added by product
+  code. Only the parts of Blizzard's archives that a client actually reads are downloaded.
+- Riot: no account needed; League of Legends, VALORANT, Teamfight Tactics, 2XKO and Legends of Runeterra
+  for Windows (region EUW) in the chosen languages, kept on the newest version.
 - Keep games up to date: every update automatically, only for recently played games, after asking you, or
   never.
 - Newly bought games can be downloaded right away, pre-ordered ones before release.

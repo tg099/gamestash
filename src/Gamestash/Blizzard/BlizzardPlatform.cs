@@ -8,16 +8,16 @@ using Gamestash.Web;
 
 namespace Gamestash.Blizzard;
 
-/// <summary>A Battle.net game Gamestash knows by name.</summary>
-public sealed record BlizzardProduct(string Code, string Name);
+/// <summary>A Battle.net game Gamestash knows: its name, the official page whose preview picture is its art, and its Steam app if it has one (for a portrait cover).</summary>
+public sealed record BlizzardProduct(string Code, string Name, string? Page = null, int? SteamApp = null);
 
 /// <summary>
 /// Battle.net for the shared platform part. No account is needed: Blizzard's version servers and CDN are
-/// open. The admin picks the games; Gamestash reads each build's download manifest and archive indexes
+/// open. Every game Gamestash knows is listed, the admin can add others by product code; Gamestash reads each build's download manifest and archive indexes
 /// and loads the byte ranges of the CDN archives a Battle.net client fetches for a fresh install, with
 /// the chosen languages, for Windows 64-bit.
 /// </summary>
-public sealed class BlizzardPlatform(Settings settings, IHttpClientFactory http, CacheFiles files, ILogger<BlizzardPlatform> log) : IGamePlatform
+public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFactory http, CacheFiles files, PlatformStore store, ILogger<BlizzardPlatform> log) : IGamePlatform
 {
     public const string Key = "blizzard";
     private const string ProductsKey = "blizzard.products";
@@ -25,25 +25,26 @@ public sealed class BlizzardPlatform(Settings settings, IHttpClientFactory http,
 
     public static readonly BlizzardProduct[] Known =
     [
-        new("wow", "World of Warcraft"),
-        new("wow_classic", "World of Warcraft Classic"),
-        new("wow_classic_era", "World of Warcraft Classic Era"),
-        new("pro", "Overwatch 2"),
-        new("fenris", "Diablo IV"),
-        new("osi", "Diablo II: Resurrected"),
-        new("d3", "Diablo III"),
-        new("anbs", "Diablo Immortal"),
-        new("hsb", "Hearthstone"),
-        new("hero", "Heroes of the Storm"),
-        new("s2", "StarCraft II"),
-        new("s1", "StarCraft Remastered"),
-        new("w3", "Warcraft III: Reforged"),
+        new("wow", "World of Warcraft", "https://worldofwarcraft.blizzard.com/de-de/"),
+        new("wow_classic", "World of Warcraft Classic", "https://worldofwarcraft.blizzard.com/de-de/"),
+        new("wow_classic_era", "World of Warcraft Classic Era", "https://worldofwarcraft.blizzard.com/de-de/"),
+        new("pro", "Overwatch 2", "https://overwatch.blizzard.com/de-de/", 2357570),
+        new("fenris", "Diablo IV", "https://diablo4.blizzard.com/de-de/", 2344520),
+        new("osi", "Diablo II: Resurrected", "https://diablo2.blizzard.com/de-de/"),
+        new("d3", "Diablo III", "https://diablo3.blizzard.com/de-de/"),
+        new("anbs", "Diablo Immortal", "https://diabloimmortal.blizzard.com/de-de/"),
+        new("hsb", "Hearthstone", "https://hearthstone.blizzard.com/de-de/"),
+        new("hero", "Heroes of the Storm", "https://heroesofthestorm.blizzard.com/de-de/"),
+        new("s2", "StarCraft II", "https://starcraft2.blizzard.com/de-de/"),
+        new("s1", "StarCraft Remastered", "https://starcraft.blizzard.com/de-de/"),
+        new("w3", "Warcraft III: Reforged", "https://warcraft3.blizzard.com/de-de/"),
         new("rtro", "Blizzard Arcade Collection"),
-        new("wlby", "Crash Bandicoot 4"),
-        new("auks", "Call of Duty"),
+        new("wlby", "Crash Bandicoot 4", null, 1378990),
+        new("auks", "Call of Duty", "https://www.callofduty.com/", 1938090),
     ];
 
     private readonly ConcurrentDictionary<string, (DateTimeOffset At, VersionInfo Info)> _versions = new();
+    private readonly ConcurrentDictionary<string, (DateTimeOffset At, string? Url)> _art = new();
 
     private sealed record VersionInfo(string BuildConfig, string CdnConfig, string? Name, string Path, IReadOnlyList<string> Hosts);
 
@@ -58,29 +59,84 @@ public sealed class BlizzardPlatform(Settings settings, IHttpClientFactory http,
 
     public static string NameOf(string code) => Known.FirstOrDefault(p => p.Code == code)?.Name ?? code;
 
-    public List<string> Products() => settings.Get<List<string>>(ProductsKey) ?? [];
+    public static bool IsKnown(string code) => Known.Any(k => k.Code == code);
 
-    public void SetProducts(IEnumerable<string> codes) => settings.Set(ProductsKey, codes.Distinct().Order(StringComparer.Ordinal).ToList());
+    /// <summary>Games the admin added by product code, besides the known ones.</summary>
+    public List<string> Products() => (settings.Get<List<string>>(ProductsKey) ?? []).Where(c => !IsKnown(c)).ToList();
+
+    public void SetProducts(IEnumerable<string> codes) => settings.Set(ProductsKey, codes.Where(c => !IsKnown(c)).Distinct().Order(StringComparer.Ordinal).ToList());
+
+    /// <summary>Every game listed: the known ones and the added ones.</summary>
+    public IEnumerable<string> All() => Known.Select(k => k.Code).Concat(Products());
 
     public static bool ValidCode(string? code) => !string.IsNullOrWhiteSpace(code) && code.Length <= 32 && code.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
 
     public async Task<IReadOnlyList<PlatformTitle>> TitlesAsync(CancellationToken ct)
     {
         var titles = new List<PlatformTitle>();
-        foreach (var code in Products())
+        Exception? failed = null;
+        foreach (var code in All())
         {
+            var product = Known.FirstOrDefault(k => k.Code == code);
+            var tall = product?.SteamApp is { } app ? $"https://shared.steamstatic.com/store_item_assets/steam/apps/{app}/library_600x900.jpg" : null;
+            var wide = await ArtAsync(product, ct);
             try
             {
                 var v = await VersionAsync(code, fresh: true, ct);
-                titles.Add(new PlatformTitle(code, NameOf(code), null, null, v.BuildConfig, [], null));
+                titles.Add(new PlatformTitle(code, NameOf(code), tall, wide, v.BuildConfig, [], null));
             }
             catch (Exception e) when (e is HttpRequestException or InvalidDataException or TaskCanceledException && !ct.IsCancellationRequested)
             {
                 log.LogInformation("Battle.net {Product}: version not read: {Message}", code, e.Message);
-                throw;
+                failed ??= e;
+                // one game the version server doesn't answer for doesn't take the others away: it stays as it was
+                if (store.Game(Key, code) is { Version: { Length: > 0 } last }) titles.Add(new PlatformTitle(code, NameOf(code), tall, wide, last, [], null));
             }
         }
+        if (failed is not null && titles.Count == 0) throw failed;
         return titles;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("""<meta\s[^>]*?(?:property|name)\s*=\s*["']og:image["'][^>]*>""", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex OgTag();
+
+    [System.Text.RegularExpressions.GeneratedRegex("""content\s*=\s*["']([^"']+)["']""", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex Content();
+
+    /// <summary>The preview picture of a page (its og:image), as an absolute HTTPS URL.</summary>
+    internal static string? OgImage(string html, Uri page)
+    {
+        var tag = OgTag().Match(html);
+        if (!tag.Success || Content().Match(tag.Value) is not { Success: true } c) return null;
+        var value = System.Net.WebUtility.HtmlDecode(c.Groups[1].Value.Trim());
+        return Uri.TryCreate(page, value, out var url) && url.Scheme == Uri.UriSchemeHttps ? url.ToString() : null;
+    }
+
+    /// <summary>A game's picture from its official page, read once a week; the last one is kept if the page can't be read.</summary>
+    private async Task<string?> ArtAsync(BlizzardProduct? product, CancellationToken ct)
+    {
+        if (product?.Page is not { } page) return null;
+        if (_art.TryGetValue(product.Code, out var known) && DateTimeOffset.UtcNow - known.At < TimeSpan.FromDays(7)) return known.Url;
+        var url = known.Url ?? store.Game(Key, product.Code)?.ImageWide;
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, page);
+            req.Headers.UserAgent.ParseAdd("Mozilla/5.0 (compatible; Gamestash)");
+            using var res = await http.CreateClient(PlatformHttp.Name).SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+            res.EnsureSuccessStatusCode();
+            // the tag is in the head: the first 512 KB are plenty
+            await using var body = await res.Content.ReadAsStreamAsync(ct);
+            var buf = new byte[512 * 1024];
+            var n = 0;
+            while (n < buf.Length && await body.ReadAsync(buf.AsMemory(n), ct) is var read and > 0) n += read;
+            url = OgImage(System.Text.Encoding.UTF8.GetString(buf, 0, n), res.RequestMessage?.RequestUri ?? new Uri(page)) ?? url;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            log.LogDebug("Battle.net page of {Product} not read: {Message}", product.Code, e.Message);
+        }
+        _art[product.Code] = (DateTimeOffset.UtcNow, url);
+        return url;
     }
 
     /// <summary>The current build of a product and where its CDN files are.</summary>

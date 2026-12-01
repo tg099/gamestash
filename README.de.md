@@ -50,10 +50,10 @@ Gamestash behält diesen Kern, mit derselben DNS-Einrichtung und demselben Cache
   verschlüsselter Anmeldeschlüssel). Ganze Bibliothek mit Cache-Stand pro Spiel, Sprachen,
   Betriebssystemen, DLC und Beta-Zweigen.
 - Epic Games: Konten verknüpfen, Bibliothek, optionale Teile pro Spiel.
-- Battle.net: kein Konto nötig; die im Haus installierten Spiele und ihre Sprachen auswählen. Geladen werden
-  nur die Teile von Blizzards Archiven, die ein Client wirklich liest.
-- League of Legends: kein Konto nötig; steht immer in der Riot-Bibliothek. Client und Spiel für Windows
-  (Region EUW) in den gewählten Sprachen, immer auf dem neuesten Stand.
+- Battle.net: kein Konto nötig; alle Battle.net-Spiele stehen in der Bibliothek, weitere per Produktcode.
+  Geladen werden nur die Teile von Blizzards Archiven, die ein Client wirklich liest.
+- Riot: kein Konto nötig; League of Legends, VALORANT, Teamfight Tactics, 2XKO und Legends of Runeterra
+  für Windows (Region EUW) in den gewählten Sprachen, immer auf dem neuesten Stand.
 - Spiele aktuell halten: jedes Update automatisch, nur für kürzlich gespielte Spiele, nach Nachfrage oder
   nie.
 - Neu gekaufte Spiele lassen sich sofort laden, vorbestellte schon vor dem Erscheinen.

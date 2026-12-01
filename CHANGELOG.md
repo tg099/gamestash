@@ -13,11 +13,13 @@ the work since.
 **Platforms**
 - Epic Games: link accounts (everyone in the household can link their own), library, automatic downloads
   and updates, optional parts per game.
-- Battle.net: pick games without an account, choose languages; Gamestash downloads only the parts of Blizzard's
-  archives that a client actually reads.
-- League of Legends: listed in the Riot library without an account. Gamestash loads the League client
-  and the newest game build for Windows (region EUW) in the chosen languages, only the parts of Riot's
-  bundles a client reads, and keeps them up to date.
+- Battle.net: every Battle.net game is in the library with its picture, without an account; others can be
+  added by product code. Choose languages; Gamestash downloads only the parts of Blizzard's archives that a
+  client actually reads.
+- Riot: League of Legends, VALORANT, Teamfight Tactics, 2XKO and Legends of Runeterra are in the library
+  without an account, with the pictures Riot's client shows. Gamestash loads the newest builds for Windows
+  (region EUW) in the chosen languages, only the parts of Riot's bundles a client reads, and keeps them up
+  to date.
 - Steam programs of the type "application" (for example 3DMark, Wallpaper Engine) appear in the library like
   games, including DLC such as benchmarks that can be deselected one by one.
 
@@ -111,6 +113,10 @@ the work since.
 - Game mode no longer stays on after a restart in the middle of a game.
 - Copying from a PC: interrupted parts are retried with growing pauses instead of being lost, a server
   restart mid-transfer resumes with a new session, and the page stays responsive during large transfers.
+- Epic: games whose publisher has several of them (Fortnite, Cyberpunk 2077 …) showed their id instead of
+  name and picture, and their DLC as separate games.
+- Epic: finding out the size and downloading failed with "platform unreachable": the signed manifest
+  address was changed on the way and Epic's CDN refused it.
 - Requests for several byte ranges at once (Riot's patcher sends them) are answered with one part per
   range, as the CDNs do, instead of the whole file.
 - Passthrough of uncached requests handles aborted connections, and the LanCache import copes with

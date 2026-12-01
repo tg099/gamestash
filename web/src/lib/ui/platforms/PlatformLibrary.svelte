@@ -89,8 +89,6 @@
 	<EmptyState icon="games" title={t(epic ? 'plat.epic.empty.title' : bnet ? 'plat.bnet.empty.title' : 'plat.riot.empty.title')} text={t(epic ? 'plat.epic.empty.text' : bnet ? 'plat.bnet.empty.text' : 'plat.riot.empty.text')}>
 		{#if epic}
 			<button class="pb pb-fill start" onclick={() => (platforms.linkOpen = true)}><Glyph name="link" size={18} weight={2.2} />{t('plat.epic.link')}</button>
-		{:else if admin && bnet}
-			<button class="pb pb-fill start" onclick={() => (platforms.pickOpen = true)}><Glyph name="plus" size={18} weight={2.4} />{t('plat.bnet.pick')}</button>
 		{/if}
 	</EmptyState>
 {:else if !lib}
