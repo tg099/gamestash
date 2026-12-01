@@ -157,8 +157,8 @@ public sealed class StorageJobs(
         }
         catch (Exception e)
         {
-            // whatever it was (also a timeout's cancellation): the job ends as failed and the lane goes on with the next one (an exception
-            // escaping here would stop the lane's worker for good, and with it the whole service)
+            // whatever it was (also a timeout's cancellation): the job ends as failed and the lane goes on;
+            // an exception escaping here would stop the lane's worker for good, and with it the whole service
             log.LogWarning(e, "Storage job {Kind} failed", job.Kind);
             job.Error = e.Message;
             Finish(job, "failed");
