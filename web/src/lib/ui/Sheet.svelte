@@ -29,8 +29,8 @@
 	import SheetBar from './SheetBar.svelte';
 	import { crumbsOf, pages } from './ui.svelte.ts';
 
-	// A page pushed over the current view, the way a navigation stack does it: it slides in from the
-	// right and covers the content area (the sidebar and the phone's tab bar stay; in the desktop's
+	// A page pushed over the current view, the way a navigation stack does it: it fades in, coming
+	// a short way from the right (a full-width slide was too much), and covers the content area (the sidebar and the phone's tab bar stay; in the desktop's
 	// settings also the list of areas), and it has a history entry of its own, so Back – ours, the
 	// browser's, Android's – takes it away again. Pages opened from a page stack on top of it.
 	// Phones: an edge swipe from the left goes back. Every page starts like a tab's page: its large
@@ -62,9 +62,13 @@
 	const id = ++counter;
 	let mounted = $state(false);
 	let leaving = $state(false);
-	/** horizontal offset in px: 0 = in place, W = off to the right */
+	/** horizontal offset in px: 0 = in place, SOFT (fading) or W (dragged) = away */
 	let x = $state(0);
 	let W = 1000;
+	/** opening and closing travel only this far and fade; a finger at the edge moves the page all the way */
+	const SOFT = 24;
+	let soft = $state(true);
+	const opacity = $derived(soft ? Math.min(1, Math.max(0, 1 - x / SOFT)) : 1);
 	let shown = false;
 	let pageEl: HTMLElement | undefined = $state();
 	let bodyEl: HTMLElement | undefined = $state();
@@ -119,7 +123,8 @@
 		if (!mounted) {
 			W = window.innerWidth;
 			restoreFocus = document.activeElement as HTMLElement | null;
-			spring.set(rm ? 0 : W);
+			soft = true;
+			spring.set(rm ? 0 : SOFT);
 			mounted = true;
 			scrollY = 0;
 			await tick();
@@ -132,10 +137,11 @@
 			}
 		}
 		if (rm) return arrived();
-		spring.to(0, { damping: 1, response: 0.38, velocity: v }).then((done) => done && arrived());
+		spring.to(0, { damping: 1, response: soft ? 0.3 : 0.38, velocity: v }).then((done) => done && arrived());
 	}
 
 	function arrived() {
+		soft = true;
 		if (shown) pages.setCovers(id, true);
 	}
 
@@ -154,7 +160,8 @@
 			setTimeout(finish, 200);
 			return;
 		}
-		spring.to(W, { damping: 1, response: 0.34, velocity: Math.max(v, 0) }).then((done) => done && finish());
+		// let go after a swipe: on out of the window; otherwise a short fade
+		spring.to(soft ? SOFT : W, { damping: 1, response: soft ? 0.24 : 0.34, velocity: Math.max(v, 0) }).then((done) => done && finish());
 	}
 
 	function finish() {
@@ -196,6 +203,7 @@
 			t.active = dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.2;
 			if (t.active) {
 				spring.stop();
+				soft = false;
 				drag = { x0: t.x, v0: x };
 				tracker.reset();
 				tracker.add(t.x, 0);
@@ -253,13 +261,14 @@
 		class:leaving
 		class:rm
 		class:moving={x > 0.5}
+		class:dragged={!soft && x > 0.5}
 		class:hidden
 		aria-label={label}
 		tabindex="-1"
 		inert={!isTop}
 		aria-hidden={!isTop || undefined}
 		style:z-index={1 + Math.max(index, 0)}
-		style="--x:{x}px; {style}"
+		style="--x:{x}px; {rm ? "" : `opacity:${opacity};`} {style}"
 		ontouchstart={tstart}
 		ontouchend={tend}
 		ontouchcancel={tend}
@@ -288,10 +297,12 @@
 		pointer-events: auto;
 		transform: translate3d(var(--x), 0, 0);
 	}
-	/* while it travels, a soft shadow on its leading edge separates it from what it slides over */
 	.page.moving {
+		will-change: transform, opacity;
+	}
+	/* pulled aside by a finger: a soft shadow on its leading edge separates it from what it lies over */
+	.page.dragged {
 		box-shadow: -10px 0 30px -12px rgb(0 0 0 / 0.28);
-		will-change: transform;
 	}
 	/* under another page that is fully in place: nothing to draw */
 	.page.hidden {
