@@ -94,7 +94,7 @@ web/                      the UI (SvelteKit, static adapter, Svelte 5)
   src/lib/ui/lang/        texts: de.ts, en.ts and features/<feature>.{de,en}.ts
   src/lib/themes/         themes
 docs/                     guides, screenshots
-unraid/                   Unraid template and icon
+unraid/                   icon for the Unraid template (template: tg099/unraid-templates)
 ```
 
 Each feature registers itself with an `Add<Feature>()` and a `Map<Feature>()` extension, owns its tables

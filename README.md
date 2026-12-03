@@ -119,7 +119,7 @@ that core, compatible with the same DNS setup and the same cache layout, and bui
 
 ### Unraid
 
-Install the template from [`unraid/gamestash.xml`](unraid/gamestash.xml) and follow the
+*Apps* tab → search for **Gamestash** → *Install*, then follow the
 [Unraid guide](docs/unraid.md). In short: network `br0` with a fixed IP, the cache folder directly on a
 pool (`/mnt/cache/gamestash`, not `/mnt/user/…`), app data in `/mnt/user/appdata/gamestash`.
 

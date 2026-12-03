@@ -3,10 +3,10 @@
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
 candidates (`-rc.N`) are published with the `testing` image tag.
 
-## 0.2.0 (upcoming)
+## 0.2.0 (2026-12-03)
 
-The first public release. It collects everything from the release candidates `0.2.0-rc.1` to `-rc.14` and
-the work since.
+The first public release. It collects everything from the release candidates `0.2.0-rc.1` to `-rc.19`.
+On Unraid, Gamestash is installed from the *Apps* tab (Community Applications).
 
 ### New
 
@@ -38,6 +38,22 @@ the work since.
 - Works with older LZMA and ZIP depots (Counter-Strike 2 and others).
 
 **Downloads and storage**
+- Time windows can be limited to updates or to new games, and to some platforms ("Battle.net only at
+  night"). The week bars show the plan for everything.
+- Daily limit: at most this many GB from the internet per day; after that Gamestash waits until midnight.
+- Priority: newly bought games (on by default), approved requests, downloads started by hand, preloads
+  and updates of recently played games can each skip time windows, speed limits and the daily limit.
+  Game mode and making room for PCs still apply.
+- Epic: languages and optional content (HD textures …) by name, for the games whose language packs are
+  known (Cyberpunk 2077 with Phantom Liberty, Marvel Rivals, Fortnite …): German by default, optional
+  content off. The definitions come from the public list kept by legendary, fetched whole once a week.
+  Default languages for Epic in Settings → Updates.
+- Languages can be chosen before a game's size was ever worked out: Riot games show the languages Riot's
+  client offers, Battle.net and Ubisoft games the usual ones until their own list is read.
+- Riot and Ubisoft have default languages in Settings → Updates like Battle.net; codes match whatever the
+  platform's spelling ("deDE", "de_DE", "de-DE").
+- Versions read as people know them (Epic's build, Battle.net's version name, short hashes), and the
+  parts of a game add up to its size.
 - The download queue can be reordered by drag and drop (or arrow keys on the handle).
 - The queue sorts itself by play habits: games that will probably be played today come first, going by
   when each was last played, on how many days and on which weekdays (from Steam's "playing now" and
@@ -87,6 +103,8 @@ the work since.
 - Container images carry OCI labels (source, license, documentation).
 
 **Documentation**
+- The Unraid template is in [tg099/unraid-templates](https://github.com/tg099/unraid-templates), the
+  repository Community Applications lists.
 - New README, guides for [DNS](docs/dns.md), [Unraid](docs/unraid.md) and
   [switching from LanCache](docs/lancache-import.md), a Docker Compose example, contributing and security
   guidelines, issue templates.
@@ -123,22 +141,6 @@ the work since.
 - Choosing languages on Epic, Battle.net, Riot and Ubisoft games: the list vanished after every click and
   after a restart until the size was checked again, and the size stayed the old one. The list now stays,
   the size is worked out again by itself, and languages show by name instead of codes like "de_DE".
-- Time windows can be limited to updates or to new games, and to some platforms ("Battle.net only at
-  night"). The week bars show the plan for everything.
-- Daily limit: at most this many GB from the internet per day; after that Gamestash waits until midnight.
-- Priority: newly bought games (on by default), approved requests, downloads started by hand, preloads
-  and updates of recently played games can each skip time windows, speed limits and the daily limit.
-  Game mode and making room for PCs still apply.
-- Epic: languages and optional content (HD textures …) by name, for the games whose language packs are
-  known (Cyberpunk 2077 with Phantom Liberty, Marvel Rivals, Fortnite …): German by default, optional
-  content off. The definitions come from the public list kept by legendary, fetched whole once a week.
-  Default languages for Epic in Settings → Updates.
-- Languages can be chosen before a game's size was ever worked out: Riot games show the languages Riot's
-  client offers, Battle.net and Ubisoft games the usual ones until their own list is read.
-- Riot and Ubisoft have default languages in Settings → Updates like Battle.net; codes match whatever the
-  platform's spelling ("deDE", "de_DE", "de-DE").
-- Versions read as people know them (Epic's build, Battle.net's version name, short hashes), and the
-  parts of a game add up to its size.
 - Requests for several byte ranges at once (Riot's patcher sends them) are answered with one part per
   range, as the CDNs do, instead of the whole file.
 - Passthrough of uncached requests handles aborted connections, and the LanCache import copes with

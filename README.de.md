@@ -126,7 +126,7 @@ Gamestash behält diesen Kern, mit derselben DNS-Einrichtung und demselben Cache
 
 ### Unraid
 
-Die Vorlage [`unraid/gamestash.xml`](unraid/gamestash.xml) installieren und der
+Im Tab *Apps* nach **Gamestash** suchen → *Install*, dann der
 [Unraid-Anleitung](docs/unraid.md) folgen. Kurz: Netzwerk `br0` mit fester IP, den Cache-Ordner direkt auf
 einen Pool legen (`/mnt/cache/gamestash`, nicht `/mnt/user/…`), App-Daten nach `/mnt/user/appdata/gamestash`.
 

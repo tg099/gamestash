@@ -10,14 +10,12 @@ PC ──DNS──► Technitium + LanCache app ── "steam, epic, … = Games
 
 ## 1. Container
 
-*Apps* tab → search for Gamestash, or add the template by URL:
+*Apps* tab → search for **Gamestash** → *Install*.
 
-```
-https://raw.githubusercontent.com/tg099/gamestash/main/unraid/gamestash.xml
-```
-
-(*Docker* tab → *Add Container* → *Template repositories*, or save the file to
-`/boot/config/plugins/dockerMan/templates-user/my-gamestash.xml`.)
+Not in the Apps tab yet? *Settings → Docker* (Advanced View) → *Template repositories* → add
+`https://github.com/tg099/unraid-templates` → *Apply*, then *Docker → Add Container → Template: Gamestash*.
+The template itself is
+[templates/gamestash.xml in tg099/unraid-templates](https://github.com/tg099/unraid-templates/blob/main/templates/gamestash.xml).
 
 | Field | Value |
 |---|---|
