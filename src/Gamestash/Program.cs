@@ -83,6 +83,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<Traffic>());
 builder.Services.AddSingleton<UnknownHosts>();
 builder.Services.AddSingleton<SliceFetcher>();
 builder.Services.AddSingleton<Passthrough>();
+builder.Services.AddSingleton<PcCheck>();
 builder.Services.AddSingleton<CacheProxy>();
 builder.Services.AddSingleton<CacheFiles>();
 builder.Services.AddHostedService<SniProxy>();

@@ -24,9 +24,59 @@ export type HaState = {
 	entities: { id: string; name: string }[];
 };
 
-export type DnsForm = { dns_server: string; gamestash_ip: string; failover_name: string; technitium_url: string; technitium_token: string | null; guess_ip: string | null; saved: boolean };
-export type DomainResult = { name: string; status: DnsStatus; addresses: string[]; cnames: string[] };
-export type DnsStatus = 'ok' | 'partial' | 'elsewhere' | 'cname_only' | 'missing' | 'no_answer';
+export type DnsForm = { dns_server: string; gamestash_ip: string; failover_name: string; technitium_url: string; technitium_token: string | null; guess_ip: string | null; saved: boolean; kind: string };
+export type DomainResult = { name: string; status: DnsStatus; addresses: string[]; cnames: string[]; ipv6: string[] | null };
+export type DnsStatus = 'ok' | 'partial' | 'elsewhere' | 'ipv6' | 'cname_only' | 'missing' | 'no_answer';
+
+/** the DNS servers the setup page explains, in the order it lists them */
+export const DNS_KINDS = ['technitium', 'pihole', 'adguard', 'dnsmasq', 'openwrt', 'unbound', 'bind', 'lancache_dns', 'gamestash'] as const;
+export type DnsKind = (typeof DNS_KINDS)[number];
+/** Gamestash writes the entries into these itself */
+export const DNS_AUTO: readonly string[] = ['technitium', 'pihole', 'adguard'];
+
+export type DnsServerStatus = {
+	enabled: boolean;
+	listening: boolean;
+	port: number;
+	error: string | null;
+	forwarders: string[];
+	address: string | null;
+	local: number;
+	forwarded: number;
+	failed: number;
+	refused: number;
+	clients: number;
+	recent_clients: string[];
+};
+export type DnsSetup = {
+	kind: string;
+	gamestash_ip: string;
+	guess_ip: string | null;
+	dns_server: string;
+	names: number;
+	platforms: number;
+	file_base: string | null;
+	files: Record<string, string>;
+	previews: Record<string, { text: string; lines: number; cut: boolean }> | null;
+	upstream: string[];
+	cache_port: number;
+	server: DnsServerStatus;
+	server_forwarders: string;
+	access: {
+		technitium_url: string;
+		technitium_token: string | null;
+		pihole_url: string;
+		pihole_password: string | null;
+		adguard_url: string;
+		adguard_user: string;
+		adguard_password: string | null;
+		failover_name: string;
+	};
+	apply: { kind: string; auto: boolean; applied_at: number | null; error: string | null; detail: string | null; failover: boolean };
+	failover_default: string;
+};
+export type ApplyResult = { kind: string; ok: boolean; steps: { id: string; status: 'done' | 'unchanged' | 'failed'; detail: string | null }[]; at: number };
+export type DnsDetected = { kind: string | null; version: string | null; technitium_url: string | null; pihole_url: string | null; adguard_url: string | null };
 export type DnsResult = {
 	checked_at: number;
 	server: string;
@@ -35,6 +85,7 @@ export type DnsResult = {
 	steam: DomainResult;
 	platforms: { service: string; status: DnsStatus; domains: DomainResult[] }[];
 	failover: { name: string; status: DnsStatus; addresses: string[]; health: string | null; failure_reason: string | null; txt: string | null } | null;
+	kind: string;
 	technitium: {
 		error: string | null;
 		detail: string | null;
@@ -77,6 +128,10 @@ class Extras {
 	notifyOpen = $state(false);
 	haOpen = $state(false);
 	dnsOpen = $state(false);
+	/** the DNS setup page (mounted once, opened from the home page and the settings) */
+	dnsSetupOpen = $state(false);
+	/** the chosen DNS server, as the settings cell shows it */
+	dnsKind = $state<string | null>(null);
 	reviewOpen = $state(false);
 	/** shown under the rows on the settings page */
 	notify = $state<NotifyState | null>(null);

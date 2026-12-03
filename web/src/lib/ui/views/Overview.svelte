@@ -6,6 +6,7 @@
 	import { app } from '#lib/state.svelte.ts';
 	import { updates } from '#lib/updates.svelte.ts';
 	import ReviewCard from '../extras/ReviewCard.svelte';
+	import { extras } from '../extras/extras.svelte.ts';
 	import Glyph, { type GlyphName } from '../Glyph.svelte';
 	import Page from '../Page.svelte';
 	import PlatformBars from '../PlatformBars.svelte';
@@ -151,6 +152,9 @@
 									<span class="grow">
 										<span class="b strong">{t(st.title)}</span>
 										<span class="b t-foot t-2">{t(st.text)}</span>
+										{#if st.title === 'setup.dns' && !st.done}
+											<span class="acts"><button class="pb pb-gray pb-small" onclick={() => (extras.dnsSetupOpen = true)}>{t('setup.dnsGo')}</button></span>
+										{/if}
 									</span>
 									<span class="sr">{st.done ? t('setup.done') : t('setup.open')}</span>
 								</div>

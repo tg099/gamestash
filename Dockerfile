@@ -49,7 +49,8 @@ RUN mkdir -p /data /cache && chown 99:100 /data /cache
 USER 99:100
 VOLUME ["/data", "/cache"]
 # 80: the cache (what the LanCache DNS points at) · 443: HTTPS passed through · 8080: web UI
-EXPOSE 80 443 8080
+# 53: Gamestash's own DNS server, only while switched on in the web UI
+EXPOSE 53/udp 53/tcp 80 443 8080
 HEALTHCHECK --interval=30s --timeout=6s --start-period=20s CMD ["dotnet", "Gamestash.dll", "healthcheck"]
 # One process on purpose: the cache, its index and live progress live in memory.
 ENTRYPOINT ["dotnet", "Gamestash.dll"]

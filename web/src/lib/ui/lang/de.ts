@@ -5,6 +5,7 @@ import { prefillDe } from './features/prefill.de.ts';
 import { manageDe } from './features/manage.de.ts';
 import { extrasDe } from './features/extras.de.ts';
 import { platformsDe } from './features/platforms.de.ts';
+import { dnsDe } from './features/dns.de.ts';
 type V = Record<string, string | number>;
 
 export const de = {
@@ -73,7 +74,8 @@ export const de = {
 	'setup.storage': 'Speicherort festlegen',
 	'setup.storageText': 'Der Ordner für den Cache, am besten auf einer SSD.',
 	'setup.dns': 'DNS auf Gamestash umleiten',
-	'setup.dnsText': 'Dein DNS-Server schickt die Spiele-Downloads an Gamestash, zum Beispiel mit der LanCache-App in Technitium.',
+	'setup.dnsText': 'Dein DNS-Server schickt die Spiele-Downloads an Gamestash. Mit Technitium, Pi-hole oder AdGuard Home richtet Gamestash das selbst ein, ohne eigenen DNS-Server übernimmt Gamestash den DNS.',
+	'setup.dnsGo': 'DNS einrichten',
 	'setup.import': 'Von LanCache umsteigen',
 	'setup.importText': 'Nur wenn du bisher LanCache nutzt: Gamestash übernimmt dessen Cache, ohne etwas neu zu laden.',
 	'setup.optional': 'Optional',
@@ -261,6 +263,7 @@ export const de = {
 	...manageDe,
 	...extrasDe,
 	...platformsDe,
+	...dnsDe,
 	'tab.settings': 'Einstellungen',
 	'set.you.foot': 'Alle, die Gamestash nutzen, sehen deinen Namen. Klick hinein, um ihn zu ändern.',
 	'set.group.you': 'Für dich',

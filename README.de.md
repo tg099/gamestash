@@ -94,8 +94,13 @@ Gamestash behält diesen Kern, mit derselben DNS-Einrichtung und demselben Cache
   Anfragen, neue Gamestash-Versionen, Probleme).
 - Home Assistant über MQTT mit Auto-Discovery: Cache-Größe, Verkehr von heute, Geschwindigkeiten, laufende
   Downloads, verfügbares Update und ein Schalter für den Spielmodus.
-- DNS-Prüfung: fragt deinen DNS-Server nach den Domains jeder Plattform, zeigt, was nicht auf Gamestash
-  zeigt, prüft den Ausfall-Eintrag und liest die Einstellungen der LanCache-App in Technitium.
+- DNS einrichten für Technitium, Pi-hole, AdGuard Home, dnsmasq, OpenWrt, Unbound (pfSense, OPNsense), BIND,
+  PowerDNS und lancache-dns: fertige Einträge zum Kopieren oder Abholen, bei Technitium, Pi-hole und
+  AdGuard Home trägt Gamestash sie selbst ein und hält sie aktuell. Ohne eigenen DNS-Server beantwortet
+  Gamestash DNS selbst.
+- DNS-Prüfung: fragt deinen DNS-Server nach den Domains jeder Plattform, über IPv4 und IPv6, zeigt, was nicht
+  auf Gamestash zeigt, prüft den Ausfall-Eintrag, liest die Einstellungen der LanCache-App in Technitium und
+  testet den PC, an dem du sitzt.
 - Optionaler Prometheus-Endpunkt für Metriken.
 - Mehrere Benutzer mit den Rollen Admin und Mitglied, Startpasswörtern und Sitzungen, die nach 30 Tagen ohne
   Nutzung enden.
@@ -118,9 +123,9 @@ Gamestash behält diesen Kern, mit derselben DNS-Einrichtung und demselben Cache
 - Eine Platte für den Cache. Eine SSD oder NVMe ist sehr zu empfehlen: Ein gecachtes Spiel muss schneller
   von der Platte kommen, als das LAN es transportieren kann.
 - Eine eigene IP-Adresse im LAN, denn Gamestash antwortet auf den Ports 80 und 443 (wie LanCache).
-- Ein DNS-Server, der die Download-Domains der Spiele an diese Adresse schickt. Getestet ist Gamestash mit
-  der [LanCache-App für Technitium DNS](https://github.com/ruifung/LANCache-TDNSApp); alles, was die
-  cache-domains-Liste ausliefert, funktioniert. Siehe [DNS einrichten](docs/dns.md).
+- Ein DNS-Server, der die Download-Domains der Spiele an diese Adresse schickt: Technitium, Pi-hole,
+  AdGuard Home, dnsmasq, Unbound, BIND oder alles andere, das Domains umleiten kann. Ohne eigenen DNS-Server
+  beantwortet Gamestash DNS selbst. Siehe [DNS einrichten](docs/dns.md).
 
 ## Schnellstart
 
@@ -179,16 +184,21 @@ als Besitzer der Ordner starten, mit `--user 1000:1000`.
 
 ## DNS einrichten
 
-Gamestash beantwortet selbst keine DNS-Anfragen. Dein DNS-Server muss die Download-Domains der Spiele
-(Steams `lancache.steamcontent.com`, die von Epic, Blizzards CDNs …) mit der IP von Gamestash beantworten,
-genau wie für LanCache. Läuft LanCache schon, reicht es, dessen Zieladresse auf Gamestash zu ändern.
+Dein DNS-Server muss die Download-Domains der Spiele (Steams `lancache.steamcontent.com`, die von Epic,
+Blizzards CDNs …) mit der IP von Gamestash beantworten, genau wie für LanCache. Läuft LanCache schon, reicht
+es, dessen Zieladresse auf Gamestash zu ändern.
 
-Für Technitium DNS mit der LanCache-App zeigt [docs/dns.md](docs/dns.md) Schritt für Schritt:
+*Einstellungen → Netzwerk und DNS → DNS einrichten* erkennt deinen DNS-Server und zeigt die Schritte dafür:
 
-1. die Cache-Adresse der LanCache-App auf Gamestash setzen,
-2. eine Ausfallsicherung mit Technitiums Failover-App, damit das Haus nach etwa 30 Sekunden direkt aus dem
-   Internet lädt, wenn Gamestash ausfällt,
-3. alles in Gamestash unter *Einstellungen → Netzwerk und DNS* prüfen.
+- **Technitium, Pi-hole 6, AdGuard Home:** Gamestash trägt die Einträge über deren API ein und hält sie
+  aktuell. Bei Technitium richtet es auch die Ausfallsicherung mit der Failover-App ein, damit das Haus nach
+  etwa 30 Sekunden direkt aus dem Internet lädt, wenn Gamestash ausfällt.
+- **dnsmasq, OpenWrt, Unbound, pfSense, OPNsense, BIND, PowerDNS, lancache-dns:** fertige Einträge zum
+  Kopieren, auch unter `http://<gamestash>:8080/dns/…` für einen Cron-Job oder AdGuards Filterlisten.
+- **Kein eigener DNS-Server** (nur der Router vom Anbieter): Gamestash beantwortet DNS auf Port 53 selbst und
+  leitet alles weiter, was kein Spiele-Download ist.
+
+[docs/dns.md](docs/dns.md) beschreibt jede Variante von Hand und warum IPv6 Aufmerksamkeit braucht.
 
 Erst an einem PC ausprobieren: in dessen hosts-Datei `<gamestash-ip> lancache.steamcontent.com` eintragen.
 
@@ -208,6 +218,7 @@ Das meiste stellst du in der Weboberfläche ein. Der Container wird über Umgebu
 | `GAMESTASH_WEB_PORT` | `8080` | Port der Weboberfläche und der API. |
 | `GAMESTASH_CACHE_PORT` | `80` | Port des Caches. Clients verbinden sich immer auf 80, also nur hinter einer Portweiterleitung ändern. `0` schaltet den Cache ab. |
 | `GAMESTASH_HTTPS_PORT` | `443` | HTTPS-Durchreichung. `0` schaltet sie ab (Launcher, die auf gecachten Domains HTTPS nutzen, scheitern dann). |
+| `GAMESTASH_DNS_PORT` | `53` | Port des eigenen DNS-Servers von Gamestash. Er lauscht nur, solange er in der Weboberfläche eingeschaltet ist. `0` lauscht nie. |
 | `GAMESTASH_UPDATE_CHECK` | `true` | Zweimal am Tag bei GitHub fragen, ob eine neue Version da ist, und es Admins anzeigen. `false` schaltet das ab. |
 | `GAMESTASH_METRICS` | `false` | `true` liefert Prometheus-Metriken unter `/metrics` auf dem Web-Port. Siehe [docs/metrics.md](docs/metrics.md). |
 | `GAMESTASH_METRICS_TOKEN` | *(leer)* | Wenn gesetzt, müssen Abfragen `Authorization: Bearer <token>` mitschicken. |
@@ -227,6 +238,7 @@ unerwartet verhält.
 
 | Port | Wofür |
 |---|---|
+| `53/udp`, `53/tcp` | Nur solange *Gamestash als DNS-Server* in der Weboberfläche eingeschaltet ist. |
 | `80/tcp` | Der Cache. Dein DNS schickt die Spiele-Downloads hierher. Beantwortet auch `/lancache-heartbeat` (`204`, solange der Cache benutzbar ist, `503`, wenn der Cache-Ordner fehlt) für die Ausfallsicherung. |
 | `443/tcp` | HTTPS-Durchreichung für dieselben Domains. Nichts wird entschlüsselt oder gespeichert. |
 | `8080/tcp` | Weboberfläche, API, `/api/health` und, falls eingeschaltet, `/metrics`. |
@@ -282,7 +294,8 @@ Index und Platte wieder in Einklang.
 
 **Downloads laufen nicht über Gamestash.**
 *Einstellungen → Netzwerk und DNS → Jetzt prüfen*. Gamestash fragt deinen DNS-Server nach den Domains jeder
-Plattform und sagt, welche nicht auf Gamestash zeigen. Ein PC mit eigenem DNS-Server (fest eingetragenes
+Plattform und sagt, welche nicht auf Gamestash zeigen, auch über IPv6. *Von diesem PC aus testen* prüft den PC,
+an dem du sitzt. Ein PC mit eigenem DNS-Server (fest eingetragenes
 `8.8.8.8`, verschlüsseltes DNS im Betriebssystem) geht am Cache vorbei.
 
 **Steam lädt trotzdem alles aus dem Internet.**

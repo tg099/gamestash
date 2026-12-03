@@ -19,6 +19,10 @@ internal sealed class FakeDns : IDnsProbe
         return Task.FromResult(Answers.TryGetValue((name, type), out var a) ? a : Default(name));
     }
 
+    public string? Version { get; set; }
+
+    public Task<string?> VersionAsync(IPEndPoint server, CancellationToken ct) => Task.FromResult(Version);
+
     public static DnsAnswer A(params string[] ips) => new(true, "NoError", ips, [], []);
 }
 
@@ -137,6 +141,23 @@ public sealed class DnsCheckTests : IDisposable
         var sent = http.Requests.ToArray();
         Assert.Equal("http://192.168.1.2:5380/api/apps/list?token=tok%20en", sent[0].Uri.AbsoluteUri);
         Assert.Equal("http://192.168.1.2:5380/api/apps/config/get?token=tok%20en&name=LanCache", sent[1].Uri.AbsoluteUri);
+        // Technitium 15 wants the token as a bearer header
+        Assert.Equal("Bearer tok en", sent[0].Authorization);
+    }
+
+    [Fact]
+    public async Task Providers_ipv6_addresses_count_as_going_past_the_cache()
+    {
+        // dnsmasq with address=/x/ip only: A is right, AAAA comes from the internet
+        _dns.Default = _ => FakeDns.A(Ours);
+        _dns.Answers[(DnsCheck.SteamName, DnsQuery.Aaaa)] = FakeDns.A("2a01:bc80:5:111::6");
+        var r = await Make().RunAsync(new DnsCheckSettings("192.168.1.2", Ours), default);
+        Assert.Equal("ipv6", r.Steam.Status);
+        Assert.Equal(["2a01:bc80:5:111::6"], r.Steam.Ipv6);
+        Assert.Equal("ipv6", r.Platforms.Single(p => p.Service == "steam").Status);
+        Assert.Equal("ok", r.Platforms.Single(p => p.Service == "blizzard").Status);
+        Assert.Equal("ipv6", DnsCheck.Combine(["ok", "ipv6"]));
+        Assert.Equal("elsewhere", DnsCheck.Combine(["ipv6", "elsewhere"]));
     }
 
     [Fact]

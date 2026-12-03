@@ -12,7 +12,8 @@ public sealed record GamestashConfig(
     long CacheMaxBytes,
     int CachePort,
     int HttpsPort,
-    IReadOnlyList<string> UpstreamDns)
+    IReadOnlyList<string> UpstreamDns,
+    int DnsPort = 53)
 {
     public string Source => $"https://github.com/{UpdateRepo}";
 
@@ -29,7 +30,9 @@ public sealed record GamestashConfig(
         CachePort: Int(c["GAMESTASH_CACHE_PORT"], 80),
         HttpsPort: Int(c["GAMESTASH_HTTPS_PORT"], 443),
         UpstreamDns: (c["GAMESTASH_UPSTREAM_DNS"] is { Length: > 0 } dns ? dns : "1.1.1.1,9.9.9.9")
-            .Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            .Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+        // Gamestash's own DNS server, only while switched on in the web UI; 0 never listens
+        DnsPort: Int(c["GAMESTASH_DNS_PORT"], 53));
 
     private static int Int(string? value, int fallback) => int.TryParse(value, out var v) ? v : fallback;
 }

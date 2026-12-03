@@ -12,18 +12,28 @@ using Gamestash.Web;
 
 namespace Gamestash.Extras.Dns;
 
-/// <summary>What the admin entered last time. The Technitium token is a secret and only shown masked.</summary>
+/// <summary>
+/// What the admin entered last time: the DNS server, Gamestash's address (also what the exports and Gamestash's
+/// own DNS answer with), the kind of DNS server and the API access for the automatic setup. Tokens and
+/// passwords are secrets, only shown masked; the Pi-hole and AdGuard passwords are stored encrypted.
+/// </summary>
 public sealed record DnsCheckSettings(
     string DnsServer = "",
     string GamestashIp = "",
     string FailoverName = "",
     string TechnitiumUrl = "",
-    string? TechnitiumToken = null)
+    string? TechnitiumToken = null,
+    string Kind = "",
+    string PiholeUrl = "",
+    string? PiholePassword = null,
+    string AdguardUrl = "",
+    string AdguardUser = "",
+    string? AdguardPassword = null)
 {
     public const string Key = "extras.dnscheck";
 }
 
-public enum DnsQuery { A, Txt }
+public enum DnsQuery { A, Txt, Aaaa }
 
 /// <summary>A DNS answer reduced to what the check looks at.</summary>
 public sealed record DnsAnswer(bool Responded, string Rcode, IReadOnlyList<string> Addresses, IReadOnlyList<string> Cnames, IReadOnlyList<string> Texts)
@@ -35,15 +45,16 @@ public sealed record DnsAnswer(bool Responded, string Rcode, IReadOnlyList<strin
 public interface IDnsProbe
 {
     Task<DnsAnswer> QueryAsync(IPEndPoint server, string name, DnsQuery type, CancellationToken ct);
+
+    /// <summary>The server's own version text (version.bind, class CHAOS), where it tells.</summary>
+    Task<string?> VersionAsync(IPEndPoint server, CancellationToken ct);
 }
 
 public sealed class DnsClientProbe : IDnsProbe
 {
     private readonly ConcurrentDictionary<IPEndPoint, LookupClient> _clients = new();
 
-    public async Task<DnsAnswer> QueryAsync(IPEndPoint server, string name, DnsQuery type, CancellationToken ct)
-    {
-        var client = _clients.GetOrAdd(server, s => new LookupClient(new LookupClientOptions(new NameServer(s))
+    private LookupClient Client(IPEndPoint server) => _clients.GetOrAdd(server, s => new LookupClient(new LookupClientOptions(new NameServer(s))
         {
             UseCache = false,
             Timeout = TimeSpan.FromSeconds(2),
@@ -52,19 +63,37 @@ public sealed class DnsClientProbe : IDnsProbe
             ContinueOnDnsError = false,
             UseTcpFallback = true,
         }));
+
+    public async Task<DnsAnswer> QueryAsync(IPEndPoint server, string name, DnsQuery type, CancellationToken ct)
+    {
         try
         {
-            var r = await client.QueryAsync(name, type == DnsQuery.Txt ? QueryType.TXT : QueryType.A, cancellationToken: ct);
+            var r = await Client(server).QueryAsync(name, type switch { DnsQuery.Txt => QueryType.TXT, DnsQuery.Aaaa => QueryType.AAAA, _ => QueryType.A }, cancellationToken: ct);
             return new DnsAnswer(
                 true,
                 r.Header.ResponseCode.ToString(),
-                r.Answers.ARecords().Select(a => a.Address.ToString()).Distinct().ToArray(),
+                type == DnsQuery.Aaaa
+                    ? r.Answers.AaaaRecords().Select(a => a.Address.ToString()).Distinct().ToArray()
+                    : r.Answers.ARecords().Select(a => a.Address.ToString()).Distinct().ToArray(),
                 r.Answers.CnameRecords().Select(c => c.CanonicalName.Value.TrimEnd('.')).ToArray(),
                 r.Answers.TxtRecords().Select(t => string.Concat(t.Text)).ToArray());
         }
         catch (DnsResponseException)
         {
             return DnsAnswer.Silent;
+        }
+    }
+
+    public async Task<string?> VersionAsync(IPEndPoint server, CancellationToken ct)
+    {
+        try
+        {
+            var r = await Client(server).QueryAsync(new DnsQuestion("version.bind", QueryType.TXT, QueryClass.CH), ct);
+            return r.Answers.TxtRecords().Select(t => string.Concat(t.Text)).FirstOrDefault(t => t.Length > 0);
+        }
+        catch (DnsResponseException)
+        {
+            return null;
         }
     }
 }
@@ -122,7 +151,8 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
         return list;
     }
 
-    public sealed record DomainResult(string Name, string Status, IReadOnlyList<string> Addresses, IReadOnlyList<string> Cnames);
+    /// <param name="Ipv6">the providers' IPv6 addresses the DNS also hands out: PCs with IPv6 download past the cache</param>
+    public sealed record DomainResult(string Name, string Status, IReadOnlyList<string> Addresses, IReadOnlyList<string> Cnames, IReadOnlyList<string>? Ipv6 = null);
 
     public sealed record PlatformResult(string Service, string Status, IReadOnlyList<DomainResult> Domains);
 
@@ -132,7 +162,7 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
         IReadOnlyDictionary<string, string[]>? CacheAddresses, bool? FallbackOnCnameTargetNoAnswer, IReadOnlyList<string>? DisabledCaches, IReadOnlyList<string>? EnabledCaches);
 
     public sealed record Result(long CheckedAt, string Server, string GamestashIp, bool Reachable, DomainResult Steam,
-        IReadOnlyList<PlatformResult> Platforms, FailoverResult? Failover, TechnitiumResult? Technitium);
+        IReadOnlyList<PlatformResult> Platforms, FailoverResult? Failover, TechnitiumResult? Technitium, string Kind = "");
 
     /// <summary>How one answer compares with Gamestash's address.</summary>
     public static string Judge(DnsAnswer a, string ours, string? failover = null)
@@ -151,8 +181,10 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
     public static string Combine(IReadOnlyList<string> statuses)
     {
         if (statuses.Count > 0 && statuses.All(s => s == "ok")) return "ok";
+        // right over IPv4, but IPv6 goes past: one fix for all of them
+        if (statuses.Count > 0 && statuses.All(s => s is "ok" or "ipv6")) return "ipv6";
         if (statuses.Contains("ok")) return "partial";
-        foreach (var s in new[] { "elsewhere", "cname_only", "missing", "no_answer" })
+        foreach (var s in new[] { "elsewhere", "ipv6", "cname_only", "missing", "no_answer" })
             if (statuses.Contains(s)) return s;
         return "missing";
     }
@@ -187,10 +219,20 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
 
         var steamAnswer = await probe.QueryAsync(server, SteamName, DnsQuery.A, ct);
         var fname = s.FailoverName.Trim().TrimEnd('.');
-        var steam = new DomainResult(SteamName, Judge(steamAnswer, ours, fname), steamAnswer.Addresses, steamAnswer.Cnames);
-        var technitium = s.TechnitiumToken is { Length: > 0 } ? ReadTechnitiumAsync(s, server, ct) : null;
+        var mine = OwnAddresses();
+        mine.Add(ours);
+        async Task<DomainResult> Judged(string name, DnsAnswer a)
+        {
+            var status = Judge(a, ours, fname);
+            if (status != "ok") return new DomainResult(name, status, a.Addresses, a.Cnames);
+            var v6 = await probe.QueryAsync(server, name, DnsQuery.Aaaa, ct);
+            var leaks = v6.Addresses.Where(x => !mine.Contains(x)).ToArray();
+            return new DomainResult(name, leaks.Length > 0 ? "ipv6" : "ok", a.Addresses, a.Cnames, leaks);
+        }
+        var steam = await Judged(SteamName, steamAnswer);
+        var technitium = s.TechnitiumToken is { Length: > 0 } && (s.Kind is "" or DnsKinds.Technitium) ? ReadTechnitiumAsync(s, server, ct) : null;
         if (!steamAnswer.Responded)
-            return new Result(now, s.DnsServer, ours, false, steam, [], null, technitium is null ? null : await technitium);
+            return new Result(now, s.DnsServer, ours, false, steam, [], null, technitium is null ? null : await technitium, s.Kind);
 
         using var gate = new SemaphoreSlim(8);
         async Task<DomainResult> Ask(string name)
@@ -198,8 +240,8 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
             await gate.WaitAsync(ct);
             try
             {
-                var a = name == SteamName ? steamAnswer : await probe.QueryAsync(server, name, DnsQuery.A, ct);
-                return new DomainResult(name, Judge(a, ours, fname), a.Addresses, a.Cnames);
+                if (name == SteamName) return steam;
+                return await Judged(name, await probe.QueryAsync(server, name, DnsQuery.A, ct));
             }
             finally
             {
@@ -227,7 +269,7 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
             .OrderBy(p => p.Service == "steam" ? 0 : Typical.ContainsKey(p.Service) ? 1 : 2)
             .ThenBy(p => p.Service, StringComparer.Ordinal)
             .ToArray();
-        return new Result(now, s.DnsServer, ours, true, steam, order, failover, technitium is null ? null : await technitium);
+        return new Result(now, s.DnsServer, ours, true, steam, order, failover, technitium is null ? null : await technitium, s.Kind);
     }
 
     // ------------------------------------------------------------------ Technitium API (optional)
@@ -239,21 +281,22 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
         var baseUrl = TechnitiumBase(s, server);
         if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var root) || root.Scheme is not ("http" or "https"))
             return Failed("url", null);
-        var client = http.CreateClient(ClientName);
-        var token = Uri.EscapeDataString(s.TechnitiumToken!);
+        var api = new TechnitiumApi(http.CreateClient(ClientName), baseUrl, s.TechnitiumToken!);
         try
         {
-            using var list = await GetJsonAsync(client, $"{baseUrl}/api/apps/list?token={token}", ct);
-            if (Error(list.RootElement) is { } e1) return Failed(e1.Code, e1.Detail);
+            using var list = await api.CallAsync("apps/list", [], ct);
             var names = list.RootElement.GetProperty("response").GetProperty("apps").EnumerateArray()
                 .Select(a => a.GetProperty("name").GetString() ?? "").ToArray();
             var app = names.FirstOrDefault(n => n.Contains("lancache", StringComparison.OrdinalIgnoreCase));
             if (app is null) return Failed("app_missing", string.Join(", ", names));
 
-            using var cfg = await GetJsonAsync(client, $"{baseUrl}/api/apps/config/get?token={token}&name={Uri.EscapeDataString(app)}", ct);
-            if (Error(cfg.RootElement) is { } e2) return Failed(e2.Code, e2.Detail);
+            using var cfg = await api.CallAsync("apps/config/get", [("name", app)], ct);
             var text = cfg.RootElement.GetProperty("response").GetProperty("config").GetString();
             return ParseLanCacheConfig(app, text);
+        }
+        catch (TechnitiumApi.Failure f)
+        {
+            return Failed(f.Code, f.Detail);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
         {
@@ -263,22 +306,6 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
     }
 
     private static TechnitiumResult Failed(string code, string? detail) => new(code, detail, null, null, null, null, null, null, null);
-
-    private static async Task<JsonDocument> GetJsonAsync(HttpClient client, string url, CancellationToken ct)
-    {
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(TimeSpan.FromSeconds(8));
-        using var res = await client.GetAsync(url, cts.Token);
-        return await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync(cts.Token), default, cts.Token);
-    }
-
-    private static (string Code, string? Detail)? Error(JsonElement root)
-    {
-        var status = root.TryGetProperty("status", out var st) ? st.GetString() : null;
-        if (status == "ok") return null;
-        var msg = root.TryGetProperty("errorMessage", out var em) ? em.GetString() : null;
-        return (status == "invalid-token" ? "token" : "api", msg ?? status);
-    }
 
     /// <summary>The LanCache app's JSON config (ruifung/LANCache-TDNSApp), the parts that matter for Gamestash.</summary>
     public static TechnitiumResult ParseLanCacheConfig(string app, string? text)
@@ -302,6 +329,22 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
     }
 
     // ------------------------------------------------------------------ guesses for the form
+    /// <summary>Every address of this machine, so its own IPv6 doesn't count as going past the cache.</summary>
+    public static HashSet<string> OwnAddresses()
+    {
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces()
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+                .Select(a => a.Address.ToString())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (NetworkInformationException)
+        {
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
     /// <summary>This machine's LAN address: on Unraid with br0 the container has its own, the one PCs reach.</summary>
     public static string? GuessOwnIp()
     {

@@ -88,8 +88,13 @@ that core, compatible with the same DNS setup and the same cache layout, and bui
   requests, new Gamestash versions, problems).
 - Home Assistant over MQTT with auto-discovery: cache size, today's traffic, speeds, active downloads,
   update available, and a game mode switch.
-- DNS check: asks your DNS server for every platform's domains and tells you what is not pointing at
-  Gamestash, checks the fail-safe record and reads the Technitium LanCache app's settings.
+- DNS setup for Technitium, Pi-hole, AdGuard Home, dnsmasq, OpenWrt, Unbound (pfSense, OPNsense), BIND,
+  PowerDNS and lancache-dns: ready-made entries to copy or fetch, and for Technitium, Pi-hole and
+  AdGuard Home Gamestash writes them itself and keeps them current. Without a DNS server of your own,
+  Gamestash answers DNS itself.
+- DNS check: asks your DNS server for every platform's domains over IPv4 and IPv6 and tells you what is
+  not pointing at Gamestash, checks the fail-safe record, reads the Technitium LanCache app's settings, and
+  tests the PC you are sitting at.
 - Optional Prometheus metrics endpoint.
 - Multiple users with admin and member roles, start passwords, and sessions that end after 30 days unused.
 - German and English interface, light and dark mode, accent colours and more than 140 themes.
@@ -111,9 +116,9 @@ that core, compatible with the same DNS setup and the same cache layout, and bui
 - A disk for the cache. An SSD or NVMe drive is strongly recommended: a cached game has to come off the
   disk faster than your LAN can carry it.
 - Its own IP address on your LAN, because Gamestash answers on ports 80 and 443 (like LanCache).
-- A DNS server that sends game download domains to that address. The
-  [LanCache app for Technitium DNS](https://github.com/ruifung/LANCache-TDNSApp) is what Gamestash is
-  tested with; anything that serves the cache-domains list works. See [DNS setup](docs/dns.md).
+- A DNS server that sends game download domains to that address: Technitium, Pi-hole, AdGuard Home,
+  dnsmasq, Unbound, BIND or anything else that can redirect domains. Without one, Gamestash can answer DNS
+  itself. See [DNS setup](docs/dns.md).
 
 ## Quick start
 
@@ -171,16 +176,21 @@ with `--user 1000:1000`.
 
 ## DNS setup
 
-Gamestash doesn't answer DNS itself. Your DNS server has to answer the game download domains (Steam's
-`lancache.steamcontent.com`, Epic's, Blizzard's CDNs …) with Gamestash's IP, exactly as it would for
-LanCache. If you already run LanCache, change its target address to Gamestash and you're done.
+Your DNS server has to answer the game download domains (Steam's `lancache.steamcontent.com`, Epic's,
+Blizzard's CDNs …) with Gamestash's IP, exactly as it would for LanCache. If you already run LanCache,
+change its target address to Gamestash and you're done.
 
-With Technitium DNS and its LanCache app, [docs/dns.md](docs/dns.md) walks through:
+*Settings → Network and DNS → Set up DNS* in Gamestash detects your DNS server and shows the steps for it:
 
-1. setting the LanCache app's cache address to Gamestash,
-2. a fail-safe with Technitium's Failover app, so the home falls back to downloading directly from the
-   internet within about 30 seconds when Gamestash is down,
-3. checking it all from *Settings → Network and DNS* in Gamestash.
+- **Technitium, Pi-hole 6, AdGuard Home:** Gamestash writes the entries through their API and keeps them
+  current. With Technitium it also sets up a fail-safe with the Failover app, so the home falls back to
+  downloading directly from the internet within about 30 seconds when Gamestash is down.
+- **dnsmasq, OpenWrt, Unbound, pfSense, OPNsense, BIND, PowerDNS, lancache-dns:** ready-made entries to
+  copy, also served at `http://<gamestash>:8080/dns/…` for a cron job or AdGuard's filter lists.
+- **No DNS server of your own** (only an ISP router): Gamestash answers DNS on port 53 itself and forwards
+  everything that isn't a game download.
+
+[docs/dns.md](docs/dns.md) describes every setup by hand, and why IPv6 needs care.
 
 Try it on a single PC first by adding `<gamestash-ip> lancache.steamcontent.com` to its hosts file.
 
@@ -200,6 +210,7 @@ Most settings live in the web UI. The container is configured with environment v
 | `GAMESTASH_WEB_PORT` | `8080` | Port of the web UI and the API. |
 | `GAMESTASH_CACHE_PORT` | `80` | Port of the cache. Clients always connect on 80, so only change this behind a port mapping. `0` turns the cache off. |
 | `GAMESTASH_HTTPS_PORT` | `443` | HTTPS passthrough. `0` turns it off (launchers that use HTTPS on cached domains will then fail). |
+| `GAMESTASH_DNS_PORT` | `53` | Port of Gamestash's own DNS server, which only listens while it is switched on in the web UI. `0` never listens. |
 | `GAMESTASH_UPDATE_CHECK` | `true` | Ask GitHub twice a day whether a new version is out and show it to admins. `false` turns it off. |
 | `GAMESTASH_METRICS` | `false` | `true` serves Prometheus metrics at `/metrics` on the web port. See [docs/metrics.md](docs/metrics.md). |
 | `GAMESTASH_METRICS_TOKEN` | *(unset)* | If set, scrapers have to send `Authorization: Bearer <token>`. |
@@ -219,6 +230,7 @@ behaves unexpectedly.
 
 | Port | Purpose |
 |---|---|
+| `53/udp`, `53/tcp` | Only while *Gamestash as DNS server* is switched on in the web UI. |
 | `80/tcp` | The cache. Your DNS sends game downloads here. Also answers `/lancache-heartbeat` (`204` while the cache is usable, `503` if the cache folder is missing) for the DNS fail-safe. |
 | `443/tcp` | HTTPS passthrough for the same domains. Nothing is decrypted or cached. |
 | `8080/tcp` | Web UI, API, `/api/health` and, if enabled, `/metrics`. |
@@ -273,7 +285,7 @@ back in line.
 
 **Downloads don't go through Gamestash.**
 Run *Settings → Network and DNS → Check now*. It asks your DNS server for each platform's domains and
-says which ones don't point at Gamestash. A PC that uses a different DNS server (a hard-coded `8.8.8.8`,
+says which ones don't point at Gamestash, also over IPv6. *Test from this PC* checks the PC you are at. A PC that uses a different DNS server (a hard-coded `8.8.8.8`,
 encrypted DNS configured in the operating system) bypasses the cache.
 
 **Steam downloads everything from the internet anyway.**

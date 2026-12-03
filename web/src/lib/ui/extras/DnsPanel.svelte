@@ -7,7 +7,8 @@
 	import { extras, type DnsForm, type DnsResult, type DnsStatus, type DomainResult } from './extras.svelte.ts';
 	import SecretCell, { secretOut } from './SecretCell.svelte';
 
-	let { active }: { active: boolean } = $props();
+	// embedded: inside the DNS setup page, which has the address field and knows the chosen server
+	let { active, embedded = false, kind }: { active: boolean; embedded?: boolean; kind?: string } = $props();
 
 	// Admin: "does the DNS work?" Asks the LanCache DNS for every platform and explains what to fix.
 	let form = $state<DnsForm | null>(null);
@@ -19,6 +20,7 @@
 		if (!active) return;
 		api<DnsForm>('/api/admin/dns-check').then((s) => {
 			form = s;
+			if (!embedded) extras.dnsKind = s.kind;
 			f = { dns_server: s.dns_server, gamestash_ip: s.gamestash_ip, failover_name: s.failover_name, technitium_url: s.technitium_url, token: '', cleared: false };
 		}, ui.fail);
 	});
@@ -29,7 +31,8 @@
 		try {
 			result = await post<DnsResult>('/api/admin/dns-check', {
 				dns_server: f.dns_server,
-				gamestash_ip: f.gamestash_ip,
+				// the setup page keeps the address itself
+				gamestash_ip: embedded ? undefined : f.gamestash_ip,
 				failover_name: f.failover_name,
 				technitium_url: f.technitium_url,
 				technitium_token: secretOut(f.token, f.cleared)
@@ -45,13 +48,50 @@
 		}
 	}
 
-	const TONE: Record<DnsStatus, string> = { ok: 'good', partial: 'warn', elsewhere: 'warn', cname_only: 'bad', missing: 'bad', no_answer: 'bad' };
+	const TONE: Record<DnsStatus, string> = { ok: 'good', partial: 'warn', elsewhere: 'warn', ipv6: 'warn', cname_only: 'bad', missing: 'bad', no_answer: 'bad' };
+	// the Technitium parts (failover record, API) only where Technitium is or may be the server
+	const chosen = $derived(kind ?? form?.kind ?? '');
+	const technitium = $derived(chosen === '' || chosen === 'technitium');
+	const fixKey = (s: DnsStatus) => (!technitium && (s === 'partial' || s === 'elsewhere' || s === 'missing') ? `extras.d.fixg.${s}` : `extras.d.fix.${s}`) as Key;
+
+	// "test from this PC": the browser loads a game name; Gamestash notes it if the PC's DNS sent it there
+	let pc = $state<{ state: 'idle' | 'running' | 'ok' | 'bad'; ip?: string; url?: string; nonce?: string }>({ state: 'idle' });
+	async function pcWait(nonce: string, url: string) {
+		pc = { state: 'running', url, nonce };
+		for (let i = 0; i < 16; i++) {
+			await new Promise((r) => setTimeout(r, 750));
+			try {
+				const r = await api<{ seen: boolean; client: string | null }>(`/api/admin/dns-check/pc/${nonce}`);
+				if (r.seen) {
+					pc = { state: 'ok', ip: r.client ?? '' };
+					return;
+				}
+			} catch {
+				break;
+			}
+		}
+		pc = { state: 'bad', url, nonce };
+	}
+	async function pcTest() {
+		if (pc.state === 'running') return;
+		try {
+			const { nonce, url } = await post<{ nonce: string; url: string }>('/api/admin/dns-check/pc');
+			// from an https page an http image would be upgraded or blocked: a tab of its own then
+			if (location.protocol === 'https:') window.open(url, '_blank', 'noopener');
+			else new Image().src = url;
+			await pcWait(nonce, url);
+		} catch (e) {
+			ui.fail(e);
+			pc = { state: 'idle' };
+		}
+	}
 	const bad = $derived(result?.platforms.filter((p) => p.status !== 'ok') ?? []);
 	// problems first, so nobody has to scroll for them
 	const platforms = $derived(result ? [...result.platforms].sort((a, b) => Number(a.status === 'ok') - Number(b.status === 'ok')) : []);
 
 	function answer(d: DomainResult) {
-		if (d.addresses.length) return t('extras.d.answer', { ips: d.addresses.join(', ') });
+		const v6 = d.ipv6?.length ? ` · ${t('extras.d.ipv6', { ips: d.ipv6.join(', ') })}` : '';
+		if (d.addresses.length) return t('extras.d.answer', { ips: d.addresses.join(', ') }) + v6;
 		return t('extras.d.noAddress');
 	}
 	// one explanation per kind of problem, not one per platform: with a wrong setting most platforms fail alike
@@ -82,35 +122,57 @@
 							<span class="lbl">{t('extras.d.server')}</span>
 							<input class="in mono" bind:value={f.dns_server} placeholder={t('extras.d.serverPh')} inputmode="decimal" autocomplete="off" spellcheck="false" />
 						</label>
-						<label class="cell">
-							<span class="lbl">{t('extras.d.ip')}</span>
-							<input class="in mono" bind:value={f.gamestash_ip} placeholder={form.guess_ip ?? t('extras.d.ipPh')} inputmode="decimal" autocomplete="off" spellcheck="false" />
-						</label>
-						<label class="cell">
-							<span class="lbl">{t('extras.d.failover')}</span>
-							<input class="in mono" bind:value={f.failover_name} placeholder={t('extras.d.failoverPh')} autocomplete="off" spellcheck="false" autocapitalize="off" />
-						</label>
-						<button class="cell center" type="submit" disabled={busy || !f.dns_server || !f.gamestash_ip}>
+						{#if !embedded}
+							<label class="cell">
+								<span class="lbl">{t('extras.d.ip')}</span>
+								<input class="in mono" bind:value={f.gamestash_ip} placeholder={form.guess_ip ?? t('extras.d.ipPh')} inputmode="decimal" autocomplete="off" spellcheck="false" />
+							</label>
+						{/if}
+						{#if technitium}
+							<label class="cell">
+								<span class="lbl">{t('extras.d.failover')}</span>
+								<input class="in mono" bind:value={f.failover_name} placeholder={t('extras.d.failoverPh')} autocomplete="off" spellcheck="false" autocapitalize="off" />
+							</label>
+						{/if}
+						<button class="cell center" type="submit" disabled={busy || !f.dns_server || (!embedded && !f.gamestash_ip)}>
 							<span class="grow tintc">{#if busy}{t('extras.d.running')}{:else}{result ? t('extras.d.again') : t('extras.d.run')}{/if}</span>
 							{#if busy}<span class="spin" aria-hidden="true"></span>{/if}
 						</button>
 					</div>
-					<p class="section-foot">{t('extras.d.ipFoot', { guess: form.guess_ip ?? '' })}</p>
+					{#if !embedded}<p class="section-foot">{t('extras.d.ipFoot', { guess: form.guess_ip ?? '' })}</p>{/if}
 				</div>
 
-				<div class="section">
-					<div class="section-head"><span class="caps">{t('extras.d.api')} · {t('extras.optional')}</span></div>
-					<div class="group">
-						<label class="cell">
-							<span class="lbl">{t('extras.d.apiUrl')}</span>
-							<input class="in mono" bind:value={f.technitium_url} placeholder={`http://${f.dns_server || '…'}:5380`} inputmode="url" autocomplete="off" spellcheck="false" autocapitalize="off" />
-						</label>
-						<SecretCell label={t('extras.d.apiToken')} mask={form.technitium_token} bind:value={f.token} bind:cleared={f.cleared} placeholder={t('extras.optional')} />
+				{#if technitium && !embedded}
+					<div class="section">
+						<div class="section-head"><span class="caps">{t('extras.d.api')} · {t('extras.optional')}</span></div>
+						<div class="group">
+							<label class="cell">
+								<span class="lbl">{t('extras.d.apiUrl')}</span>
+								<input class="in mono" bind:value={f.technitium_url} placeholder={`http://${f.dns_server || '…'}:5380`} inputmode="url" autocomplete="off" spellcheck="false" autocapitalize="off" />
+							</label>
+							<SecretCell label={t('extras.d.apiToken')} mask={form.technitium_token} bind:value={f.token} bind:cleared={f.cleared} placeholder={t('extras.optional')} />
+						</div>
+						<p class="section-foot">{t('extras.d.apiFoot')}</p>
 					</div>
-					<p class="section-foot">{t('extras.d.apiFoot')}</p>
-				</div>
+				{/if}
 
 			</form>
+
+			<div class="section">
+				<div class="section-head"><span class="caps">{t('extras.d.pc')}</span></div>
+				<div class="group">
+					<button class="cell center" onclick={pcTest} disabled={pc.state === 'running'}>
+						<span class="grow tintc">{pc.state === 'running' ? t('extras.d.pcRunning') : t('extras.d.pcRun')}</span>
+						{#if pc.state === 'running'}<span class="spin" aria-hidden="true"></span>{/if}
+					</button>
+				</div>
+				<p class="section-foot" class:warn={pc.state === 'bad'} aria-live="polite">
+					{#if pc.state === 'ok'}<span class="ok-text">{t('extras.d.pcOk', { ip: pc.ip ?? '' })}</span>
+					{:else if pc.state === 'bad'}{t('extras.d.pcBad')}
+						<a href={pc.url} target="_blank" rel="noopener" onclick={() => pc.nonce && pc.url && pcWait(pc.nonce, pc.url)}>{t('extras.d.pcOpen')}</a>
+					{:else}{t('extras.d.pcFoot')}{/if}
+				</p>
+			</div>
 		{/if}
 
 		{#if result}
@@ -157,34 +219,36 @@
 						{/if}
 					</div>
 
-					<div class="section">
-						<div class="section-head"><span class="caps">{t('extras.d.fo')}</span></div>
-						{#if result.failover}
-							{@const fo = result.failover}
-							<div class="group">
-								<div class="cell dom">
-									<span class="grow">
-										<span class="b mono name clip">{fo.name}</span>
-										<span class="b t-foot t-2 mono">{fo.addresses.length ? t('extras.d.answer', { ips: fo.addresses.join(', ') }) : t('extras.d.noAddress')}</span>
-									</span>
-									{#if fo.health}
-										<span class="tag {fo.health === 'Healthy' ? 'good' : fo.health === 'Failed' ? 'bad' : 'warn'}">{t(healthKey(fo.health))}</span>
-									{:else}
-										<span class="tag {TONE[fo.status]}">{fo.status === 'ok' ? t('extras.d.fo.ok') : t(`extras.d.status.${fo.status}` as Key)}</span>
-									{/if}
+					{#if technitium}
+						<div class="section">
+							<div class="section-head"><span class="caps">{t('extras.d.fo')}</span></div>
+							{#if result.failover}
+								{@const fo = result.failover}
+								<div class="group">
+									<div class="cell dom">
+										<span class="grow">
+											<span class="b mono name clip">{fo.name}</span>
+											<span class="b t-foot t-2 mono">{fo.addresses.length ? t('extras.d.answer', { ips: fo.addresses.join(', ') }) : t('extras.d.noAddress')}</span>
+										</span>
+										{#if fo.health}
+											<span class="tag {fo.health === 'Healthy' ? 'good' : fo.health === 'Failed' ? 'bad' : 'warn'}">{t(healthKey(fo.health))}</span>
+										{:else}
+											<span class="tag {TONE[fo.status]}">{fo.status === 'ok' ? t('extras.d.fo.ok') : t(`extras.d.status.${fo.status}` as Key)}</span>
+										{/if}
+									</div>
 								</div>
-							</div>
-							<p class="section-foot" class:warn={fo.status !== 'ok' || fo.health === 'Failed'}>
-								{#if fo.health === 'Failed'}{t('extras.d.fo.failedText', { reason: fo.failure_reason ?? '', ip: result.gamestash_ip })}
-								{:else if fo.status === 'ok' && fo.health}{t('extras.d.fo.okText')}
-								{:else if fo.status === 'ok'}{t('extras.d.fo.noTxt')}
-								{:else if fo.status === 'elsewhere'}{t('extras.d.fo.elsewhere', { name: fo.name, ips: fo.addresses.join(', ') })}
-								{:else}{t('extras.d.fo.down', { name: fo.name })}{/if}
-							</p>
-						{:else}
-							<p class="section-foot top">{t('extras.d.fo.none')}</p>
-						{/if}
-					</div>
+								<p class="section-foot" class:warn={fo.status !== 'ok' || fo.health === 'Failed'}>
+									{#if fo.health === 'Failed'}{t('extras.d.fo.failedText', { reason: fo.failure_reason ?? '', ip: result.gamestash_ip })}
+									{:else if fo.status === 'ok' && fo.health}{t('extras.d.fo.okText')}
+									{:else if fo.status === 'ok'}{t('extras.d.fo.noTxt')}
+									{:else if fo.status === 'elsewhere'}{t('extras.d.fo.elsewhere', { name: fo.name, ips: fo.addresses.join(', ') })}
+									{:else}{t('extras.d.fo.down', { name: fo.name })}{/if}
+								</p>
+							{:else}
+								<p class="section-foot top">{t('extras.d.fo.none')}</p>
+							{/if}
+						</div>
+					{/if}
 				{/if}
 
 				{#if tech}
@@ -228,7 +292,7 @@
 									<li>
 										<div class="cell fixc">
 											<span class="tag {TONE[s]}">{t(`extras.d.status.${s}` as Key)}</span>
-											<span class="grow t-sub">{t(`extras.d.fix.${s}` as Key)}</span>
+											<span class="grow t-sub">{t(fixKey(s))}</span>
 										</div>
 									</li>
 								{/each}
@@ -353,5 +417,8 @@
 	}
 	.top {
 		padding-top: 0;
+	}
+	.ok-text {
+		color: var(--green-text);
 	}
 </style>

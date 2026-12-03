@@ -17,6 +17,7 @@ public sealed partial class CacheProxy(
     UnknownHosts unknown,
     Traffic traffic,
     ICacheGuard guard,
+    PcCheck pcCheck,
     ILogger<CacheProxy> log)
 {
     public const string Name = "gamestash";
@@ -48,6 +49,13 @@ public sealed partial class CacheProxy(
         if (req.Path == "/lancache-heartbeat")
         {
             ctx.Response.StatusCode = Directory.Exists(store.Root) ? StatusCodes.Status204NoContent : StatusCodes.Status503ServiceUnavailable;
+            return;
+        }
+        // the web UI's "test from this PC": the PC's DNS sent a game name here
+        if (req.Path.StartsWithSegments(PcCheck.Prefix, out var nonce))
+        {
+            var known = pcCheck.Hit(nonce.Value?.Trim('/') ?? "", ctx.Connection.RemoteIpAddress?.MapToIPv4().ToString() ?? "?");
+            await PcCheck.AnswerAsync(ctx, known);
             return;
         }
         // a request that already went through Gamestash: the DNS sent it back here

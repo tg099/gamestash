@@ -302,6 +302,18 @@
 		<div class="stack"><ImportPanel active={onTab} /></div>
 	{:else if a.id === 'network'}
 		<div class="stack">
+			<section class="section">
+				<div class="group">
+					<button class="cell" style:--inset="56px" onclick={() => (extras.dnsSetupOpen = true)}>
+						<span class="tile-icon" style:background="var(--tile-green)"><Glyph name="globe" size={18} weight={2.2} /></span>
+						<span class="grow">
+							<span class="b">{t('dns.open')}</span>
+							<span class="b t-foot t-2">{extras.dnsKind ? t(`dns.kind.${extras.dnsKind}` as Key) : t('dns.openNone')}</span>
+						</span>
+						<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
+					</button>
+				</div>
+			</section>
 			<DnsPanel active={onTab} />
 			<CdnServers />
 		</div>

@@ -12,6 +12,7 @@
 	import UserSheet from '#lib/ui/UserSheet.svelte';
 	import GameModeButton from '#lib/ui/prefill/GameModeButton.svelte';
 	import LinkSheet from '#lib/ui/steam/LinkSheet.svelte';
+	import DnsSetupSheet from '#lib/ui/extras/DnsSetupSheet.svelte';
 	import { t } from '#lib/ui/i18n.svelte.ts';
 	import { project, Spring, VelocityTracker } from '#lib/ui/motion.ts';
 	import { inPane, nav, pages, TABS, ui, userHue, type NavState, type Tab } from '#lib/ui/ui.svelte.ts';
@@ -174,6 +175,8 @@
 	<PasswordSheet />
 	<!-- opened from the games tab and from the accounts settings: mounted once, whichever area is on screen -->
 	<LinkSheet />
+	<!-- opened from the home page's setup steps and from the network settings -->
+	{#if app.user?.is_admin}<DnsSetupSheet />{/if}
 	<ActionSheet
 		bind:open={() => !!ui.ask, (v) => !v && (ui.ask = null)}
 		title={ui.ask?.title ?? ''}

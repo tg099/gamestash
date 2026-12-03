@@ -39,6 +39,20 @@ public static class ExtrasFeature
         services.AddSingleton<IDnsProbe, DnsClientProbe>();
         services.AddSingleton<DnsCheck>();
         services.AddHttpClient(DnsCheck.ClientName, c => c.Timeout = TimeSpan.FromSeconds(10)).RemoveAllLoggers();
+
+        // DNS setup: exports, the automatic setup (Technitium, Pi-hole, AdGuard Home) and Gamestash's own DNS.
+        // Pi-hole and others in the home network often only have a self-made certificate: accepted here, the
+        // admin typed the address in themselves
+        services.AddHttpClient(DnsApply.ClientName, c => c.Timeout = TimeSpan.FromSeconds(30))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator, UseProxy = false })
+            .RemoveAllLoggers();
+        services.AddSingleton<DnsApply>();
+        services.AddHostedService(sp => sp.GetRequiredService<DnsApply>());
+        services.AddSingleton<DnsDetect>();
+        services.AddSingleton<IDnsForwarder, SocketForwarder>();
+        services.AddSingleton<DnsResponder>();
+        services.AddSingleton<GamestashDns>();
+        services.AddHostedService(sp => sp.GetRequiredService<GamestashDns>());
         return services;
     }
 

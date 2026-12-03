@@ -3,6 +3,28 @@
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
 candidates (`-rc.N`) are published with the `testing` image tag.
 
+## Unreleased
+
+### New
+- *Set up DNS* (from the home page's checklist and *Settings → Network and DNS*): pick or detect your DNS
+  server and follow the steps for it, with Gamestash's address already filled in. Covers Technitium,
+  Pi-hole, AdGuard Home, dnsmasq, OpenWrt, Unbound (also pfSense and OPNsense), BIND, PowerDNS Recursor and
+  the lancache-dns container.
+- Technitium, Pi-hole 6 and AdGuard Home are set up by Gamestash through their API: with Technitium
+  including the LanCache app and the fail-safe (Failover app, zone, health check). Gamestash keeps the
+  entries current when the domain list or its address changes, and can remove them again.
+- Ready-made configurations at `http://<gamestash>:8080/dns/…` (dnsmasq, Pi-hole, OpenWrt script, Unbound,
+  RPZ zone, AdGuard filter list, Technitium, lancache-dns), for a cron job or AdGuard's list subscription.
+- Gamestash as DNS server, for homes without one of their own: answers the game download names with its
+  address and forwards everything else (to the router, for example). Off unless switched on; port
+  `GAMESTASH_DNS_PORT` (53). If the cache folder is missing, it sends the game names to the internet.
+- DNS check: also asks for IPv6 addresses and flags names where PCs with IPv6 would download past the cache;
+  *Test from this PC* checks the DNS of the PC you're sitting at. Technitium-only parts only show for
+  Technitium.
+
+### Fixed
+- DNS check with Technitium 15: the API token is now also sent as a bearer header.
+
 ## 0.2.0 (2026-12-03)
 
 The first public release. It collects everything from the release candidates `0.2.0-rc.1` to `-rc.19`.

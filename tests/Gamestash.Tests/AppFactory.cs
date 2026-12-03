@@ -7,15 +7,18 @@ using Microsoft.AspNetCore.Mvc.Testing;
 namespace Gamestash.Tests;
 
 /// <summary>A Gamestash with its own empty data folder per test class.</summary>
-public sealed class AppFactory : WebApplicationFactory<Program>
+public sealed class AppFactory(IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
 {
     private readonly string _dataDir = Path.Combine(Path.GetTempPath(), "gamestash-tests", Guid.NewGuid().ToString("N"));
+
+    public string DataDir => _dataDir;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("GAMESTASH_DATA_DIR", _dataDir);
         builder.UseSetting("GAMESTASH_WEB_DIR", Path.Combine(_dataDir, "no-web"));
         builder.UseSetting("GAMESTASH_UPDATE_CHECK", "false");
+        foreach (var (k, v) in settings ?? new Dictionary<string, string>()) builder.UseSetting(k, v);
     }
 
     /// <summary>A browser-like client: keeps cookies and sends the CSRF header.</summary>

@@ -6,6 +6,7 @@ import { prefillEn } from './features/prefill.en.ts';
 import { manageEn } from './features/manage.en.ts';
 import { extrasEn } from './features/extras.en.ts';
 import { platformsEn } from './features/platforms.en.ts';
+import { dnsEn } from './features/dns.en.ts';
 
 type V = Record<string, string | number>;
 
@@ -75,7 +76,8 @@ export const en: Record<keyof typeof de, string | ((v: V) => string)> = {
 	'setup.storage': 'Choose a storage location',
 	'setup.storageText': 'The folder for the cache, ideally on an SSD.',
 	'setup.dns': 'Point DNS at Gamestash',
-	'setup.dnsText': 'Your DNS server sends game downloads to Gamestash, for example with the LanCache app in Technitium.',
+	'setup.dnsText': 'Your DNS server sends game downloads to Gamestash. With Technitium, Pi-hole or AdGuard Home, Gamestash sets that up itself; without a DNS server of your own, Gamestash takes over DNS.',
+	'setup.dnsGo': 'Set up DNS',
 	'setup.import': 'Switch from LanCache',
 	'setup.importText': "Only if you've been using LanCache: Gamestash imports its cache without downloading anything again.",
 	'setup.optional': 'Optional',
@@ -263,6 +265,7 @@ export const en: Record<keyof typeof de, string | ((v: V) => string)> = {
 	...manageEn,
 	...extrasEn,
 	...platformsEn,
+	...dnsEn,
 	'tab.settings': 'Settings',
 	'set.you.foot': 'Everyone who uses Gamestash sees your name. Click it to change it.',
 	'set.group.you': 'For you',
