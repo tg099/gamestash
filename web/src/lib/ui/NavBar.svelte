@@ -9,17 +9,20 @@
 		title = '',
 		solid = false,
 		back,
-		actions
+		actions,
+		edge
 	}: {
 		title?: string;
 		solid?: boolean;
 		back?: { label: string; run: () => void };
 		actions?: Snippet;
+		/** where the scroll edge starts, from the bar's left (default: under the sidebar too) */
+		edge?: string;
 	} = $props();
 </script>
 
 <div class="navbar" class:solid>
-	<span class="edge" aria-hidden="true"></span>
+	<span class="edge" aria-hidden="true" style:left={edge}></span>
 	<div class="nb-row">
 		<div class="lead">
 			{#if back}

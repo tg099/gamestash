@@ -401,6 +401,7 @@
 <Page
 	title={ui.phone && current ? t(current.label) : t('tab.settings')}
 	back={ui.phone && current ? { label: t('tab.settings'), run: () => nav.openSettings(null) } : undefined}
+	pin={ui.phone ? undefined : '328px'}
 >
 	<div class="root" bind:this={root}>
 		{#if ui.phone}
@@ -458,6 +459,7 @@
 	/* ------------------------------------------------ desktop: list beside the open area */
 	.split {
 		display: grid;
+		/* the page's pin (where the scroll edge starts) sits in the middle of the gap: 32 + 280 + 16 */
 		grid-template-columns: 280px minmax(0, 1fr);
 		gap: 32px;
 		align-items: start;

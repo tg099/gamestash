@@ -17,6 +17,7 @@
 		inline = false,
 		chrome = true,
 		top = 0,
+		pin,
 		children
 	}: {
 		title: string;
@@ -31,6 +32,9 @@
 		chrome?: boolean;
 		/** with chrome off: room kept at the top for what floats there (px, below the safe area) */
 		top?: number;
+		/** desktop: the large title stays where it is, and only what starts this far from the left
+		   scrolls (the settings' area beside its list). The scroll edge covers just that part. */
+		pin?: string;
 		children: Snippet;
 	} = $props();
 
@@ -62,6 +66,10 @@
 		const y = el.scrollTop;
 		if (y <= 2) {
 			solid = false;
+			return;
+		}
+		if (pin) {
+			solid = true;
 			return;
 		}
 		if (!measured || (measured.title && !measured.title.isConnected)) measured = measure(el);
@@ -98,7 +106,7 @@
 
 <div class="pg">
 	{#if chrome}
-		<NavBar {title} solid={solid || (!large && !hero)} {back} actions={inlineActions && !solid ? undefined : actions} />
+		<NavBar title={pin ? '' : title} solid={solid || (!large && !hero)} {back} actions={inlineActions && !solid ? undefined : actions} edge={pin} />
 	{:else}
 		<!-- nothing but a soft edge under what floats at the top, once content slides beneath it -->
 		<span class="top-edge" class:on={solid} style:height="calc(var(--safe-top) + {top + 24}px)" aria-hidden="true"></span>
@@ -107,7 +115,7 @@
 		{#if hero}
 			{@render hero()}
 		{:else if large}
-			<header class="large">
+			<header class="large" class:pinned={!!pin}>
 				<h1 class="t-large" data-title>{title}</h1>
 				{#if inlineActions}<span class="inline-actions" class:gone={solid}>{@render actions?.()}</span>{/if}
 				{#if avatar}<span class="av"><Avatar /></span>{/if}
@@ -195,6 +203,13 @@
 		}
 		.av {
 			display: none;
+		}
+		/* sticks exactly where it sits at rest (its top margin), so it never moves */
+		.large.pinned {
+			position: sticky;
+			top: calc(var(--bar) * -1 + 23px);
+			z-index: 1;
+			pointer-events: none;
 		}
 	}
 </style>
