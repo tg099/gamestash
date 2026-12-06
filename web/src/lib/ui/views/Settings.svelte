@@ -103,12 +103,41 @@
 		const fit = () => {
 			const first = p.querySelector('.section-head, .group, .plat');
 			const box = l.querySelector('.areas');
-			headRoom = first && !first.matches('.section-head') && box ? box.getBoundingClientRect().top - l.getBoundingClientRect().top : 0;
+			// offsetTop: the list is sticky (so the offset parent) and may be scrolled itself
+			headRoom = first && !first.matches('.section-head') && box instanceof HTMLElement ? box.offsetTop - (parseFloat(getComputedStyle(l).paddingTop) || 0) : 0;
 		};
 		fit();
 		const mo = new MutationObserver(fit);
 		mo.observe(p, { childList: true, subtree: true });
 		return () => mo.disconnect();
+	});
+
+	// Desktop: the list never moves while the area scrolls. It sticks right where it sits at rest (at
+	// top 0 it slid up by the large title's height first), and it is never taller than the room below
+	// that – a sticky box that does not fit gets pushed up anyway; in a low window it scrolls itself.
+	// Measured from the grid, which never sticks, so the values are the same at any scroll position.
+	let split: HTMLElement | undefined = $state();
+	let stick = $state(0);
+	let listMax = $state(0);
+	$effect(() => {
+		const el = split;
+		const l = listEl;
+		const sc = el?.closest<HTMLElement>('.scroller');
+		if (!el || !l || !sc) return;
+		const fit = () => {
+			const cs = getComputedStyle(sc);
+			const padTop = parseFloat(cs.paddingTop) || 0;
+			const padBottom = parseFloat(cs.paddingBottom) || 0;
+			const rest = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - padTop;
+			stick = Math.max(0, Math.floor(rest + (parseFloat(getComputedStyle(l).marginTop) || 0)));
+			listMax = Math.max(160, sc.clientHeight - padTop - padBottom - stick);
+		};
+		fit();
+		const ro = new ResizeObserver(fit);
+		ro.observe(sc);
+		const head = sc.querySelector('.large');
+		if (head) ro.observe(head);
+		return () => ro.disconnect();
 	});
 
 	// small hints in the list: what needs a look
@@ -381,8 +410,8 @@
 				<div class="list phone">{@render list()}</div>
 			{/if}
 		{:else}
-			<div class="split">
-				<nav class="list" aria-label={t('tab.settings')} bind:this={listEl}>{@render sideList()}</nav>
+			<div class="split" bind:this={split}>
+				<nav class="list" aria-label={t('tab.settings')} bind:this={listEl} style:top="{stick}px" style:max-height={listMax ? `${listMax}px` : undefined}>{@render sideList()}</nav>
 				{#if current}
 					<!-- a page opened from the area covers it (the shell puts it there); the list stays -->
 					<div class="pane" bind:this={pane} style:padding-top="{headRoom}px" inert={pages.depth > 0}>
@@ -436,10 +465,14 @@
 		max-width: var(--content-max);
 	}
 	.split .list {
+		/* top and max-height come from the script: where it sits at rest, and the room below that */
 		position: sticky;
-		/* counted from below the scroller's top padding (the bar). Must not be more than the room the
-		   list has above it at rest (~9px), or a long area pushes it down and the page jumps. */
-		top: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		/* room for the focus ring, which the scrolling box would otherwise cut off */
+		margin: -6px;
+		padding: 6px;
 	}
 	.split .list-head {
 		padding: 0 12px 6px;
