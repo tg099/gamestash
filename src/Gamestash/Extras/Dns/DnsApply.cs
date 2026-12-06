@@ -374,7 +374,8 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         {
             // Pi-hole only allows a few sessions at a time
             if (sid is not null)
-                try { using var _ = await client.SendAsync(Req(HttpMethod.Delete, "auth"), CancellationToken.None); } catch (HttpRequestException) { }
+                try { using var _ = await client.SendAsync(Req(HttpMethod.Delete, "auth"), CancellationToken.None); }
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
         }
     }
 

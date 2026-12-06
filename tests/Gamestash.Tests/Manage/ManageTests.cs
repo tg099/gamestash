@@ -292,6 +292,33 @@ public sealed class ManageTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_health_check_drops_nothing_while_the_disk_is_out_of_reach()
+    {
+        await Fill();
+        await _app.Get(Blizzard, "/file/g_5000000");
+        var admin = await _app.Admin();
+        var store = _app.Service<CacheStore>();
+        var before = store.UsedBytes;
+        long slices;
+        using (var c = _app.Service<Db>().Open()) slices = c.ExecuteScalar<long>("SELECT COUNT(*) FROM cache_slices");
+        Assert.True(slices >= 10, $"{slices}");
+
+        // the disk isn't mounted: the cache folder is there, but empty. Every file would look lost
+        foreach (var dir in Directory.GetDirectories(store.Root).Where(d => !Path.GetFileName(d).StartsWith('.')))
+            Directory.Delete(dir, recursive: true);
+        var job = await ManageApp.Finished(admin, await (await admin.Post("/api/manage/integrity-check", new { clean = false })).Json(HttpStatusCode.Accepted), "failed");
+        Assert.Equal(IntegrityCheck.DiskMissing, job.GetProperty("error").GetString());
+        Assert.Equal(before, store.UsedBytes);
+        using (var c = _app.Service<Db>().Open()) Assert.Equal(slices, c.ExecuteScalar<long>("SELECT COUNT(*) FROM cache_slices"));
+
+        // the cache folder itself gone: not even started
+        Directory.Delete(store.Root, recursive: true);
+        job = await ManageApp.Finished(admin, await (await admin.Post("/api/manage/integrity-check", new { clean = false })).Json(HttpStatusCode.Accepted), "failed");
+        Assert.Equal(IntegrityCheck.DiskMissing, job.GetProperty("error").GetString());
+        Assert.Equal(before, store.UsedBytes);
+    }
+
+    [Fact]
     public async Task The_size_limit_set_in_the_ui_is_kept_and_honoured()
     {
         var admin = await _app.Admin();

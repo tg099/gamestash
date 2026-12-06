@@ -70,6 +70,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private int _failStreak;
     private DateTimeOffset _liveUntil = DateTimeOffset.MinValue;
     private DateTimeOffset _offlineUntil = DateTimeOffset.MinValue;
+    private DateTimeOffset _storageUntil = DateTimeOffset.MinValue;
     private (DateTimeOffset At, List<Segment> List)? _segments;
     // the plan per kind of download and platform (windows can be limited to some), a minute at a time
     private readonly ConcurrentDictionary<(string Kind, string Service), (DateTimeOffset At, List<Segment> List)> _plans = new();
@@ -334,8 +335,9 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                     }
                     Spawn(stoppingToken);
                 }
-                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)
+                catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                 {
+                    // the next second decides again
                     _log.LogWarning(e, "Prefill step failed");
                 }
             }
@@ -354,8 +356,10 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         {
             Evaluate(null);
         }
-        catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)
+        catch (Exception e)
         {
+            // called from settings, game mode and the queue's endpoints: their change is saved either way,
+            // the loop decides again within a second
             _log.LogWarning(e, "Prefill step failed");
         }
     }
@@ -394,6 +398,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         }
         else if (s.LiveFirst && now < _liveUntil) gate = new Gate(false, "live", null, PausedRate, rule);
         else if (now < _offlineUntil) gate = new Gate(false, "offline", _offlineUntil, PausedRate, rule);
+        else if (now < _storageUntil) gate = new Gate(false, "storage", _storageUntil, PausedRate, rule);
         else gate = new Gate(true, null, best.Until, rule.CapBytesPerSecond ?? double.PositiveInfinity, rule);
 
         if (bytesLastSecond is { } achieved)
@@ -459,7 +464,8 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     {
         try
         {
-            while (!ct.IsCancellationRequested && _gate.Open && Volatile.Read(ref _workers) <= _desired)
+            // the disk just refused a slice: stop at once, not only when the gate closes with the next second
+            while (!ct.IsCancellationRequested && _gate.Open && Volatile.Read(ref _workers) <= _desired && _time.GetUtcNow() >= _storageUntil)
             {
                 var work = Take();
                 if (work is null) break;
@@ -536,7 +542,8 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     {
         lock (_lock)
         {
-            _inflight.Remove(item.Id);
+            // a file is let go of once, after its outcome is recorded; a second call changes nothing
+            if (!_inflight.Remove(item.Id)) return;
             var n = _inflightPerJob.GetValueOrDefault(job.Id) - 1;
             if (n <= 0) _inflightPerJob.Remove(job.Id);
             else _inflightPerJob[job.Id] = n;
@@ -573,7 +580,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             _notifier.Notify(NoticeKind.Problem, t => t.JobFailed(job.Title, done.ItemsTotal));
     }
 
-    private enum Outcome { Done, Failed, Retry, Interrupted, Resign }
+    private enum Outcome { Done, Failed, Retry, Interrupted, Resign, Unstorable }
 
     private async Task ProcessAsync(JobRow job, ItemRow item, CancellationToken ct)
     {
@@ -666,6 +673,12 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             _log.LogDebug(e, "Prefill of {Host}{Path} failed", item.Host, item.Path);
             outcome = Outcome.Retry;
         }
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // something nobody expected: this file waits and is tried again, the queue goes on
+            _log.LogWarning(e, "Prefill of {Host}{Path} failed", item.Host, item.Path);
+            outcome = Outcome.Retry;
+        }
         finally
         {
             // a signed address the CDN refused has expired: signed again and tried at once, a few times,
@@ -680,7 +693,33 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             }
             _partial.AddOrUpdate(job.Id, 0, (_, v) => Math.Max(0, v - partial));
             _partialFetched.AddOrUpdate(job.Id, 0, (_, v) => Math.Max(0, v - fetched));
-            After(job, item, outcome, status);
+            try
+            {
+                After(job, item, outcome, status);
+            }
+            catch (Exception e)
+            {
+                // the database busy at that very moment: the file is let go of all the same, so it is tried again
+                _log.LogWarning(e, "Recording the prefill of {Host}{Path} failed", item.Host, item.Path);
+            }
+            Release(job, item);
+            if (outcome is Outcome.Done or Outcome.Failed) CompleteIfLast(job);
+        }
+    }
+
+    /// <summary>The job's last file is through: the job is complete.</summary>
+    private void CompleteIfLast(JobRow job)
+    {
+        try
+        {
+            lock (_lock)
+                if (_inflightPerJob.GetValueOrDefault(job.Id) == 0 && _store.NextItems(job.Id, 0, 1).Count == 0)
+                    CompleteJob(job);
+        }
+        catch (Exception e)
+        {
+            // the database busy: Take finds the finished job on one of its next rounds
+            _log.LogWarning(e, "Completing prefill job {Job} failed", job.Id);
         }
     }
 
@@ -734,8 +773,13 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         FailedSlice f => (Outcome.Retry, f.Status),
         // the server doesn't do ranges for a large file: PCs get it passed through, there is nothing to cache
         UncacheableSlice => (Outcome.Failed, null),
+        // the cache's disk can't take it right now: not this file's fault, prefill waits for the disk
+        UnstorableSlice => (Outcome.Unstorable, null),
         _ => (Outcome.Retry, null),
     };
+
+    /// <summary>How long prefill waits when the cache can't store what it loads (disk full or read-only).</summary>
+    private static readonly TimeSpan StorageWait = TimeSpan.FromMinutes(2);
 
     private void After(JobRow job, ItemRow item, Outcome outcome, int? status)
     {
@@ -763,12 +807,16 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                     _log.LogInformation("Prefill pauses until {Until}: downloads keep failing", _offlineUntil.ToLocalTime());
                 }
                 break;
+            case Outcome.Unstorable:
+                // no attempt counted: the file is fine, the disk isn't. Everything waits a little, then tries again
+                lock (_lock) _retryAt[item.Id] = now + StorageWait;
+                if (_storageUntil < now)
+                {
+                    _storageUntil = now + StorageWait;
+                    _log.LogInformation("Prefill pauses until {Until}: the cache can't store downloads ({Problem})", _storageUntil.ToLocalTime(), _cache.WriteProblem);
+                }
+                break;
         }
-        Release(job, item);
-        if (outcome is Outcome.Done or Outcome.Failed)
-            lock (_lock)
-                if (_inflightPerJob.GetValueOrDefault(job.Id) == 0 && _store.NextItems(job.Id, 0, 1).Count == 0)
-                    CompleteJob(job);
     }
 
     public override void Dispose()

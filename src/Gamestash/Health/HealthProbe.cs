@@ -1,5 +1,6 @@
 using Dapper;
 using Gamestash.Data;
+using Gamestash.Proxy;
 
 namespace Gamestash.Health;
 
@@ -9,7 +10,8 @@ namespace Gamestash.Health;
 /// the container unhealthy instead of failing every download quietly. Kept for a few seconds: the
 /// endpoint needs no sign-in.
 /// </summary>
-public sealed class HealthProbe(GamestashConfig config, Db db, TimeProvider time)
+/// <param name="store">the cache, whose own writes tell whether its disk takes data (null in tests)</param>
+public sealed class HealthProbe(GamestashConfig config, Db db, TimeProvider time, CacheStore? store = null)
 {
     private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(10);
     private readonly Lock _lock = new();
@@ -29,7 +31,7 @@ public sealed class HealthProbe(GamestashConfig config, Db db, TimeProvider time
         {
             var now = time.GetUtcNow();
             if (_last is { } l && now - l.At < Fresh) return l.Result;
-            var result = new Result(Database(), Folder(config.DataDir), Folder(config.CacheDir));
+            var result = new Result(Database(), Folder(config.DataDir), CacheDir());
             _last = (now, result);
             return result;
         }
@@ -47,6 +49,17 @@ public sealed class HealthProbe(GamestashConfig config, Db db, TimeProvider time
         {
             return "error";
         }
+    }
+
+    /// <summary>
+    /// The cache folder: there, and taking data. A test file is written only while the cache's own writes
+    /// fail. Writing one for every health check (Docker asks every 30 seconds) would keep an array disk
+    /// from ever spinning down.
+    /// </summary>
+    private string CacheDir()
+    {
+        if (!Directory.Exists(config.CacheDir)) return "missing";
+        return store?.WriteProblem is null ? "ok" : Folder(config.CacheDir);
     }
 
     /// <summary>"ok" if a file can be created in the folder; an empty one, so a full disk still counts as fine.</summary>

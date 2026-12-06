@@ -3,7 +3,10 @@
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
 candidates (`-rc.N`) are published with the `testing` image tag.
 
-## Unreleased
+## 0.3.0 (2026-12-06)
+
+Everything from `0.3.0-rc.1`, plus a round of hardening: Gamestash keeps PCs downloading when parts of it
+run into trouble, and never forgets a cache that is only out of reach.
 
 ### New
 - *Set up DNS* (from the home page's checklist and *Settings → Network and DNS*): pick or detect your DNS
@@ -22,8 +25,38 @@ candidates (`-rc.N`) are published with the `testing` image tag.
   *Test from this PC* checks the DNS of the PC you're sitting at. Technitium-only parts only show for
   Technitium.
 
+### Changed
+- Pages fade in gently instead of sliding in from the side.
+
+### More robust
+- When the cache can't store a download (disk full or read-only, cache folder not mounted, database not
+  writable), PCs now get the file straight from the internet instead of an error. Gamestash tries storing
+  again after 30 seconds, says so in the log and sends a notice at most once a day. Prefill pauses meanwhile
+  and says why, instead of marking files as failed.
+- The completeness check stops without dropping anything when a great many cache files are missing in a
+  row, or all of them: that is a disk or LanCache folder that isn't mounted, not lost files. Before, it
+  would have emptied the index.
+- A background task that fails (update check, DNS sync, a platform's round …) no longer stops the whole
+  app; each one carries on with its next round. One platform answering oddly no longer holds up the others.
+- Gamestash's own DNS server keeps listening after network errors, and keeps answering with the last known
+  settings while the database is busy.
+- HTTPS passthrough keeps accepting connections after an error (for example when file handles run out for
+  a moment).
+- An entry in `GAMESTASH_UPSTREAM_DNS` that isn't an IP address (a typo, a host name) is ignored with a
+  warning in the log instead of keeping the cache from starting.
+- A damaged copy of the domain list in the data folder, or a setting saved by an older version in another
+  shape, no longer breaks anything: the built-in list and the defaults take over. A downloaded domain list
+  that lost most platforms is not taken over.
+- Steam manifests and the domain list are written to a temporary file and swapped in, so a crash never
+  leaves half a file behind. A damaged kept manifest is loaded again.
+- The Docker health check no longer writes a test file to the cache folder every 30 seconds, so array disks
+  can spin down. It goes by the cache's own writes instead.
+- Prefill: an unexpected error with one file no longer leaves it stuck as "on its way"; it is tried again.
+
 ### Fixed
 - DNS check with Technitium 15: the API token is now also sent as a bearer header.
+- Large Steam product infos are fetched through the upstream DNS like everything else.
+- The traffic statistics no longer keep every unknown host in memory for good.
 
 ## 0.2.0 (2026-12-03)
 

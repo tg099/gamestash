@@ -84,6 +84,9 @@ public sealed class CacheStore : BackgroundService
     private long _limitOverride;
     private long _fullNoticeAt;
     private long _removedAt;
+    private volatile string? _writeProblem;
+    private long _writeWarnedAt;
+    private long _writeNoticeAt;
 
     /// <summary>Settings key: when something last left the cache (unix seconds), see <see cref="RemovedAt"/>.</summary>
     public const string RemovedKey = "cache.removed_at";
@@ -99,6 +102,7 @@ public sealed class CacheStore : BackgroundService
         _limitOverride = settings.Get<long>(LimitKey);
         _removedAt = settings.Get<long>(RemovedKey);
         _notifier = notifier;
+        DiskInfo = ReadDisk;
         Directory.CreateDirectory(TempDir);
         foreach (var stale in Directory.EnumerateFiles(TempDir)) TryDelete(stale);
         using var c = db.Open();
@@ -143,8 +147,8 @@ public sealed class CacheStore : BackgroundService
     {
         get
         {
-            var drive = new DriveInfo(Root);
-            var byDisk = UsedBytes + drive.AvailableFreeSpace - drive.TotalSize / 20;
+            var (total, free) = Disk();
+            var byDisk = UsedBytes + free - total / 20;
             var max = MaxBytes;
             return max > 0 ? Math.Min(max, Math.Max(byDisk, 0)) : Math.Max(byDisk, 0);
         }
@@ -165,10 +169,53 @@ public sealed class CacheStore : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Why the last attempt to store a download failed (disk full or read-only, folder gone, index not
+    /// writable), as long as nothing was stored since; null while storing works. Meanwhile PCs download
+    /// past the cache (see <see cref="SliceFetcher"/>).
+    /// </summary>
+    public string? WriteProblem => _writeProblem;
+
+    /// <summary>A download could not be stored.</summary>
+    public void WriteFailed(Exception e)
+    {
+        _writeProblem = e.Message;
+        var now = Now;
+        // said once in a while, not for every slice; of several downloads failing at the same moment, one says it
+        if (Due(ref _writeWarnedAt, now, 600))
+            _log.LogWarning("The cache can't store downloads ({Message}): PCs download past the cache until it can again", e.Message);
+        if (Due(ref _writeNoticeAt, now, 86400))
+        {
+            var detail = e.Message;
+            _notifier.Notify(NoticeKind.Problem, t => t.CacheNotWritable(detail));
+        }
+    }
+
+    /// <summary>True for exactly one caller once <paramref name="every"/> seconds have passed since <paramref name="last"/>, which it moves on.</summary>
+    private static bool Due(ref long last, long now, long every)
+    {
+        var seen = Interlocked.Read(ref last);
+        return now - seen >= every && Interlocked.CompareExchange(ref last, now, seen) == seen;
+    }
+
+    /// <summary>A download was stored: storing works (again).</summary>
+    public void WriteWorked()
+    {
+        if (_writeProblem is null) return;
+        _writeProblem = null;
+        _log.LogInformation("The cache stores downloads again");
+    }
+
     /// <summary>Raised after the cache made room by removing what was unused longest.</summary>
     public event Action<IReadOnlyList<Evicted>>? MadeRoom;
 
-    public (long Total, long Free) Disk()
+    /// <summary>Size and free space of the disk the cache is on.</summary>
+    public (long Total, long Free) Disk() => DiskInfo();
+
+    /// <summary>Reads <see cref="Disk"/>; tests replace it, so they don't depend on how full the machine's disk is.</summary>
+    internal Func<(long Total, long Free)> DiskInfo { get; set; }
+
+    private (long Total, long Free) ReadDisk()
     {
         var drive = new DriveInfo(Root);
         return (drive.TotalSize, drive.AvailableFreeSpace);
@@ -203,7 +250,7 @@ public sealed class CacheStore : BackgroundService
     /// Moves a finished slice into the cache. If the server now reports a different total size, the URL's
     /// content changed: the old slices are dropped first.
     /// </summary>
-    public SliceLocation Commit(ObjectKey key, SliceMeta meta, long idx, string tempFile, int size)
+    public (long ObjectId, SliceLocation Location) Commit(ObjectKey key, SliceMeta meta, long idx, string tempFile, int size)
     {
         var now = Now;
         lock (_commit)
@@ -257,7 +304,7 @@ public sealed class CacheStore : BackgroundService
                 new { id, delta = size - replaced }, tx);
             tx.Commit();
             Interlocked.Add(ref _used, size - replaced);
-            return new SliceLocation(path, 0, size);
+            return (id, new SliceLocation(path, 0, size));
         }
     }
 
@@ -373,8 +420,9 @@ public sealed class CacheStore : BackgroundService
                 FlushTouched();
                 MakeRoom();
             }
-            catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException)
+            catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
+                // the disk away for a moment, the database busy: the next round tries again
                 _log.LogWarning(e, "Cache maintenance failed");
             }
         }
@@ -431,7 +479,7 @@ public sealed class CacheStore : BackgroundService
         {
             MadeRoom?.Invoke(evicted.Values.ToList());
         }
-        catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException)
+        catch (Exception e)
         {
             _log.LogWarning(e, "Recording what was removed failed");
         }

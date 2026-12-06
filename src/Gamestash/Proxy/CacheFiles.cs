@@ -87,6 +87,7 @@ public sealed class CacheFiles(CacheStore store, SliceFetcher fetcher)
     {
         StoredSlice s => s,
         FailedSlice f => throw new CacheFileException($"{host}{uri}: HTTP {f.Status}", f.Status),
+        UnstorableSlice u => throw new CacheFileException($"{host}{uri}: the cache can't store it ({u.Reason})", StatusCodes.Status507InsufficientStorage),
         _ => throw new CacheFileException($"{host}{uri}: the server doesn't send it in parts", (int)HttpStatusCode.BadGateway),
     };
 

@@ -305,3 +305,26 @@ public sealed partial class MetricsTests : IAsyncLifetime
     [InlineData("", false)]
     public void Bearer_token_is_compared_exactly(string header, bool ok) => Assert.Equal(ok, MetricsFeature.Authorized(header, "abc"));
 }
+
+public sealed class DamageTests
+{
+    [Fact]
+    public async Task A_damaged_domain_list_or_setting_stops_nothing()
+    {
+        using var app = new AppFactory(new Dictionary<string, string> { ["GAMESTASH_UPSTREAM_DNS"] = "dns.google" });
+        Directory.CreateDirectory(app.DataDir);
+        // the kept copy of the domain list emptied (a crash, a full disk): the built-in list takes over
+        await File.WriteAllTextAsync(Path.Combine(app.DataDir, "cache-domains.json"), "null");
+        var c = app.CreateClient();
+        Assert.Equal("ok", (await (await c.GetAsync("/api/health")).Json()).GetProperty("status").GetString());
+        Assert.Equal("steam", app.Services.GetRequiredService<CacheDomains>().ServiceOf("lancache.steamcontent.com"));
+        // an upstream DNS that isn't an address: the defaults instead of a cache that can't start
+        Assert.Equal(GamestashConfig.DefaultDns, app.Services.GetRequiredService<GamestashConfig>().UpstreamDns);
+
+        // a setting stored by a version where it had another shape reads as not set
+        var settings = app.Services.GetRequiredService<Settings>();
+        settings.Set("manage.tidy", "no longer an object");
+        Assert.Null(settings.Get<TidySettings>("manage.tidy"));
+        Assert.True(app.Services.GetRequiredService<Tidy>().Current.Auto);
+    }
+}

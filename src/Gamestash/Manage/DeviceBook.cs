@@ -21,7 +21,17 @@ public sealed class DeviceBook(Db db, Traffic traffic, TimeProvider time, ILogge
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30), time);
-        while (await timer.WaitForNextTickAsync(stoppingToken)) Flush();
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            try
+            {
+                Flush();
+            }
+            catch (Exception e)
+            {
+                log.LogWarning(e, "Device totals not saved");
+            }
+        }
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)

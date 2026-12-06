@@ -318,6 +318,8 @@ public sealed class EvictionTests : IAsyncLifetime
     {
         _cdn = await FakeCdn.StartAsync();
         _app = new ProxyApp(_cdn.Port, maxGb: "0.0025"); // 2.5 MB
+        // a roomy disk, whatever the machine running the tests has left: only the set limit counts
+        _app.Service<CacheStore>().DiskInfo = () => (1L << 40, 1L << 39);
     }
 
     public async Task DisposeAsync()
@@ -337,6 +339,60 @@ public sealed class EvictionTests : IAsyncLifetime
         // the newest one is still there
         await _app.Get("level3.blizzard.com", "/file/1000004");
         Assert.Equal(1, _cdn.Requests["/file/1000004"]);
+    }
+}
+
+public sealed class StorageFailureTests : IAsyncLifetime
+{
+    private const string Blizzard = "level3.blizzard.com";
+    private FakeCdn _cdn = null!;
+    private ProxyApp _app = null!;
+
+    public async Task InitializeAsync()
+    {
+        _cdn = await FakeCdn.StartAsync();
+        _app = new ProxyApp(_cdn.Port);
+    }
+
+    public async Task DisposeAsync()
+    {
+        _app.Dispose();
+        await _cdn.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Pcs_get_their_download_past_the_cache_when_it_cannot_store()
+    {
+        var store = _app.Service<CacheStore>();
+        // the cache disk went away: nothing can be stored, downloads must still work
+        Directory.Delete(store.Root, recursive: true);
+        const int size = 2_500_000;
+        var whole = await _app.Get(Blizzard, $"/file/{size}");
+        Assert.Equal(200, whole.Status);
+        Assert.Equal(FakeCdn.Content(0, size), whole.Body);
+        Assert.NotNull(store.WriteProblem);
+        Assert.Equal(0, store.UsedBytes);
+
+        // a range is passed on as asked, and answered as the server answers it
+        var part = await _app.Get(Blizzard, $"/file/{size}", range: "bytes=1048576-1048675");
+        Assert.Equal(206, part.Status);
+        Assert.Equal(FakeCdn.Content(1048576, 100), part.Body);
+
+        // the health check says what is wrong
+        var health = await (await _app.CreateClient().GetAsync("/api/health")).Json(HttpStatusCode.ServiceUnavailable);
+        Assert.Equal("missing", health.GetProperty("checks").GetProperty("cache_dir").GetString());
+    }
+
+    [Fact]
+    public async Task A_removed_temp_folder_is_made_again()
+    {
+        var store = _app.Service<CacheStore>();
+        Directory.Delete(store.TempDir, recursive: true);
+        var r = await _app.Get(Blizzard, "/file/500000");
+        Assert.Equal(200, r.Status);
+        Assert.Equal(500_000, store.UsedBytes);
+        Assert.Null(store.WriteProblem);
+        Assert.Equal(1, _cdn.Requests["/file/500000"]);
     }
 }
 

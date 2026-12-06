@@ -81,7 +81,8 @@ public sealed class GameMode : IGameModeSignals, IGameModeState
     private bool Put(string id, string label, string? reason, TimeSpan? duration)
     {
         reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim()[..Math.Min(reason.Trim().Length, 120)];
-        var until = duration is { } d ? Now + (long)d.TotalSeconds : (long?)null;
+        // rounded up to the whole second: a time limit never ends early, at most a moment late
+        var until = duration is { } d ? (long)Math.Ceiling((_time.GetUtcNow() + d).ToUnixTimeMilliseconds() / 1000.0) : (long?)null;
         var since = _sources.TryGetValue(id, out var old) ? old.Since : Now;
         var next = new Source(id, label, reason, since, until);
         if (old == next) return false;

@@ -109,6 +109,7 @@ export const manageDe = {
 	'manage.progress.check': '{share} geprüft',
 	'manage.stop': 'Stoppen',
 	'manage.jobFailed': '{what}: fehlgeschlagen',
+	'manage.integrityDiskMissing': 'Prüfung abgebrochen: Sehr viele Cache-Dateien fehlen am Stück. Ist die Cache-Platte (oder der LanCache-Ordner) eingehängt? Es wurde nichts entfernt.',
 
 	// checks
 	'manage.checks': 'Prüfungen',

@@ -267,6 +267,7 @@ public sealed class GamestashDns(
         {
             await StopListeningAsync();
             _error = null;
+            _setup = null;
             if (!Saved.Enabled || config.DnsPort <= 0) return;
             _run = new CancellationTokenSource();
             Socket udp, tcp;
@@ -299,17 +300,25 @@ public sealed class GamestashDns(
     private async Task StopListeningAsync()
     {
         if (_run is null) return;
-        await _run.CancelAsync();
         try
         {
+            await _run.CancelAsync();
             await _listening;
         }
         catch (Exception e) when (e is OperationCanceledException or SocketException or ObjectDisposedException)
         {
         }
-        _run.Dispose();
-        _run = null;
-        _up = false;
+        catch (Exception e)
+        {
+            // whatever ended the listeners, they are gone: switching on again must still work
+            log.LogWarning(e, "Gamestash DNS stopped with an error");
+        }
+        finally
+        {
+            _run.Dispose();
+            _run = null;
+            _up = false;
+        }
     }
 
     /// <summary>Both families where the container has IPv6, else IPv4 only.</summary>
@@ -351,17 +360,39 @@ public sealed class GamestashDns(
         }
     }
 
+    private sealed record CachedSetup(long At, DnsResponder.Setup Setup);
+
+    private volatile CachedSetup? _setup;
+
+    /// <summary>
+    /// What the answers go by, read again every two seconds rather than for every query. If reading fails
+    /// (the database busy for a moment), the last setup keeps answering: the home network's names must not.
+    /// </summary>
     private DnsResponder.Setup Current()
     {
-        // the list only changes once a week: computed again when it does
-        var lists = domains.Lists;
-        var key = string.Join(',', lists.Keys) + lists.Sum(l => l.Value.Length);
-        if (_names is null || _namesFor != key)
+        var now = Environment.TickCount64;
+        if (_setup is { } cached && now - cached.At < 2000) return cached.Setup;
+        try
         {
-            _names = new DnsNames(lists);
-            _namesFor = key;
+            // the list only changes once a week: computed again when it does
+            var lists = domains.Lists;
+            var key = string.Join(',', lists.Keys) + lists.Sum(l => l.Value.Length);
+            var names = _names;
+            if (names is null || _namesFor != key)
+            {
+                names = new DnsNames(lists);
+                _names = names;
+                _namesFor = key;
+            }
+            var setup = new DnsResponder.Setup(names, OurAddress(), Directory.Exists(store.Root), Forwarders(Saved));
+            _setup = new CachedSetup(now, setup);
+            return setup;
         }
-        return new DnsResponder.Setup(_names, OurAddress(), Directory.Exists(store.Root), Forwarders(Saved));
+        catch (Exception e) when (_setup is { } last)
+        {
+            log.LogDebug(e, "Gamestash DNS: settings not read, answering as before");
+            return last.Setup;
+        }
     }
 
     private async Task<byte[]?> Handle(ReadOnlyMemory<byte> query, IPAddress client, bool tcp, CancellationToken ct)
@@ -395,6 +426,7 @@ public sealed class GamestashDns(
         using var owned = udp;
         var buffer = new byte[4096];
         EndPoint any = udp.AddressFamily == AddressFamily.InterNetworkV6 ? new IPEndPoint(IPAddress.IPv6Any, 0) : new IPEndPoint(IPAddress.Any, 0);
+        long warned = 0;
         while (!ct.IsCancellationRequested)
         {
             SocketReceiveFromResult r;
@@ -405,6 +437,17 @@ public sealed class GamestashDns(
             catch (SocketException e) when (e.SocketErrorCode is SocketError.ConnectionReset or SocketError.MessageSize)
             {
                 continue; // an ICMP "port unreachable" from an earlier answer, or a giant datagram
+            }
+            catch (SocketException e) when (!ct.IsCancellationRequested)
+            {
+                // the whole home network may depend on this server: it keeps listening, whatever one packet did
+                if (Environment.TickCount64 - warned > 60_000)
+                {
+                    warned = Environment.TickCount64;
+                    log.LogWarning("Gamestash DNS: receiving over UDP failed: {Message}", e.Message);
+                }
+                await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
+                continue;
             }
             var query = buffer[..r.ReceivedBytes];
             var from = (IPEndPoint)r.RemoteEndPoint;
@@ -429,10 +472,25 @@ public sealed class GamestashDns(
     private async Task TcpLoop(Socket tcp, CancellationToken ct)
     {
         using var owned = tcp;
+        long warned = 0;
         while (!ct.IsCancellationRequested)
         {
-            var conn = await tcp.AcceptAsync(ct);
-            _ = Task.Run(() => Serve(conn, ct), ct);
+            Socket conn;
+            try
+            {
+                conn = await tcp.AcceptAsync(ct);
+            }
+            catch (SocketException e) when (!ct.IsCancellationRequested)
+            {
+                if (Environment.TickCount64 - warned > 60_000)
+                {
+                    warned = Environment.TickCount64;
+                    log.LogWarning("Gamestash DNS: accepting over TCP failed: {Message}", e.Message);
+                }
+                await Task.Delay(TimeSpan.FromMilliseconds(100), ct);
+                continue;
+            }
+            _ = Task.Run(() => Serve(conn, ct), CancellationToken.None);
         }
     }
 
@@ -457,9 +515,13 @@ public sealed class GamestashDns(
                 await stream.WriteAsync(answer, ct);
             }
         }
-        catch (Exception e) when (e is OperationCanceledException or IOException or SocketException or EndOfStreamException)
+        catch (Exception e) when (e is OperationCanceledException or IOException or SocketException or EndOfStreamException or ObjectDisposedException)
         {
             // the client is done or went quiet
+        }
+        catch (Exception e)
+        {
+            log.LogWarning(e, "Gamestash DNS: query from {Client} over TCP failed", client);
         }
     }
 }

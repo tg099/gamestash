@@ -53,8 +53,9 @@ public sealed class UpdateChecker(GamestashConfig config, Settings settings, IHt
                 if (tag is not null && tag != seen && SemVer.TryParse(tag, out var l) && SemVer.TryParse(config.Version, out var c) && l > c)
                     notifier.Notify(NoticeKind.NewVersion, t => t.NewVersion(tag, config.Version));
             }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or NotSupportedException)
             {
+                // NotSupportedException: an answer that isn't JSON at all (a captive portal's page)
                 if (ct.IsCancellationRequested) throw;
                 log.LogInformation("Update check failed: {Message}", e.Message);
                 var prev = settings.Get<Last>(Key);
@@ -76,7 +77,15 @@ public sealed class UpdateChecker(GamestashConfig config, Settings settings, IHt
         using var timer = new PeriodicTimer(Every, time);
         do
         {
-            await CheckAsync(stoppingToken);
+            try
+            {
+                await CheckAsync(stoppingToken);
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+            {
+                // GitHub answering something odd, the database busy: asked again next time
+                log.LogInformation("Update check failed: {Message}", e.Message);
+            }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 

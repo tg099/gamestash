@@ -19,6 +19,12 @@ public sealed record FailedSlice(int Status, byte[] Body, string? ContentType) :
 public sealed record UncacheableSlice : SliceResult;
 
 /// <summary>
+/// The cache can't store the slice right now (disk full or read-only, folder gone, index not writable):
+/// the request goes past the cache instead, so PCs still get their download, only not cached.
+/// </summary>
+public sealed record UnstorableSlice(string Reason) : SliceResult;
+
+/// <summary>
 /// Paces a background download (prefill) so it leaves the line to others. Bytes are paid after they are
 /// read: <see cref="WaitAsync"/> returns once the budget allows the next read.
 /// </summary>
@@ -43,8 +49,12 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
     /// <summary>How long a server may stay silent before the connection counts as broken (shorter in tests).</summary>
     internal static TimeSpan Stall { get; set; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>After the cache's disk refused a write, new downloads go past the cache this long before storing is tried again.</summary>
+    internal static TimeSpan StorageRetry { get; set; } = TimeSpan.FromSeconds(30);
+
     private readonly ConcurrentDictionary<(string, string, long), Flight> _inflight = new();
     private readonly ConcurrentDictionary<(string, string), byte> _noRanges = new();
+    private long _unstorableUntil;
     // enough parallel connections to fill a slow line, few enough not to look like an attack to a CDN
     private readonly SemaphoreSlim _parallel = new(32);
 
@@ -83,7 +93,10 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         var flight = _inflight.GetOrAdd(key, _ =>
         {
             var f = new Flight(throttle);
-            f.Task = new Lazy<Task<SliceResult>>(() => Task.Run(() => FetchAsync(req, idx, f)));
+            // the disk refused a write moments ago: nothing is downloaded only to be thrown away
+            f.Task = Environment.TickCount64 < Volatile.Read(ref _unstorableUntil)
+                ? new Lazy<Task<SliceResult>>(() => Task.FromResult<SliceResult>(new UnstorableSlice(store.WriteProblem ?? "the cache can't store")))
+                : new Lazy<Task<SliceResult>>(() => Task.Run(() => FetchAsync(req, idx, f)));
             return f;
         });
         if (throttle is null) flight.Lift();
@@ -107,13 +120,58 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         var temp = store.NewTempFile();
         try
         {
-            return await DownloadAsync(req, idx, temp, flight, ct);
+            var result = await DownloadAsync(req, idx, temp, flight, ct);
+            if (result is StoredSlice) store.WriteWorked();
+            return result;
+        }
+        catch (CacheWriteException e)
+        {
+            Volatile.Write(ref _unstorableUntil, Environment.TickCount64 + (long)StorageRetry.TotalMilliseconds);
+            store.WriteFailed(e.InnerException ?? e);
+            return new UnstorableSlice(e.Message);
         }
         finally
         {
             if (counted) traffic.UpstreamEnded();
             _parallel.Release();
-            if (File.Exists(temp)) File.Delete(temp);
+            TryDelete(temp);
+        }
+    }
+
+    /// <summary>Storing a slice failed on Gamestash's side (the disk, the index), not on the internet's.</summary>
+    private sealed class CacheWriteException(Exception inner) : Exception(inner.Message, inner);
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // left behind in the temp folder, which is emptied at the next start
+        }
+    }
+
+    /// <summary>The temp file for a slice; its folder is made again if it went away, as long as the cache folder is there.</summary>
+    private FileStream OpenTemp(string temp)
+    {
+        FileStream Open() => new(temp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous);
+        try
+        {
+            try
+            {
+                return Open();
+            }
+            catch (DirectoryNotFoundException) when (Directory.Exists(store.Root))
+            {
+                Directory.CreateDirectory(store.TempDir);
+                return Open();
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new CacheWriteException(e);
         }
     }
 
@@ -125,102 +183,133 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         long? expected = null;
         SliceMeta? meta = null;
         var client = http.CreateClient(ClientName);
-        await using var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous);
-
-        for (var attempt = 1; ; attempt++)
+        var file = OpenTemp(temp);
+        var closed = false;
+        try
         {
-            using var msg = Build(req, start + got, end);
-            HttpResponseMessage res;
-            try
+            for (var attempt = 1; ; attempt++)
             {
-                res = await client.SendAsync(msg, HttpCompletionOption.ResponseHeadersRead, ct);
-            }
-            catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
-            {
-                if (attempt >= MaxAttempts) return Bad(req, e);
-                await Backoff(attempt, ct);
-                continue;
-            }
-
-            using (res)
-            {
-                if (res.StatusCode == HttpStatusCode.PartialContent)
-                {
-                    var range = res.Content.Headers.ContentRange;
-                    if (range?.From != start + got || range.Length is null)
-                    {
-                        log.LogWarning("Unexpected range {Range} from {Host}{Uri}", range, req.Key.Host, req.Key.Uri);
-                        return new FailedSlice(502, [], null);
-                    }
-                    meta ??= MetaOf(res, range.Length);
-                    expected ??= Math.Min(CacheStore.SliceSize, range.Length.Value - start);
-                }
-                else if (res.StatusCode == HttpStatusCode.OK)
-                {
-                    // the server ignores ranges and sends the whole file
-                    var length = res.Content.Headers.ContentLength;
-                    if (length is null || length > CacheStore.SliceSize)
-                    {
-                        _noRanges.TryAdd((req.Key.Ident, req.Key.Uri), 0);
-                        return new UncacheableSlice();
-                    }
-                    if (idx > 0) return new FailedSlice(416, [], null);
-                    if (got > 0)
-                    {
-                        // a resume answered with the whole (small) file: start the slice over instead of
-                        // marking a file that fits in one slice as uncacheable
-                        file.SetLength(0);
-                        file.Position = 0;
-                        got = 0;
-                    }
-                    meta = MetaOf(res, length);
-                    expected = length;
-                }
-                else if (res.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && got == 0)
-                {
-                    // an empty file: one empty slice
-                    var total = res.Content.Headers.ContentRange?.Length;
-                    if (idx > 0 || total is not 0) return new FailedSlice(416, [], null);
-                    meta = MetaOf(res, 0);
-                    expected = 0;
-                }
-                else
-                {
-                    if ((int)res.StatusCode >= 500 && attempt < MaxAttempts)
-                    {
-                        await Backoff(attempt, ct);
-                        continue;
-                    }
-                    return new FailedSlice((int)res.StatusCode, await ReadLimited(res, ct), res.Content.Headers.ContentType?.ToString());
-                }
-
-                var progress = new Progress();
+                using var msg = Build(req, start + got, end);
+                HttpResponseMessage res;
                 try
                 {
-                    await using var body = await res.Content.ReadAsStreamAsync(ct);
-                    await CopyAsync(body, file, expected.Value - got, progress, flight, ct);
-                    got += progress.Bytes;
+                    res = await client.SendAsync(msg, HttpCompletionOption.ResponseHeadersRead, ct);
                 }
                 catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
                 {
-                    // what arrived before the break is on disk: continue right after it
-                    got += progress.Bytes;
                     if (attempt >= MaxAttempts) return Bad(req, e);
-                    log.LogDebug("Resuming {Host}{Uri} slice {Idx} at {Got}", req.Key.Host, req.Key.Uri, idx, got);
                     await Backoff(attempt, ct);
                     continue;
                 }
+
+                using (res)
+                {
+                    if (res.StatusCode == HttpStatusCode.PartialContent)
+                    {
+                        var range = res.Content.Headers.ContentRange;
+                        if (range?.From != start + got || range.Length is null)
+                        {
+                            log.LogWarning("Unexpected range {Range} from {Host}{Uri}", range, req.Key.Host, req.Key.Uri);
+                            return new FailedSlice(502, [], null);
+                        }
+                        meta ??= MetaOf(res, range.Length);
+                        expected ??= Math.Min(CacheStore.SliceSize, range.Length.Value - start);
+                    }
+                    else if (res.StatusCode == HttpStatusCode.OK)
+                    {
+                        // the server ignores ranges and sends the whole file
+                        var length = res.Content.Headers.ContentLength;
+                        if (length is null || length > CacheStore.SliceSize)
+                        {
+                            _noRanges.TryAdd((req.Key.Ident, req.Key.Uri), 0);
+                            return new UncacheableSlice();
+                        }
+                        if (idx > 0) return new FailedSlice(416, [], null);
+                        if (got > 0)
+                        {
+                            // a resume answered with the whole (small) file: start the slice over instead of
+                            // marking a file that fits in one slice as uncacheable
+                            try
+                            {
+                                file.SetLength(0);
+                                file.Position = 0;
+                            }
+                            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                            {
+                                throw new CacheWriteException(e);
+                            }
+                            got = 0;
+                        }
+                        meta = MetaOf(res, length);
+                        expected = length;
+                    }
+                    else if (res.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && got == 0)
+                    {
+                        // an empty file: one empty slice
+                        var total = res.Content.Headers.ContentRange?.Length;
+                        if (idx > 0 || total is not 0) return new FailedSlice(416, [], null);
+                        meta = MetaOf(res, 0);
+                        expected = 0;
+                    }
+                    else
+                    {
+                        if ((int)res.StatusCode >= 500 && attempt < MaxAttempts)
+                        {
+                            await Backoff(attempt, ct);
+                            continue;
+                        }
+                        return new FailedSlice((int)res.StatusCode, await ReadLimited(res, ct), res.Content.Headers.ContentType?.ToString());
+                    }
+
+                    var progress = new Progress();
+                    try
+                    {
+                        await using var body = await res.Content.ReadAsStreamAsync(ct);
+                        await CopyAsync(body, file, expected.Value - got, progress, flight, ct);
+                        got += progress.Bytes;
+                    }
+                    catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
+                    {
+                        // what arrived before the break is on disk: continue right after it
+                        got += progress.Bytes;
+                        if (attempt >= MaxAttempts) return Bad(req, e);
+                        log.LogDebug("Resuming {Host}{Uri} slice {Idx} at {Got}", req.Key.Host, req.Key.Uri, idx, got);
+                        await Backoff(attempt, ct);
+                        continue;
+                    }
+                }
+
+                if (got >= expected) break;
+                if (attempt >= MaxAttempts) return Bad(req, null);
             }
 
-            if (got >= expected) break;
-            if (attempt >= MaxAttempts) return Bad(req, null);
+            try
+            {
+                await file.FlushAsync(ct);
+                await file.DisposeAsync();
+                closed = true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new CacheWriteException(e);
+            }
+        }
+        finally
+        {
+            // given up or failed: the file is only closed, never committed, so a failing close doesn't matter
+            if (!closed)
+                try { await file.DisposeAsync(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
 
-        await file.FlushAsync(ct);
-        await file.DisposeAsync();
-        var location = store.Commit(req.Key, meta!, idx, temp, (int)got);
-        var objectId = store.Find(req.Key.Ident, req.Key.Uri)!.Id;
-        return new StoredSlice(objectId, location, meta!.Total, FromCache: false);
+        try
+        {
+            var (objectId, location) = store.Commit(req.Key, meta!, idx, temp, (int)got);
+            return new StoredSlice(objectId, location, meta!.Total, FromCache: false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            throw new CacheWriteException(e);
+        }
     }
 
     private static HttpRequestMessage Build(UpstreamRequest req, long from, long to)
@@ -258,7 +347,15 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
                 stall.CancelAfter(Stall);
                 var n = await from.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, max - progress.Bytes)), stall.Token);
                 if (n == 0) break;
-                await to.WriteAsync(buffer.AsMemory(0, n), ct);
+                try
+                {
+                    await to.WriteAsync(buffer.AsMemory(0, n), ct);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // the disk, not the line: no point in asking the server again
+                    throw new CacheWriteException(e);
+                }
                 progress.Bytes += n;
                 traffic.Upstream(n);
                 if (flight.Throttle is { } throttle) await PaceAsync(throttle, n, flight, ct);
@@ -288,13 +385,21 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         }
     }
 
+    /// <summary>The start of an error answer, passed on to the client; what doesn't arrive is left out.</summary>
     private static async Task<byte[]> ReadLimited(HttpResponseMessage res, CancellationToken ct)
     {
-        await using var s = await res.Content.ReadAsStreamAsync(ct);
         using var ms = new MemoryStream();
-        var buffer = new byte[16 * 1024];
-        int n;
-        while (ms.Length < ErrorBodyLimit && (n = await s.ReadAsync(buffer, ct)) > 0) ms.Write(buffer, 0, n);
+        try
+        {
+            await using var s = await res.Content.ReadAsStreamAsync(ct);
+            var buffer = new byte[16 * 1024];
+            int n;
+            while (ms.Length < ErrorBodyLimit && (n = await s.ReadAsync(buffer, ct)) > 0) ms.Write(buffer, 0, n);
+        }
+        catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
+        {
+            // the error status alone says enough
+        }
         return ms.ToArray();
     }
 

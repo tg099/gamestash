@@ -37,6 +37,7 @@ export const prefillDe = {
 	'prefill.status.windowNever': 'Pausiert, der Zeitplan erlaubt keine Downloads',
 	'prefill.status.live': 'Pausiert, solange ein PC aus dem Internet lädt',
 	'prefill.status.offline': 'Pausiert, weil Downloads gerade fehlschlagen. Gleich neuer Versuch',
+	'prefill.status.storage': 'Pausiert, weil der Cache gerade nichts speichern kann (Platte voll, schreibgeschützt oder nicht eingehängt). Gleich neuer Versuch',
 	'prefill.status.paused': 'Pausiert',
 
 	// game mode

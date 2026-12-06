@@ -21,6 +21,7 @@ public abstract class ServerTexts
     public abstract string Lang { get; }
 
     public abstract ServerText CacheFull(long freed, long used, long limit);
+    public abstract ServerText CacheNotWritable(string detail);
     public abstract ServerText GameRequested(string user, string game, long size);
     public abstract ServerText RebuiltChunksRejected();
     public abstract ServerText JobDone(string title, bool update, long bytes, long failedFiles);
@@ -42,6 +43,9 @@ public abstract class ServerTexts
 
         public override ServerText CacheFull(long freed, long used, long limit) => new("Der Cache ist voll",
             $"Gamestash hat {CacheGb(freed)} GB Spieldaten gelöscht, die am längsten nicht gebraucht wurden, um Platz für Neues zu schaffen. Belegt sind {CacheGb(used)} von {CacheGb(limit)} GB.");
+
+        public override ServerText CacheNotWritable(string detail) => new("Der Cache kann nichts speichern",
+            $"Gamestash kann gerade keine Downloads im Cache ablegen ({detail}). Bis das wieder geht, laden die PCs direkt aus dem Internet. Prüf die Cache-Platte: Ist sie voll, schreibgeschützt oder nicht eingehängt?");
 
         public override ServerText GameRequested(string user, string game, long size) => new($"{user}: {game}",
             $"{user} möchte {game} im Cache haben ({(size / 1e9).ToString("F1", GermanNumbers)} GB).");
@@ -101,6 +105,9 @@ public abstract class ServerTexts
 
         public override ServerText CacheFull(long freed, long used, long limit) => new("The cache is full",
             $"Gamestash deleted {CacheGb(freed)} GB of game data that went unused the longest, to make room for new downloads. {CacheGb(used)} of {CacheGb(limit)} GB are in use.");
+
+        public override ServerText CacheNotWritable(string detail) => new("The cache can't store anything",
+            $"Gamestash can't put downloads into the cache right now ({detail}). Until it can, PCs download straight from the internet. Check the cache disk: is it full, read-only or not mounted?");
 
         public override ServerText GameRequested(string user, string game, long size) => new($"{user}: {game}",
             $"{user} would like {game} in the cache ({(size / 1e9).ToString("F1", EnglishNumbers)} GB).");

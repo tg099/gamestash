@@ -22,7 +22,11 @@ public sealed class DnsUpstreamResolver : IUpstreamResolver
 
     public DnsUpstreamResolver(GamestashConfig config)
     {
-        var servers = config.UpstreamDns.Select(s => new NameServer(IPAddress.Parse(s))).ToArray();
+        var servers = config.UpstreamDns
+            .Select(s => IPEndPoint.TryParse(s, out var ep) ? new NameServer(ep.Port == 0 ? new IPEndPoint(ep.Address, 53) : ep) : null)
+            .OfType<NameServer>()
+            .ToArray();
+        if (servers.Length == 0) servers = GamestashConfig.DefaultDns.Select(s => new NameServer(IPAddress.Parse(s))).ToArray();
         _dns = new LookupClient(new LookupClientOptions(servers)
         {
             UseCache = true,
@@ -36,7 +40,16 @@ public sealed class DnsUpstreamResolver : IUpstreamResolver
     public async Task<IPEndPoint> ResolveAsync(string host, int port, CancellationToken ct)
     {
         if (IPAddress.TryParse(host, out var literal)) return Checked(literal, host, port);
-        var answer = await _dns.QueryAsync(host, QueryType.A, cancellationToken: ct);
+        IDnsQueryResponse answer;
+        try
+        {
+            answer = await _dns.QueryAsync(host, QueryType.A, cancellationToken: ct);
+        }
+        catch (Exception e) when (e is DnsResponseException or ArgumentException or FormatException)
+        {
+            // no DNS server answered, or the name can't be asked for: the same as no address
+            throw new UpstreamException($"No address for {host}: {e.Message}");
+        }
         var ip = answer.Answers.ARecords().Select(a => a.Address).FirstOrDefault()
             ?? throw new UpstreamException($"No address for {host}");
         return Checked(ip, host, port);

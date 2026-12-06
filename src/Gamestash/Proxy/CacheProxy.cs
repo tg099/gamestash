@@ -119,10 +119,31 @@ public sealed partial class CacheProxy(
         {
             await ServeAsync(ctx, key, upstream, scope);
         }
-        catch (OperationCanceledException) when (ctx.RequestAborted.IsCancellationRequested)
+        catch (Exception e) when (e is OperationCanceledException or IOException && ctx.RequestAborted.IsCancellationRequested)
         {
             // the PC went away; slices already on their way are still finished and kept
         }
+        catch (Exception e)
+        {
+            // the cache itself in trouble (index, disk): the PC still gets its file, past the cache
+            if (Environment.TickCount64 - Interlocked.Read(ref _warnedAt) > 60_000)
+            {
+                Interlocked.Exchange(ref _warnedAt, Environment.TickCount64);
+                log.LogWarning(e, "Serving {Host}{Uri} from the cache failed", host, uri);
+            }
+            if (ctx.Response.HasStarted) ctx.Abort();
+            else await PastTheCacheAsync(ctx, key.Host, rawTarget, scope);
+        }
+    }
+
+    private long _warnedAt;
+
+    /// <summary>Nothing sent yet: the request goes to the real server instead, uncached.</summary>
+    private async Task PastTheCacheAsync(HttpContext ctx, string host, string pathAndQuery, Traffic.Scope scope)
+    {
+        ctx.Response.Clear();
+        ctx.Response.Headers[LoopHeader] = Name;
+        await passthrough.ForwardAsync(ctx, host, pathAndQuery, scope.Miss);
     }
 
     private async Task ServeAsync(HttpContext ctx, ObjectKey key, UpstreamRequest upstream, Traffic.Scope scope)
@@ -136,7 +157,7 @@ public sealed partial class CacheProxy(
             first = await fetcher.GetAsync(upstream, meta, 0);
             switch (first)
             {
-                case UncacheableSlice:
+                case UncacheableSlice or UnstorableSlice:
                     await passthrough.ForwardAsync(ctx, key.Host, upstream.PathAndQuery, scope.Miss);
                     return;
                 case FailedSlice f:
@@ -178,10 +199,7 @@ public sealed partial class CacheProxy(
             res.ContentLength = heads.Sum(h => (long)h.Length) + ranges.Sum(r => r.To - r.From + 1) + tail.Length;
             if (HttpMethods.IsHead(ctx.Request.Method)) return;
             for (var i = 0; i < ranges.Count; i++)
-            {
-                await res.Body.WriteAsync(heads[i], ctx.RequestAborted);
-                if (!await SendRangeAsync(ctx, key, upstream, meta, first, ranges[i].From, ranges[i].To, scope)) return;
-            }
+                if (!await SendRangeAsync(ctx, key, upstream, meta, first, ranges[i].From, ranges[i].To, scope, heads[i])) return;
             await res.Body.WriteAsync(tail, ctx.RequestAborted);
             return;
         }
@@ -196,9 +214,13 @@ public sealed partial class CacheProxy(
         await SendRangeAsync(ctx, key, upstream, meta, first, from, to, scope);
     }
 
-    /// <summary>Sends bytes <paramref name="from"/> to <paramref name="to"/>; false if the connection had to be cut.</summary>
+    /// <summary>
+    /// Sends bytes <paramref name="from"/> to <paramref name="to"/>, after <paramref name="head"/> (a part's
+    /// header in a multi-range answer); false if the answer ended early: cut off, or, while nothing had
+    /// been sent yet, answered past the cache or with the server's error instead.
+    /// </summary>
     private async Task<bool> SendRangeAsync(HttpContext ctx, ObjectKey key, UpstreamRequest upstream, ObjectMeta meta, SliceResult? first,
-        long from, long to, Traffic.Scope scope)
+        long from, long to, Traffic.Scope scope, byte[]? head = null)
     {
         var firstSlice = from / CacheStore.SliceSize;
         var lastSlice = to / CacheStore.SliceSize;
@@ -219,12 +241,11 @@ public sealed partial class CacheProxy(
             var (idx, task) = window.Dequeue();
             Fill();
             var slice = await task.WaitAsync(ctx.RequestAborted);
-            if (slice is not StoredSlice stored)
+            if (slice is not StoredSlice stored) return await GiveUpAsync(slice, idx);
+            if (head is not null)
             {
-                // headers are out already: all that's left is to cut the connection, the client retries
-                log.LogInformation("Slice {Idx} of {Host}{Uri} failed mid-transfer", idx, key.Host, key.Uri);
-                ctx.Abort();
-                return false;
+                await ctx.Response.Body.WriteAsync(head, ctx.RequestAborted);
+                head = null;
             }
             var sliceStart = idx * CacheStore.SliceSize;
             var offset = Math.Max(from, sliceStart) - sliceStart;
@@ -233,7 +254,8 @@ public sealed partial class CacheProxy(
             {
                 // the file vanished between lookup and read: fetch it once more
                 var again = await fetcher.GetAsync(upstream, null, idx);
-                if (again is not StoredSlice retry || !await SendSlice(ctx, meta.Id, idx, retry, offset, count))
+                if (again is not StoredSlice retry) return await GiveUpAsync(again, idx);
+                if (!await SendSlice(ctx, meta.Id, idx, retry, offset, count))
                 {
                     ctx.Abort();
                     return false;
@@ -244,6 +266,26 @@ public sealed partial class CacheProxy(
             else scope.Miss(count);
         }
         return true;
+
+        async Task<bool> GiveUpAsync(SliceResult slice, long idx)
+        {
+            if (!ctx.Response.HasStarted)
+            {
+                // nothing sent yet: the server's own error, or the file past the cache (disk full, no ranges)
+                if (slice is FailedSlice failed)
+                {
+                    ctx.Response.Clear();
+                    ctx.Response.Headers[LoopHeader] = Name;
+                    await WriteFailure(ctx, failed);
+                }
+                else await PastTheCacheAsync(ctx, key.Host, upstream.PathAndQuery, scope);
+                return false;
+            }
+            // headers are out already: all that's left is to cut the connection, the client retries
+            log.LogInformation("Slice {Idx} of {Host}{Uri} failed mid-transfer", idx, key.Host, key.Uri);
+            ctx.Abort();
+            return false;
+        }
     }
 
     private async Task<bool> SendSlice(HttpContext ctx, long objectId, long idx, StoredSlice slice, long offset, long count)

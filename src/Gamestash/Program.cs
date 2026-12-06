@@ -55,6 +55,9 @@ builder.WebHost.ConfigureKestrel(k =>
 });
 
 builder.Services.AddSingleton(sp => GamestashConfig.From(sp.GetRequiredService<IConfiguration>()));
+// a background task that fails (the update check, the DNS sync …) is logged; it never takes the cache
+// down with it. .NET's default would stop the whole app.
+builder.Services.Configure<HostOptions>(o => o.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<Db>();
 builder.Services.AddSingleton<Changes>();

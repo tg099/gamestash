@@ -67,7 +67,14 @@ async function request<T>(path: string, opts: Opts): Promise<T> {
 		throw new ApiError(t('err.offline'), 0);
 	}
 	let data: any = null;
-	const text = await res.text();
+	let text = '';
+	try {
+		text = await res.text();
+	} catch (e) {
+		// the connection broke while the answer was arriving: the same as not reaching the server
+		if ((e as Error)?.name === 'AbortError') throw e;
+		throw new ApiError(t('err.offline'), 0);
+	}
 	if (text) {
 		try {
 			data = JSON.parse(text);

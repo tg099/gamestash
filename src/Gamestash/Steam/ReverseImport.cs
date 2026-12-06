@@ -209,12 +209,31 @@ public sealed class ReverseImport : BackgroundService
     private async Task<DepotManifest?> FullManifestAsync(ISteamSession session, SelectedDepot d, CancellationToken ct)
     {
         var path = _manifests.FullFile(d.DepotId, d.Manifest.Gid);
-        if (File.Exists(path) && DepotManifest.LoadFromFile(path) is { } known) return known;
+        if (File.Exists(path))
+        {
+            try
+            {
+                if (DepotManifest.LoadFromFile(path) is { } known) return known;
+            }
+            catch (Exception e)
+            {
+                // a damaged copy (cut off by a crash in an older version, a bad disk): loaded again below
+                _log.LogInformation("Kept manifest of depot {Depot} is unreadable, loading it again: {Message}", d.DepotId, e.Message);
+            }
+        }
         try
         {
             var host = _cdn.Best ?? (await session.CdnHostsAsync(ct)).FirstOrDefault()?.Host ?? throw ApiException.Conflict("steam_offline");
             var dm = await session.ManifestAsync(d.AppId, d.DepotId, d.Manifest.Gid, d.Branch, host, ct);
-            _manifests.Save(dm);
+            try
+            {
+                _manifests.Save(dm);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+            {
+                // not kept for next time; this time it is in memory
+                _log.LogWarning(e, "Manifest of depot {Depot} not kept", d.DepotId);
+            }
             return dm.Full;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidDataException or SteamLogonException && !ct.IsCancellationRequested)
@@ -447,8 +466,17 @@ public sealed class ReverseImport : BackgroundService
         try
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
-                foreach (var (id, s) in _sessions)
-                    if (_time.GetUtcNow() - s.Touched > Idle && _sessions.TryRemove(id, out _)) MaybeFetchRest(s.AppId);
+            {
+                try
+                {
+                    foreach (var (id, s) in _sessions)
+                        if (_time.GetUtcNow() - s.Touched > Idle && _sessions.TryRemove(id, out _)) MaybeFetchRest(s.AppId);
+                }
+                catch (Exception e)
+                {
+                    _log.LogWarning(e, "Reverse import: tidying up idle transfers failed");
+                }
+            }
         }
         catch (OperationCanceledException)
         {

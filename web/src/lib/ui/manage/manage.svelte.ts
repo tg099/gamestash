@@ -278,7 +278,8 @@ class Manage {
 			this.#after.delete(j.id);
 			for (const f of this.ondeleted) f();
 		}
-		if (j.state === 'failed') ui.say(t('manage.jobFailed', { what: jobLabel(j) }), 'alert', 'fault');
+		if (j.state === 'failed')
+			ui.say(j.error === 'integrity_disk_missing' ? t('manage.integrityDiskMissing') : t('manage.jobFailed', { what: jobLabel(j) }), 'alert', 'fault');
 		else if (j.state === 'cancelled') {
 			/* stopped on purpose: nothing to say */
 		} else if (j.kind === 'tidy') {

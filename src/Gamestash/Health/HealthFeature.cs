@@ -84,6 +84,12 @@ public static class HealthFeature
             services.GetService<Texts.ServerLanguage>()?.Current ?? "de",
             User());
 
+        // entries of GAMESTASH_UPSTREAM_DNS that aren't an address were left out (see GamestashConfig)
+        var dropped = (env["GAMESTASH_UPSTREAM_DNS"] ?? "").Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(s => !c.UpstreamDns.Contains(s)).ToArray();
+        if (dropped.Length > 0)
+            log.LogWarning("GAMESTASH_UPSTREAM_DNS: {Entries} is not an IP address and is ignored; using {Dns}", string.Join(", ", dropped), string.Join(", ", c.UpstreamDns));
+
         // no account yet: the first one needs the setup code, and the log is where the owner finds it
         if (!services.GetRequiredService<Users.UserStore>().Any())
         {

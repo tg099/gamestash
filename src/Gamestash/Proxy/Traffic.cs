@@ -155,12 +155,20 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
         var tick = 0;
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            var up = Interlocked.Read(ref _upstreamBytes);
-            var internet = up - lastUpstream;
-            lastUpstream = up;
-            Learn(internet);
-            Sample(internet);
-            if (++tick % 30 == 0) Flush();
+            try
+            {
+                var up = Interlocked.Read(ref _upstreamBytes);
+                var internet = up - lastUpstream;
+                lastUpstream = up;
+                Learn(internet);
+                Sample(internet);
+                if (++tick % 30 == 0) Flush();
+            }
+            catch (Exception e)
+            {
+                // the live view and the statistics carry on with the next second
+                log.LogWarning(e, "Traffic sample failed");
+            }
         }
     }
 
@@ -249,6 +257,9 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
             var today = Today;
             foreach (var (day, service, n, _, _) in days)
                 if (day != today) _daily.TryRemove(new KeyValuePair<(string, string), Counter>((day, service), n));
+            // hosts quiet since the last write too, so the dictionary doesn't keep every host ever seen
+            foreach (var (host, n, _, requests) in hosts)
+                if (requests == 0) _unknown.TryRemove(new KeyValuePair<string, Counter>(host, n));
             if (_line > 0) settings.Set(LineKey, _line);
         }
         catch (Microsoft.Data.Sqlite.SqliteException e)

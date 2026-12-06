@@ -30,12 +30,29 @@ public sealed class SniProxy(GamestashConfig config, IUpstreamResolver resolver,
             return;
         }
         log.LogInformation("HTTPS passthrough on port {Port}", config.HttpsPort);
+        long warned = 0;
         try
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                var socket = await listener.AcceptSocketAsync(stoppingToken);
-                _ = Task.Run(() => HandleAsync(socket, stoppingToken), stoppingToken);
+                Socket socket;
+                try
+                {
+                    socket = await listener.AcceptSocketAsync(stoppingToken);
+                }
+                catch (SocketException e)
+                {
+                    // a connection that went away while it was accepted, or no file handles left for a
+                    // moment: the listener stays, the next connection is taken a moment later
+                    if (Environment.TickCount64 - warned > 60_000)
+                    {
+                        warned = Environment.TickCount64;
+                        log.LogWarning("HTTPS passthrough: accepting a connection failed: {Message}", e.Message);
+                    }
+                    await Task.Delay(TimeSpan.FromMilliseconds(100), stoppingToken);
+                    continue;
+                }
+                _ = Task.Run(() => HandleAsync(socket, stoppingToken), CancellationToken.None);
             }
         }
         catch (OperationCanceledException)
@@ -86,10 +103,15 @@ public sealed class SniProxy(GamestashConfig config, IUpstreamResolver resolver,
             await Task.WhenAny(Task.WhenAll(up, down), Task.Delay(TimeSpan.FromSeconds(5), stoppingToken));
             await done.CancelAsync();
         }
-        catch (Exception e) when (e is SocketException or IOException or OperationCanceledException or UpstreamException)
+        catch (Exception e) when (e is SocketException or IOException or OperationCanceledException or UpstreamException or ObjectDisposedException)
         {
             if (host is not null && e is UpstreamException or SocketException)
                 log.LogDebug("HTTPS passthrough to {Host} failed: {Message}", host, e.Message);
+        }
+        catch (Exception e)
+        {
+            // one connection's problem never reaches the listener
+            log.LogWarning(e, "HTTPS passthrough to {Host} failed", host ?? "?");
         }
     }
 

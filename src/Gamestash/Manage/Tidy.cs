@@ -77,7 +77,7 @@ public sealed class Tidy : BackgroundService
             {
                 if (Due(started)) Start(null);
             }
-            catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)
+            catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 _log.LogWarning(e, "Tidy schedule failed");
             }

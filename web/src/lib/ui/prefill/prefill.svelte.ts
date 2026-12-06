@@ -34,7 +34,7 @@ export type Job = {
 	hint: Hint | null;
 };
 export type Hint = { kind: 'recent' | 'weekday' | 'often' | 'rare'; days: number | null; weekday: number | null };
-export type GateReason = 'idle' | 'game_mode' | 'window' | 'daily' | 'live' | 'offline';
+export type GateReason = 'idle' | 'game_mode' | 'window' | 'daily' | 'live' | 'offline' | 'storage';
 export type Status = {
 	state: 'running' | 'starting' | 'idle' | 'paused';
 	reason: GateReason | null;
@@ -281,6 +281,8 @@ export function statusText(o: Overview, speedText: (bps: number) => string): str
 			return t('prefill.status.live');
 		case 'offline':
 			return t('prefill.status.offline');
+		case 'storage':
+			return t('prefill.status.storage');
 		default:
 			return t('prefill.status.paused');
 	}

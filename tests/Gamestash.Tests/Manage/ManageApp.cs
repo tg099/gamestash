@@ -132,8 +132,8 @@ public sealed class ManageApp(int cdnPort, string dir) : WebApplicationFactory<P
         return c;
     }
 
-    /// <summary>Waits for a background job to finish and returns its final state.</summary>
-    public static async Task<JsonElement> Finished(HttpClient c, JsonElement job)
+    /// <summary>Waits for a background job to finish and returns its final state, which must be <paramref name="expect"/>.</summary>
+    public static async Task<JsonElement> Finished(HttpClient c, JsonElement job, string expect = "done")
     {
         var id = job.GetProperty("id").GetInt64();
         for (var i = 0; i < 200; i++)
@@ -142,7 +142,7 @@ public sealed class ManageApp(int cdnPort, string dir) : WebApplicationFactory<P
             var state = j.GetProperty("state").GetString();
             if (state is "done" or "failed" or "cancelled")
             {
-                Assert.Equal("done", state);
+                Assert.Equal(expect, state);
                 return j;
             }
             await Task.Delay(50);

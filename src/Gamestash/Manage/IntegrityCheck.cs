@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Dapper;
 using Gamestash.Data;
 using Gamestash.Proxy;
+using Gamestash.Web;
 
 namespace Gamestash.Manage;
 
@@ -35,10 +36,29 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
 
     public IntegrityReport? Last => settings.Get<IntegrityReport>(ReportKey);
 
+    /// <summary>
+    /// This many slices in a row without their file, or every one of them, and the check stops without dropping
+    /// them: that is no longer a file lost here and there but a disk or folder that isn't there (not mounted,
+    /// mapped to another path). Dropping them would forget a cache that is only out of reach.
+    /// </summary>
+    internal const int MissingRun = 1000;
+
+    /// <summary>The error a stopped check ends with; the UI explains it.</summary>
+    public const string DiskMissing = "integrity_disk_missing";
+
     private sealed record Row(long ObjectId, long Idx, long Size, string? File, long DataOffset, string Service);
+
+    /// <summary>Slices without their file, dropped only once a file of the same kind turns up after them.</summary>
+    private sealed class Lost
+    {
+        public readonly List<Row> Pending = [];
+        public long Checked;
+    }
 
     public async Task<IntegrityReport> RunAsync(StorageJob job, bool clean, CancellationToken ct)
     {
+        // the cache folder itself is gone (disk not mounted): every slice would look lost, nothing is touched
+        if (!Directory.Exists(store.Root)) throw ApiException.Conflict(DiskMissing);
         long slices;
         using (var c = db.Open()) slices = c.ExecuteScalar<long>("SELECT COUNT(*) FROM cache_slices");
         // two passes over about as many items: the index, then the files
@@ -46,46 +66,75 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
 
         long checkedSlices = 0, missing = 0, missingBytes = 0, wrong = 0, wrongBytes = 0;
         long lastId = -1, lastIdx = -1;
-        while (true)
+        // Gamestash's own files and imported LanCache files live on different folders, maybe different disks:
+        // counted apart, so one being out of reach isn't hidden by the other being fine
+        var own = new Lost();
+        var foreign = new Lost();
+        void Drop(Lost lost)
         {
-            List<Row> rows;
-            using (var c = db.Open())
-                rows = c.Query<Row>(
-                    """
-                    SELECT s.object_id AS ObjectId, s.idx AS Idx, s.size AS Size, s.file AS File, s.data_offset AS DataOffset, o.service AS Service
-                    FROM cache_slices s JOIN cache_objects o ON o.id = s.object_id
-                    WHERE (s.object_id, s.idx) > (@lastId, @lastIdx) ORDER BY s.object_id, s.idx LIMIT @Page
-                    """, new { lastId, lastIdx, Page }).AsList();
-            if (rows.Count == 0) break;
-            foreach (var r in rows)
+            foreach (var r in lost.Pending)
             {
-                var own = r.File is null;
-                var path = r.File ?? store.PathOf(r.Service, r.ObjectId, r.Idx);
-                var fi = new FileInfo(path);
-                if (!fi.Exists)
-                {
-                    store.Forget(r.ObjectId, r.Idx);
-                    missing++;
-                    missingBytes += r.Size;
-                }
-                else if (own ? fi.Length != r.Size : fi.Length < r.DataOffset + r.Size)
-                {
-                    store.Forget(r.ObjectId, r.Idx);
-                    // a broken file of our own would otherwise linger as an orphan; imported files aren't ours to delete
-                    if (own) TryDelete(path);
-                    wrong++;
-                    wrongBytes += r.Size;
-                }
+                store.Forget(r.ObjectId, r.Idx);
+                missing++;
+                missingBytes += r.Size;
             }
-            checkedSlices += rows.Count;
-            Interlocked.Add(ref job.Done, rows.Count);
-            (lastId, lastIdx) = (rows[^1].ObjectId, rows[^1].Idx);
-            await Breathe(ct);
+            lost.Pending.Clear();
         }
-        if (missing + wrong > 0)
+        try
         {
-            index.Invalidate();
-            log.LogWarning("Health check: {Missing} slices without file, {Wrong} with the wrong size; dropped from the index", missing, wrong);
+            while (true)
+            {
+                List<Row> rows;
+                using (var c = db.Open())
+                    rows = c.Query<Row>(
+                        """
+                        SELECT s.object_id AS ObjectId, s.idx AS Idx, s.size AS Size, s.file AS File, s.data_offset AS DataOffset, o.service AS Service
+                        FROM cache_slices s JOIN cache_objects o ON o.id = s.object_id
+                        WHERE (s.object_id, s.idx) > (@lastId, @lastIdx) ORDER BY s.object_id, s.idx LIMIT @Page
+                        """, new { lastId, lastIdx, Page }).AsList();
+                if (rows.Count == 0) break;
+                foreach (var r in rows)
+                {
+                    var mine = r.File is null;
+                    var lost = mine ? own : foreign;
+                    lost.Checked++;
+                    var path = r.File ?? store.PathOf(r.Service, r.ObjectId, r.Idx);
+                    var fi = new FileInfo(path);
+                    if (!fi.Exists)
+                    {
+                        lost.Pending.Add(r);
+                        if (lost.Pending.Count >= MissingRun) throw Unreachable(lost.Pending.Count);
+                        continue;
+                    }
+                    // a file is there: the ones missing before it really are lost
+                    Drop(lost);
+                    if (mine ? fi.Length != r.Size : fi.Length < r.DataOffset + r.Size)
+                    {
+                        store.Forget(r.ObjectId, r.Idx);
+                        // a broken file of our own would otherwise linger as an orphan; imported files aren't ours to delete
+                        if (mine) TryDelete(path);
+                        wrong++;
+                        wrongBytes += r.Size;
+                    }
+                }
+                checkedSlices += rows.Count;
+                Interlocked.Add(ref job.Done, rows.Count);
+                (lastId, lastIdx) = (rows[^1].ObjectId, rows[^1].Idx);
+                await Breathe(ct);
+            }
+            // not one file of a kind there (a small cache whose disk isn't mounted): out of reach, not lost
+            foreach (var lost in new[] { own, foreign })
+                if (lost.Pending.Count >= 10 && lost.Pending.Count == lost.Checked) throw Unreachable(lost.Pending.Count);
+            Drop(own);
+            Drop(foreign);
+        }
+        finally
+        {
+            if (missing + wrong > 0)
+            {
+                index.Invalidate();
+                log.LogWarning("Health check: {Missing} slices without file, {Wrong} with the wrong size; dropped from the index", missing, wrong);
+            }
         }
 
         var (orphans, orphanBytes) = await Orphans(job, clean, ct);
@@ -95,6 +144,12 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
             time.GetUtcNow().ToUnixTimeSeconds());
         settings.Set(ReportKey, report);
         return report;
+    }
+
+    private ApiException Unreachable(int run)
+    {
+        log.LogWarning("Health check stopped: {Count} slices in a row have no file. Is the cache disk (or the LanCache folder) mounted? Nothing was dropped.", run);
+        return ApiException.Conflict(DiskMissing);
     }
 
     /// <summary>Stat calls are cheap, but millions of them still cost the disk: slower while PCs download.</summary>

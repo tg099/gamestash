@@ -30,9 +30,10 @@ public sealed class CacheDomains(GamestashConfig config, IHttpClientFactory http
         {
             try
             {
-                return JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(cached))!;
+                // a damaged or emptied file would leave every host uncached: then the snapshot below
+                if (Clean(JsonSerializer.Deserialize<Dictionary<string, string[]>?>(File.ReadAllText(cached))) is { } map) return map;
             }
-            catch (JsonException)
+            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
             {
                 // fall back to the snapshot below
             }
@@ -41,16 +42,36 @@ public sealed class CacheDomains(GamestashConfig config, IHttpClientFactory http
         return JsonSerializer.Deserialize<Dictionary<string, string[]>>(s)!;
     }
 
+    /// <summary>The list without blank entries and platforms without domains; null if Steam isn't on it, then it's no list worth using.</summary>
+    private static Dictionary<string, string[]>? Clean(Dictionary<string, string[]>? map)
+    {
+        if (map is null) return null;
+        var clean = new Dictionary<string, string[]>();
+        foreach (var (service, domains) in map)
+        {
+            var list = (domains ?? []).Where(d => !string.IsNullOrWhiteSpace(d)).ToArray();
+            if (service.Length > 0 && list.Length > 0) clean[service] = list;
+        }
+        return clean.ContainsKey("steam") ? clean : null;
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (File.Exists(CachedFile) && DateTime.UtcNow - File.GetLastWriteTimeUtc(CachedFile) < Every)
-            await Task.Delay(Every - (DateTime.UtcNow - File.GetLastWriteTimeUtc(CachedFile)), stoppingToken);
-        else
-            await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+        var age = File.Exists(CachedFile) ? DateTime.UtcNow - File.GetLastWriteTimeUtc(CachedFile) : Every;
+        // a file time in the future (the clock was wrong) counts as fresh, not as weeks of waiting
+        var wait = age < TimeSpan.Zero ? Every : Every - age;
+        await Task.Delay(wait < TimeSpan.FromMinutes(1) ? TimeSpan.FromMinutes(1) : wait > Every ? Every : wait, stoppingToken);
         using var timer = new PeriodicTimer(Every);
         do
         {
-            await RefreshAsync(stoppingToken);
+            try
+            {
+                await RefreshAsync(stoppingToken);
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+            {
+                log.LogWarning(e, "Cache domain list not refreshed");
+            }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
@@ -71,12 +92,22 @@ public sealed class CacheDomains(GamestashConfig config, IHttpClientFactory http
                 }
                 map[svc.GetProperty("name").GetString()!] = [.. domains.Distinct().Order()];
             }
-            if (map.Count == 0) return;
+            // the list on GitHub changed its layout or lost most platforms: keep the one that works
+            if (Clean(map) is not { } clean || clean.Count < _matcher.Services.Count / 2)
+            {
+                log.LogWarning("Cache domain list not refreshed: the new list has only {New} usable platforms (now {Old})", Clean(map)?.Count ?? 0, _matcher.Services.Count);
+                return;
+            }
+            map = clean;
             _matcher = Matcher.From(map);
-            await File.WriteAllTextAsync(CachedFile, JsonSerializer.Serialize(map), ct);
+            // written next to it, then swapped: a crash halfway leaves the old file, never half a file
+            var temp = CachedFile + ".tmp";
+            await File.WriteAllTextAsync(temp, JsonSerializer.Serialize(map), ct);
+            File.Move(temp, CachedFile, overwrite: true);
             log.LogInformation("Cache domain list refreshed: {Services} platforms", map.Count);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or IOException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException
+                                       or IOException or UnauthorizedAccessException)
         {
             if (ct.IsCancellationRequested) throw;
             log.LogInformation("Cache domain list not refreshed: {Message}", e.Message);

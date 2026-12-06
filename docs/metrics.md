@@ -178,6 +178,8 @@ Unrelated to Prometheus but useful for monitoring: `GET /api/health` (no sign-in
 ```
 
 and `503` with `"status":"error"` when the database can't be read or the data or cache folder is missing
-or not writable (`"missing"`, `"not_writable"`), for example when the cache disk is unmounted. The Docker
-`HEALTHCHECK` uses it, so the container then shows as *unhealthy*. Uptime Kuma and similar tools can poll
+or not writable (`"missing"`, `"not_writable"`), for example when the cache disk is unmounted. Whether the
+cache folder takes data is judged by the cache's own writes: a test file is written there only while storing
+downloads fails, so the check doesn't keep an array disk awake. The Docker `HEALTHCHECK` uses it, so the
+container then shows as *unhealthy*. Uptime Kuma and similar tools can poll
 it as an HTTP(s) monitor.

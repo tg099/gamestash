@@ -178,9 +178,10 @@ public sealed class TactTests
         var size = 12 + 2 * 24;
         head.Write([(byte)(size >> 24), (byte)(size >> 16), (byte)(size >> 8), (byte)size]);
         head.Write([0x0F, 0, 0, 2]);
+        Span<byte> e = stackalloc byte[24];
         foreach (var (b, plain) in new[] { (b1, 3), (b2, 5) })
         {
-            Span<byte> e = stackalloc byte[24];
+            e.Clear();
             BinaryPrimitives.WriteUInt32BigEndian(e, (uint)b.Length);
             BinaryPrimitives.WriteUInt32BigEndian(e[4..], (uint)plain);
             head.Write(e);

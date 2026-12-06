@@ -36,6 +36,7 @@ export const prefillEn: Record<keyof typeof prefillDe, string | ((v: V) => strin
 	'prefill.status.windowNever': 'Paused, the schedule allows no downloads',
 	'prefill.status.live': 'Paused while a PC is downloading from the internet',
 	'prefill.status.offline': 'Paused because downloads keep failing. Trying again shortly',
+	'prefill.status.storage': 'Paused because the cache can’t store anything right now (disk full, read-only or not mounted). Trying again shortly',
 	'prefill.status.paused': 'Paused',
 
 	'prefill.gm.title': 'Game mode',

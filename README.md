@@ -3,9 +3,9 @@
 Gamestash is a self-hosted game download cache for your home network: every game, update and patch that one
 PC downloads is kept on your server, and the next PC gets it at LAN speed instead of over your internet connection.
 
-It is a drop-in replacement for [LanCache](https://lancache.net) that adds a web interface, linked Steam,
-Epic and Battle.net libraries, games that are downloaded and kept up to date before anyone asks, and tools to
-manage what is on the disk.
+It is a drop-in replacement for [LanCache](https://lancache.net) that adds a web interface, game libraries
+from Steam, Epic, Ubisoft Connect, Battle.net and Riot, games that are downloaded and kept up to date before
+anyone asks, and tools to manage what is on the disk.
 
 [Deutsch](README.de.md) · [Unraid guide](docs/unraid.md) · [DNS setup](docs/dns.md) ·
 [Switching from LanCache](docs/lancache-import.md) · [Changelog](CHANGELOG.md)
@@ -20,8 +20,9 @@ manage what is on the disk.
 LanCache does one thing well: it caches what PCs download. Everything else is up to you. Gamestash keeps
 that core, compatible with the same DNS setup and the same cache layout, and builds on it:
 
-- **It knows your games.** Link your Steam and Epic accounts, pick Battle.net games, and Gamestash shows
-  each game with how much of it is cached, which version, and what an update would cost.
+- **It knows your games.** Link your Steam, Epic and Ubisoft Connect accounts, pick Battle.net and Riot
+  games, and Gamestash shows each game with how much of it is cached, which version, and what an update would
+  cost.
 - **It downloads ahead.** New purchases, pre-orders and updates are downloaded at night, on a schedule you
   set, so they are already on the server when someone wants to play.
 - **It stays out of the way.** Downloads back off when someone else needs the connection, and pause entirely
@@ -200,7 +201,7 @@ Most settings live in the web UI. The container is configured with environment v
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `GAMESTASH_UPSTREAM_DNS` | `1.1.1.1,9.9.9.9` | DNS servers Gamestash uses to find the real download servers. **Never** your LanCache DNS, or requests would loop back to Gamestash. Separate with commas. |
+| `GAMESTASH_UPSTREAM_DNS` | `1.1.1.1,9.9.9.9` | DNS servers Gamestash uses to find the real download servers. **Never** your LanCache DNS, or requests would loop back to Gamestash. IP addresses (optionally with `:port`), separated with commas; anything else is ignored with a warning in the log. |
 | `TZ` | `UTC` | Time zone for the download schedule, e.g. `Europe/Berlin` or `America/New_York`. |
 | `GAMESTASH_CACHE_MAX_GB` | whole disk minus 5 % | Size limit of the cache in GB. A limit set in the UI (*Settings → Storage*) takes precedence. |
 | `GAMESTASH_CACHE_DIR` | `/cache` | Where the cached data is stored inside the container. |
@@ -272,10 +273,11 @@ back in line.
 
 ## Monitoring
 
-- `GET /api/health` on port 8080 answers `200` with `{"status":"ok", …}` while the database is readable
-  and the data and cache folders are writable, and `503` with `"status":"error"` and the failing check
-  (`database`, `data_dir`, `cache_dir`) otherwise. The image's Docker `HEALTHCHECK` uses it; Uptime Kuma
-  and similar tools can too.
+- `GET /api/health` on port 8080 answers `200` with `{"status":"ok", …}` while the database is readable,
+  the data folder is writable and the cache folder is there and takes data, and `503` with
+  `"status":"error"` and the failing check (`database`, `data_dir`, `cache_dir`) otherwise. A test file goes
+  into the cache folder only while storing downloads fails, so array disks can still spin down. The image's
+  Docker `HEALTHCHECK` uses it; Uptime Kuma and similar tools can too.
 - `GET /lancache-heartbeat` on port 80 is meant for the DNS fail-safe (see above).
 - Prometheus metrics are documented in [docs/metrics.md](docs/metrics.md).
 - Home Assistant: *Settings → Home Assistant* connects to your MQTT broker and sets up the sensors and the

@@ -116,13 +116,22 @@ public sealed class PlatformWatcher : BackgroundService
             var now = time.GetUtcNow();
             foreach (var p in loader.All)
             {
-                if (now >= _due.GetValueOrDefault(p.Service))
+                // each platform on its own: one that answers oddly doesn't hold up the others
+                try
                 {
-                    _due[p.Service] = now + Every;
-                    await SyncAsync(p, ct);
+                    if (now >= _due.GetValueOrDefault(p.Service))
+                    {
+                        _due[p.Service] = now + Every;
+                        await SyncAsync(p, ct);
+                    }
+                    await StagesAsync(p.Service, ct);
+                    RecountGrown(p.Service);
                 }
-                await StagesAsync(p.Service, ct);
-                RecountGrown(p.Service);
+                catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    log.LogWarning(e, "{Service}: watch round failed", p.Service);
+                    _status[p.Service] = StatusOf(p.Service) with { Error = e is ApiException a ? a.Code : "unreachable" };
+                }
             }
         }
         finally

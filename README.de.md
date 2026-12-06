@@ -4,9 +4,9 @@ Gamestash ist ein selbst gehosteter Spiele-Cache fürs Heimnetz: Jedes Spiel, je
 den ein PC lädt, bleibt auf deinem Server, und der nächste PC bekommt es mit LAN-Tempo statt über die
 Internetleitung.
 
-Es ersetzt [LanCache](https://lancache.net) direkt und bringt dazu eine Weboberfläche, verknüpfte
-Bibliotheken von Steam, Epic und Battle.net, Spiele, die geladen und aktuell gehalten werden, bevor jemand
-danach fragt, und Werkzeuge, um den Speicher zu verwalten.
+Es ersetzt [LanCache](https://lancache.net) direkt und bringt dazu eine Weboberfläche, die
+Spielebibliotheken von Steam, Epic, Ubisoft Connect, Battle.net und Riot, Spiele, die geladen und aktuell
+gehalten werden, bevor jemand danach fragt, und Werkzeuge, um den Speicher zu verwalten.
 
 [English](README.md) · [Unraid-Anleitung](docs/unraid.md) · [DNS einrichten](docs/dns.md) ·
 [Umstieg von LanCache](docs/lancache-import.md) · [Änderungen](CHANGELOG.md)
@@ -22,8 +22,9 @@ danach fragt, und Werkzeuge, um den Speicher zu verwalten.
 LanCache macht eine Sache gut: Es speichert, was PCs herunterladen. Alles andere bleibt dir überlassen.
 Gamestash behält diesen Kern, mit derselben DNS-Einrichtung und demselben Cache-Aufbau, und baut darauf auf:
 
-- **Es kennt deine Spiele.** Steam- und Epic-Konten verknüpfen, Battle.net-Spiele auswählen, und Gamestash
-  zeigt zu jedem Spiel, wie viel davon im Cache liegt, welche Version und was ein Update kosten würde.
+- **Es kennt deine Spiele.** Steam-, Epic- und Ubisoft-Connect-Konten verknüpfen, Battle.net- und
+  Riot-Spiele auswählen, und Gamestash zeigt zu jedem Spiel, wie viel davon im Cache liegt, welche Version
+  und was ein Update kosten würde.
 - **Es lädt, bevor jemand fragt.** Neu gekaufte und vorbestellte Spiele und Updates werden nachts geladen,
   nach einem Zeitplan, den du festlegst. Wenn jemand spielen will, liegen sie schon auf dem Server.
 - **Es hält sich zurück.** Downloads bremsen, wenn jemand anderes die Leitung braucht, und pausieren ganz,
@@ -208,7 +209,7 @@ Das meiste stellst du in der Weboberfläche ein. Der Container wird über Umgebu
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `GAMESTASH_UPSTREAM_DNS` | `1.1.1.1,9.9.9.9` | DNS-Server, über die Gamestash die echten Downloadserver findet. **Nie** dein LanCache-DNS, sonst landen die Anfragen wieder bei Gamestash. Mit Komma trennen. |
+| `GAMESTASH_UPSTREAM_DNS` | `1.1.1.1,9.9.9.9` | DNS-Server, über die Gamestash die echten Downloadserver findet. **Nie** dein LanCache-DNS, sonst landen die Anfragen wieder bei Gamestash. IP-Adressen (wahlweise mit `:Port`), mit Komma getrennt; alles andere wird mit einer Warnung im Log übergangen. |
 | `TZ` | `UTC` | Zeitzone für den Zeitplan der Downloads, z. B. `Europe/Berlin`. |
 | `GAMESTASH_CACHE_MAX_GB` | ganze Platte minus 5 % | Maximale Größe des Caches in GB. Ein Wert in der Oberfläche (*Einstellungen → Speicher*) hat Vorrang. |
 | `GAMESTASH_CACHE_DIR` | `/cache` | Wo die gecachten Daten im Container liegen. |
@@ -281,10 +282,12 @@ Index und Platte wieder in Einklang.
 
 ## Überwachung
 
-- `GET /api/health` auf Port 8080 antwortet `200` mit `{"status":"ok", …}`, solange die Datenbank lesbar und
-  Daten- und Cache-Ordner beschreibbar sind, sonst `503` mit `"status":"error"` und der fehlgeschlagenen
-  Prüfung (`database`, `data_dir`, `cache_dir`). Der Docker-`HEALTHCHECK` des Images nutzt das, Uptime Kuma
-  und ähnliche Werkzeuge können es auch.
+- `GET /api/health` auf Port 8080 antwortet `200` mit `{"status":"ok", …}`, solange die Datenbank lesbar,
+  der Datenordner beschreibbar und der Cache-Ordner da und beschreibbar ist, sonst `503` mit
+  `"status":"error"` und der fehlgeschlagenen Prüfung (`database`, `data_dir`, `cache_dir`). Eine Testdatei
+  landet nur dann im Cache-Ordner, wenn das Speichern von Downloads fehlschlägt, so können Array-Platten
+  weiter in den Ruhezustand gehen. Der Docker-`HEALTHCHECK` des Images nutzt das, Uptime Kuma und ähnliche
+  Werkzeuge können es auch.
 - `GET /lancache-heartbeat` auf Port 80 ist für die Ausfallsicherung im DNS gedacht (siehe oben).
 - Prometheus-Metriken sind in [docs/metrics.md](docs/metrics.md) beschrieben.
 - Home Assistant: *Einstellungen → Home Assistant* verbindet sich mit deinem MQTT-Broker und legt Sensoren

@@ -28,6 +28,16 @@ public sealed class UnitTests
     [InlineData("x.y.z")]
     public void Non_versions_are_rejected(string text) => Assert.False(SemVer.TryParse(text, out _));
 
+    [Theory]
+    [InlineData("1.1.1.1,9.9.9.9", "1.1.1.1,9.9.9.9")]
+    [InlineData("192.168.1.1:5353; dns.google, 8.8.8.8", "192.168.1.1:5353,8.8.8.8")]
+    [InlineData("[2606:4700::1111]:53 2606:4700::1001", "[2606:4700::1111]:53,2606:4700::1001")]
+    [InlineData("dns.google", "1.1.1.1,9.9.9.9")]
+    [InlineData("", "1.1.1.1,9.9.9.9")]
+    [InlineData(null, "1.1.1.1,9.9.9.9")]
+    public void Upstream_dns_keeps_addresses_and_leaves_out_the_rest(string? value, string expected) =>
+        Assert.Equal(expected, string.Join(',', GamestashConfig.DnsServers(value)));
+
     [Fact]
     public void Passwords_verify_only_themselves()
     {

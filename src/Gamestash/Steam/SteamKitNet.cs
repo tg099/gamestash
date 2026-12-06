@@ -41,7 +41,7 @@ public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs,
         .WithConnectionTimeout(Timeout)
         .WithHttpClientFactory(_ => new HttpClient(Handler()) { Timeout = TimeSpan.FromMinutes(2) }));
 
-    private SocketsHttpHandler Handler() => new()
+    internal SocketsHttpHandler Handler() => new()
     {
         AutomaticDecompression = System.Net.DecompressionMethods.All,
         UseProxy = false,
@@ -432,7 +432,8 @@ internal sealed class SteamKitSession : ISteamSession
     {
         if (info.KeyValues is { } kv) return kv;
         if (info.HttpUri is null) return null;
-        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(1) };
+        // through the upstream DNS like everything else: the system's resolver may be the LanCache DNS
+        using var http = new HttpClient(_net.Handler()) { Timeout = TimeSpan.FromMinutes(1) };
         var text = await http.GetStringAsync(info.HttpUri, ct);
         return KeyValue.LoadFromString(text);
     }

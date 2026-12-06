@@ -107,6 +107,7 @@ export const manageEn: Record<keyof typeof manageDe, string | ((v: V) => string)
 	'manage.progress.check': '{share} checked',
 	'manage.stop': 'Stop',
 	'manage.jobFailed': '{what}: failed',
+	'manage.integrityDiskMissing': 'Check stopped: a great many cache files are missing in a row. Is the cache disk (or the LanCache folder) mounted? Nothing was removed.',
 
 	'manage.checks': 'Checks',
 	'manage.start': 'Start',

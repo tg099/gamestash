@@ -68,13 +68,18 @@ public sealed class ManifestStore(GamestashConfig config, SteamStore store, ILog
         File.Move(tmp, path, overwrite: true);
         if (d.Full is not null)
         {
+            // written next to it and swapped in: a crash halfway leaves no cut-off manifest that looks whole
+            var full = FullFile(m.DepotId, m.ManifestId);
+            var fullTmp = full + ".tmp";
             try
             {
-                d.Full.SaveToFile(FullFile(m.DepotId, m.ManifestId));
+                d.Full.SaveToFile(fullTmp);
+                File.Move(fullTmp, full, overwrite: true);
             }
-            catch (IOException e)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 log.LogWarning(e, "Could not keep the full manifest of depot {Depot}", m.DepotId);
+                try { File.Delete(fullTmp); } catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
             }
         }
         store.SaveManifest(m);
