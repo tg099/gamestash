@@ -38,6 +38,8 @@ public static class ManageFeature
         );
         CREATE INDEX manage_removals_at ON manage_removals(at);
         """),
+        // tiny groups were measured too, and read a few KB "slower than the LAN"; that was noise
+        new("manage-002", "DELETE FROM manage_speed WHERE bytes < 64000000 AND seconds < 20;"),
     ];
 
     public static IServiceCollection AddManage(this IServiceCollection services)

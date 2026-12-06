@@ -14,6 +14,9 @@ namespace Gamestash.Manage;
 /// Honesty about the page cache: files read recently may come from RAM and look far too fast. The check
 /// prefers files nobody asked for in the last hour and starts at a random place in the group, so a second
 /// run doesn't read the same files again. When it can't avoid recently read files, the result says so.
+///
+/// Tiny groups aren't measured: a few KB or MB are read faster than the clock can tell apart from opening
+/// the files, so the number would be noise. They also don't matter, the LAN carries them in a blink.
 /// </summary>
 public sealed class SpeedCheck(Db db, CacheStore store, StorageIndex index, DiskGate gate, TimeProvider time)
 {
@@ -23,6 +26,9 @@ public sealed class SpeedCheck(Db db, CacheStore store, StorageIndex index, Disk
     /// <summary>How much of a group is read at most; enough to get past the disk's and the OS's read-ahead.</summary>
     internal static long SampleBytes = 1L << 30;
 
+    /// <summary>Groups smaller than this aren't measured: too little to read for a meaningful number.</summary>
+    internal static long MinBytes = 64_000_000;
+
     private static readonly TimeSpan MaxPerGroup = TimeSpan.FromSeconds(20);
     private const long RecentSeconds = 3600;
 
@@ -30,11 +36,15 @@ public sealed class SpeedCheck(Db db, CacheStore store, StorageIndex index, Disk
 
     public async Task<object?> RunAsync(StorageJob job, CancellationToken ct)
     {
-        var groups = index.Groups()
+        var all = index.Groups()
             .Where(g => job.Service is null || g.Service == job.Service)
             .Where(g => job.Groups is null || job.Groups.Contains(g.Group))
             .OrderByDescending(g => g.Bytes)
             .ToList();
+        var groups = all.Where(g => g.Bytes >= MinBytes).ToList();
+        var small = all.Count - groups.Count;
+        // an older version measured tiny groups too; those numbers were noise
+        foreach (var g in all.Skip(groups.Count)) Forget(g);
         Interlocked.Exchange(ref job.Total, groups.Sum(g => Math.Min(g.Bytes, SampleBytes)));
         var results = new List<object>();
         var slow = 0;
@@ -51,12 +61,18 @@ public sealed class SpeedCheck(Db db, CacheStore store, StorageIndex index, Disk
                 Interlocked.Exchange(ref job.Done, before);
             }
             Interlocked.Exchange(ref job.Done, before + Math.Min(g.Bytes, SampleBytes));
-            if (r.Bytes == 0) continue;
+            // most of it was gone from the disk and the rest read too quickly to say anything
+            if (r.Bytes < MinBytes && r.Seconds < MaxPerGroup.TotalSeconds)
+            {
+                Forget(g);
+                small++;
+                continue;
+            }
             Save(g, r);
             if (r.BytesPerSecond < LanBytesPerSecond) slow++;
             results.Add(new { g.Service, g.Group, Speed = r });
         }
-        return new { Groups = results.Count, Slow = slow, Results = results.Take(50) };
+        return new { Groups = results.Count, Slow = slow, Small = small, Results = results.Take(50) };
     }
 
     private sealed record Part(long Id, long Idx, long Size, string? File, long DataOffset, long LastAccess, string Service);
@@ -146,6 +162,12 @@ public sealed class SpeedCheck(Db db, CacheStore store, StorageIndex index, Disk
             // gone: the health check deals with that, the speed check just skips it
             return 0;
         }
+    }
+
+    private void Forget(GroupStat g)
+    {
+        using var c = db.Open();
+        c.Execute("DELETE FROM manage_speed WHERE service = @Service AND grp = @Group", g);
     }
 
     private void Save(GroupStat g, SpeedResult r)

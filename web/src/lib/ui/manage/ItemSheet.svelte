@@ -5,7 +5,7 @@
 	import SheetBar from '../SheetBar.svelte';
 	import { i18n, t } from '../i18n.svelte.ts';
 	import SpeedTag from './SpeedTag.svelte';
-	import { diskSpeed, groupLabel, itemLabel, LAN, manage, since, type Group } from './manage.svelte.ts';
+	import { diskSpeed, groupLabel, itemLabel, LAN, manage, MIN_MEASURE, since, type Group } from './manage.svelte.ts';
 
 	// A game (with all its depots) or one download source: what it takes up, when it was last loaded,
 	// how fast it reads, and deleting it whole or in parts.
@@ -22,6 +22,9 @@
 			.filter((x) => !!x)
 			.sort((a, b) => a!.bytes_per_second - b!.bytes_per_second)[0] ?? null
 	);
+
+	// a few KB or MB read too quickly to measure, and the LAN carries them in a blink anyway
+	const tooSmall = $derived(!slowest && !!it && it.groups.every((g) => g.bytes < MIN_MEASURE));
 
 	function removeAll() {
 		if (!it) return;
@@ -56,11 +59,12 @@
 					<div class="cell"><span class="grow">{t('manage.firstStored')}</span><span class="value">{date(it.first_stored)}</span></div>
 					<div class="cell">
 						<span class="grow">{t('manage.readSpeed')}</span>
-						{#if slowest}<SpeedTag speed={slowest} />{:else}<span class="value">{t('manage.notMeasured')}</span>{/if}
+						{#if slowest}<SpeedTag speed={slowest} />{:else}<span class="value">{t(tooSmall ? 'manage.tooSmall' : 'manage.notMeasured')}</span>{/if}
 					</div>
 				</div>
 				<p class="section-foot" class:warn={slowest && !slowest.maybe_cached && slowest.bytes_per_second < LAN}>
-					{#if !slowest}{t('manage.speedExplain', { lan: diskSpeed(LAN) })}
+					{#if tooSmall}{t('manage.speedSmall', { min: bytes(MIN_MEASURE) })}
+					{:else if !slowest}{t('manage.speedExplain', { lan: diskSpeed(LAN) })}
 					{:else if slowest.maybe_cached}{t('manage.speedMaybeCached')}
 					{:else if slowest.bytes_per_second < LAN}{t('manage.speedTooSlowLong', { speed: diskSpeed(slowest.bytes_per_second), lan: diskSpeed(LAN) })}
 					{:else}{t('manage.speedEnoughLong', { speed: diskSpeed(slowest.bytes_per_second), lan: diskSpeed(LAN) })}{/if}
@@ -92,9 +96,11 @@
 
 			<div class="section">
 				<div class="group">
-					<button class="cell center" onclick={check} disabled={checking}>
-						<span class="grow tintc">{checking ? t('manage.speedRunning') : t('manage.speedThis')}</span>
-					</button>
+					{#if !tooSmall}
+						<button class="cell center" onclick={check} disabled={checking}>
+							<span class="grow tintc">{checking ? t('manage.speedRunning') : t('manage.speedThis')}</span>
+						</button>
+					{/if}
 					<button class="cell center" onclick={removeAll}>
 						<span class="grow danger">{t('manage.deleteThis', { name })}</span>
 					</button>

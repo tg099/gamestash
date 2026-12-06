@@ -81,6 +81,8 @@ export type Selection = { service: string; groups?: string[]; game?: string | nu
 
 /** 2.5 Gbit LAN minus overhead; the server says the same in `lan_speed` */
 export const LAN = 290e6;
+/** smaller groups aren't measured: too few bytes for a meaningful number (the server's `SpeedCheck.MinBytes`) */
+export const MIN_MEASURE = 64e6;
 
 // ---------------------------------------------------------------- formatting
 
@@ -286,7 +288,11 @@ class Manage {
 			const freed = (j.result?.freed ?? 0) + (j.result?.other ?? 0);
 			ui.say(freed > 0 ? t('manage.tidied', { size: bytes(freed) }) : t('manage.tidiedNothing'), 'sparkle', 'good');
 		} else if (j.kind === 'delete') ui.say(t('manage.deleted', { size: bytes(j.result?.freed ?? j.done) }), 'trash');
-		else if (j.kind === 'speed') ui.say(j.result?.slow ? t('manage.speedSlow', { n: j.result.slow }) : t('manage.speedFine', { n: j.result?.groups ?? 0 }), j.result?.slow ? 'alert' : 'check', j.result?.slow ? 'info' : 'good');
+		else if (j.kind === 'speed') {
+			if (j.result?.slow) ui.say(t('manage.speedSlow', { n: j.result.slow }), 'alert', 'info');
+			else if (!j.result?.groups && j.result?.small) ui.say(t('manage.speedSmallDone'), 'check');
+			else ui.say(t('manage.speedFine', { n: j.result?.groups ?? 0 }), 'check', 'good');
+		}
 		else ui.say(t('manage.healthDone'), 'shield');
 		this.refresh();
 	}

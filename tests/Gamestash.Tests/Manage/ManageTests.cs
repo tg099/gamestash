@@ -377,14 +377,32 @@ public sealed class ManageTests : IAsyncLifetime
     public async Task The_speed_check_reads_groups_and_keeps_the_result()
     {
         await Fill();
+        // scaled down: depot 731 (2 MB) is big enough, 732 and 999 are too small to say anything
+        var min = SpeedCheck.MinBytes;
+        SpeedCheck.MinBytes = 1_000_000;
+        try
+        {
+            await SpeedCheckRuns();
+        }
+        finally
+        {
+            SpeedCheck.MinBytes = min;
+        }
+    }
+
+    private async Task SpeedCheckRuns()
+    {
         var admin = await _app.Admin();
         var job = await ManageApp.Finished(admin, await (await admin.Post("/api/manage/speed-check", new { service = "steam" })).Json(HttpStatusCode.Accepted));
-        Assert.Equal(3, job.GetProperty("result").GetProperty("groups").GetInt32());
-        Assert.Equal(2_500_000, job.GetProperty("done").GetInt64());
+        Assert.Equal(1, job.GetProperty("result").GetProperty("groups").GetInt32());
+        Assert.Equal(2, job.GetProperty("result").GetProperty("small").GetInt32());
+        Assert.Equal(2_000_000, job.GetProperty("done").GetInt64());
 
         var steam = await (await admin.GetAsync("/api/manage/storage/steam")).Json();
-        var depot = steam.GetProperty("items")[0].GetProperty("groups")[0];
-        var speed = depot.GetProperty("speed");
+        var groups = steam.GetProperty("items").EnumerateArray().SelectMany(i => i.GetProperty("groups").EnumerateArray()).ToDictionary(g => g.GetProperty("group").GetString()!);
+        Assert.Equal(JsonValueKind.Null, groups["732"].GetProperty("speed").ValueKind);
+        Assert.Equal(JsonValueKind.Null, groups["999"].GetProperty("speed").ValueKind);
+        var speed = groups["731"].GetProperty("speed");
         Assert.Equal(2_000_000, speed.GetProperty("bytes").GetInt64());
         Assert.True(speed.GetProperty("seconds").GetDouble() > 0);
         Assert.True(speed.GetProperty("bytes_per_second").GetDouble() > 0);
