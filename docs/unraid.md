@@ -67,7 +67,8 @@ Gamestash can import LanCache's cache folder in place, without copying or downlo
 
 The *Docker* tab shows when a new image is available; *Apply Update* pulls it and restarts the container.
 Admins also see a note in the Gamestash UI when a new version is out. The `latest` tag follows stable
-releases; change the repository to `ghcr.io/tg099/gamestash:testing` to get release candidates too.
+releases; change the repository to `ghcr.io/tg099/gamestash:testing` to get every change as soon as it is
+made, release candidates included.
 
 ## Backup
 

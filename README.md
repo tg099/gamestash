@@ -252,7 +252,7 @@ Releases are published as images on the GitHub container registry:
 |---|---|
 | `latest` | the newest stable release |
 | `0.2`, `0.2.0` | a release line or an exact version |
-| `testing` | the newest release of any kind, including release candidates |
+| `testing` | the newest build: every change on `main`, release candidates and releases |
 
 On Unraid, use *Check for Updates* on the Docker tab. With Compose: `docker compose pull && docker compose up -d`.
 The database is migrated automatically at start. Going back to an older version after a migration is not

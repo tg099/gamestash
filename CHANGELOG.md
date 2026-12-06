@@ -1,7 +1,7 @@
 # Changelog
 
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
-candidates (`-rc.N`) are published with the `testing` image tag.
+candidates (`-rc.N`) and every change on `main` are published with the `testing` image tag.
 
 ## 0.3.0 (2026-12-06)
 

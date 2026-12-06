@@ -260,7 +260,7 @@ Versionen erscheinen als Images in der GitHub Container Registry:
 |---|---|
 | `latest` | die neueste stabile Version |
 | `0.2`, `0.2.0` | eine Versionsreihe oder eine genaue Version |
-| `testing` | die neueste Version jeder Art, auch Vorabversionen |
+| `testing` | der neueste Stand: jede Änderung auf `main`, Vorabversionen und Versionen |
 
 Auf Unraid im Docker-Tab *Nach Updates suchen*. Mit Compose: `docker compose pull && docker compose up -d`.
 Die Datenbank wird beim Start automatisch umgestellt. Danach zu einer älteren Version zurückzugehen, wird
