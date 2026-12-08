@@ -167,9 +167,10 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         var id = await Task.Run(() => _store.Insert(job), ct);
         _log.LogInformation("Queued {Title}: {Count} files, {Gb:F2} GB", job.Title, job.Items.Count, job.Items.Sum(i => i.Size) / 1e9);
         // a game's new plan (other languages, a newer version) replaces what was still queued for it: the
-        // old job would load files the game no longer needs. What it loaded stays in the cache.
+        // old job would load files the game no longer needs. What it loaded stays in the cache and counts
+        // for the new job, so the list shows one download and not a cancelled one.
         if (job.GameId.Length > 0)
-            foreach (var old in _store.CancelOpen(job.Service, job.GameId, keep: id))
+            foreach (var old in _store.Supersede(id))
             {
                 Forget(old);
                 _log.LogInformation("Job {Old} of {Title} replaced by {New}", old, job.Title, id);

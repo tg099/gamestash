@@ -3,6 +3,13 @@
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
 candidates (`-rc.N`) and every change on `main` are published with the `testing` image tag.
 
+## Unreleased
+
+### Fixed
+- A game update that changes again while it is downloading no longer leaves a cancelled download in
+  *Done*: the new download takes over what the old one loaded, its start, a pause and its place in the
+  queue, so the list shows one entry with the full amount.
+
 ## 0.3.0 (2026-12-06)
 
 Everything from `0.3.0-rc.1`, plus a round of hardening: Gamestash keeps PCs downloading when parts of it

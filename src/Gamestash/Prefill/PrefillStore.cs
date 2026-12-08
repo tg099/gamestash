@@ -161,9 +161,10 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
         using var c = db.Open();
         return c.ExecuteScalar<long?>(
             """
-            SELECT id FROM prefill_jobs
-            WHERE state IN ('waiting', 'running', 'paused') AND service = @Service AND ident = @Ident AND game_id = @GameId
-              AND title = @Title AND items_total = @count AND bytes_total = @bytes
+            SELECT id FROM prefill_jobs j
+            WHERE state IN ('waiting', 'running', 'paused') AND service = @Service AND ident = @Ident AND game_id = @GameId AND title = @Title
+              AND (SELECT COUNT(*) FROM prefill_items i WHERE i.job_id = j.id) = @count
+              AND (SELECT COALESCE(SUM(size), 0) FROM prefill_items i WHERE i.job_id = j.id) = @bytes
             LIMIT 1
             """,
             new { job.Service, job.Ident, job.GameId, job.Title, count = job.Items.Select(i => i.Path).Distinct().Count(), bytes });
@@ -366,18 +367,18 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
 
     /// <summary>
     /// Stops every open job of a game (<paramref name="gameId"/> null: of the platform, <paramref name="service"/>
-    /// null: all of them), except <paramref name="keep"/>. Returns the ids stopped.
+    /// null: all of them). Returns the ids stopped.
     /// </summary>
-    public IReadOnlyList<long> CancelOpen(string? service, string? gameId, long? keep = null)
+    public IReadOnlyList<long> CancelOpen(string? service, string? gameId)
     {
         using var c = db.Open();
         using var tx = c.BeginTransaction();
         var ids = c.Query<long>(
             """
             SELECT id FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused')
-              AND (@service IS NULL OR service = @service) AND (@gameId IS NULL OR game_id = @gameId) AND (@keep IS NULL OR id <> @keep)
+              AND (@service IS NULL OR service = @service) AND (@gameId IS NULL OR game_id = @gameId)
             """,
-            new { service, gameId, keep }, tx).AsList();
+            new { service, gameId }, tx).AsList();
         foreach (var id in ids)
         {
             c.Execute("UPDATE prefill_jobs SET state = 'cancelled', finished_at = @now WHERE id = @id", new { id, now = Now }, tx);
@@ -386,6 +387,46 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
         tx.Commit();
         if (ids.Count > 0) changes.Jobs();
         return ids;
+    }
+
+    /// <summary>
+    /// The other open jobs of <paramref name="newId"/>'s game go into it: a new plan for the game (an update
+    /// that changed again, other languages) is the same download going on, not a cancelled one. What they
+    /// loaded counts for the new job, which keeps their start, a pause and a place set by hand; they leave
+    /// the list. Returns their ids.
+    /// </summary>
+    public IReadOnlyList<long> Supersede(long newId)
+    {
+        using var c = db.Open();
+        using var tx = c.BeginTransaction();
+        var olds = c.Query<JobRow>(
+            $"""
+            SELECT {JobColumns} FROM prefill_jobs o
+            WHERE o.state IN ('waiting', 'running', 'paused') AND o.id <> @newId
+              AND EXISTS (SELECT 1 FROM prefill_jobs n WHERE n.id = @newId AND n.service = o.service AND n.game_id = o.game_id AND n.game_id <> '')
+            """,
+            new { newId }, tx).AsList();
+        foreach (var o in olds)
+        {
+            c.Execute(
+                """
+                UPDATE prefill_jobs SET
+                    items_total = items_total + @ItemsDone + @ItemsFailed, items_done = items_done + @ItemsDone,
+                    items_failed = items_failed + @ItemsFailed, bytes_total = bytes_total + @BytesDone,
+                    bytes_done = bytes_done + @BytesDone, bytes_fetched = bytes_fetched + @BytesFetched,
+                    created_at = MIN(created_at, @CreatedAt), started_at = COALESCE(MIN(started_at, @StartedAt), started_at, @StartedAt),
+                    state = CASE WHEN @State = 'paused' THEN 'paused' ELSE state END,
+                    priority = CASE WHEN @Placed = 1 THEN @Priority ELSE priority END,
+                    placed = MAX(placed, @Placed)
+                WHERE id = @newId
+                """,
+                new { o.ItemsDone, o.ItemsFailed, o.BytesDone, o.BytesFetched, o.CreatedAt, o.StartedAt, o.State, o.Priority, Placed = o.Placed ? 1 : 0, newId }, tx);
+            c.Execute("DELETE FROM prefill_items WHERE job_id = @Id", new { o.Id }, tx);
+            c.Execute("DELETE FROM prefill_jobs WHERE id = @Id", new { o.Id }, tx);
+        }
+        tx.Commit();
+        if (olds.Count > 0) changes.Jobs();
+        return olds.Select(o => o.Id).ToList();
     }
 
     /// <summary>Removes a finished job from the list.</summary>

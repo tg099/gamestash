@@ -159,9 +159,22 @@ public sealed class PrefillEngineTests : IAsyncLifetime
         _app.Service<GameMode>().Set("test", "Test", true, null, null);
         var old = await Enqueue(GameJob("g", "Game 1.0", 0, ("/file/100", 100), ("/file/150", 150)));
         var other = await Enqueue(GameJob("h", "Other", 0, ("/file/200", 200)));
-        var next = await Enqueue(GameJob("g", "Game 1.1", 0, ("/file/100", 100), ("/file/160", 160)));
+        // the old job got one file through and was paused
+        var first = store.NextItems(old, 0, 1)[0];
+        store.FinishItem(first, true, first.Size, first.Size, 200);
+        store.Pause(old);
+
+        var next = await Enqueue(GameJob("g", "Game 1.1", 0, ("/file/160", 160)));
         Assert.Equal([other, next], store.Open().Select(j => j.Id));
-        Assert.Equal(JobStates.Cancelled, store.Get(old)!.State);
+        // not a cancelled download in the list: the old job is gone, what it loaded counts for the new one
+        Assert.Null(store.Get(old));
+        var job = store.Get(next)!;
+        Assert.Equal(JobStates.Paused, job.State);
+        Assert.Equal((2, 1, 260L, 100L, 100L), (job.ItemsTotal, job.ItemsDone, job.BytesTotal, job.BytesDone, job.BytesFetched));
+        Assert.Single(store.NextItems(next, 0, 10));
+
+        // the same plan once more changes nothing
+        Assert.Equal(next, await Enqueue(GameJob("g", "Game 1.1", 0, ("/file/160", 160))));
     }
 
     [Fact]
