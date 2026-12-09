@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Gamestash.Prefill;
+using Gamestash.Proxy;
 using Gamestash.Steam;
 using Gamestash.Web;
 
@@ -148,7 +149,7 @@ public sealed class PlatformWatcher : BackgroundService
         {
             titles = await p.TitlesAsync(ct);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidDataException or System.Text.Json.JsonException or ApiException && !ct.IsCancellationRequested)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidDataException or System.Text.Json.JsonException or ApiException or UpstreamException && !ct.IsCancellationRequested)
         {
             log.LogInformation("{Service}: list of games not refreshed: {Message}", p.Service, e.Message);
             _status[p.Service] = StatusOf(p.Service) with { Error = e is ApiException a ? a.Code : "unreachable" };

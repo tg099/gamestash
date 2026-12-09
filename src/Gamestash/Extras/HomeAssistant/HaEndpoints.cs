@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using Gamestash.Auth;
 using Gamestash.Extras.Notify;
@@ -41,7 +43,7 @@ public static partial class HaEndpoints
         var port = f.Port ?? s.Port;
         var prefix = (f.Prefix ?? s.Prefix).Trim().Trim('/');
         if (prefix.Length == 0) prefix = "homeassistant";
-        if (host.Length > 0 && !HostName().IsMatch(host)) throw ApiException.BadRequest("extras_ha_host");
+        if (host.Length > 0 && !ValidHost(host)) throw ApiException.BadRequest("extras_ha_host");
         if (f.Enabled && host.Length == 0) throw ApiException.BadRequest("extras_ha_host");
         if (port is < 1 or > 65535) throw ApiException.BadRequest("extras_ha_port");
         if (!Prefix().IsMatch(prefix)) throw ApiException.BadRequest("extras_ha_prefix");
@@ -49,7 +51,15 @@ public static partial class HaEndpoints
         return new HaSettings(f.Enabled, host, port, f.Tls, user, Secret.Merge(f.Password, s.Password), prefix);
     }
 
-    [GeneratedRegex(@"^[A-Za-z0-9]([A-Za-z0-9.\-:\[\]]{0,253})$")]
+    private static bool ValidHost(string host)
+    {
+        if (host.Length > 254) return false;
+        if (host.StartsWith('[') && host.EndsWith(']'))
+            return IPAddress.TryParse(host[1..^1], out var v6) && v6.AddressFamily == AddressFamily.InterNetworkV6;
+        return IPAddress.TryParse(host, out _) || HostName().IsMatch(host);
+    }
+
+    [GeneratedRegex(@"^[A-Za-z0-9]([A-Za-z0-9.\-]{0,253})$")]
     private static partial Regex HostName();
 
     [GeneratedRegex(@"^[A-Za-z0-9_\-]+(/[A-Za-z0-9_\-]+)*$")]

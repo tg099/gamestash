@@ -169,6 +169,9 @@ public sealed class DnsResponder(IDnsForwarder forwarder)
 
     public async Task<(byte[]? Answer, Outcome Outcome, string? Name)> HandleAsync(ReadOnlyMemory<byte> query, IPAddress client, bool tcp, Setup s, CancellationToken ct)
     {
+        // Never answer a packet that is already a DNS response (QR=1): avoids UDP reflection loops
+        if (query.Length >= 12 && (query.Span[2] & 0x80) != 0)
+            return (null, Outcome.Invalid, null);
         if (DnsWire.Parse(query.Span) is not { } q)
             return query.Length >= 12 ? (DnsWire.Error(query.Span, DnsWire.FormErr), Outcome.Invalid, null) : (null, Outcome.Invalid, null);
 
@@ -177,7 +180,7 @@ public sealed class DnsResponder(IDnsForwarder forwarder)
 
         // a forwarder asking us: it forwards to Gamestash, and Gamestash forwards to it
         var c = client.IsIPv4MappedToIPv6 ? client.MapToIPv4() : client;
-        if (s.Forwarders.Any(f => f.Address.Equals(c)))
+        if (s.Forwarders.Any(f => (f.Address.IsIPv4MappedToIPv6 ? f.Address.MapToIPv4() : f.Address).Equals(c)))
             return (DnsWire.Error(query.Span, DnsWire.Refused), Outcome.Refused, q.Name);
 
         var answer = await forwarder.ForwardAsync(query, tcp, s.Forwarders, ct);
@@ -200,8 +203,8 @@ public sealed class GamestashDns(
     private readonly SemaphoreSlim _gate = new(1, 1);
     private CancellationTokenSource? _run;
     private Task _listening = Task.CompletedTask;
-    private DnsNames? _names;
-    private string? _namesFor;
+    private sealed record CachedNames(IReadOnlyDictionary<string, string[]> Lists, DnsNames Names);
+    private volatile CachedNames? _cachedNames;
     private readonly ConcurrentDictionary<string, long> _clients = new();
     private long _local, _forwarded, _failed, _refused;
     private long _loopWarned;
@@ -211,8 +214,8 @@ public sealed class GamestashDns(
     public sealed record Status(bool Enabled, bool Listening, int Port, string? Error, IReadOnlyList<string> Forwarders, string? Address,
         long Local, long Forwarded, long Failed, long Refused, int Clients, IReadOnlyList<string> RecentClients);
 
-    private string? _error;
-    private bool _up;
+    private volatile string? _error;
+    private volatile bool _up;
 
     public Status Now()
     {
@@ -269,7 +272,6 @@ public sealed class GamestashDns(
             _error = null;
             _setup = null;
             if (!Saved.Enabled || config.DnsPort <= 0) return;
-            _run = new CancellationTokenSource();
             Socket udp, tcp;
             try
             {
@@ -286,6 +288,7 @@ public sealed class GamestashDns(
                 log.LogWarning("Gamestash DNS can't listen on port {Port}: {Message}", config.DnsPort, e.Message);
                 return;
             }
+            _run = new CancellationTokenSource();
             _up = true;
             log.LogInformation("Gamestash DNS listening on port {Port} (UDP and TCP)", config.DnsPort);
             var token = _run.Token;
@@ -376,13 +379,16 @@ public sealed class GamestashDns(
         {
             // the list only changes once a week: computed again when it does
             var lists = domains.Lists;
-            var key = string.Join(',', lists.Keys) + lists.Sum(l => l.Value.Length);
-            var names = _names;
-            if (names is null || _namesFor != key)
+            var cachedNames = _cachedNames;
+            DnsNames names;
+            if (cachedNames is not null && ReferenceEquals(cachedNames.Lists, lists))
+            {
+                names = cachedNames.Names;
+            }
+            else
             {
                 names = new DnsNames(lists);
-                _names = names;
-                _namesFor = key;
+                _cachedNames = new CachedNames(lists, names);
             }
             var setup = new DnsResponder.Setup(names, OurAddress(), Directory.Exists(store.Root), Forwarders(Saved));
             _setup = new CachedSetup(now, setup);
@@ -511,8 +517,10 @@ public sealed class GamestashDns(
                 await stream.ReadExactlyAsync(query, idle.Token);
                 if (await Handle(query, client, tcp: true, ct) is not { } answer) return;
                 BinaryPrimitives.WriteUInt16BigEndian(len, (ushort)answer.Length);
-                await stream.WriteAsync(len, ct);
-                await stream.WriteAsync(answer, ct);
+                using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                writeCts.CancelAfter(TimeSpan.FromSeconds(10));
+                await stream.WriteAsync(len, writeCts.Token);
+                await stream.WriteAsync(answer, writeCts.Token);
             }
         }
         catch (Exception e) when (e is OperationCanceledException or IOException or SocketException or EndOfStreamException or ObjectDisposedException)

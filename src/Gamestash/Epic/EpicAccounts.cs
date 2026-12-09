@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Dapper;
 using Gamestash.Data;
+using Gamestash.Proxy;
 using Gamestash.Steam;
 using Gamestash.Web;
 
@@ -70,7 +71,7 @@ public sealed partial class EpicAccounts(Db db, TokenVault vault, EpicApi api, T
             log.LogInformation("Epic sign-in refused: {Code}", e.Code);
             throw ApiException.BadRequest("epic_code_invalid");
         }
-        catch (HttpRequestException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
         {
             throw ApiException.Conflict("epic_unreachable");
         }
@@ -94,6 +95,13 @@ public sealed partial class EpicAccounts(Db db, TokenVault vault, EpicApi api, T
         using var c = db.Open();
         c.Execute("DELETE FROM epic_accounts WHERE id = @id", new { id });
         _access.TryRemove(id, out _);
+    }
+
+    public void ForgetDeleted()
+    {
+        var alive = All().Select(a => a.Id).ToHashSet();
+        foreach (var id in _access.Keys)
+            if (!alive.Contains(id)) _access.TryRemove(id, out _);
     }
 
     public void Synced(long id)

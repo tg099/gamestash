@@ -64,7 +64,7 @@ public sealed partial class CacheProxy(
             ctx.Response.StatusCode = StatusCodes.Status508LoopDetected;
             return;
         }
-        if (host.Length == 0)
+        if (host.Length == 0 || Uri.CheckHostName(host) == UriHostNameType.Unknown)
         {
             ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
             return;
@@ -250,12 +250,19 @@ public sealed partial class CacheProxy(
             var sliceStart = idx * CacheStore.SliceSize;
             var offset = Math.Max(from, sliceStart) - sliceStart;
             var count = Math.Min(to, sliceStart + stored.Location.Size - 1) - (sliceStart + offset) + 1;
-            if (!await SendSlice(ctx, meta.Id, idx, stored, offset, count))
+            if (count <= 0)
+            {
+                if (!ctx.Response.HasStarted) return await GiveUpAsync(new FailedSlice(502, [], null), idx);
+                ctx.Abort();
+                return false;
+            }
+            if (!await SendSlice(ctx, stored.ObjectId, idx, stored, offset, count))
             {
                 // the file vanished between lookup and read: fetch it once more
                 var again = await fetcher.GetAsync(upstream, null, idx);
                 if (again is not StoredSlice retry) return await GiveUpAsync(again, idx);
-                if (!await SendSlice(ctx, meta.Id, idx, retry, offset, count))
+                count = Math.Min(to, sliceStart + retry.Location.Size - 1) - (sliceStart + offset) + 1;
+                if (count <= 0 || !await SendSlice(ctx, retry.ObjectId, idx, retry, offset, count))
                 {
                     ctx.Abort();
                     return false;

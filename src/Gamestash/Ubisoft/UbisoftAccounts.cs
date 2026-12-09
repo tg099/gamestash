@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Cryptography;
 using Dapper;
 using Gamestash.Data;
+using Gamestash.Proxy;
 using Gamestash.Steam;
 using Gamestash.Web;
 
@@ -50,7 +51,7 @@ public sealed class UbisoftAccounts(Db db, TokenVault vault, UbisoftApi api, Tim
     public async Task<UbisoftLinkResult> LinkAsync(long userId, string? email, string? password, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password)) throw ApiException.BadRequest("input_invalid");
-        var login = await Call(() => api.LoginAsync(email.Trim(), password, ct));
+        var login = await Call(() => api.LoginAsync(email.Trim(), password, ct), ct);
         if (login.Session is { } s) return new UbisoftLinkResult(Save(userId, s), null);
         // the second factor: the ticket waits here (a few minutes) for the code
         foreach (var (k, v) in _pending)
@@ -65,12 +66,12 @@ public sealed class UbisoftAccounts(Db db, TokenVault vault, UbisoftApi api, Tim
         var digits = new string((code ?? "").Where(char.IsAsciiDigit).ToArray());
         if (pending is null || !_pending.TryGetValue(pending, out var p) || p.UserId != userId) throw ApiException.BadRequest("ubisoft_expired");
         if (digits.Length is < 4 or > 10) throw ApiException.BadRequest("ubisoft_code_invalid");
-        var login = await Call(() => api.TwoFactorAsync(p.Ticket, digits, ct), invalid: "ubisoft_code_invalid");
+        var login = await Call(() => api.TwoFactorAsync(p.Ticket, digits, ct), ct, invalid: "ubisoft_code_invalid");
         _pending.TryRemove(pending, out _);
         return Save(userId, login.Session ?? throw ApiException.BadRequest("ubisoft_code_invalid"));
     }
 
-    private static async Task<T> Call<T>(Func<Task<T>> f, string invalid = "ubisoft_login_invalid")
+    private static async Task<T> Call<T>(Func<Task<T>> f, CancellationToken ct, string invalid = "ubisoft_login_invalid")
     {
         try
         {
@@ -80,7 +81,7 @@ public sealed class UbisoftAccounts(Db db, TokenVault vault, UbisoftApi api, Tim
         {
             throw ApiException.BadRequest(invalid);
         }
-        catch (Exception e) when (e is HttpRequestException or InvalidDataException or TaskCanceledException)
+        catch (Exception e) when (e is HttpRequestException or InvalidDataException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
         {
             throw ApiException.Conflict("ubisoft_unreachable");
         }
@@ -109,6 +110,15 @@ public sealed class UbisoftAccounts(Db db, TokenVault vault, UbisoftApi api, Tim
         using var c = db.Open();
         c.Execute("DELETE FROM ubisoft_accounts WHERE id = @id", new { id });
         _sessions.TryRemove(id, out _);
+    }
+
+    public void ForgetDeleted(long userId)
+    {
+        var alive = All().Select(a => a.Id).ToHashSet();
+        foreach (var id in _sessions.Keys)
+            if (!alive.Contains(id)) _sessions.TryRemove(id, out _);
+        foreach (var (k, v) in _pending)
+            if (v.UserId == userId) _pending.TryRemove(k, out _);
     }
 
     public void Synced(long id)

@@ -27,9 +27,10 @@ public sealed class DnsRttProbe(GamestashConfig config) : IRttProbe
         if (config.UpstreamDns.Count == 0) return null;
         // the servers take turns, so one slow resolver doesn't decide alone
         var server = config.UpstreamDns[(int)((uint)Interlocked.Increment(ref _next) % (uint)config.UpstreamDns.Count)];
-        if (!IPAddress.TryParse(server, out var ip)) return null;
+        if (!IPEndPoint.TryParse(server, out var ep)) return null;
+        if (ep.Port == 0) ep = new IPEndPoint(ep.Address, 53);
 
-        using var socket = new Socket(ip.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
+        using var socket = new Socket(ep.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(Timeout);
         var id = (ushort)RandomNumberGenerator.GetInt32(ushort.MaxValue);
@@ -37,7 +38,7 @@ public sealed class DnsRttProbe(GamestashConfig config) : IRttProbe
         var buffer = new byte[512];
         try
         {
-            await socket.ConnectAsync(new IPEndPoint(ip, 53), timeout.Token);
+            await socket.ConnectAsync(ep, timeout.Token);
             var watch = Stopwatch.StartNew();
             await socket.SendAsync(query, SocketFlags.None, timeout.Token);
             while (true)

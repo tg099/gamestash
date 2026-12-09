@@ -34,6 +34,7 @@ public sealed class SteamAccounts(
     }
 
     private readonly ConcurrentDictionary<long, Runner> _runners = new();
+    private readonly Lock _runnerGate = new();
     private CancellationToken _stopping = CancellationToken.None;
 
     /// <summary>A connection is up: the library sync starts from here.</summary>
@@ -46,7 +47,7 @@ public sealed class SteamAccounts(
 
     /// <summary>Since when the account has been without a connection (unix seconds); retries don't reset it. Null while connected.</summary>
     public long? DownSince(long accountId) =>
-        _runners.TryGetValue(accountId, out var r) ? (r.DownSince == 0 ? null : r.DownSince) : null;
+        _runners.TryGetValue(accountId, out var r) ? (Interlocked.Read(ref r.DownSince) is 0 ? null : Interlocked.Read(ref r.DownSince)) : null;
 
     /// <summary>All connected sessions with their account.</summary>
     public IReadOnlyList<(SteamAccount Account, ISteamSession Session)> Sessions() =>
@@ -86,14 +87,27 @@ public sealed class SteamAccounts(
     public void Start(SteamAccount account)
     {
         var r = new Runner { Account = account, Stop = CancellationTokenSource.CreateLinkedTokenSource(_stopping), DownSince = Now };
-        if (_runners.TryRemove(account.Id, out var old)) _ = StopRunner(old);
-        _runners[account.Id] = r;
-        r.Loop = Task.Run(() => RunAsync(r, r.Stop.Token));
+        var ct = r.Stop.Token;
+        Runner? old;
+        lock (_runnerGate)
+        {
+            _runners.TryRemove(account.Id, out old);
+            _runners[account.Id] = r;
+        }
+        r.Loop = Task.Run(async () =>
+        {
+            if (old is not null) await StopRunner(old);
+            await RunAsync(r, ct);
+        });
     }
 
     public async Task Stop(long accountId)
     {
-        if (!_runners.TryRemove(accountId, out var r)) return;
+        Runner? r;
+        lock (_runnerGate)
+        {
+            if (!_runners.TryRemove(accountId, out r)) return;
+        }
         await StopRunner(r);
         // unlinked or its user deleted: whatever it reported as playing no longer holds
         gameMode.Report($"steam:{r.Account.SteamId}", false, null);
@@ -106,9 +120,12 @@ public sealed class SteamAccounts(
     private static async Task StopRunner(Runner r)
     {
         r.Stop.Cancel();
+        var completed = true;
         if (r.Loop is not null)
             try { await r.Loop.WaitAsync(TimeSpan.FromSeconds(10)); }
-            catch (Exception e) when (e is OperationCanceledException or TimeoutException) { }
+            catch (OperationCanceledException) { }
+            catch (TimeoutException) { completed = false; }
+        if (completed) r.Stop.Dispose();
     }
 
     private async Task RunAsync(Runner r, CancellationToken ct)
@@ -160,7 +177,7 @@ public sealed class SteamAccounts(
             store.SetPersona(account.Id, session.PersonaName);
             r.Session = session;
             r.State = new ConnectionState(Connection.Connected, null, Now, null, 0);
-            r.DownSince = 0;
+            Interlocked.Exchange(ref r.DownSince, 0);
             log.LogInformation("Steam account {Account} connected", account.AccountName);
 
             void Playing(uint app)
@@ -188,8 +205,10 @@ public sealed class SteamAccounts(
             {
                 session.PlayingChanged -= Playing;
                 r.Session = null;
-                r.DownSince = Now;
-                gameMode.Report(source, false, null);
+                Interlocked.Exchange(ref r.DownSince, Now);
+                // don't clear game mode if a replacement runner has already connected
+                if (!_runners.TryGetValue(r.Account.Id, out var current) || ReferenceEquals(current, r) || current.Session is null)
+                    gameMode.Report(source, false, null);
                 await session.DisposeAsync();
             }
             if (ct.IsCancellationRequested) return;

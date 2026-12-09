@@ -32,8 +32,12 @@ public static class AccountContext
 
         if (ctx.SessionToken() is { Length: > 0 } token)
         {
-            var user = ctx.RequestServices.GetRequiredService<Sessions>().Resolve(token);
-            if (user is not null) ctx.Items[Key] = user;
+            var user = ctx.RequestServices.GetRequiredService<Sessions>().Resolve(token, out var extended);
+            if (user is not null)
+            {
+                ctx.Items[Key] = user;
+                if (extended) ctx.SetSessionCookie(token);
+            }
             else ctx.Response.Cookies.Delete(Sessions.Cookie);
         }
 

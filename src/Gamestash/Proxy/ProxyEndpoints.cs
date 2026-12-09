@@ -42,12 +42,13 @@ public static class ProxyEndpoints
 
         // live view: one snapshot per second as server-sent events, and an event "changes" whenever games,
         // storage or the download queue changed (pages reload what they show)
-        g.MapGet("/live", async (HttpContext ctx, Traffic traffic, Web.Changes changes, IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> json) =>
+        g.MapGet("/live", async (HttpContext ctx, Traffic traffic, Web.Changes changes, IHostApplicationLifetime lifetime, IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> json) =>
         {
             ctx.Response.ContentType = "text/event-stream";
             ctx.Response.Headers.CacheControl = "no-cache";
             ctx.Response.Headers["X-Accel-Buffering"] = "no";
-            var ct = ctx.RequestAborted;
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, lifetime.ApplicationStopping);
+            var ct = linked.Token;
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
             Web.Revisions? sent = null;
             try
@@ -64,9 +65,9 @@ public static class ProxyEndpoints
                     await ctx.Response.Body.FlushAsync(ct);
                 } while (await timer.WaitForNextTickAsync(ct));
             }
-            catch (OperationCanceledException)
+            catch (Exception e) when (e is OperationCanceledException or IOException)
             {
-                // the page was closed
+                // the page was closed or the server is stopping
             }
         });
     }

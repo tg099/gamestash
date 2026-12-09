@@ -196,13 +196,14 @@ public static class SteamFeature
         var admin = app.MapGroup("/api/steam").RequireAccount(admin: true);
 
         admin.MapPost("/games/{id:long}/reverse", (long id, HttpContext ctx, ReverseImport ri, CancellationToken ct) =>
-            ri.StartAsync((uint)id, ctx.Account()!.Id, ct));
-        admin.MapGet("/games/{id:long}/reverse", (long id, ReverseGuard guard) => guard.Stats((uint)id));
+            ri.StartAsync(SteamEndpoints.AppId(id), ctx.Account()!.Id, ct));
+        admin.MapGet("/games/{id:long}/reverse", (long id, ReverseGuard guard) => guard.Stats(SteamEndpoints.AppId(id)));
         // takes the rebuilt chunks out again (what PCs turned down is gone already)
         admin.MapDelete("/games/{id:long}/reverse", (long id, ReverseGuard guard, ReverseImport ri, Gamestash.Proxy.CacheStore cache) =>
         {
-            ri.Drop((uint)id);
-            var ids = guard.Forget((uint)id).Select(u => cache.Find("steam", u)?.Id).OfType<long>().ToList();
+            var appId = SteamEndpoints.AppId(id);
+            ri.Drop(appId);
+            var ids = guard.Forget(appId).Select(u => cache.Find("steam", u)?.Id).OfType<long>().ToList();
             return new { Removed = ids.Count, Bytes = cache.Delete(ids) };
         });
         // a whole Steam library on a PC: which of its installed games are worth taking over

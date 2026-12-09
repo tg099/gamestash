@@ -113,7 +113,7 @@ public sealed class ManifestStore(GamestashConfig config, SteamStore store, ILog
         var depot = BinaryPrimitives.ReadUInt32LittleEndian(span[o..]); o += 4;
         var manifest = BinaryPrimitives.ReadUInt64LittleEndian(span[o..]); o += 8;
         var count = BinaryPrimitives.ReadInt32LittleEndian(span[o..]); o += 4;
-        if (count < 0 || span.Length != o + count * 28) throw new InvalidDataException("truncated chunk list");
+        if (count < 0 || span.Length != o + (long)count * 28) throw new InvalidDataException("truncated chunk list");
         var chunks = new ChunkRef[count];
         for (var i = 0; i < count; i++)
         {

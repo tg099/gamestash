@@ -65,9 +65,11 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
     /// flight (prefill) loses its throttle the moment an unthrottled caller (a PC) joins: from then on it
     /// runs at full speed, so a PC never waits at prefill pace for a slice the prefill happened to start.
     /// </summary>
-    private sealed class Flight(IByteThrottle? throttle)
+    private sealed class Flight(IByteThrottle? throttle) : IDisposable
     {
+        private readonly Lock _gate = new();
         private readonly CancellationTokenSource _lifted = new();
+        private bool _disposed;
         public Lazy<Task<SliceResult>> Task = null!;
         public volatile IByteThrottle? Throttle = throttle;
         public CancellationToken Lifted => _lifted.Token;
@@ -75,8 +77,22 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         public void Lift()
         {
             if (Throttle is null) return;
-            Throttle = null;
-            _lifted.Cancel();
+            lock (_gate)
+            {
+                if (_disposed || Throttle is null) return;
+                Throttle = null;
+                _lifted.Cancel();
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (_gate)
+            {
+                if (_disposed) return;
+                _disposed = true;
+                _lifted.Dispose();
+            }
         }
     }
 
@@ -89,14 +105,15 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         if (meta is not null && store.FindSlice(meta.Id, idx) is { } loc)
             return Task.FromResult<SliceResult>(new StoredSlice(meta.Id, loc, meta.Total, FromCache: true));
 
+        // the disk refused a write moments ago: nothing is downloaded only to be thrown away
+        if (Environment.TickCount64 < Volatile.Read(ref _unstorableUntil))
+            return Task.FromResult<SliceResult>(new UnstorableSlice(store.WriteProblem ?? "the cache can't store"));
+
         var key = (req.Key.Ident, req.Key.Uri, idx);
         var flight = _inflight.GetOrAdd(key, _ =>
         {
             var f = new Flight(throttle);
-            // the disk refused a write moments ago: nothing is downloaded only to be thrown away
-            f.Task = Environment.TickCount64 < Volatile.Read(ref _unstorableUntil)
-                ? new Lazy<Task<SliceResult>>(() => Task.FromResult<SliceResult>(new UnstorableSlice(store.WriteProblem ?? "the cache can't store")))
-                : new Lazy<Task<SliceResult>>(() => Task.Run(() => FetchAsync(req, idx, f)));
+            f.Task = new Lazy<Task<SliceResult>>(() => Task.Run(() => FetchAsync(req, idx, f)));
             return f;
         });
         if (throttle is null) flight.Lift();
@@ -134,6 +151,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         {
             if (counted) traffic.UpstreamEnded();
             _parallel.Release();
+            flight.Dispose();
             TryDelete(temp);
         }
     }
@@ -212,6 +230,24 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
                             log.LogWarning("Unexpected range {Range} from {Host}{Uri}", range, req.Key.Host, req.Key.Uri);
                             return new FailedSlice(502, [], null);
                         }
+                        if (meta is not null && meta.Total != range.Length)
+                        {
+                            // the file changed upstream mid-slice: restart cleanly from the beginning of the slice
+                            if (attempt >= MaxAttempts) return new FailedSlice(502, [], null);
+                            try
+                            {
+                                file.SetLength(0);
+                                file.Position = 0;
+                            }
+                            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                            {
+                                throw new CacheWriteException(e);
+                            }
+                            got = 0;
+                            meta = null;
+                            expected = null;
+                            continue;
+                        }
                         meta ??= MetaOf(res, range.Length);
                         expected ??= Math.Min(CacheStore.SliceSize, range.Length.Value - start);
                     }
@@ -281,6 +317,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
 
                 if (got >= expected) break;
                 if (attempt >= MaxAttempts) return Bad(req, null);
+                await Backoff(attempt, ct);
             }
 
             try

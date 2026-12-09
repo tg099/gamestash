@@ -113,7 +113,7 @@ public static class SteamEndpoints
         {
             var me = ctx.Account()!;
             var snap = library.Current;
-            var appId = (uint)id;
+            var appId = AppId(id);
             var app = snap.App(appId) ?? throw ApiException.NotFound();
             var row = store.Game(appId);
             var settings = loader.SettingsOf(appId);
@@ -160,7 +160,7 @@ public static class SteamEndpoints
         admin.MapPut("/games/{id:long}/settings", async (long id, GameOverride body, SteamStore store, SteamLibrary library, SteamWatcher watcher, GameLoader loader,
             IPrefillQueue queue, ILogger<SteamWatcher> log, CancellationToken ct) =>
         {
-            var appId = (uint)id;
+            var appId = AppId(id);
             if (library.Current.App(appId) is null) throw ApiException.NotFound();
             if (body.UpdateMode is { } m && !UpdateModes.Valid(m)) throw ApiException.BadRequest("input_invalid");
             if (body.PlayedDays is < 1 or > 3650) throw ApiException.BadRequest("input_invalid");
@@ -186,12 +186,12 @@ public static class SteamEndpoints
             return Results.NoContent();
         });
 
-        g.MapPost("/games/{id:long}/check", async (long id, GameLoader loader, CancellationToken ct) => (await loader.CheckAsync((uint)id, ct)).State);
-        g.MapGet("/games/{id:long}/preview", (long id, GameLoader loader, CancellationToken ct) => loader.PreviewAsync((uint)id, ct));
+        g.MapPost("/games/{id:long}/check", async (long id, GameLoader loader, CancellationToken ct) => (await loader.CheckAsync(AppId(id), ct)).State);
+        g.MapGet("/games/{id:long}/preview", (long id, GameLoader loader, CancellationToken ct) => loader.PreviewAsync(AppId(id), ct));
 
         admin.MapPost("/games/{id:long}/load", async (long id, LoadInput req, HttpContext ctx, SteamStore store, GameLoader loader, CancellationToken ct) =>
         {
-            var appId = (uint)id;
+            var appId = AppId(id);
             if (req.Follow) store.SetFollow(appId, true);
             try
             {
@@ -207,7 +207,7 @@ public static class SteamEndpoints
 
         admin.MapPut("/games/{id:long}/follow", async (long id, FollowInput req, SteamStore store, SteamWatcher watcher, IPrefillQueue queue, CancellationToken ct) =>
         {
-            var appId = (uint)id;
+            var appId = AppId(id);
             if (req.Follow)
             {
                 store.SetFollow(appId, true);
@@ -221,26 +221,27 @@ public static class SteamEndpoints
 
         admin.MapPost("/games/{id:long}/dismiss", (long id, SteamStore store) =>
         {
-            store.SetMark((uint)id, "dismissed");
+            store.SetMark(AppId(id), "dismissed");
             return Results.NoContent();
         });
 
         // an update waiting in "ask" mode: load it, or skip this version
         admin.MapPost("/games/{id:long}/pending", async (long id, SteamStore store, GameLoader loader, CancellationToken ct) =>
         {
-            var job = await loader.LoadAsync((uint)id, PrefillReason.Update, null, ct);
+            var job = await loader.LoadAsync(AppId(id), PrefillReason.Update, null, ct);
             return new { Job = job };
         });
         admin.MapDelete("/games/{id:long}/pending", (long id, SteamStore store) =>
         {
-            var row = store.Game((uint)id);
-            if (SteamStore.PendingOf(row) is { } p) store.SetLoaded((uint)id, p.Manifests);
+            var appId = AppId(id);
+            var row = store.Game(appId);
+            if (SteamStore.PendingOf(row) is { } p) store.SetLoaded(appId, p.Manifests);
             return Results.NoContent();
         });
 
         // ------------------------------------------------------------ requests
         g.MapPost("/games/{id:long}/request", async (long id, HttpContext ctx, SteamRequests requests, CancellationToken ct) =>
-            requests.View(await requests.RequestAsync(ctx.Account()!, (uint)id, ct)));
+            requests.View(await requests.RequestAsync(ctx.Account()!, AppId(id), ct)));
 
         g.MapGet("/requests", (HttpContext ctx, SteamStore store, SteamRequests requests) =>
         {
@@ -304,6 +305,9 @@ public static class SteamEndpoints
         admin.MapPost("/cdn/measure", async (SteamAccounts accounts, CdnRanking cdn, CancellationToken ct) =>
             await cdn.MeasureAsync(accounts.SessionFor() ?? throw ApiException.Conflict("steam_offline"), ct));
     }
+
+    internal static uint AppId(long id) =>
+        id is > 0 and <= uint.MaxValue ? (uint)id : throw ApiException.NotFound();
 
     private static SteamAccount Mine(HttpContext ctx, SteamStore store, long id)
     {

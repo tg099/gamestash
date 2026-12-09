@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Gamestash.Platforms;
+using Gamestash.Proxy;
 
 namespace Gamestash.Epic;
 
@@ -92,7 +93,7 @@ public sealed partial class EpicSdl(GamestashConfig config, IHttpClientFactory h
                     using var doc = JsonDocument.Parse(await client.GetStringAsync($"{Api}sdl/{Uri.EscapeDataString(app)}.json", ct));
                     games[app] = Parse(doc.RootElement);
                 }
-                catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+                catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
                 {
                     log.LogDebug("Epic download definition of {App} not read: {Message}", app, e.Message);
                     if (old.Games.TryGetValue(app, out var keep)) games[app] = keep;
@@ -104,7 +105,7 @@ public sealed partial class EpicSdl(GamestashConfig config, IHttpClientFactory h
             await System.IO.File.WriteAllTextAsync(tmp, JsonSerializer.Serialize(fresh), ct);
             System.IO.File.Move(tmp, File, overwrite: true);
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException or IOException or TaskCanceledException && !ct.IsCancellationRequested)
+        catch (Exception e) when (e is HttpRequestException or JsonException or IOException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
         {
             log.LogInformation("Epic download definitions not refreshed: {Message}", e.Message);
         }

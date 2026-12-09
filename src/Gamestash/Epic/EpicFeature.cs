@@ -47,6 +47,7 @@ public static class EpicFeature
         services.AddSingleton<EpicApi>();
         services.AddSingleton<EpicSdl>();
         services.AddSingleton<EpicAccounts>();
+        services.AddSingleton<IUserCleanup, EpicUserCleanup>();
         services.AddPlatform<EpicPlatform>(EpicPlatform.Key);
         return services;
     }
@@ -93,5 +94,15 @@ public static class EpicFeature
             return Results.NoContent();
         });
         return app;
+    }
+}
+
+internal sealed class EpicUserCleanup(EpicAccounts accounts, PlatformWatcher watcher) : IUserCleanup
+{
+    public Task UserDeletedAsync(long userId)
+    {
+        accounts.ForgetDeleted();
+        watcher.Poke(EpicPlatform.Key);
+        return Task.CompletedTask;
     }
 }

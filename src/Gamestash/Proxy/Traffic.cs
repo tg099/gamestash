@@ -23,10 +23,10 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
     private long _upstreamBytes;
     private int _upstreamActive;
     private double _line = settings.Get<double>(LineKey);
-    private Snapshot _snapshot = Snapshot.Empty;
+    private volatile Snapshot _snapshot = Snapshot.Empty;
 
     /// <summary>Learned speed of the internet line in bytes per second (0 until measured).</summary>
-    public double LineBytesPerSecond => _line;
+    public double LineBytesPerSecond => Volatile.Read(ref _line);
 
     public Snapshot Current => _snapshot;
 
@@ -84,9 +84,19 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
     {
         var group = CacheGroups.Of(service, host, uri);
         var key = $"{client}|{service}|{group}";
-        var s = _sessions.GetOrAdd(key, _ => new Session(client, service, group, host, Now));
-        Interlocked.Increment(ref s.Active);
-        s.LastSeen = Now;
+        Session s;
+        while (true)
+        {
+            s = _sessions.GetOrAdd(key, _ => new Session(client, service, group, host, Now));
+            var cur = Volatile.Read(ref s.Active);
+            if (cur < 0)
+            {
+                _sessions.TryRemove(new KeyValuePair<string, Session>(key, s));
+                continue;
+            }
+            if (Interlocked.CompareExchange(ref s.Active, cur + 1, cur) == cur) break;
+        }
+        Volatile.Write(ref s.LastSeen, Now);
         var day = daily ? _daily.GetOrAdd((Today, service), _ => new Counter()) : new Counter();
         Interlocked.Increment(ref day.Requests);
         var device = _devices.GetOrAdd(client, _ => new Device());
@@ -112,8 +122,8 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
 
         public void Dispose()
         {
+            Volatile.Write(ref session.LastSeen, owner.Now);
             Interlocked.Decrement(ref session.Active);
-            session.LastSeen = owner.Now;
         }
     }
 
@@ -185,7 +195,8 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
     private void Learn(long bytesThisSecond)
     {
         if (Volatile.Read(ref _upstreamActive) < 4 || bytesThisSecond <= 0) return;
-        _line = _line <= 0 ? bytesThisSecond : _line * 0.97 + bytesThisSecond * 0.03;
+        var cur = Volatile.Read(ref _line);
+        Volatile.Write(ref _line, cur <= 0 ? bytesThisSecond : cur * 0.97 + bytesThisSecond * 0.03);
     }
 
     private void Sample(long internet)
@@ -201,10 +212,12 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
             s.MissRate = s.MissRate * 0.5 + (miss - s.PrevMiss) * 0.5;
             s.PrevHit = hit;
             s.PrevMiss = miss;
-            var view = new SessionView(s.Client, s.Service, s.Group, s.Host, s.Started, s.LastSeen, hit, miss, s.HitRate, s.MissRate, Volatile.Read(ref s.Active) > 0);
-            if (Volatile.Read(ref s.Active) == 0 && now - s.LastSeen > Idle.TotalSeconds)
+            var lastSeen = Volatile.Read(ref s.LastSeen);
+            var active = Volatile.Read(ref s.Active);
+            var view = new SessionView(s.Client, s.Service, s.Group, s.Host, s.Started, lastSeen, hit, miss, s.HitRate, s.MissRate, active > 0);
+            if (active == 0 && now - lastSeen > Idle.TotalSeconds && Interlocked.CompareExchange(ref s.Active, -1, 0) == 0)
             {
-                if (_sessions.TryRemove(key, out _) && hit + miss > 0)
+                if (_sessions.TryRemove(new KeyValuePair<string, Session>(key, s)) && hit + miss > 0)
                 {
                     _recent.Enqueue(view with { HitSpeed = 0, MissSpeed = 0, Active = false });
                     while (_recent.Count > 20) _recent.TryDequeue(out _);
@@ -215,7 +228,7 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
             live.Add(view);
         }
         live.Sort((a, b) => (b.HitSpeed + b.MissSpeed).CompareTo(a.HitSpeed + a.MissSpeed));
-        _snapshot = new Snapshot(live, _recent.Reverse().ToArray(), served, internet, _line);
+        _snapshot = new Snapshot(live, _recent.Reverse().ToArray(), served, internet, Volatile.Read(ref _line));
     }
 
     private void Flush()
@@ -256,11 +269,14 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
             // past days are written: their counters go
             var today = Today;
             foreach (var (day, service, n, _, _) in days)
-                if (day != today) _daily.TryRemove(new KeyValuePair<(string, string), Counter>((day, service), n));
+                if (day != today && Interlocked.Read(ref n.Hit) == 0 && Interlocked.Read(ref n.Miss) == 0)
+                    _daily.TryRemove(new KeyValuePair<(string, string), Counter>((day, service), n));
             // hosts quiet since the last write too, so the dictionary doesn't keep every host ever seen
             foreach (var (host, n, _, requests) in hosts)
-                if (requests == 0) _unknown.TryRemove(new KeyValuePair<string, Counter>(host, n));
-            if (_line > 0) settings.Set(LineKey, _line);
+                if (requests == 0 && Interlocked.Read(ref n.Requests) == 0 && Interlocked.Read(ref n.Miss) == 0)
+                    _unknown.TryRemove(new KeyValuePair<string, Counter>(host, n));
+            var line = Volatile.Read(ref _line);
+            if (line > 0) settings.Set(LineKey, line);
         }
         catch (Microsoft.Data.Sqlite.SqliteException e)
         {

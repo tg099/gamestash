@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Gamestash.Updates;
 
 /// <summary>Just enough Semantic Versioning to tell whether a release tag is newer ("v1.2.0" vs "1.2.0-rc.1").</summary>
@@ -15,9 +17,9 @@ public readonly record struct SemVer(int Major, int Minor, int Patch, string Pre
         var pre = dash >= 0 ? s[(dash + 1)..] : "";
         var parts = core.Split('.');
         if (parts.Length != 3
-            || !int.TryParse(parts[0], out var major)
-            || !int.TryParse(parts[1], out var minor)
-            || !int.TryParse(parts[2], out var patch)) return false;
+            || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var major)
+            || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var minor)
+            || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var patch)) return false;
         version = new SemVer(major, minor, patch, pre);
         return true;
     }
@@ -38,8 +40,8 @@ public readonly record struct SemVer(int Major, int Minor, int Patch, string Pre
         var b = other.Pre.Split('.');
         for (var i = 0; i < Math.Min(a.Length, b.Length); i++)
         {
-            var an = int.TryParse(a[i], out var ai);
-            var bn = int.TryParse(b[i], out var bi);
+            var an = int.TryParse(a[i], NumberStyles.None, CultureInfo.InvariantCulture, out var ai);
+            var bn = int.TryParse(b[i], NumberStyles.None, CultureInfo.InvariantCulture, out var bi);
             c = an && bn ? ai.CompareTo(bi) : an ? -1 : bn ? 1 : string.CompareOrdinal(a[i], b[i]);
             if (c != 0) return c;
         }

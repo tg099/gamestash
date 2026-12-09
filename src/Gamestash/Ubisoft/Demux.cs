@@ -29,6 +29,7 @@ internal sealed class Demux : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private Task _reader = Task.CompletedTask;
     private int _nextId;
+    private int _disposed;
 
     private Demux(TcpClient tcp, SslStream ssl, ILogger log)
     {
@@ -43,12 +44,18 @@ internal sealed class Demux : IAsyncDisposable
     public static async Task<Demux> ConnectAsync(string ticket, ILogger log, CancellationToken ct)
     {
         var tcp = new TcpClient();
+        SslStream? ssl = null;
+        Demux? d = null;
         try
         {
-            await tcp.ConnectAsync(Host, Port, ct);
-            var ssl = new SslStream(tcp.GetStream());
-            await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = Host }, ct);
-            var d = new Demux(tcp, ssl, log);
+            using (var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                connectCts.CancelAfter(TimeSpan.FromSeconds(15));
+                await tcp.ConnectAsync(Host, Port, connectCts.Token);
+                ssl = new SslStream(tcp.GetStream());
+                await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = Host }, connectCts.Token);
+            }
+            d = new Demux(tcp, ssl, log);
             d._reader = Task.Run(d.ReadLoopAsync);
             await d.SendAsync(new ProtoWriter().Message(2, new ProtoWriter().Message(4, new ProtoWriter().UInt(1, ClientVersion))), ct);
             var rsp = await d.RequestAsync(r => r.Message(2, new ProtoWriter()
@@ -57,15 +64,17 @@ internal sealed class Demux : IAsyncDisposable
                 .Bool(4, false)), ct);
             var auth = rsp.Message(2) ?? throw new InvalidDataException("Demux sent no sign-in answer");
             if (!auth.Bool(1))
-            {
-                await d.DisposeAsync();
                 throw new UbiApiException(auth.Bool(3) ? "Ubisoft account is banned" : "Demux refused the ticket", System.Net.HttpStatusCode.Unauthorized, null);
-            }
             return d;
         }
         catch
         {
-            tcp.Dispose();
+            if (d is not null) await d.DisposeAsync();
+            else
+            {
+                if (ssl is not null) await ssl.DisposeAsync();
+                tcp.Dispose();
+            }
             throw;
         }
     }
@@ -171,6 +180,7 @@ internal sealed class Demux : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _stop.Cancel();
         try
         {

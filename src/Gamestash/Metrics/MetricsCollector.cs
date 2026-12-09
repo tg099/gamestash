@@ -126,7 +126,7 @@ public sealed class MetricsCollector(
         m.Gauge("gamestash_prefill_status", "Download engine state; the current one is 1.");
         foreach (var s in new[] { "running", "starting", "idle", "paused" }) m.Sample(s == status, ("status", s));
         m.Gauge("gamestash_prefill_paused", "Why the engine waits; the current reason is 1.");
-        foreach (var r in new[] { "game_mode", "window", "live", "offline" }) m.Sample(!gate.Open && gate.Reason == r, ("reason", r));
+        foreach (var r in new[] { "game_mode", "window", "daily", "live", "offline", "storage" }) m.Sample(!gate.Open && gate.Reason == r, ("reason", r));
         m.Gauge("gamestash_prefill_bytes_per_second", "Download speed of the engine right now.").Sample(engine.Speed);
         m.Gauge("gamestash_prefill_connections", "Parallel connections of the engine right now.").Sample(engine.Connections);
     }

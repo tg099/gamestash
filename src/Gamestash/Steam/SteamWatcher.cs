@@ -23,6 +23,8 @@ public sealed class SteamWatcher : BackgroundService
     private readonly SemaphoreSlim _reconcile = new(1, 1);
     private readonly SemaphoreSlim _sweeper = new(1, 1);
     private int _sweepWanted;
+    private long _freshAtTicks;
+    private CancellationToken _stopping = CancellationToken.None;
     private DateTimeOffset _lastSweep = DateTimeOffset.MinValue, _lastPlayed = DateTimeOffset.MinValue;
 
     public SteamWatcher(SteamStore store, SteamLibrary library, SteamAccounts accounts, LibrarySync sync, GameLoader loader, CdnRanking cdn, Db db,
@@ -38,7 +40,7 @@ public sealed class SteamWatcher : BackgroundService
         _time = time;
         _log = log;
         accounts.SessionReady += OnSession;
-        sync.Purchased += (account, apps) => _ = Task.Run(() => OnPurchasedAsync(apps, CancellationToken.None));
+        sync.Purchased += (account, apps) => _ = Task.Run(() => OnPurchasedAsync(apps, _stopping));
         // a download went through: the game's numbers are counted again at once (the manifests are on disk)
         queue.JobFinished += job =>
         {
@@ -61,11 +63,12 @@ public sealed class SteamWatcher : BackgroundService
     private async Task OnSession(SteamAccount account, ISteamSession session)
     {
         await _sync.OnSessionAsync(account, session);
-        await SweepAsync(CancellationToken.None);
+        await SweepAsync(_stopping);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        _stopping = stoppingToken;
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), _time);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
@@ -97,7 +100,11 @@ public sealed class SteamWatcher : BackgroundService
     /// When the product info was last known to be current: every change Steam reported up to then has been
     /// fetched. Tidying up relies on it (what is "old" depends on knowing the current versions).
     /// </summary>
-    public DateTimeOffset? FreshAt { get; private set; }
+    public DateTimeOffset? FreshAt
+    {
+        get => Interlocked.Read(ref _freshAtTicks) is > 0 and var t ? new DateTimeOffset(t, TimeSpan.Zero) : null;
+        private set => Interlocked.Exchange(ref _freshAtTicks, value?.UtcTicks ?? 0);
+    }
 
     /// <summary>PICS: which apps changed since the last change number; refetch the ones we know.</summary>
     internal async Task ChangesAsync(ISteamSession session, CancellationToken ct)
@@ -151,14 +158,18 @@ public sealed class SteamWatcher : BackgroundService
     /// </summary>
     public void SweepSoon()
     {
+        if (_stopping.IsCancellationRequested) return;
         Interlocked.Exchange(ref _sweepWanted, 1);
         if (!_sweeper.Wait(0)) return;
         _ = Task.Run(async () =>
         {
             try
             {
-                while (Interlocked.Exchange(ref _sweepWanted, 0) == 1)
-                    await SweepAsync(CancellationToken.None);
+                while (!_stopping.IsCancellationRequested && Interlocked.Exchange(ref _sweepWanted, 0) == 1)
+                    await SweepAsync(_stopping);
+            }
+            catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
+            {
             }
             catch (Exception e)
             {
@@ -168,7 +179,7 @@ public sealed class SteamWatcher : BackgroundService
             {
                 _sweeper.Release();
             }
-            if (Volatile.Read(ref _sweepWanted) == 1) SweepSoon();
+            if (!_stopping.IsCancellationRequested && Volatile.Read(ref _sweepWanted) == 1) SweepSoon();
         });
     }
 

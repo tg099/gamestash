@@ -61,7 +61,7 @@ public sealed class PlatformLoader(
         {
             plan = await platform.PlanAsync(PlatformStore.TitleOf(row), SettingsOf(row.Service, row).Choices, ct);
         }
-        catch (Exception e) when (e is HttpRequestException or CacheFileException or InvalidDataException or TaskCanceledException && !ct.IsCancellationRequested)
+        catch (Exception e) when (e is HttpRequestException or CacheFileException or InvalidDataException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
         {
             log.LogInformation("Plan for {Service} {Game} failed: {Message}", row.Service, row.GameId, e.Message);
             throw ApiException.Conflict("platform_unreachable");

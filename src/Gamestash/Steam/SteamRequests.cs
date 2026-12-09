@@ -11,6 +11,8 @@ namespace Gamestash.Steam;
 /// </summary>
 public sealed class SteamRequests(SteamStore store, SteamLibrary library, GameLoader loader, UserStore users, INotifier notifier, ILogger<SteamRequests> log)
 {
+    private readonly Lock _requestLock = new();
+
     public long QuotaOf(long userId) => store.Quotas().TryGetValue(userId, out var q) ? q : store.Defaults().DefaultQuota;
 
     /// <summary>What a user's open and approved requests take today (current sizes of those games).</summary>
@@ -22,17 +24,23 @@ public sealed class SteamRequests(SteamStore store, SteamLibrary library, GameLo
     public async Task<RequestRow> RequestAsync(User user, uint appId, CancellationToken ct)
     {
         if (library.Current.App(appId) is not { IsGame: true } app) throw ApiException.NotFound();
-        if (store.Game(appId) is { Follow: true }) throw ApiException.Conflict("steam_already_followed");
-        var size = SizeOf(appId) ?? 0;
-        var existing = store.Requests().FirstOrDefault(r => r.UserId == user.Id && r.AppId == appId && r.Status is "pending" or "approved");
-        if (existing is not null) return existing;
-        if (!Rules.FitsQuota(QuotaOf(user.Id), UsedBy(user.Id), size)) throw ApiException.BadRequest("steam_quota");
+        long size;
+        bool approve;
+        RequestRow row;
+        lock (_requestLock)
+        {
+            if (store.Game(appId) is { Follow: true }) throw ApiException.Conflict("steam_already_followed");
+            size = SizeOf(appId) ?? 0;
+            var existing = store.Requests().FirstOrDefault(r => r.UserId == user.Id && r.AppId == appId && r.Status is "pending" or "approved");
+            if (existing is not null) return existing;
+            if (!Rules.FitsQuota(QuotaOf(user.Id), UsedBy(user.Id), size)) throw ApiException.BadRequest("steam_quota");
 
-        var approve = user.IsAdmin || store.Defaults().AutoApprove;
-        var row = store.AddRequest(user.Id, appId, size, approve ? "approved" : "pending");
+            approve = user.IsAdmin || store.Defaults().AutoApprove;
+            row = store.AddRequest(user.Id, appId, size, approve ? "approved" : "pending");
+        }
         if (approve) await ApproveAsync(row.Id, user.IsAdmin ? user.Id : null, ct);
         else notifier.Notify(NoticeKind.GameRequested, t => t.GameRequested(user.DisplayName, app.Name, size));
-        return store.Request(row.Id)!;
+        return store.Request(row.Id) ?? row;
     }
 
     public async Task ApproveAsync(long id, long? by, CancellationToken ct)

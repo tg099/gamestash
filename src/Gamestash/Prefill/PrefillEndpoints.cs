@@ -74,10 +74,19 @@ public static class PrefillEndpoints
         g.MapPost("/jobs/{id:long}/resume", (long id, HttpContext ctx, PrefillStore store, PrefillEngine engine) =>
             Act(id, ctx, store, engine, () => store.Resume(id), "prefill_job_closed"));
         g.MapPost("/jobs/{id:long}/top", (long id, HttpContext ctx, PrefillStore store, PrefillEngine engine) =>
-            Act(id, ctx, store, engine, () => store.Top(id) || true, "prefill_job_closed"));
+            Act(id, ctx, store, engine, () =>
+                store.Top(id) || store.Get(id) is { State: JobStates.Waiting or JobStates.Running or JobStates.Paused }, "prefill_job_closed"));
         // an open job is cancelled, a finished one leaves the list
         g.MapDelete("/jobs/{id:long}", (long id, HttpContext ctx, PrefillStore store, PrefillEngine engine) =>
-            Act(id, ctx, store, engine, () => store.Cancel(id) || store.Remove(id), "not_found"));
+            Act(id, ctx, store, engine, () =>
+            {
+                if (store.Cancel(id))
+                {
+                    engine.Forget(id);
+                    return true;
+                }
+                return store.Remove(id);
+            }, "not_found"));
 
         var admin = app.MapGroup("/api/prefill").RequireAccount(admin: true);
         admin.MapPost("/clear", (PrefillStore store) => new { Removed = store.ClearFinished() });

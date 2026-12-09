@@ -48,8 +48,16 @@ public sealed class NoticeGate
             if (_seen.TryGetValue(key, out var seen) && now - seen < Repeat) return Verdict.Duplicate;
 
             if (_refilled == DateTimeOffset.MinValue) _refilled = now;
-            _tokens = Math.Min(Burst, _tokens + (now - _refilled) / Refill);
-            _refilled = now;
+            if (now > _refilled)
+            {
+                _tokens = Math.Min(Burst, _tokens + (now - _refilled) / Refill);
+                _refilled = now;
+            }
+            else if (now < _refilled)
+            {
+                // clock jumped backwards: keep current tokens and resync baseline
+                _refilled = now;
+            }
             if (_tokens < 1) return Verdict.RateLimited;
 
             _tokens -= 1;

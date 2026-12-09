@@ -33,6 +33,7 @@ public static class UbisoftFeature
     {
         services.AddSingleton<UbisoftApi>();
         services.AddSingleton<UbisoftAccounts>();
+        services.AddSingleton<IUserCleanup, UbisoftUserCleanup>();
         services.AddPlatform<UbisoftPlatform>(UbisoftPlatform.Key);
         services.AddSingleton<IUrlSigner>(sp => sp.GetRequiredService<UbisoftPlatform>());
         return services;
@@ -88,5 +89,15 @@ public static class UbisoftFeature
             return Results.NoContent();
         });
         return app;
+    }
+}
+
+internal sealed class UbisoftUserCleanup(UbisoftAccounts accounts, PlatformWatcher watcher) : IUserCleanup
+{
+    public Task UserDeletedAsync(long userId)
+    {
+        accounts.ForgetDeleted(userId);
+        watcher.Poke(UbisoftPlatform.Key);
+        return Task.CompletedTask;
     }
 }

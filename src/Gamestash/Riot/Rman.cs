@@ -38,9 +38,14 @@ public sealed class RmanManifest
         if (offset < 28 || (long)offset + length > data.Length || bodyLength > 1u << 30) throw new InvalidDataException("Riot manifest is cut short");
 
         var body = new byte[bodyLength];
-        using (var z = new ZstdSharp.Decompressor())
+        try
         {
+            using var z = new ZstdSharp.Decompressor();
             if (z.Unwrap(data.Slice((int)offset, (int)length), body) != bodyLength) throw new InvalidDataException("Riot manifest body has the wrong size");
+        }
+        catch (ZstdSharp.ZstdException e)
+        {
+            throw new InvalidDataException("Riot manifest body could not be decompressed", e);
         }
 
         var fb = new FlatBuffer(body);
@@ -63,7 +68,13 @@ public sealed class RmanManifest
     {
         public int Root() => Ref(0);
 
-        private int Ref(int at) => checked(at + (int)BinaryPrimitives.ReadUInt32LittleEndian(Span(at, 4)));
+        private int Ref(int at)
+        {
+            var rel = BinaryPrimitives.ReadUInt32LittleEndian(Span(at, 4));
+            var target = (long)at + rel;
+            if (target > buf.Length) throw new InvalidDataException("Riot manifest points outside itself");
+            return (int)target;
+        }
 
         private ReadOnlySpan<byte> Span(int at, int length) =>
             at >= 0 && length >= 0 && (long)at + length <= buf.Length ? buf.AsSpan(at, length) : throw new InvalidDataException("Riot manifest points outside itself");
@@ -89,24 +100,26 @@ public sealed class RmanManifest
         {
             if (Field(table, index) is not (var at and >= 0)) return "";
             var s = Ref(at);
-            var len = (int)BinaryPrimitives.ReadUInt32LittleEndian(Span(s, 4));
-            return Encoding.UTF8.GetString(Span(s + 4, len));
+            var rawLen = BinaryPrimitives.ReadUInt32LittleEndian(Span(s, 4));
+            if (rawLen > buf.Length) throw new InvalidDataException("Riot manifest string out of bounds");
+            return Encoding.UTF8.GetString(Span(s + 4, (int)rawLen));
         }
 
         private (int Start, int Count) Vector(int table, int index)
         {
             if (Field(table, index) is not (var at and >= 0)) return (0, 0);
             var v = Ref(at);
-            var count = (int)BinaryPrimitives.ReadUInt32LittleEndian(Span(v, 4));
-            if (count < 0 || count > buf.Length) throw new InvalidDataException("Riot manifest has a broken list");
-            return (v + 4, count);
+            var rawCount = BinaryPrimitives.ReadUInt32LittleEndian(Span(v, 4));
+            if (rawCount > (uint)buf.Length) throw new InvalidDataException("Riot manifest has a broken list");
+            return (v + 4, (int)rawCount);
         }
 
         public ulong[] U64s(int table, int index)
         {
             var (start, count) = Vector(table, index);
-            var list = new ulong[count];
+            if ((long)count * 8 > buf.Length - start) throw new InvalidDataException("Riot manifest points outside itself");
             var span = Span(start, count * 8);
+            var list = new ulong[count];
             for (var i = 0; i < count; i++) list[i] = BinaryPrimitives.ReadUInt64LittleEndian(span[(i * 8)..]);
             return list;
         }
@@ -114,6 +127,7 @@ public sealed class RmanManifest
         public T[] Tables<T>(int table, int index, Func<int, T> read)
         {
             var (start, count) = Vector(table, index);
+            if ((long)count * 4 > buf.Length - start) throw new InvalidDataException("Riot manifest points outside itself");
             var list = new T[count];
             for (var i = 0; i < count; i++) list[i] = read(Ref(start + i * 4));
             return list;

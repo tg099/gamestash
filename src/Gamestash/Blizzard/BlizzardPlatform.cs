@@ -92,7 +92,7 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
                 var v = await VersionAsync(code, fresh: true, ct);
                 titles.Add(new PlatformTitle(code, NameOf(code), tall, wide, v.Label, [], null));
             }
-            catch (Exception e) when (e is HttpRequestException or InvalidDataException or TaskCanceledException && !ct.IsCancellationRequested)
+            catch (Exception e) when (e is HttpRequestException or InvalidDataException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
             {
                 log.LogInformation("Battle.net {Product}: version not read: {Message}", code, e.Message);
                 failed ??= e;
@@ -140,7 +140,7 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
             while (n < buf.Length && await body.ReadAsync(buf.AsMemory(n), ct) is var read and > 0) n += read;
             url = OgImage(System.Text.Encoding.UTF8.GetString(buf, 0, n), res.RequestMessage?.RequestUri ?? new Uri(page)) ?? url;
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
         {
             log.LogDebug("Battle.net page of {Product} not read: {Message}", product.Code, e.Message);
         }
@@ -174,7 +174,7 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
         {
             return await client.GetStringAsync($"https://{Region}.version.battle.net/v2/products/{code}/{table}", ct);
         }
-        catch (HttpRequestException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
         {
             return await client.GetStringAsync($"http://{Region}.patch.battle.net:1119/{code}/{table}", ct);
         }

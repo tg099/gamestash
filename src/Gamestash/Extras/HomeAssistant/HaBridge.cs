@@ -60,7 +60,9 @@ public sealed class HaBridge : BackgroundService
     private readonly SemaphoreSlim _kick = new(0);
     private readonly Dictionary<string, string> _sent = [];
     private readonly Lock _lock = new();
+    private readonly Action? _onLangChanged;
     private CancellationTokenSource _session = new();
+    private bool _disposed;
     private volatile HaSettings _current;
     private volatile bool _announce = true;
     private volatile bool _commanded;
@@ -74,11 +76,14 @@ public sealed class HaBridge : BackgroundService
         _language = language;
         // entity names follow the instance's language: announce them again when it changes
         if (language is not null)
-            language.Changed += () =>
+        {
+            _onLangChanged = () =>
             {
                 _announce = true;
-                _kick.Release();
+                ReleaseKick();
             };
+            language.Changed += _onLangChanged;
+        }
         _settings = settings;
         _readings = readings;
         _signals = signals;
@@ -102,8 +107,17 @@ public sealed class HaBridge : BackgroundService
     {
         _settings.Set(HaSettings.Key, s);
         _current = s;
-        lock (_lock) _session.Cancel();
-        _kick.Release();
+        lock (_lock)
+        {
+            if (!_disposed) _session.Cancel();
+        }
+        ReleaseKick();
+    }
+
+    private void ReleaseKick()
+    {
+        try { _kick.Release(); }
+        catch (ObjectDisposedException) { }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -212,17 +226,21 @@ public sealed class HaBridge : BackgroundService
 
     internal Task OnMessageAsync(HaSettings s, string topic, string payload)
     {
+        var text = payload.Trim();
         if (topic == HaDiscovery.GameModeCommand)
         {
-            var on = payload.Trim().Equals("ON", StringComparison.OrdinalIgnoreCase);
-            _commanded = on;
-            _signals.Report("mqtt", on, "Home Assistant");
-            _kick.Release();
+            if (text.Equals("ON", StringComparison.OrdinalIgnoreCase) || text.Equals("OFF", StringComparison.OrdinalIgnoreCase))
+            {
+                var on = text.Equals("ON", StringComparison.OrdinalIgnoreCase);
+                _commanded = on;
+                _signals.Report("mqtt", on, "Home Assistant");
+                ReleaseKick();
+            }
         }
-        else if (topic == $"{s.Prefix.Trim('/')}/status" && payload.Trim().Equals("online", StringComparison.OrdinalIgnoreCase))
+        else if (topic == $"{s.Prefix.Trim('/')}/status" && text.Equals("online", StringComparison.OrdinalIgnoreCase))
         {
             _announce = true;
-            _kick.Release();
+            ReleaseKick();
         }
         return Task.CompletedTask;
     }
@@ -258,6 +276,19 @@ public sealed class HaBridge : BackgroundService
     {
         await base.StopAsync(cancellationToken);
         _state = _state with { Status = "off" };
+    }
+
+    public override void Dispose()
+    {
+        if (_language is not null && _onLangChanged is not null) _language.Changed -= _onLangChanged;
+        base.Dispose();
+        lock (_lock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _session.Dispose();
+        }
+        _kick.Dispose();
     }
 
     /// <summary>A code the UI explains in plain words, and the technical detail for the curious.</summary>

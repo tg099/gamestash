@@ -148,7 +148,7 @@ if (!HealthFeature.FoldersUsable(config, app.Logger))
 app.Services.GetRequiredService<Db>().Migrate();
 
 // requests on the cache port never touch the web UI's pipeline
-app.MapWhen(ctx => ctx.Connection.LocalPort == config.CachePort, cache =>
+app.MapWhen(ctx => config.CachePort > 0 && ctx.Connection.LocalPort == config.CachePort, cache =>
     cache.Run(ctx => ctx.RequestServices.GetRequiredService<CacheProxy>().HandleAsync(ctx)));
 
 app.UseForwardedHeaders();

@@ -17,18 +17,28 @@ public sealed class SteamLogins(ISteamAuth auth, SteamStore store, TokenVault va
 
     private sealed class Flow(long userId) : ISteamGuard
     {
+        private readonly Lock _cancelLock = new();
+        private readonly CancellationTokenSource _cancel = new();
+        private bool _disposed;
+        private int _cancelled;
+        private long _accountId;
+
         public long UserId { get; } = userId;
         public volatile string State = "starting";
         public volatile string? Url;
         public volatile string? Email;
         public volatile bool CodeWrong;
         public volatile string? Error;
-        public long? AccountId;
+        public long? AccountId
+        {
+            get => Interlocked.Read(ref _accountId) is > 0 and var id ? id : null;
+            set => Interlocked.Exchange(ref _accountId, value ?? 0);
+        }
         public long Started;
-        public TaskCompletionSource<string>? Code;
-        public IAsyncDisposable? Handle;
-        public ICredentialsLogin? Credentials;
-        public readonly CancellationTokenSource Cancel = new();
+        public volatile TaskCompletionSource<string>? Code;
+        public volatile IAsyncDisposable? Handle;
+        public volatile ICredentialsLogin? Credentials;
+        public bool IsCancelled => Volatile.Read(ref _cancelled) != 0;
 
         public Task<string> CodeAsync(string? email, bool previousWrong, CancellationToken ct)
         {
@@ -37,11 +47,31 @@ public sealed class SteamLogins(ISteamAuth auth, SteamStore store, TokenVault va
             Email = email;
             CodeWrong = previousWrong;
             State = "code";
-            Cancel.Token.Register(() => tcs.TrySetCanceled());
+            CancellationTokenRegistration reg = default;
+            var cancelled = false;
+            lock (_cancelLock)
+            {
+                if (_disposed || _cancel.IsCancellationRequested) cancelled = true;
+                else reg = _cancel.Token.Register(() => tcs.TrySetCanceled());
+            }
+            if (cancelled) tcs.TrySetCanceled();
+            else _ = tcs.Task.ContinueWith(_ => reg.Dispose(), TaskScheduler.Default);
             return tcs.Task;
         }
 
         public void ConfirmInApp() => State = "confirm";
+
+        public void CancelAndDispose()
+        {
+            Volatile.Write(ref _cancelled, 1);
+            lock (_cancelLock)
+            {
+                if (_disposed) return;
+                _disposed = true;
+                _cancel.Cancel();
+                _cancel.Dispose();
+            }
+        }
     }
 
     private readonly ConcurrentDictionary<long, Flow> _flows = new();
@@ -56,8 +86,11 @@ public sealed class SteamLogins(ISteamAuth auth, SteamStore store, TokenVault va
             _ = CancelAsync(userId);
             return new View("failed", null, null, null, false, "steam_login_expired", null);
         }
-        return new View(f.State, f.State == "qr" ? f.Url : null, f.State == "qr" && f.Url is { } u ? Qr(u) : null, f.Email, f.CodeWrong, f.Error, f.AccountId);
+        return ViewOf(f);
     }
+
+    private static View ViewOf(Flow f) =>
+        new(f.State, f.State == "qr" ? f.Url : null, f.State == "qr" && f.Url is { } u ? Qr(u) : null, f.Email, f.CodeWrong, f.Error, f.AccountId);
 
     public async Task<View> StartQrAsync(long userId, CancellationToken ct)
     {
@@ -65,6 +98,11 @@ public sealed class SteamLogins(ISteamAuth auth, SteamStore store, TokenVault va
         try
         {
             var qr = await auth.BeginQrAsync(ct);
+            if (f.IsCancelled || !_flows.TryGetValue(userId, out var cur) || !ReferenceEquals(cur, f))
+            {
+                try { await qr.DisposeAsync(); } catch (Exception) { }
+                return Get(userId) ?? ViewOf(f);
+            }
             f.Handle = qr;
             f.Url = qr.Url;
             qr.UrlChanged += url => f.Url = url;
@@ -75,7 +113,7 @@ public sealed class SteamLogins(ISteamAuth auth, SteamStore store, TokenVault va
         {
             Fail(f, e);
         }
-        return Get(userId)!;
+        return Get(userId) ?? ViewOf(f);
     }
 
     public async Task<View> StartPasswordAsync(long userId, string? username, string? password, CancellationToken ct)
@@ -86,6 +124,11 @@ public sealed class SteamLogins(ISteamAuth auth, SteamStore store, TokenVault va
         {
             f.State = "waiting";
             var login = await auth.BeginCredentialsAsync(username.Trim(), password, f, ct);
+            if (f.IsCancelled || !_flows.TryGetValue(userId, out var cur) || !ReferenceEquals(cur, f))
+            {
+                try { await login.DisposeAsync(); } catch (Exception) { }
+                return Get(userId) ?? ViewOf(f);
+            }
             f.Handle = login;
             f.Credentials = login;
             _ = Finish(f, login.Result);
@@ -96,7 +139,7 @@ public sealed class SteamLogins(ISteamAuth auth, SteamStore store, TokenVault va
         }
         // give Steam a moment: a wrong password or the code question usually comes right away
         for (var i = 0; i < 20 && f.State == "waiting"; i++) await Task.Delay(100, ct);
-        return Get(userId)!;
+        return Get(userId) ?? ViewOf(f);
     }
 
     public async Task<View> SendCodeAsync(long userId, string? code, CancellationToken ct)
@@ -126,7 +169,7 @@ public sealed class SteamLogins(ISteamAuth auth, SteamStore store, TokenVault va
         }
         else throw ApiException.Conflict("steam_login_state");
         for (var i = 0; i < 30 && f.State == "waiting"; i++) await Task.Delay(100, ct);
-        return Get(userId)!;
+        return Get(userId) ?? ViewOf(f);
     }
 
     public async Task CancelAsync(long userId)
@@ -144,9 +187,10 @@ public sealed class SteamLogins(ISteamAuth auth, SteamStore store, TokenVault va
 
     private static async Task Dispose(Flow f)
     {
-        f.Cancel.Cancel();
-        if (f.Handle is not null)
-            try { await f.Handle.DisposeAsync(); } catch (Exception) { /* the connection is gone anyway */ }
+        f.CancelAndDispose();
+        var handle = Interlocked.Exchange(ref f.Handle, null);
+        if (handle is not null)
+            try { await handle.DisposeAsync(); } catch (Exception) { /* the connection is gone anyway */ }
     }
 
     private async Task Finish(Flow f, Task<SteamLoginResult> result)
@@ -154,6 +198,7 @@ public sealed class SteamLogins(ISteamAuth auth, SteamStore store, TokenVault va
         try
         {
             var r = await result;
+            if (f.IsCancelled) return;
             var steamId = SteamIdOf(r.RefreshToken) ?? throw new SteamLogonException("no steam id in token", false);
             var account = store.Link(f.UserId, steamId, r.AccountName, vault.Protect(r.RefreshToken));
             accounts.Start(account);
@@ -168,13 +213,15 @@ public sealed class SteamLogins(ISteamAuth auth, SteamStore store, TokenVault va
         }
         catch (Exception e)
         {
-            if (f.Cancel.IsCancellationRequested) return;
+            if (f.IsCancelled) return;
             Fail(f, e);
         }
         finally
         {
-            if (f.Handle is not null)
-                try { await f.Handle.DisposeAsync(); } catch (Exception) { }
+            f.CancelAndDispose();
+            var handle = Interlocked.Exchange(ref f.Handle, null);
+            if (handle is not null)
+                try { await handle.DisposeAsync(); } catch (Exception) { }
         }
     }
 

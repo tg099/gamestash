@@ -61,7 +61,7 @@ public sealed class EpicPlatform(EpicAccounts accounts, EpicApi api, Db db, Cach
             {
                 accounts.RecordPlaytime(a.Id, await api.PlaytimeAsync(token, a.AccountId, ct));
             }
-            catch (HttpRequestException e)
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
             {
                 log.LogDebug("Epic play time of {Name} not read: {Message}", a.DisplayName, e.Message);
             }
@@ -116,7 +116,7 @@ public sealed class EpicPlatform(EpicAccounts accounts, EpicApi api, Db db, Cach
                 {
                     fetched = await api.ItemsAsync(token, ns.Key, ns.Select(a => a.CatalogItemId).Distinct().ToList(), ct);
                 }
-                catch (HttpRequestException e)
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
                 {
                     log.LogInformation("Epic catalog for {Namespace} not read: {Message}", ns.Key, e.Message);
                     continue;

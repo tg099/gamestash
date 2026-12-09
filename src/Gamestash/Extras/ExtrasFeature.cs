@@ -43,7 +43,7 @@ public static class ExtrasFeature
         // DNS setup: exports, the automatic setup (Technitium, Pi-hole, AdGuard Home) and Gamestash's own DNS.
         // Pi-hole and others in the home network often only have a self-made certificate: accepted here, the
         // admin typed the address in themselves
-        services.AddHttpClient(DnsApply.ClientName, c => c.Timeout = TimeSpan.FromSeconds(30))
+        services.AddHttpClient(DnsApply.ClientName, c => c.Timeout = TimeSpan.FromSeconds(70))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator, UseProxy = false })
             .RemoveAllLoggers();
         services.AddSingleton<DnsApply>();

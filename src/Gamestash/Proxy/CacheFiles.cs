@@ -46,7 +46,7 @@ public sealed class CacheFiles(CacheStore store, SliceFetcher fetcher)
         var first = await fetcher.GetAsync(req, store.Find(ident, uri), 0).WaitAsync(ct);
         var s0 = Stored(first, host, uri);
         var total = s0.Total ?? store.Find(ident, uri)?.Total ?? throw new CacheFileException($"{host}{uri}: size unknown");
-        if (total > maxBytes) throw new CacheFileException($"{host}{uri}: {total} bytes is more than expected");
+        if (total < 0 || total > maxBytes) throw new CacheFileException($"{host}{uri}: {total} bytes is more than expected");
         var buf = new byte[total];
         var count = total == 0 ? 0 : (total + CacheStore.SliceSize - 1) / CacheStore.SliceSize;
         for (long idx = 0; idx < count; idx++)
@@ -54,9 +54,10 @@ public sealed class CacheFiles(CacheStore store, SliceFetcher fetcher)
             var s = idx == 0 ? s0 : Stored(await fetcher.GetAsync(req, store.Find(ident, uri), idx).WaitAsync(ct), host, uri);
             // the file changed on the server between two slices: its parts no longer add up
             var at = idx * CacheStore.SliceSize;
-            if (s.Total is { } t && t != total || at + s.Location.Size > total)
+            var expected = (int)Math.Min(CacheStore.SliceSize, total - at);
+            if (s.Total is { } t && t != total || s.Location.Size != expected)
                 throw new CacheFileException($"{host}{uri}: changed while it was being loaded");
-            Read(s.Location, buf.AsSpan((int)at, s.Location.Size));
+            Read(s.Location, buf.AsSpan((int)at, expected));
         }
         return buf;
     }
@@ -65,15 +66,18 @@ public sealed class CacheFiles(CacheStore store, SliceFetcher fetcher)
     public byte[]? TryCached(string ident, string uri, long maxBytes)
     {
         var meta = store.Find(ident, uri);
-        if (meta?.Total is not { } total || total > maxBytes) return null;
+        if (meta?.Total is not { } total || total < 0 || total > maxBytes) return null;
         var buf = new byte[total];
         var count = total == 0 ? 0 : (total + CacheStore.SliceSize - 1) / CacheStore.SliceSize;
         for (long idx = 0; idx < count; idx++)
         {
             if (store.FindSlice(meta.Id, idx, touch: false) is not { } loc) return null;
+            var at = idx * CacheStore.SliceSize;
+            var expected = (int)Math.Min(CacheStore.SliceSize, total - at);
+            if (loc.Size != expected) return null;
             try
             {
-                Read(loc, buf.AsSpan((int)(idx * CacheStore.SliceSize), loc.Size));
+                Read(loc, buf.AsSpan((int)at, expected));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

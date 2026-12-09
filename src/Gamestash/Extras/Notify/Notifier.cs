@@ -172,7 +172,9 @@ public sealed class Notifier : BackgroundService, INotifier
                 var body = await res.Content.ReadAsStringAsync(cts.Token);
                 var code = (int)res.StatusCode;
                 var retry = res.StatusCode == HttpStatusCode.TooManyRequests || code >= 500;
-                var after = res.Headers.RetryAfter?.Delta;
+                var after = res.Headers.RetryAfter is { } rh
+                    ? rh.Delta ?? (rh.Date is { } d && d > _time.GetUtcNow() ? d - _time.GetUtcNow() : null)
+                    : null;
                 result = new SendResult(false, code, $"HTTP {code}{(NoticeMessages.Reason(body) is { } why ? ": " + why : "")}", retry, after);
             }
         }

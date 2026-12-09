@@ -84,7 +84,7 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
                 var r = await ReleaseAsync(p.Id, fresh: true, ct);
                 titles.Add(new PlatformTitle(p.Id, r.Name, null, await CardAsync(r, ct), r.Version, [], null));
             }
-            catch (Exception e) when (e is HttpRequestException or InvalidDataException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+            catch (Exception e) when (e is HttpRequestException or InvalidDataException or JsonException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
             {
                 log.LogInformation("Riot {Product}: release not read: {Message}", p.Id, e.Message);
                 failed ??= e;
@@ -133,7 +133,7 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
                 using var doc = JsonDocument.Parse(await http.CreateClient(PlatformHttp.Name).GetStringAsync(themeUri, ct));
                 card = CardOf(doc.RootElement, themeUri) ?? card;
             }
-            catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+            catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
             {
                 log.LogDebug("Riot theme of {Product} not read: {Message}", r.Product, e.Message);
             }

@@ -246,19 +246,20 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
         if (item.Size == size) return;
         using var c = db.Open();
         using var tx = c.BeginTransaction();
-        c.Execute("UPDATE prefill_items SET size = @size, cached = @cached WHERE id = @Id", new { item.Id, size, cached }, tx);
+        if (c.Execute("UPDATE prefill_items SET size = @size, cached = @cached WHERE id = @Id AND state = 0", new { item.Id, size, cached }, tx) == 0)
+            return;
         c.Execute(
-            "UPDATE prefill_jobs SET bytes_total = bytes_total + @grow, bytes_needed = bytes_needed + @needed WHERE id = @JobId",
+            "UPDATE prefill_jobs SET bytes_total = MAX(bytes_total + @grow, 0), bytes_needed = MAX(bytes_needed + @needed, 0) WHERE id = @JobId",
             new { item.JobId, grow = size - item.Size, needed = Math.Max(size - cached, 0) - Math.Max(item.Size - item.Cached, 0) }, tx);
         tx.Commit();
         item.Size = size;
         item.Cached = cached;
     }
 
-    public int Attempted(long itemId)
+    public int? Attempted(long itemId)
     {
         using var c = db.Open();
-        return c.ExecuteScalar<int>("UPDATE prefill_items SET attempts = attempts + 1 WHERE id = @itemId RETURNING attempts", new { itemId });
+        return c.ExecuteScalar<int?>("UPDATE prefill_items SET attempts = attempts + 1 WHERE id = @itemId RETURNING attempts", new { itemId });
     }
 
     public void Started(long id)
@@ -306,13 +307,18 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
     public bool Top(long id)
     {
         using var c = db.Open();
-        c.Execute("UPDATE prefill_jobs SET placed = 1 WHERE id = @id AND state IN ('waiting', 'running', 'paused')", new { id });
-        return Exec(
+        using var tx = c.BeginTransaction();
+        var moved = c.Execute(
             """
-            UPDATE prefill_jobs SET priority = (SELECT MAX(priority) FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused') AND id <> @id) + 1
+            UPDATE prefill_jobs SET priority = (SELECT MAX(priority) FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused') AND id <> @id) + 1, placed = 1
             WHERE id = @id AND state IN ('waiting', 'running', 'paused')
               AND priority <= (SELECT MAX(priority) FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused') AND id <> @id)
-            """, id);
+            """, new { id }, tx);
+        if (moved > 0)
+            c.Execute("UPDATE prefill_jobs SET state = 'waiting' WHERE state = 'running' AND id <> @id", new { id }, tx);
+        tx.Commit();
+        if (moved > 0) changes.Jobs();
+        return moved > 0;
     }
 
     /// <summary>Downloads moved by hand may be sorted again. Returns how many there were.</summary>

@@ -17,7 +17,12 @@ public sealed class Passthrough(IHttpClientFactory http, ILogger<Passthrough> lo
     public async Task ForwardAsync(HttpContext ctx, string host, string pathAndQuery, Action<long> count)
     {
         var req = ctx.Request;
-        using var msg = new HttpRequestMessage(new HttpMethod(req.Method), $"http://{host}{pathAndQuery}");
+        if (!Uri.TryCreate($"http://{host}{pathAndQuery}", UriKind.Absolute, out var target))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+        using var msg = new HttpRequestMessage(new HttpMethod(req.Method), target);
         var hasBody = req.ContentLength > 0 || req.Headers.TransferEncoding.Count > 0;
         if (hasBody) msg.Content = new StreamContent(req.Body);
         foreach (var (name, values) in req.Headers)

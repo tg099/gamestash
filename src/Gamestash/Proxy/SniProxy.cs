@@ -18,11 +18,21 @@ public sealed class SniProxy(GamestashConfig config, IUpstreamResolver resolver,
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (config.HttpsPort <= 0) return;
-        var listener = new TcpListener(IPAddress.IPv6Any, config.HttpsPort);
-        listener.Server.DualMode = true;
+        TcpListener listener;
         try
         {
-            listener.Start(512);
+            listener = new TcpListener(IPAddress.IPv6Any, config.HttpsPort);
+            try
+            {
+                listener.Server.DualMode = true;
+                listener.Start(512);
+            }
+            catch (SocketException e) when (e.SocketErrorCode is SocketError.AddressFamilyNotSupported or SocketError.AddressNotAvailable or SocketError.ProtocolNotSupported)
+            {
+                listener.Stop();
+                listener = new TcpListener(IPAddress.Any, config.HttpsPort);
+                listener.Start(512);
+            }
         }
         catch (SocketException e)
         {
@@ -90,11 +100,15 @@ public sealed class SniProxy(GamestashConfig config, IUpstreamResolver resolver,
 
             var target = await resolver.ResolveAsync(host, 443, stoppingToken);
             using var server = new Socket(target.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-            await server.ConnectAsync(target, stoppingToken);
-            await server.SendAsync(buffer.AsMemory(0, length), SocketFlags.None, stoppingToken);
+            using (var connect = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken))
+            {
+                connect.CancelAfter(HelloTimeout);
+                await server.ConnectAsync(target, connect.Token);
+            }
 
             await using var a = new NetworkStream(client, ownsSocket: false);
             await using var b = new NetworkStream(server, ownsSocket: false);
+            await b.WriteAsync(buffer.AsMemory(0, length), stoppingToken);
             using var done = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
             var up = Pump(a, b, server, done.Token);
             var down = Pump(b, a, client, done.Token);
@@ -137,11 +151,36 @@ public sealed class SniProxy(GamestashConfig config, IUpstreamResolver resolver,
         if (data[0] != 0x16) return HelloParse.Invalid; // not a handshake record
         var recordLength = BinaryPrimitives.ReadUInt16BigEndian(data[3..]);
         if (data.Length < 5 + recordLength) return HelloParse.NeedMore;
-        var p = data.Slice(5, recordLength);
-        if (p.Length < 4 || p[0] != 0x01) return HelloParse.Invalid; // ClientHello
-        var helloLength = (p[1] << 16) | (p[2] << 8) | p[3];
-        if (helloLength + 4 > p.Length) return HelloParse.NeedMore; // hello split across records: rare, treat as more needed
-        p = p.Slice(4, helloLength);
+        var first = data.Slice(5, recordLength);
+        if (first.Length < 4 || first[0] != 0x01) return HelloParse.Invalid; // ClientHello
+        var helloLength = (first[1] << 16) | (first[2] << 8) | first[3];
+        ReadOnlySpan<byte> p;
+        if (helloLength + 4 <= first.Length)
+        {
+            p = first.Slice(4, helloLength);
+        }
+        else
+        {
+            // ClientHello split across consecutive TLS handshake records
+            var total = helloLength + 4;
+            if (total > MaxHello) return HelloParse.Invalid;
+            var assembled = new byte[total];
+            var copied = first.Length;
+            first.CopyTo(assembled);
+            var pos = 5 + recordLength;
+            while (copied < total)
+            {
+                if (pos + 5 > data.Length) return HelloParse.NeedMore;
+                if (data[pos] != 0x16) return HelloParse.Invalid;
+                var nextLen = BinaryPrimitives.ReadUInt16BigEndian(data[(pos + 3)..]);
+                if (pos + 5 + nextLen > data.Length) return HelloParse.NeedMore;
+                var take = Math.Min(nextLen, total - copied);
+                data.Slice(pos + 5, take).CopyTo(assembled.AsSpan(copied));
+                copied += take;
+                pos += 5 + nextLen;
+            }
+            p = assembled.AsSpan(4, helloLength);
+        }
         var i = 2 + 32; // version + random
         if (p.Length < i + 1) return HelloParse.Invalid;
         i += 1 + p[i]; // session id
@@ -162,14 +201,17 @@ public sealed class SniProxy(GamestashConfig config, IUpstreamResolver resolver,
             if (type == 0)
             {
                 var ext = p.Slice(i, len);
+                if (ext.Length < 2) return HelloParse.Invalid;
+                var listEnd = 2 + BinaryPrimitives.ReadUInt16BigEndian(ext);
+                if (listEnd > ext.Length) return HelloParse.Invalid;
                 // server_name_list: length(2), then entries of type(1) length(2) name
                 var j = 2;
-                while (j + 3 <= ext.Length)
+                while (j + 3 <= listEnd)
                 {
                     var nameType = ext[j];
                     var nameLen = BinaryPrimitives.ReadUInt16BigEndian(ext[(j + 1)..]);
                     j += 3;
-                    if (j + nameLen > ext.Length) return HelloParse.Invalid;
+                    if (j + nameLen > listEnd) return HelloParse.Invalid;
                     if (nameType == 0)
                     {
                         host = Encoding.ASCII.GetString(ext.Slice(j, nameLen));

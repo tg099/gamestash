@@ -16,19 +16,46 @@ public sealed class StorageJob
     public IReadOnlyList<string>? Groups { get; init; }
     public string? GameId { get; init; }
     public long? UserId { get; init; }
+    private readonly Lock _cancelLock = new();
+    private bool _cancelDisposed;
+    private volatile string _state = "queued";
+    private volatile bool _waiting;
+    private volatile string? _error;
+    private volatile object? _result;
+
     /// <summary>queued, running, done, failed, cancelled</summary>
-    public string State { get; set; } = "queued";
+    public string State { get => _state; set => _state = value; }
     /// <summary>bytes deleted or read, slices checked</summary>
     public long Done;
     public long Total;
-    public bool Waiting { get; set; }
-    public string? Error { get; set; }
-    public object? Result { get; set; }
+    public bool Waiting { get => _waiting; set => _waiting = value; }
+    public string? Error { get => _error; set => _error = value; }
+    public object? Result { get => _result; set => _result = value; }
     public long CreatedAt { get; init; }
     public long? StartedAt { get; set; }
     public long? FinishedAt { get; set; }
     internal CancellationTokenSource Cancel { get; } = new();
     internal Func<StorageJob, CancellationToken, Task<object?>> Work { get; init; } = null!;
+
+    internal bool RequestCancel()
+    {
+        lock (_cancelLock)
+        {
+            if (_cancelDisposed || Finished) return false;
+            Cancel.Cancel();
+            return true;
+        }
+    }
+
+    internal void DisposeCancel()
+    {
+        lock (_cancelLock)
+        {
+            if (_cancelDisposed) return;
+            _cancelDisposed = true;
+            Cancel.Dispose();
+        }
+    }
 
     public bool Finished => State is "done" or "failed" or "cancelled";
 
@@ -62,12 +89,8 @@ public sealed class StorageJobs(
 
     public StorageJob? Get(long id) => _jobs.GetValueOrDefault(id);
 
-    public bool CancelJob(long id)
-    {
-        if (!_jobs.TryGetValue(id, out var job) || job.Finished) return false;
-        job.Cancel.Cancel();
-        return true;
-    }
+    public bool CancelJob(long id) =>
+        _jobs.TryGetValue(id, out var job) && job.RequestCancel();
 
     /// <summary>
     /// Deletes the selection in the background: null groups = the whole platform, null service = the whole
@@ -170,6 +193,7 @@ public sealed class StorageJobs(
         job.State = state;
         job.Waiting = false;
         job.FinishedAt = Now;
+        job.DisposeCancel();
         changes.Storage();
     }
 
@@ -265,6 +289,7 @@ public sealed class StorageJobs(
             }
             if (batch.Count > 0)
             {
+                ct.ThrowIfCancellationRequested();
                 freed += Flush(batch, job);
                 count += batch.Count;
             }

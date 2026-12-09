@@ -99,16 +99,31 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
                     var lost = mine ? own : foreign;
                     lost.Checked++;
                     var path = r.File ?? store.PathOf(r.Service, r.ObjectId, r.Idx);
-                    var fi = new FileInfo(path);
-                    if (!fi.Exists)
+                    long fileLength;
+                    try
+                    {
+                        var fi = new FileInfo(path);
+                        if (!fi.Exists)
+                        {
+                            lost.Pending.Add(r);
+                            if (lost.Pending.Count >= MissingRun) throw Unreachable(lost.Pending.Count);
+                            continue;
+                        }
+                        fileLength = fi.Length;
+                    }
+                    catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
                     {
                         lost.Pending.Add(r);
                         if (lost.Pending.Count >= MissingRun) throw Unreachable(lost.Pending.Count);
                         continue;
                     }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        continue;
+                    }
                     // a file is there: the ones missing before it really are lost
                     Drop(lost);
-                    if (mine ? fi.Length != r.Size : fi.Length < r.DataOffset + r.Size)
+                    if (mine ? fileLength != r.Size : fileLength < r.DataOffset + r.Size)
                     {
                         store.Forget(r.ObjectId, r.Idx);
                         // a broken file of our own would otherwise linger as an orphan; imported files aren't ours to delete
@@ -186,10 +201,19 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
                         await Breathe(ct);
                     }
                     if (Known(c, service, id, idx)) continue;
-                    var fi = new FileInfo(path);
-                    if (!fi.Exists || fi.LastWriteTimeUtc > young) continue;
+                    long len;
+                    try
+                    {
+                        var fi = new FileInfo(path);
+                        if (!fi.Exists || fi.LastWriteTimeUtc > young) continue;
+                        len = fi.Length;
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        continue;
+                    }
                     count++;
-                    bytes += fi.Length;
+                    bytes += len;
                     // asked again right before deleting: a slice may have been committed since
                     if (clean && !Known(c, service, id, idx)) TryDelete(path);
                 }
@@ -209,10 +233,19 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
         var stale = time.GetUtcNow().UtcDateTime - StaleTemp;
         foreach (var path in SafeFiles(store.TempDir))
         {
-            var fi = new FileInfo(path);
-            if (!fi.Exists || fi.LastWriteTimeUtc > stale) continue;
+            long len;
+            try
+            {
+                var fi = new FileInfo(path);
+                if (!fi.Exists || fi.LastWriteTimeUtc > stale) continue;
+                len = fi.Length;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
             count++;
-            bytes += fi.Length;
+            bytes += len;
             if (clean) TryDelete(path);
         }
         return (count, bytes);

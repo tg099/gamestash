@@ -55,8 +55,11 @@ public sealed class DnsUpstreamResolver : IUpstreamResolver
         return Checked(ip, host, port);
     }
 
-    private IPEndPoint Checked(IPAddress ip, string host, int port) =>
-        _own.Contains(ip) ? throw new UpstreamException($"{host} resolves to Gamestash itself") : new IPEndPoint(ip, port);
+    private IPEndPoint Checked(IPAddress ip, string host, int port)
+    {
+        var normalized = ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip;
+        return _own.Contains(normalized) ? throw new UpstreamException($"{host} resolves to Gamestash itself") : new IPEndPoint(ip, port);
+    }
 
     private static HashSet<IPAddress> OwnAddresses()
     {

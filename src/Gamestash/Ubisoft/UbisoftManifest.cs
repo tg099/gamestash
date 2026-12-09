@@ -108,6 +108,7 @@ public sealed class UbisoftManifest
             ulong v = 0;
             for (var shift = 0; pos < span.Length; shift += 7)
             {
+                if (shift >= 64) throw new InvalidDataException("Ubisoft manifest varint too long");
                 var b = span[pos++];
                 v |= (ulong)(b & 0x7f) << shift;
                 if (b < 0x80) break;
@@ -142,6 +143,7 @@ public sealed class UbisoftManifest
     /// <summary>Where a slice lies below the game's download folder ("slices_v3/d/4D6E…").</summary>
     public string SlicePath(byte[] sha1)
     {
+        if (sha1.Length == 0) throw new InvalidDataException("Ubisoft slice hash is empty");
         var hex = Convert.ToHexString(sha1);
         return Version switch
         {
@@ -154,6 +156,7 @@ public sealed class UbisoftManifest
     /// <summary>The folder letter of a version-3 slice: its first two hex digits swapped, as a byte v → "0…v"[v/16 + (v odd ? 16 : 0)].</summary>
     internal static char HashChar(string hex)
     {
+        if (hex.Length < 2) throw new InvalidDataException("Ubisoft slice hash is too short");
         var v = Convert.ToByte(new string([hex[1], hex[0]]), 16);
         return "0123456789abcdefghijklmnopqrstuv"[v / 16 + (v % 2 == 1 ? 16 : 0)];
     }

@@ -217,8 +217,15 @@ public sealed class CacheStore : BackgroundService
 
     private (long Total, long Free) ReadDisk()
     {
-        var drive = new DriveInfo(Root);
-        return (drive.TotalSize, drive.AvailableFreeSpace);
+        try
+        {
+            var drive = new DriveInfo(Root);
+            return (drive.TotalSize, drive.AvailableFreeSpace);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (0, 0);
+        }
     }
 
     public ObjectMeta? Find(string ident, string uri)
@@ -255,6 +262,8 @@ public sealed class CacheStore : BackgroundService
         var now = Now;
         lock (_commit)
         {
+            var toDelete = new List<string>();
+            long dropped = 0;
             using var c = _db.Open();
             using var tx = c.BeginTransaction();
             var existing = c.QuerySingleOrDefault<(long Id, long? Total)>(
@@ -275,7 +284,7 @@ public sealed class CacheStore : BackgroundService
                 if (existing.Total is { } t && meta.Total is { } n && t != n)
                 {
                     _log.LogInformation("Content changed upstream, dropping old slices of {Host}{Uri}", key.Host, key.Uri);
-                    DeleteSlices(c, tx, id, key.Service);
+                    dropped += DeleteSlices(c, tx, id, key.Service, toDelete);
                 }
                 c.Execute(
                     """
@@ -292,7 +301,7 @@ public sealed class CacheStore : BackgroundService
             var old = c.QuerySingleOrDefault<(long Size, string? File)>("SELECT size, file FROM cache_slices WHERE object_id = @id AND idx = @idx", new { id, idx }, tx);
             var replaced = old.Size;
             // an imported slice replaced by a fresh download: its LanCache file would stay behind unseen
-            if (old.File is { } foreign && OwnsForeignFile(foreign)) TryDelete(foreign);
+            if (old.File is { } foreign && OwnsForeignFile(foreign)) toDelete.Add(foreign);
             c.Execute(
                 "INSERT OR REPLACE INTO cache_slices (object_id, idx, size) VALUES (@id, @idx, @size)",
                 new { id, idx, size }, tx);
@@ -303,7 +312,9 @@ public sealed class CacheStore : BackgroundService
                 """,
                 new { id, delta = size - replaced }, tx);
             tx.Commit();
-            Interlocked.Add(ref _used, size - replaced);
+            Interlocked.Add(ref _used, size - replaced - dropped);
+            foreach (var f in toDelete)
+                if (!string.Equals(f, path, StringComparison.Ordinal)) TryDelete(f);
             return (id, new SliceLocation(path, 0, size));
         }
     }
@@ -360,36 +371,43 @@ public sealed class CacheStore : BackgroundService
             using var c = _db.Open();
             foreach (var chunk in objectIds.Chunk(200))
             {
+                var toDelete = new List<string>();
+                long dropped = 0;
+                long chunkFreed = 0;
+                var chunkAny = false;
                 using var tx = c.BeginTransaction();
                 foreach (var id in chunk)
                 {
                     var o = c.QuerySingleOrDefault<(string Service, long Stored)>("SELECT service, stored_bytes FROM cache_objects WHERE id = @id", new { id }, tx);
                     if (o == default) continue;
-                    DeleteSlices(c, tx, id, o.Service);
+                    dropped += DeleteSlices(c, tx, id, o.Service, toDelete);
                     c.Execute("DELETE FROM cache_objects WHERE id = @id", new { id }, tx);
-                    freed += o.Stored;
-                    any = true;
+                    chunkFreed += o.Stored;
+                    chunkAny = true;
                 }
                 tx.Commit();
+                Interlocked.Add(ref _used, -dropped);
+                foreach (var f in toDelete) TryDelete(f);
+                freed += chunkFreed;
+                if (chunkAny) any = true;
             }
         }
         if (any) Removed();
-        // _used was already lowered slice by slice in DeleteSlices
         return freed;
     }
 
-    private void DeleteSlices(Microsoft.Data.Sqlite.SqliteConnection c, System.Data.IDbTransaction tx, long id, string service)
+    private long DeleteSlices(Microsoft.Data.Sqlite.SqliteConnection c, System.Data.IDbTransaction tx, long id, string service, List<string> toDelete)
     {
         foreach (var s in c.Query<(long Idx, string? File)>("SELECT idx, file FROM cache_slices WHERE object_id = @id", new { id }, tx))
         {
-            if (s.File is null) TryDelete(PathOf(service, id, s.Idx));
+            if (s.File is null) toDelete.Add(PathOf(service, id, s.Idx));
             // imported slices: their files go too, once the import has made them Gamestash's (see OwnsForeignFile)
-            else if (OwnsForeignFile(s.File)) TryDelete(s.File);
+            else if (OwnsForeignFile(s.File)) toDelete.Add(s.File);
         }
         var size = c.ExecuteScalar<long>("SELECT COALESCE(SUM(size), 0) FROM cache_slices WHERE object_id = @id", new { id }, tx);
         c.Execute("DELETE FROM cache_slices WHERE object_id = @id", new { id }, tx);
         c.Execute("UPDATE cache_objects SET stored_bytes = 0, slice_count = 0, total = NULL WHERE id = @id", new { id }, tx);
-        Interlocked.Add(ref _used, -size);
+        return size;
     }
 
     /// <summary>Where Gamestash keeps a slice of its own (imported slices name their file in the index).</summary>
@@ -474,6 +492,7 @@ public sealed class CacheStore : BackgroundService
             }
             freed += Delete(pick);
         }
+        if (freed <= 0) return;
         _log.LogInformation("Cache full: freed {Gb:F1} GB of the least recently used downloads", freed / 1e9);
         try
         {

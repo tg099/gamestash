@@ -14,6 +14,7 @@ namespace Gamestash.Steam;
 public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs, Gamestash.Data.Settings? settings = null) : ISteamConnector, ISteamAuth, ICdnProbe
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
+    private readonly Lock _loginIdLock = new();
     private uint? _loginId;
 
     /// <summary>
@@ -25,15 +26,18 @@ public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs,
     {
         get
         {
-            if (_loginId is { } id) return id;
-            var stored = settings?.Get<uint?>("steam.login_id");
-            if (stored is not { } v || v == 0)
+            lock (_loginIdLock)
             {
-                v = (uint)System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue);
-                settings?.Set("steam.login_id", v);
+                if (_loginId is { } id) return id;
+                var stored = settings?.Get<uint?>("steam.login_id");
+                if (stored is not { } v || v == 0)
+                {
+                    v = (uint)System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue);
+                    settings?.Set("steam.login_id", v);
+                }
+                _loginId = v;
+                return v;
             }
-            _loginId = v;
-            return v;
         }
     }
 
@@ -129,6 +133,8 @@ public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs,
         public SteamClient Client { get; }
         private readonly CallbackManager _manager;
         private readonly CancellationTokenSource _stop = new();
+        private Task? _loop;
+        private int _disposed;
 
         private AnonymousConnection(SteamKitNet net)
         {
@@ -142,10 +148,11 @@ public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs,
             var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             c._manager.Subscribe<SteamClient.ConnectedCallback>(_ => connected.TrySetResult());
             c._manager.Subscribe<SteamClient.DisconnectedCallback>(_ => connected.TrySetException(new SteamLogonException("disconnected", false)));
-            _ = Task.Run(async () =>
+            var stop = c._stop.Token;
+            c._loop = Task.Run(async () =>
             {
-                while (!c._stop.IsCancellationRequested)
-                    try { await c._manager.RunWaitCallbackAsync(c._stop.Token); }
+                while (!stop.IsCancellationRequested)
+                    try { await c._manager.RunWaitCallbackAsync(stop); }
                     catch (OperationCanceledException) { }
             });
             c.Client.Connect();
@@ -163,8 +170,11 @@ public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs,
 
         public void Dispose()
         {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
             _stop.Cancel();
             Client.Disconnect();
+            if (_loop is { } loop) _ = loop.ContinueWith(_ => _stop.Dispose(), TaskScheduler.Default);
+            else _stop.Dispose();
         }
     }
 
@@ -173,24 +183,25 @@ public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs,
         private readonly AnonymousConnection _conn;
         private readonly QrAuthSession _session;
         private readonly CancellationTokenSource _cancel = new();
+        private int _disposed;
 
         public QrLogin(AnonymousConnection conn, QrAuthSession session)
         {
             _conn = conn;
             _session = session;
             session.ChallengeURLChanged = () => UrlChanged?.Invoke(session.ChallengeURL);
-            Result = Poll();
+            Result = Poll(_cancel.Token);
         }
 
         public string Url => _session.ChallengeURL;
         public event Action<string>? UrlChanged;
         public Task<SteamLoginResult> Result { get; }
 
-        private async Task<SteamLoginResult> Poll()
+        private async Task<SteamLoginResult> Poll(CancellationToken ct)
         {
             try
             {
-                var r = await _session.PollingWaitForResultAsync(_cancel.Token);
+                var r = await _session.PollingWaitForResultAsync(ct);
                 return new SteamLoginResult(r.AccountName, r.RefreshToken);
             }
             catch (AuthenticationException e)
@@ -201,8 +212,10 @@ public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs,
 
         public ValueTask DisposeAsync()
         {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return ValueTask.CompletedTask;
             _cancel.Cancel();
             _conn.Dispose();
+            _ = Result.ContinueWith(_ => _cancel.Dispose(), TaskScheduler.Default);
             return ValueTask.CompletedTask;
         }
     }
@@ -212,21 +225,22 @@ public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs,
         private readonly AnonymousConnection _conn;
         private readonly CredentialsAuthSession _session;
         private readonly CancellationTokenSource _cancel = new();
+        private int _disposed;
 
         public CredentialsLogin(AnonymousConnection conn, CredentialsAuthSession session)
         {
             _conn = conn;
             _session = session;
-            Result = Poll();
+            Result = Poll(_cancel.Token);
         }
 
         public Task<SteamLoginResult> Result { get; }
 
-        private async Task<SteamLoginResult> Poll()
+        private async Task<SteamLoginResult> Poll(CancellationToken ct)
         {
             try
             {
-                var r = await _session.PollingWaitForResultAsync(_cancel.Token);
+                var r = await _session.PollingWaitForResultAsync(ct);
                 return new SteamLoginResult(r.AccountName, r.RefreshToken);
             }
             catch (AuthenticationException e)
@@ -241,8 +255,10 @@ public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs,
 
         public ValueTask DisposeAsync()
         {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return ValueTask.CompletedTask;
             _cancel.Cancel();
             _conn.Dispose();
+            _ = Result.ContinueWith(_ => _cancel.Dispose(), TaskScheduler.Default);
             return ValueTask.CompletedTask;
         }
     }
@@ -274,7 +290,7 @@ public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs,
             var seconds = Math.Max(started.Elapsed.TotalSeconds, 0.001);
             return body.Length / seconds;
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UpstreamException)
         {
             if (ct.IsCancellationRequested) throw;
             return null;
@@ -294,10 +310,12 @@ internal sealed class SteamKitSession : ISteamSession
     private readonly SteamContent _content;
     private readonly Player _player;
     private readonly CancellationTokenSource _stop = new();
+    private readonly Task _loop;
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, ulong> _appTokens = new();
-    private IReadOnlyCollection<Server>? _servers;
-    private DateTimeOffset _serversAt;
+    private sealed record CachedServers(IReadOnlyCollection<Server> List, DateTimeOffset At);
+    private volatile CachedServers? _servers;
+    private int _disposed;
 
     public SteamKitSession(SteamKitNet net, ILogger log)
     {
@@ -328,10 +346,11 @@ internal sealed class SteamKitSession : ISteamSession
             PlayingApp = cb.PlayingAppID;
             PlayingChanged?.Invoke(cb.PlayingAppID);
         });
-        _ = Task.Run(async () =>
+        var stop = _stop.Token;
+        _loop = Task.Run(async () =>
         {
-            while (!_stop.IsCancellationRequested)
-                try { await _manager.RunWaitCallbackAsync(_stop.Token); }
+            while (!stop.IsCancellationRequested)
+                try { await _manager.RunWaitCallbackAsync(stop); }
                 catch (OperationCanceledException) { }
                 catch (Exception e) { _log.LogWarning(e, "Steam callback failed"); }
         });
@@ -446,10 +465,10 @@ internal sealed class SteamKitSession : ISteamSession
 
     private async Task<IReadOnlyCollection<Server>> ServersAsync(CancellationToken ct)
     {
-        if (_servers is { Count: > 0 } s && DateTimeOffset.UtcNow - _serversAt < TimeSpan.FromHours(1)) return s;
-        _servers = await _content.GetServersForSteamPipe().WaitAsync(TimeSpan.FromMinutes(1), ct);
-        _serversAt = DateTimeOffset.UtcNow;
-        return _servers;
+        if (_servers is { List.Count: > 0 } cached && DateTimeOffset.UtcNow - cached.At < TimeSpan.FromHours(1)) return cached.List;
+        var list = await _content.GetServersForSteamPipe().WaitAsync(TimeSpan.FromMinutes(1), ct);
+        _servers = new CachedServers(list, DateTimeOffset.UtcNow);
+        return list;
     }
 
     public async Task<IReadOnlyList<CdnHost>> CdnHostsAsync(CancellationToken ct) =>
@@ -512,6 +531,7 @@ internal sealed class SteamKitSession : ISteamSession
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         try
         {
             if (_client.IsConnected) _user.LogOff();
@@ -523,5 +543,14 @@ internal sealed class SteamKitSession : ISteamSession
         }
         _stop.Cancel();
         _closed.TrySetResult();
+        try
+        {
+            await _loop.WaitAsync(TimeSpan.FromSeconds(3));
+            _stop.Dispose();
+        }
+        catch (TimeoutException)
+        {
+            _ = _loop.ContinueWith(_ => _stop.Dispose(), TaskScheduler.Default);
+        }
     }
 }

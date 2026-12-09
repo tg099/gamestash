@@ -31,8 +31,11 @@ public sealed class Sessions(Db db, TimeProvider time)
         return token;
     }
 
-    public User? Resolve(string token)
+    public User? Resolve(string token) => Resolve(token, out _);
+
+    public User? Resolve(string token, out bool extended)
     {
+        extended = false;
         var now = Now;
         using var c = db.Open();
         var row = c.QuerySingleOrDefault<SessionRow>(
@@ -51,6 +54,7 @@ public sealed class Sessions(Db db, TimeProvider time)
                 new { h = HashOf(token), now, exp = now + (long)Lifetime.TotalSeconds });
             c.Execute("UPDATE users SET last_seen_at = @now WHERE id = @id", new { id = row.Id, now });
             row.LastSeenAt = now;
+            extended = true;
         }
         return row;
     }

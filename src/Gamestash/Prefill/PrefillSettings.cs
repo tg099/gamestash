@@ -49,7 +49,7 @@ public sealed record PrefillSettings(
                 w.Kinds?.Distinct().Order(StringComparer.Ordinal).ToArray(), w.Services?.Distinct().Order(StringComparer.Ordinal).ToArray()));
         }
         if (!Modes.Valid(Outside)) throw ApiException.BadRequest("prefill_window_invalid");
-        if (DailyGb is { } gb && (gb < 1 || gb > 100_000)) throw ApiException.BadRequest("prefill_daily_invalid");
+        if (DailyGb is { } gb && !(gb >= 1 && gb <= 100_000)) throw ApiException.BadRequest("prefill_daily_invalid");
         var rules = Rules;
         if (rules.PlayedDays is < 1 or > 60) throw ApiException.BadRequest("input_invalid");
         return new PrefillSettings(windows, Outside, Outside == Modes.Limited ? Mbit(OutsideMbit) : null, LatencyControl, LiveFirst, SmartOrder,

@@ -16,6 +16,7 @@ public sealed record DeviceView(string Ip, string? Name, long HitBytes, long Mis
 public sealed class DeviceBook(Db db, Traffic traffic, TimeProvider time, ILogger<DeviceBook> log) : BackgroundService
 {
     private readonly Lock _flush = new();
+    private readonly Dictionary<string, (long Hit, long Miss, long LastSeen)> _pending = new(StringComparer.Ordinal);
     private volatile FrozenDictionary<string, string>? _names;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -45,20 +46,28 @@ public sealed class DeviceBook(Db db, Traffic traffic, TimeProvider time, ILogge
     {
         lock (_flush)
         {
+            // only PCs that got bytes: a heartbeat alone is no download, and a forgotten PC stays forgotten
+            foreach (var d in traffic.TakeDevices())
+            {
+                if (d.Hit + d.Miss <= 0) continue;
+                if (_pending.TryGetValue(d.Client, out var cur))
+                    _pending[d.Client] = (cur.Hit + d.Hit, cur.Miss + d.Miss, Math.Max(cur.LastSeen, d.LastSeen));
+                else
+                    _pending[d.Client] = (d.Hit, d.Miss, d.LastSeen);
+            }
+            if (_pending.Count == 0) return;
             try
             {
-                // only PCs that got bytes: a heartbeat alone is no download, and a forgotten PC stays forgotten
-                var counts = traffic.TakeDevices().Where(d => d.Hit + d.Miss > 0).ToList();
-                if (counts.Count == 0) return;
                 using var c = db.Open();
                 using var tx = c.BeginTransaction();
-                foreach (var d in counts)
+                foreach (var (client, d) in _pending)
                     c.Execute(
                         """
                         INSERT INTO manage_devices (ip, hit_bytes, miss_bytes, first_seen, last_seen) VALUES (@Client, @Hit, @Miss, @LastSeen, @LastSeen)
                         ON CONFLICT(ip) DO UPDATE SET hit_bytes = hit_bytes + @Hit, miss_bytes = miss_bytes + @Miss, last_seen = MAX(last_seen, @LastSeen)
-                        """, d, tx);
+                        """, new { Client = client, d.Hit, d.Miss, d.LastSeen }, tx);
                 tx.Commit();
+                _pending.Clear();
             }
             catch (Microsoft.Data.Sqlite.SqliteException e)
             {
@@ -96,8 +105,14 @@ public sealed class DeviceBook(Db db, Traffic traffic, TimeProvider time, ILogge
 
     public void Forget(string ip)
     {
-        using var c = db.Open();
-        c.Execute("DELETE FROM manage_devices WHERE ip = @ip", new { ip });
-        _names = null;
+        lock (_flush)
+        {
+            // drain any buffered bytes first so a later flush doesn't resurrect the forgotten device
+            Flush();
+            _pending.Remove(ip);
+            using var c = db.Open();
+            c.Execute("DELETE FROM manage_devices WHERE ip = @ip", new { ip });
+            _names = null;
+        }
     }
 }

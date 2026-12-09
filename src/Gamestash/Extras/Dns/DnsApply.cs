@@ -92,7 +92,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
     {
         var state = State;
         var s = Saved;
-        if (!state.Auto || state.Kind != s.Kind || !IPAddress.TryParse(s.GamestashIp, out var ip)) return null;
+        if (!state.Auto || state.Kind != s.Kind || !IPAddress.TryParse(s.GamestashIp.Trim(), out var ip)) return null;
         var failover = state.Kind == DnsKinds.Technitium && state.Failover;
         if (state.Hash == HashOf(state.Kind, ip, DnsNames.From(domains), failover) && state.Error is null) return null;
         var r = await ApplyAsync(state.Kind, failover, ct);
@@ -374,7 +374,11 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         {
             // Pi-hole only allows a few sessions at a time
             if (sid is not null)
-                try { using var _ = await client.SendAsync(Req(HttpMethod.Delete, "auth"), CancellationToken.None); }
+                try
+                {
+                    using var logoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    using var _ = await client.SendAsync(Req(HttpMethod.Delete, "auth"), logoutCts.Token);
+                }
                 catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
         }
     }

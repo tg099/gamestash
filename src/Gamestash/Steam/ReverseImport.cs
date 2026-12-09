@@ -68,6 +68,7 @@ public sealed class ReverseImport : BackgroundService
     private long _generation;
     /// <summary>a game's progress is only added to or forgotten under this: counts mustn't land in a forgotten one</summary>
     private readonly Lock _progressLock = new();
+    private CancellationToken _stopping = CancellationToken.None;
 
     private sealed record Need(uint DepotId, DepotManifest.ChunkData Info);
 
@@ -111,12 +112,23 @@ public sealed class ReverseImport : BackgroundService
         public Dictionary<string, Need> Needs { get; } = needs;
         public Dictionary<uint, DepotCtx> Depots { get; } = depots;
         public ConcurrentDictionary<string, byte> Taken { get; } = new();
-        public DateTimeOffset Touched;
+        private long _touchedTicks;
+        public DateTimeOffset Touched
+        {
+            get => new(Interlocked.Read(ref _touchedTicks), TimeSpan.Zero);
+            set => Interlocked.Exchange(ref _touchedTicks, value.UtcTicks);
+        }
         public int Done, Mismatch, NoRoom;
         public long Bytes;
 
-        public ReverseStatus Status() => new(Id, Needs.Count, Done, Mismatch, NoRoom, Interlocked.Read(ref Bytes),
-            Done + Mismatch + NoRoom >= Needs.Count);
+        public ReverseStatus Status()
+        {
+            var done = Volatile.Read(ref Done);
+            var mismatch = Volatile.Read(ref Mismatch);
+            var noRoom = Volatile.Read(ref NoRoom);
+            return new(Id, Needs.Count, done, mismatch, noRoom, Interlocked.Read(ref Bytes),
+                done + mismatch + noRoom >= Needs.Count);
+        }
     }
 
     public ReverseImport(SteamLibrary library, SteamAccounts accounts, ManifestStore manifests, GameLoader loader, CdnRanking cdn,
@@ -175,7 +187,7 @@ public sealed class ReverseImport : BackgroundService
                 continue;
             }
             if (manifest.FilenamesEncrypted) manifest.DecryptFilenames(key);
-            var template = await TemplateAsync(d.DepotId, wanted, key, manifest, ct);
+            var template = await TemplateAsync(session, d.DepotId, wanted, key, manifest, ct);
             if (template is null)
             {
                 problems.Add(new ReverseDepot(d.DepotId, "unknown_format"));
@@ -247,7 +259,7 @@ public sealed class ReverseImport : BackgroundService
     /// How this depot's chunks are packed: from a chunk already in the cache, else the smallest missing one
     /// is loaded from the internet (it is then in the cache, too).
     /// </summary>
-    private async Task<ChunkTemplate?> TemplateAsync(uint depot, HashSet<string> wanted, byte[] key, DepotManifest manifest, CancellationToken ct)
+    private async Task<ChunkTemplate?> TemplateAsync(ISteamSession session, uint depot, HashSet<string> wanted, byte[] key, DepotManifest manifest, CancellationToken ct)
     {
         var have = manifest.Files?.SelectMany(f => f.Chunks).Where(c => c.ChunkID is not null)
             .Select(c => Convert.ToHexStringLower(c.ChunkID!)).FirstOrDefault(sha => !wanted.Contains(sha));
@@ -258,7 +270,8 @@ public sealed class ReverseImport : BackgroundService
             .MinBy(c => c.CompressedLength);
         if (smallest is null) return null;
         var sha = Convert.ToHexStringLower(smallest.ChunkID!);
-        var host = _cdn.Best ?? "lancache.steamcontent.com";
+        var host = _cdn.Best ?? (await session.CdnHostsAsync(ct)).FirstOrDefault()?.Host;
+        if (host is null) return null;
         try
         {
             var bytes = await _files.GetAsync("steam", "steam", host, Uri(depot, sha),
@@ -445,6 +458,7 @@ public sealed class ReverseImport : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        _stopping = stoppingToken;
         // what was waiting when Gamestash stopped goes on now
         try
         {
@@ -549,11 +563,12 @@ public sealed class ReverseImport : BackgroundService
     /// </summary>
     private void MaybeFetchRest(uint appId)
     {
+        if (_stopping.IsCancellationRequested) return;
         if (!_progress.TryGetValue(appId, out var p) || Volatile.Read(ref p.Queued) > 0) return;
         if (Volatile.Read(ref p.TooLarge) == 0 && Volatile.Read(ref p.Failed) == 0) return;
         if (_sessions.Values.Any(s => s.AppId == appId)) return;
         if (Interlocked.Exchange(ref p.FetchStarted, 1) != 0) return;
-        _ = FetchRestAsync(appId, p);
+        _ = FetchRestAsync(appId, p, _stopping);
     }
 
     /// <summary>
@@ -561,41 +576,51 @@ public sealed class ReverseImport : BackgroundService
     /// Gamestash can) come from the internet now instead of when a PC first needs them: the game is
     /// complete in the cache afterwards, like after a normal download.
     /// </summary>
-    private async Task FetchRestAsync(uint appId, Progress p)
+    private async Task FetchRestAsync(uint appId, Progress p, CancellationToken ct)
     {
         // right after a restart the spool may be through before Steam is connected: wait for it a while
         var until = _time.GetUtcNow() + TimeSpan.FromHours(1);
         var failures = 0;
-        for (var attempt = 0; ; attempt++)
+        try
         {
-            if (_library.Current.App(appId) is not null && _accounts.SessionFor(appId) is not null)
+            for (var attempt = 0; !ct.IsCancellationRequested; attempt++)
             {
-                try
+                if (_library.Current.App(appId) is not null && _accounts.SessionFor(appId) is not null)
                 {
-                    var job = await _loader.LoadAsync(appId, PrefillReason.Install, null, CancellationToken.None);
-                    p.Fetching = job is not null;
-                    if (job is not null) _log.LogInformation("Reverse import: the parts that couldn't be packed come from the internet (job {Job})", job);
-                    _changes.Jobs();
+                    try
+                    {
+                        var job = await _loader.LoadAsync(appId, PrefillReason.Install, null, ct);
+                        p.Fetching = job is not null;
+                        if (job is not null) _log.LogInformation("Reverse import: the parts that couldn't be packed come from the internet (job {Job})", job);
+                        _changes.Jobs();
+                        return;
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception e) when (++failures < 3)
+                    {
+                        _log.LogInformation(e, "Reverse import: loading the parts that couldn't be packed failed, trying again");
+                        await Task.Delay(TimeSpan.FromMinutes(1), _time, ct);
+                        continue;
+                    }
+                    catch (Exception e)
+                    {
+                        _log.LogWarning(e, "Reverse import: loading the parts that couldn't be packed failed");
+                        return;
+                    }
+                }
+                if (_time.GetUtcNow() > until)
+                {
+                    _log.LogWarning("Reverse import: Steam not ready, the parts that couldn't be packed come from the internet when a PC needs them");
                     return;
                 }
-                catch (Exception e) when (++failures < 3)
-                {
-                    _log.LogInformation(e, "Reverse import: loading the parts that couldn't be packed failed, trying again");
-                    await Task.Delay(TimeSpan.FromMinutes(1), _time);
-                    continue;
-                }
-                catch (Exception e)
-                {
-                    _log.LogWarning(e, "Reverse import: loading the parts that couldn't be packed failed");
-                    return;
-                }
+                await Task.Delay(TimeSpan.FromSeconds(attempt < 10 ? 2 : 30), _time, ct);
             }
-            if (_time.GetUtcNow() > until)
-            {
-                _log.LogWarning("Reverse import: Steam not ready, the parts that couldn't be packed come from the internet when a PC needs them");
-                return;
-            }
-            await Task.Delay(TimeSpan.FromSeconds(attempt < 10 ? 2 : 30), _time);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
         }
     }
 
@@ -721,24 +746,22 @@ public sealed class ReverseGuard : ICacheGuard
         var now = Now;
         if (e.Client is null)
         {
-            _open[key.Uri] = e with { Client = client, ServedAt = now };
-            Set(key.Uri, "served", client, now);
+            if (_open.TryUpdate(key.Uri, e with { Client = client, ServedAt = now }, e))
+                Set(key.Uri, "served", client, now);
             return false;
         }
         if (now - e.ServedAt > Window.TotalSeconds)
         {
-            _open.TryRemove(key.Uri, out _);
-            Set(key.Uri, "ok", e.Client, e.ServedAt);
+            if (_open.TryRemove(new KeyValuePair<string, Entry>(key.Uri, e)))
+                Set(key.Uri, "ok", e.Client, e.ServedAt);
             return false;
         }
         if (e.Client != client) return false;
-        _open.TryRemove(key.Uri, out _);
+        if (!_open.TryRemove(new KeyValuePair<string, Entry>(key.Uri, e))) return false;
         Set(key.Uri, "rejected", client, now);
-        if (now - Interlocked.Read(ref _noticeAt) > 3600)
-        {
-            Interlocked.Exchange(ref _noticeAt, now);
+        var lastNotice = Interlocked.Read(ref _noticeAt);
+        if (now - lastNotice > 3600 && Interlocked.CompareExchange(ref _noticeAt, now, lastNotice) == lastNotice)
             _notifier.Notify(NoticeKind.Problem, t => t.RebuiltChunksRejected());
-        }
         _log.LogWarning("Rebuilt chunk {Uri} asked for again by {Client}: counted as rejected", key.Uri, client);
         return true;
     }
@@ -755,7 +778,7 @@ public sealed class ReverseGuard : ICacheGuard
         var now = Now;
         // served and not asked again within the window: accepted
         foreach (var (uri, e) in _open)
-            if (e.AppId == appId && e.Client is not null && now - e.ServedAt > Window.TotalSeconds && _open.TryRemove(uri, out _))
+            if (e.AppId == appId && e.Client is not null && now - e.ServedAt > Window.TotalSeconds && _open.TryRemove(new KeyValuePair<string, Entry>(uri, e)))
                 Set(uri, "ok", e.Client, e.ServedAt);
         using var c = _db.Open();
         var counts = c.Query<(string State, int N)>("SELECT state, COUNT(*) FROM steam_reverse WHERE app_id = @appId GROUP BY state", new { appId = (long)appId })

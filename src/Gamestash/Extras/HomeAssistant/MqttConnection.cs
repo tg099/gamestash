@@ -40,7 +40,7 @@ public sealed class MqttNetConnection : IMqttConnection
     public async Task ConnectAsync(HaSettings s, string clientId, (string Topic, string Payload) will, CancellationToken ct)
     {
         var b = new MqttClientOptionsBuilder()
-            .WithTcpServer(s.Host, s.Port)
+            .WithTcpServer(s.Host.Trim('[', ']'), s.Port)
             .WithClientId(clientId)
             .WithCleanSession()
             .WithKeepAlivePeriod(TimeSpan.FromSeconds(30))

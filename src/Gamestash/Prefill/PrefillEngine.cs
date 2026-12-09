@@ -68,16 +68,18 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private double _speed;
     private long _lastBytes;
     private int _failStreak;
+    private readonly Lock _evalLock = new();
     private DateTimeOffset _liveUntil = DateTimeOffset.MinValue;
-    private DateTimeOffset _offlineUntil = DateTimeOffset.MinValue;
-    private DateTimeOffset _storageUntil = DateTimeOffset.MinValue;
+    private long _offlineUntilTicks = DateTimeOffset.MinValue.UtcTicks;
+    private long _storageUntilTicks = DateTimeOffset.MinValue.UtcTicks;
     private (DateTimeOffset At, List<Segment> List)? _segments;
     // the plan per kind of download and platform (windows can be limited to some), a minute at a time
     private readonly ConcurrentDictionary<(string Kind, string Service), (DateTimeOffset At, List<Segment> List)> _plans = new();
     private volatile Gate _gate = new(false, "idle", null, 0, null);
     private readonly PlayLog? _plays;
-    private PrefillSettingsStore.Today _today;
+    private volatile PrefillSettingsStore.Today _today;
     private int _todaySavedAt;
+    private bool _todayDirty;
 
     /// <param name="Open">new slices may start</param>
     /// <param name="Reason">why not (game_mode, window, daily, live, offline), or idle; null while loading</param>
@@ -110,7 +112,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         gameMode.Changed += Wake;
         settings.Changed += () =>
         {
-            _segments = null;
+            lock (_evalLock) _segments = null;
             _plans.Clear();
             Sort();
             Wake();
@@ -128,12 +130,24 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private void CountToday(long bytes)
     {
         var day = TodayNumber();
-        if (_today.Day != day) _today = new PrefillSettingsStore.Today(day, 0);
-        if (bytes > 0) _today = _today with { Bytes = _today.Bytes + bytes };
+        if (_today.Day != day)
+        {
+            _today = new PrefillSettingsStore.Today(day, 0);
+            _todayDirty = true;
+        }
+        if (bytes > 0)
+        {
+            _today = _today with { Bytes = _today.Bytes + bytes };
+            _todayDirty = true;
+        }
         if (++_todaySavedAt >= 30)
         {
             _todaySavedAt = 0;
-            _settings.SaveToday(_today);
+            if (_todayDirty)
+            {
+                _settings.SaveToday(_today);
+                _todayDirty = false;
+            }
         }
     }
 
@@ -208,12 +222,14 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     }
 
     /// <summary>A job that ended outside the loop (cancelled): its bookkeeping goes.</summary>
-    private void Forget(long jobId)
+    internal void Forget(long jobId)
     {
         lock (_lock) _cursor.Remove(jobId);
         _partial.TryRemove(jobId, out _);
         _partialFetched.TryRemove(jobId, out _);
         _headers.TryRemove(jobId, out _);
+        _signed.TryRemove(jobId, out _);
+        _signing.TryRemove(jobId, out _);
     }
 
     public DateTimeOffset? EstimateFinish(long bytes) => EstimateFinish(bytes, _time.GetUtcNow());
@@ -264,11 +280,14 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
 
     private List<Segment> Segments(DateTimeOffset now)
     {
-        var cached = _segments;
-        if (cached is { } c && now - c.At < TimeSpan.FromMinutes(1) && now >= c.At) return Trim(c.List, now);
-        var list = WeekSchedule.Of(_settings.Current).Segments(now, Horizon, _time.LocalTimeZone);
-        _segments = (now, list);
-        return list;
+        lock (_evalLock)
+        {
+            var cached = _segments;
+            if (cached is { } c && now - c.At < TimeSpan.FromMinutes(1) && now >= c.At) return Trim(c.List, now);
+            var list = WeekSchedule.Of(_settings.Current).Segments(now, Horizon, _time.LocalTimeZone);
+            _segments = (now, list);
+            return list;
+        }
     }
 
     /// <summary>The plan for one kind of download on one platform: the windows that apply to it.</summary>
@@ -347,6 +366,14 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         {
             // shutting down: unfinished files stay queued and continue after the restart
         }
+        finally
+        {
+            if (_todayDirty)
+            {
+                try { _settings.SaveToday(_today); _todayDirty = false; }
+                catch (Exception e) { _log.LogWarning(e, "Saving daily prefill total failed"); }
+            }
+        }
         await probing;
     }
 
@@ -367,52 +394,58 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
 
     private void Evaluate(long? bytesLastSecond)
     {
-        var now = _time.GetUtcNow();
-        var s = _settings.Current;
-        var open = _store.Open().Where(j => j.State != JobStates.Paused).ToList();
-
-        // each download's own rule: windows can be limited to some downloads, some have priority. Those
-        // with the most generous rule load (with priority: alone, at full speed); the others wait.
-        IReadOnlySet<(string, string)> played = s.Rules.Played && _plays is { } p
-            ? p.Since(p.Today - s.Rules.PlayedDays + 1).Keys.ToHashSet()
-            : new HashSet<(string, string)>();
-        var rules = open.Select(j => (Job: j, R: RuleOf(j, now, s, played))).ToList();
-        var allowed = rules.Where(x => x.R.Rule.Mode != Modes.Off).ToList();
-        var best = allowed.Count > 0 ? allowed.MaxBy(x => x.R.Rule.Strictness).R : default;
-        var active = allowed.Where(x => x.R.Rule.Strictness == best.Rule.Strictness).Select(x => x.Job.Id).ToHashSet();
-        _runnable = active;
-        var rule = allowed.Count > 0 ? best.Rule : rules.Count > 0 ? rules[0].R.Rule : Segments(now)[0].Rule;
-
-        if (s.LiveFirst && _traffic.Current.Sessions.Any(x => x.Client != Client && x.Active && x.MissSpeed > LiveMissSpeed))
-            _liveUntil = now + LiveHold;
-
-        Gate gate;
-        if (open.Count == 0) gate = new Gate(false, "idle", null, PausedRate, rule);
-        else if (_gameMode.Active) gate = new Gate(false, "game_mode", null, PausedRate, rule);
-        else if (allowed.Count == 0)
+        lock (_evalLock)
         {
-            // everything waits: said as for the first download in the queue (its window, or the daily limit),
-            // until the first moment any of them may go on
-            var why = rules[0].R.Why ?? "window";
-            var until = rules.Select(x => x.R.Until).Where(u => u is not null).DefaultIfEmpty(null).Min();
-            gate = new Gate(false, why, until, PausedRate, rule);
-        }
-        else if (s.LiveFirst && now < _liveUntil) gate = new Gate(false, "live", null, PausedRate, rule);
-        else if (now < _offlineUntil) gate = new Gate(false, "offline", _offlineUntil, PausedRate, rule);
-        else if (now < _storageUntil) gate = new Gate(false, "storage", _storageUntil, PausedRate, rule);
-        else gate = new Gate(true, null, best.Until, rule.CapBytesPerSecond ?? double.PositiveInfinity, rule);
+            var now = _time.GetUtcNow();
+            var s = _settings.Current;
+            var open = _store.Open().Where(j => j.State != JobStates.Paused).ToList();
 
-        if (bytesLastSecond is { } achieved)
-        {
-            var line = LineSpeed();
-            var ceiling = rule.CapBytesPerSecond ?? (line > 0 ? line * 1.5 : 125_000_000);
-            _latency.Update(now, achieved, ceiling, gate.Open && Connections > 0);
-        }
-        if (gate.Open && s.LatencyControl)
-            gate = gate with { Rate = _latency.Quiet(now) ? 1 : Math.Min(gate.Rate, _latency.Rate) };
+            // each download's own rule: windows can be limited to some downloads, some have priority. Those
+            // with the most generous rule load (with priority: alone, at full speed); the others wait.
+            IReadOnlySet<(string, string)> played = s.Rules.Played && _plays is { } p
+                ? p.Since(p.Today - s.Rules.PlayedDays + 1).Keys.ToHashSet()
+                : new HashSet<(string, string)>();
+            var rules = open.Select(j => (Job: j, R: RuleOf(j, now, s, played))).ToList();
+            var allowed = rules.Where(x => x.R.Rule.Mode != Modes.Off).ToList();
+            var best = allowed.Count > 0 ? allowed.MaxBy(x => x.R.Rule.Strictness).R : default;
+            var active = allowed.Where(x => x.R.Rule.Strictness == best.Rule.Strictness).Select(x => x.Job.Id).ToHashSet();
+            _runnable = active;
+            var rule = allowed.Count > 0 ? best.Rule : rules.Count > 0 ? rules[0].R.Rule : Segments(now)[0].Rule;
 
-        _gate = gate;
-        _throttle.Rate = gate.Rate;
+            if (s.LiveFirst && _traffic.Current.Sessions.Any(x => x.Client != Client && x.Active && x.MissSpeed > LiveMissSpeed))
+                _liveUntil = now + LiveHold;
+
+            var offlineUntil = new DateTimeOffset(Interlocked.Read(ref _offlineUntilTicks), TimeSpan.Zero);
+            var storageUntil = new DateTimeOffset(Interlocked.Read(ref _storageUntilTicks), TimeSpan.Zero);
+
+            Gate gate;
+            if (open.Count == 0) gate = new Gate(false, "idle", null, PausedRate, rule);
+            else if (_gameMode.Active) gate = new Gate(false, "game_mode", null, PausedRate, rule);
+            else if (allowed.Count == 0)
+            {
+                // everything waits: said as for the first download in the queue (its window, or the daily limit),
+                // until the first moment any of them may go on
+                var why = rules[0].R.Why ?? "window";
+                var until = rules.Select(x => x.R.Until).Where(u => u is not null).DefaultIfEmpty(null).Min();
+                gate = new Gate(false, why, until, PausedRate, rule);
+            }
+            else if (s.LiveFirst && now < _liveUntil) gate = new Gate(false, "live", null, PausedRate, rule);
+            else if (now < offlineUntil) gate = new Gate(false, "offline", offlineUntil, PausedRate, rule);
+            else if (now < storageUntil) gate = new Gate(false, "storage", storageUntil, PausedRate, rule);
+            else gate = new Gate(true, null, best.Until, rule.CapBytesPerSecond ?? double.PositiveInfinity, rule);
+
+            if (bytesLastSecond is { } achieved)
+            {
+                var line = LineSpeed();
+                var ceiling = rule.CapBytesPerSecond ?? (line > 0 ? line * 1.5 : 125_000_000);
+                _latency.Update(now, achieved, ceiling, gate.Open && Connections > 0);
+            }
+            if (gate.Open && s.LatencyControl)
+                gate = gate with { Rate = _latency.Quiet(now) ? 1 : Math.Min(gate.Rate, _latency.Rate) };
+
+            _gate = gate;
+            _throttle.Rate = gate.Rate;
+        }
     }
 
     /// <summary>
@@ -466,7 +499,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         try
         {
             // the disk just refused a slice: stop at once, not only when the gate closes with the next second
-            while (!ct.IsCancellationRequested && _gate.Open && Volatile.Read(ref _workers) <= _desired && _time.GetUtcNow() >= _storageUntil)
+            while (!ct.IsCancellationRequested && _gate.Open && Volatile.Read(ref _workers) <= _desired && _time.GetUtcNow().UtcTicks >= Interlocked.Read(ref _storageUntilTicks))
             {
                 var work = Take();
                 if (work is null) break;
@@ -490,6 +523,8 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     /// <summary>The next file to load: from the first runnable job that has one not already on its way.</summary>
     private (JobRow Job, ItemRow Item)? Take()
     {
+        List<(JobRow Job, string State)>? completed = null;
+        (JobRow Job, ItemRow Item)? picked = null;
         lock (_lock)
         {
             var now = _time.GetUtcNow();
@@ -504,12 +539,18 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                     if (job.State == JobStates.Waiting) _store.Started(job.Id);
                     _inflight.Add(item.Id);
                     _inflightPerJob[job.Id] = _inflightPerJob.GetValueOrDefault(job.Id) + 1;
-                    return (job, item);
+                    picked = (job, item);
+                    break;
                 }
-                if (_inflightPerJob.GetValueOrDefault(job.Id) == 0 && _store.NextItems(job.Id, 0, 1).Count == 0) CompleteJob(job);
+                if (_inflightPerJob.GetValueOrDefault(job.Id) == 0 && _store.NextItems(job.Id, 0, 1).Count == 0
+                    && CompleteJobLocked(job) is { } state)
+                    (completed ??= []).Add((job, state));
             }
-            return null;
         }
+        if (completed is not null)
+            foreach (var (job, state) in completed)
+                AnnounceCompleted(job, state);
+        return picked;
     }
 
     private ItemRow? TakeFrom(JobRow job, DateTimeOffset now)
@@ -551,7 +592,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         }
     }
 
-    private void CompleteJob(JobRow job)
+    private string? CompleteJobLocked(JobRow job)
     {
         var state = _store.Complete(job.Id);
         _cursor.Remove(job.Id);
@@ -560,7 +601,11 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         _headers.TryRemove(job.Id, out _);
         _signed.TryRemove(job.Id, out _);
         _signing.TryRemove(job.Id, out _);
-        if (state is null) return;
+        return state;
+    }
+
+    private void AnnounceCompleted(JobRow job, string state)
+    {
         // the list of finished jobs doesn't grow for ever: after a month they go on their own
         _store.PruneFinished(_time.GetUtcNow().ToUnixTimeSeconds() - FinishedKeptDays * 86400L);
         var done = _store.Get(job.Id) ?? job;
@@ -713,9 +758,11 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     {
         try
         {
+            string? state = null;
             lock (_lock)
                 if (_inflightPerJob.GetValueOrDefault(job.Id) == 0 && _store.NextItems(job.Id, 0, 1).Count == 0)
-                    CompleteJob(job);
+                    state = CompleteJobLocked(job);
+            if (state is not null) AnnounceCompleted(job, state);
         }
         catch (Exception e)
         {
@@ -796,25 +843,29 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 _log.LogInformation("Prefill gave up on {Host}{Path}: {Status}", item.Host, item.Path, status?.ToString() ?? "uncacheable");
                 break;
             case Outcome.Retry:
-                var attempts = _store.Attempted(item.Id);
+                if (_store.Attempted(item.Id) is not { } attempts) break;
                 if (attempts >= MaxAttempts)
                     _store.FinishItem(item, ok: false, item.Size, 0, status);
                 else
                     lock (_lock) _retryAt[item.Id] = now + TimeSpan.FromSeconds(30 * attempts);
                 // several failures in a row: the internet or the CDN is away, wait a little before trying again
-                if (Interlocked.Increment(ref _failStreak) >= 4)
+                var streak = Interlocked.Increment(ref _failStreak);
+                if (streak >= 4)
                 {
-                    _offlineUntil = now + TimeSpan.FromMinutes(Math.Min(10, _failStreak - 3));
-                    _log.LogInformation("Prefill pauses until {Until}: downloads keep failing", _offlineUntil.ToLocalTime());
+                    var until = now + TimeSpan.FromMinutes(Math.Min(10, streak - 3));
+                    Interlocked.Exchange(ref _offlineUntilTicks, until.UtcTicks);
+                    _log.LogInformation("Prefill pauses until {Until}: downloads keep failing", until.ToLocalTime());
                 }
                 break;
             case Outcome.Unstorable:
                 // no attempt counted: the file is fine, the disk isn't. Everything waits a little, then tries again
                 lock (_lock) _retryAt[item.Id] = now + StorageWait;
-                if (_storageUntil < now)
+                var prev = Interlocked.Read(ref _storageUntilTicks);
+                if (prev < now.UtcTicks)
                 {
-                    _storageUntil = now + StorageWait;
-                    _log.LogInformation("Prefill pauses until {Until}: the cache can't store downloads ({Problem})", _storageUntil.ToLocalTime(), _cache.WriteProblem);
+                    var until = now + StorageWait;
+                    if (Interlocked.CompareExchange(ref _storageUntilTicks, until.UtcTicks, prev) == prev)
+                        _log.LogInformation("Prefill pauses until {Until}: the cache can't store downloads ({Problem})", until.ToLocalTime(), _cache.WriteProblem);
                 }
                 break;
         }

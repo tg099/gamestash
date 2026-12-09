@@ -67,26 +67,35 @@ public static class Blte
     public static byte[] Decode(ReadOnlySpan<byte> data)
     {
         if (data.Length < 8 || !data[..4].SequenceEqual("BLTE"u8)) throw new InvalidDataException("not BLTE");
-        var headerSize = (int)BinaryPrimitives.ReadUInt32BigEndian(data[4..]);
+        var rawHeaderSize = BinaryPrimitives.ReadUInt32BigEndian(data[4..]);
+        int headerSize;
         var blocks = new List<(int Compressed, int Decompressed)>();
-        if (headerSize > 0)
+        if (rawHeaderSize > 0)
         {
+            if (rawHeaderSize < 12 || rawHeaderSize > data.Length) throw new InvalidDataException("BLTE header out of bounds");
+            headerSize = (int)rawHeaderSize;
             var count = (data[9] << 16) | (data[10] << 8) | data[11];
+            if (12L + (long)count * 24 > headerSize) throw new InvalidDataException("BLTE block table truncated");
             for (var i = 0; i < count; i++)
             {
                 var e = data.Slice(12 + i * 24, 24);
-                blocks.Add(((int)BinaryPrimitives.ReadUInt32BigEndian(e), (int)BinaryPrimitives.ReadUInt32BigEndian(e[4..])));
+                var comp = BinaryPrimitives.ReadUInt32BigEndian(e);
+                var decomp = BinaryPrimitives.ReadUInt32BigEndian(e[4..]);
+                if (comp == 0 || comp > data.Length) throw new InvalidDataException("BLTE block size out of bounds");
+                blocks.Add(((int)comp, (int)decomp));
             }
         }
         else
         {
             headerSize = 8;
+            if (data.Length <= 8) throw new InvalidDataException("BLTE block missing");
             blocks.Add((data.Length - 8, -1));
         }
         using var output = new MemoryStream();
         var pos = headerSize;
         foreach (var (compressed, _) in blocks)
         {
+            if (compressed < 1 || (long)pos + compressed > data.Length) throw new InvalidDataException("BLTE block truncated");
             var block = data.Slice(pos, compressed);
             pos += compressed;
             switch ((char)block[0])
@@ -125,7 +134,7 @@ public static class ArchiveIndex
         var offsetBytes = f[4];
         var sizeBytes = f[5];
         var keySize = f[6];
-        if (keySize != 16 || blockSize == 0) throw new InvalidDataException("unknown index layout");
+        if (keySize != 16 || blockSize == 0 || offsetBytes > 8 || sizeBytes > 8) throw new InvalidDataException("unknown index layout");
         var entrySize = keySize + sizeBytes + offsetBytes;
         var blocks = (data.Length - footerSize) / (blockSize + keySize + checksumSize);
         for (var b = 0; b < blocks; b++)
@@ -195,12 +204,24 @@ public sealed record DownloadManifest(IReadOnlyList<DownloadEntry> Entries, IRea
         var version = d[2];
         var keySize = d[3];
         var hasChecksum = d[4] != 0;
-        var count = (int)BinaryPrimitives.ReadUInt32BigEndian(d[5..]);
+        var rawCount = BinaryPrimitives.ReadUInt32BigEndian(d[5..]);
         var tagCount = BinaryPrimitives.ReadUInt16BigEndian(d[9..]);
         var pos = 11;
         var flagBytes = 0;
-        if (version >= 2) flagBytes = d[pos++];
-        if (version >= 3) pos += 4;
+        if (version >= 2)
+        {
+            if (pos >= d.Length) throw new InvalidDataException("download manifest truncated");
+            flagBytes = d[pos++];
+        }
+        if (version >= 3)
+        {
+            if (pos + 4 > d.Length) throw new InvalidDataException("download manifest truncated");
+            pos += 4;
+        }
+        var entryStride = (long)keySize + 5 + 1 + (hasChecksum ? 4 : 0) + flagBytes;
+        if (rawCount > int.MaxValue || (long)pos + rawCount * entryStride > d.Length)
+            throw new InvalidDataException("download manifest entries truncated");
+        var count = (int)rawCount;
         var entries = new DownloadEntry[count];
         Span<byte> key = stackalloc byte[16];
         for (var i = 0; i < count; i++)
@@ -213,13 +234,15 @@ public sealed record DownloadManifest(IReadOnlyList<DownloadEntry> Entries, IRea
             pos += 5 + 1 + (hasChecksum ? 4 : 0) + flagBytes;
             entries[i] = new DownloadEntry(BinaryPrimitives.ReadUInt128BigEndian(key), size);
         }
-        var maskLen = (count + 7) / 8;
+        var maskLen = (int)(((long)count + 7) / 8);
         var tags = new List<DownloadTag>(tagCount);
         for (var t = 0; t < tagCount; t++)
         {
             var end = d[pos..].IndexOf((byte)0);
+            if (end < 0) throw new InvalidDataException("download manifest tag name truncated");
             var name = Encoding.ASCII.GetString(d.Slice(pos, end));
             pos += end + 1;
+            if ((long)pos + 2 + maskLen > d.Length) throw new InvalidDataException("download manifest tag truncated");
             var type = BinaryPrimitives.ReadUInt16BigEndian(d[pos..]);
             pos += 2;
             tags.Add(new DownloadTag(name, type, d.Slice(pos, maskLen).ToArray()));

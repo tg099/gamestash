@@ -45,6 +45,7 @@ public static class BlizzardFeature
 
         admin.MapDelete("/products/{code}", async (string code, BlizzardPlatform platform, PlatformStore store, PlatformWatcher watcher, CancellationToken ct) =>
         {
+            code = code.Trim().ToLowerInvariant();
             if (BlizzardPlatform.IsKnown(code)) throw ApiException.BadRequest("blizzard_known");
             platform.SetProducts(platform.Products().Where(c => c != code));
             store.SetFollow(BlizzardPlatform.Key, code, false);

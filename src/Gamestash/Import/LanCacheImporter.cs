@@ -233,13 +233,19 @@ public sealed class LanCacheImporter : BackgroundService
         return x.StartsWith(y, StringComparison.Ordinal) || y.StartsWith(x, StringComparison.Ordinal);
     }
 
-    private (long At, bool Ok) _writable = (long.MinValue / 2, false);
+    private sealed record WritableProbe(long At, bool Ok);
+    private volatile WritableProbe _writable = new(long.MinValue / 2, false);
 
     // the status is polled every second or two during an import: probe at most once a minute
     private bool WritableCached()
     {
-        if (Now - _writable.At > 60) _writable = (Now, Writable());
-        return _writable.Ok;
+        var w = _writable;
+        if (Now - w.At > 60)
+        {
+            w = new WritableProbe(Now, Writable());
+            _writable = w;
+        }
+        return w.Ok;
     }
 
     private bool Writable() => Writable(_options.Dir!);
@@ -341,6 +347,7 @@ public sealed class LanCacheImporter : BackgroundService
 
     private void Finish(ImportReport report, bool import, bool cancelled, string? error)
     {
+        ImportReport? notifyFinal = null;
         lock (_gate)
         {
             report.FinishedAt = Now;
@@ -356,19 +363,23 @@ public sealed class LanCacheImporter : BackgroundService
                     _settings.Set<long?>(CompletedKey, final.FinishedAt);
                     using (var c = _db.Open()) c.Execute("DELETE FROM settings WHERE key = @k", new { k = CheckpointKey });
                     _completed = true;
-                    try
-                    {
-                        _notifier.Notify(NoticeKind.ImportFinished, t => t.ImportFinished(final.ImportedBytes, final.Imported, SkippedFiles(final)));
-                    }
-                    catch (Exception e)
-                    {
-                        _log.LogWarning(e, "Import notice not sent");
-                    }
+                    notifyFinal = final;
                 }
             }
             _live = null;
             _cancel?.Dispose();
             _cancel = null;
+        }
+        if (notifyFinal is not null)
+        {
+            try
+            {
+                _notifier.Notify(NoticeKind.ImportFinished, t => t.ImportFinished(notifyFinal.ImportedBytes, notifyFinal.Imported, SkippedFiles(notifyFinal)));
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning(e, "Import notice not sent");
+            }
         }
     }
 

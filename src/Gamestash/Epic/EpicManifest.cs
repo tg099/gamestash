@@ -48,7 +48,9 @@ public sealed record EpicManifest(string AppName, string BuildVersion, int Featu
     {
         if (data.Length > 0 && data[0] == (byte)'{') return ParseJson(data);
         if (data.Length < 41 || BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic) throw new InvalidDataException("not an Epic manifest");
-        var headerSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4));
+        var rawHeaderSize = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4));
+        if (rawHeaderSize < 41 || rawHeaderSize > data.Length) throw new InvalidDataException("Epic manifest header out of bounds");
+        var headerSize = (int)rawHeaderSize;
         var storedAs = data[36];
         var body = data.AsSpan(headerSize).ToArray();
         if ((storedAs & 1) != 0)
@@ -65,65 +67,65 @@ public sealed record EpicManifest(string AppName, string BuildVersion, int Featu
     {
         var r = new Reader(body);
         // meta
-        var metaSize = (int)r.U32();
+        var metaSize = r.Count();
         var dataVersion = r.U8();
         var featureLevel = (int)r.U32();
         r.U8(); // is file data
         r.U32(); // app id
         var appName = r.FString();
         var build = r.FString();
-        r.Pos = metaSize;
+        r.Seek(metaSize);
         _ = dataVersion;
 
         // chunk data list: arrays of each field in turn
         var cdlStart = r.Pos;
-        var cdlSize = (int)r.U32();
+        var cdlSize = r.Count();
         r.U8();
-        var count = (int)r.U32();
+        var count = r.Count(maxItems: body.Length / 53);
         var guids = new string[count];
         var hashes = new ulong[count];
         var groups = new byte[count];
         var sizes = new long[count];
         for (var i = 0; i < count; i++) guids[i] = r.Guid();
         for (var i = 0; i < count; i++) hashes[i] = r.U64();
-        r.Pos += count * 20; // sha1
+        r.Skip((long)count * 20); // sha1
         for (var i = 0; i < count; i++) groups[i] = r.U8();
-        r.Pos += count * 4; // window size (uncompressed)
+        r.Skip((long)count * 4); // window size (uncompressed)
         for (var i = 0; i < count; i++) sizes[i] = (long)r.U64();
-        r.Pos = cdlStart + cdlSize;
+        r.Seek((long)cdlStart + cdlSize);
         var chunks = new Dictionary<string, EpicChunk>(count, StringComparer.Ordinal);
         for (var i = 0; i < count; i++) chunks[guids[i]] = new EpicChunk(guids[i], hashes[i], groups[i], sizes[i]);
 
         // file manifest list
         r.U32(); // size
         r.U8(); // version
-        var files = (int)r.U32();
+        var files = r.Count(maxItems: body.Length / 21);
         var names = new string[files];
         for (var i = 0; i < files; i++) names[i] = r.FString();
         for (var i = 0; i < files; i++) r.FString(); // symlink target
-        r.Pos += files * 20; // sha1
-        r.Pos += files; // flags
+        r.Skip((long)files * 20); // sha1
+        r.Skip(files); // flags
         var tags = new List<string>[files];
         for (var i = 0; i < files; i++)
         {
-            var n = (int)r.U32();
+            var n = r.Count(maxItems: body.Length / 4);
             tags[i] = new List<string>(n);
             for (var j = 0; j < n; j++) tags[i].Add(r.FString());
         }
         var list = new List<EpicFile>(files);
         for (var i = 0; i < files; i++)
         {
-            var n = (int)r.U32();
+            var n = r.Count(maxItems: body.Length / 28);
             var parts = new List<string>(n);
             long size = 0;
             for (var j = 0; j < n; j++)
             {
                 var start = r.Pos;
-                var partSize = (int)r.U32();
+                var partSize = r.Count();
                 parts.Add(r.Guid());
                 r.U32(); // offset in the chunk
                 size += r.U32();
-                r.Pos = start + partSize;
+                r.Seek((long)start + partSize);
             }
             list.Add(new EpicFile(names[i], tags[i], parts, size));
         }
@@ -133,37 +135,44 @@ public sealed record EpicManifest(string AppName, string BuildVersion, int Featu
     // ---------------------------------------------------------------- the older JSON format
     private static EpicManifest ParseJson(byte[] data)
     {
-        using var doc = JsonDocument.Parse(data);
-        var root = doc.RootElement;
-        var level = (int)Blob(root.GetProperty("ManifestFileVersion").GetString()!);
-        var hashes = root.GetProperty("ChunkHashList");
-        var groups = root.TryGetProperty("DataGroupList", out var dg) ? dg : default;
-        var sizes = root.GetProperty("ChunkFilesizeList");
-        var chunks = new Dictionary<string, EpicChunk>(StringComparer.Ordinal);
-        foreach (var h in hashes.EnumerateObject())
+        try
         {
-            var guid = h.Name.ToUpperInvariant();
-            var group = groups.ValueKind == JsonValueKind.Object && groups.TryGetProperty(h.Name, out var gv) ? (byte)Blob(gv.GetString()!) : GroupOf(guid);
-            var size = sizes.TryGetProperty(h.Name, out var sv) ? (long)Blob(sv.GetString()!) : 0;
-            chunks[guid] = new EpicChunk(guid, Blob(h.Value.GetString()!), group, size);
-        }
-        var files = new List<EpicFile>();
-        foreach (var f in root.GetProperty("FileManifestList").EnumerateArray())
-        {
-            var parts = new List<string>();
-            long size = 0;
-            foreach (var p in f.GetProperty("FileChunkParts").EnumerateArray())
+            using var doc = JsonDocument.Parse(data);
+            var root = doc.RootElement;
+            var level = (int)Blob(root.GetProperty("ManifestFileVersion").GetString()!);
+            var hashes = root.GetProperty("ChunkHashList");
+            var groups = root.TryGetProperty("DataGroupList", out var dg) ? dg : default;
+            var sizes = root.GetProperty("ChunkFilesizeList");
+            var chunks = new Dictionary<string, EpicChunk>(StringComparer.Ordinal);
+            foreach (var h in hashes.EnumerateObject())
             {
-                parts.Add(p.GetProperty("Guid").GetString()!.ToUpperInvariant());
-                size += (long)Blob(p.GetProperty("Size").GetString()!);
+                var guid = h.Name.ToUpperInvariant();
+                var group = groups.ValueKind == JsonValueKind.Object && groups.TryGetProperty(h.Name, out var gv) ? (byte)Blob(gv.GetString()!) : GroupOf(guid);
+                var size = sizes.TryGetProperty(h.Name, out var sv) ? (long)Blob(sv.GetString()!) : 0;
+                chunks[guid] = new EpicChunk(guid, Blob(h.Value.GetString()!), group, size);
             }
-            var tags = f.TryGetProperty("InstallTags", out var t) ? t.EnumerateArray().Select(x => x.GetString()!).ToList() : [];
-            files.Add(new EpicFile(f.GetProperty("Filename").GetString()!, tags, parts, size));
+            var files = new List<EpicFile>();
+            foreach (var f in root.GetProperty("FileManifestList").EnumerateArray())
+            {
+                var parts = new List<string>();
+                long size = 0;
+                foreach (var p in f.GetProperty("FileChunkParts").EnumerateArray())
+                {
+                    parts.Add(p.GetProperty("Guid").GetString()!.ToUpperInvariant());
+                    size += (long)Blob(p.GetProperty("Size").GetString()!);
+                }
+                var tags = f.TryGetProperty("InstallTags", out var t) ? t.EnumerateArray().Select(x => x.GetString()!).ToList() : [];
+                files.Add(new EpicFile(f.GetProperty("Filename").GetString()!, tags, parts, size));
+            }
+            return new EpicManifest(
+                root.TryGetProperty("AppNameString", out var an) ? an.GetString() ?? "" : "",
+                root.TryGetProperty("BuildVersionString", out var bv) ? bv.GetString() ?? "" : "",
+                level, chunks, files);
         }
-        return new EpicManifest(
-            root.TryGetProperty("AppNameString", out var an) ? an.GetString() ?? "" : "",
-            root.TryGetProperty("BuildVersionString", out var bv) ? bv.GetString() ?? "" : "",
-            level, chunks, files);
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or FormatException or InvalidOperationException or ArgumentOutOfRangeException or NullReferenceException)
+        {
+            throw new InvalidDataException("invalid Epic JSON manifest", e);
+        }
     }
 
     /// <summary>Epic's "blob" numbers: one byte per three decimal digits, least significant first.</summary>
@@ -188,18 +197,43 @@ public sealed record EpicManifest(string AppName, string BuildVersion, int Featu
     {
         public int Pos;
 
-        public byte U8() => data[Pos++];
+        public void Seek(long pos)
+        {
+            if (pos < 0 || pos > data.Length) throw new InvalidDataException("Epic manifest seek out of bounds");
+            Pos = (int)pos;
+        }
+
+        public void Skip(long bytes)
+        {
+            if (bytes < 0 || Pos + bytes > data.Length) throw new InvalidDataException("Epic manifest truncated");
+            Pos = (int)(Pos + bytes);
+        }
+
+        public int Count(int maxItems = int.MaxValue)
+        {
+            var v = U32();
+            if (v > (uint)Math.Min(maxItems, data.Length)) throw new InvalidDataException("Epic manifest count out of bounds");
+            return (int)v;
+        }
+
+        public byte U8()
+        {
+            if (Pos >= data.Length) throw new InvalidDataException("Epic manifest truncated");
+            return data[Pos++];
+        }
 
         public uint U32()
         {
-            var v = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(Pos));
+            if (Pos + 4 > data.Length) throw new InvalidDataException("Epic manifest truncated");
+            var v = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(Pos, 4));
             Pos += 4;
             return v;
         }
 
         public ulong U64()
         {
-            var v = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(Pos));
+            if (Pos + 8 > data.Length) throw new InvalidDataException("Epic manifest truncated");
+            var v = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(Pos, 8));
             Pos += 8;
             return v;
         }
@@ -212,15 +246,18 @@ public sealed record EpicManifest(string AppName, string BuildVersion, int Featu
         {
             var len = (int)U32();
             if (len == 0) return "";
+            if (len == int.MinValue) throw new InvalidDataException("Epic manifest invalid string length");
             string s;
             if (len < 0)
             {
-                var bytes = -len * 2;
-                s = Encoding.Unicode.GetString(data, Pos, bytes - 2);
-                Pos += bytes;
+                var bytes = -(long)len * 2;
+                if (bytes < 2 || Pos + bytes > data.Length) throw new InvalidDataException("Epic manifest string truncated");
+                s = Encoding.Unicode.GetString(data, Pos, (int)bytes - 2);
+                Pos += (int)bytes;
             }
             else
             {
+                if ((long)Pos + len > data.Length) throw new InvalidDataException("Epic manifest string truncated");
                 s = Encoding.ASCII.GetString(data, Pos, len - 1);
                 Pos += len;
             }
