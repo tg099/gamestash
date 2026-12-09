@@ -9,30 +9,39 @@
 	--z-caps-case: uppercase;
 	--z-caps-spacing: 0.22em;
 	--z-caps-size: 0.74rem;
-	--z-caps-color: #5a6470;
+	--z-caps-color: #46505c;
 	--z-bg: #dfe6ee;
 	--z-ink: #12161c;
-	--z-line: #9aa2ac;
-	--z-panel: rgb(255 255 255 / 0.88);
+	--z-line: #8a94a0;
+	--z-panel: rgb(255 255 255 / 0.9);
 	--z-raised: #ffffff;
-	--accent: #4a7ac8;
+	--accent: #325ea8;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #2a5296;
 	--z-tone: #f8fafc;
 	--z-radius: 0px;
-	--z-frame: inset 0 0 0 1px rgb(18 22 28 / 0.15), 0 10px 26px -14px rgb(18 22 28 / 0.35);
+	--z-frame: inset 0 0 0 1px rgb(18 22 28 / 0.18), inset 0 2px 0 rgb(50 94 168 / 0.45), 0 10px 26px -14px rgb(18 22 28 / 0.3);
+	--z-ctl-frame: inset 0 0 0 1px rgb(18 22 28 / 0.22);
+	--z-well-frame: inset 0 0 0 1px rgb(18 22 28 / 0.14);
 	--z-title-color: #12161c;
 	--z-title-shadow: none;
-	--z-hud-bg: rgb(18 22 28 / 0.9);
+	--z-head-color: #12161c;
+	--z-foot-color: #46505c;
+	--z-hud-bg: rgb(18 22 28 / 0.92);
 	--z-hud-ink: #eef2f6;
 	--z-hud-ink-2: #9aa2ac;
-	--z-hud-frame: none;
-	--z-sel-bg: rgb(238 242 246 / 0.12);
+	--z-hud-frame: inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 2px 0 rgb(255 255 255 / 0.2);
+	--z-sel-bg: rgb(238 242 246 / 0.14);
 	--z-sel-ink: #ffffff;
 	--z-sel-frame: inset 3px 0 0 #ffffff;
 	--z-btn-bg: #12161c;
 	--z-btn-ink: #eef2f6;
-	--z-btn-frame: none;
-	--z-backdrop: radial-gradient(circle at 82% 18%, #ffffff 0 70px, rgb(255 255 255 / 0.4) 76px, transparent 150px), linear-gradient(#a8c4e0 0%, #dfe6ee 60%, #c8d2dc 100%);
+	--z-btn-frame: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+	--z-backdrop:
+		radial-gradient(circle at 82% 18%, #ffffff 0 70px, rgb(255 255 255 / 0.4) 76px, transparent 150px),
+		repeating-radial-gradient(circle at 82% 18%, transparent 0 130px, rgb(50 94 168 / 0.09) 130px 131px),
+		linear-gradient(rgb(18 22 28 / 0.04) 1px, transparent 1px) 0 0 / 100% 120px,
+		linear-gradient(#a8c4e0 0%, #dfe6ee 60%, #c8d2dc 100%);
 }
 :root[data-look='destiny'] body {
 	font-weight: 600;
@@ -45,20 +54,34 @@
 	--z-raised: rgb(238 242 246 / 0.06);
 	--accent: #e8c547;
 	--z-accent-ink: #0a0e14;
+	--z-accent-text: #f0d468;
 	--z-tone: #0e1218;
-	--z-caps-color: #9aa2ac;
-	--z-frame: inset 0 0 0 1px rgb(238 242 246 / 0.22);
+	--z-head-color: #eef2f6;
+	--z-caps-color: #c8b87a;
+	--z-foot-color: #9aa4b2;
+	--z-frame: inset 0 0 0 1px rgb(238 242 246 / 0.24), inset 0 2px 0 rgb(232 197 71 / 0.55);
+	--z-ctl-frame: inset 0 0 0 1px rgb(238 242 246 / 0.24);
+	--z-well-frame: inset 0 0 0 1px rgb(238 242 246 / 0.14);
 	--z-title-color: #ffffff;
-	--z-title-shadow: 0 0 14px rgb(255 255 255 / 0.3);
-	--z-hud-bg: rgb(8 10 14 / 0.88);
+	--z-title-shadow: 0 0 14px rgb(255 255 255 / 0.35);
+	--z-hud-bg: rgb(8 10 14 / 0.9);
 	--z-hud-ink: #eef2f6;
 	--z-hud-ink-2: #8a929c;
-	--z-hud-frame: none;
-	--z-sel-bg: rgb(232 197 71 / 0.14);
-	--z-sel-ink: #e8c547;
+	--z-hud-frame: inset 0 0 0 1px rgb(232 197 71 / 0.22);
+	--z-sel-bg: rgb(232 197 71 / 0.16);
+	--z-sel-ink: #f4d86a;
 	--z-sel-frame: inset 3px 0 0 #e8c547;
 	--z-btn-bg: #e8c547;
 	--z-btn-ink: #0a0e14;
 	--z-btn-frame: none;
-	--z-backdrop: radial-gradient(circle at 82% 18%, #f4f6f8 0 70px, rgb(244 246 248 / 0.18) 76px, transparent 160px), radial-gradient(circle, rgb(255 255 255 / 0.75) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.45) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, radial-gradient(ellipse 120% 40% at 50% 120%, rgb(80 120 200 / 0.3), transparent 70%), #0a0e14;
+	--z-backdrop:
+		radial-gradient(circle at 82% 18%, #f4f6f8 0 70px, rgb(244 246 248 / 0.18) 76px, transparent 160px),
+		repeating-radial-gradient(circle at 82% 18%, transparent 0 130px, rgb(232 197 71 / 0.1) 130px 131px),
+		radial-gradient(circle, rgb(255 255 255 / 0.75) 0 1px, transparent 1.5px) 0 0 / 97px 71px,
+		radial-gradient(circle, rgb(255 255 255 / 0.45) 0 1px, transparent 1.5px) 41px 29px / 131px 109px,
+		radial-gradient(ellipse 120% 40% at 50% 120%, rgb(80 120 200 / 0.3), transparent 70%),
+		#0a0e14;
+	--z-scene: radial-gradient(circle at 82% 18%, rgb(255 255 255 / 0.22), transparent 34%);
+	--z-pulse-low: 0.35;
+	--z-scene-anim: z-pulse 5.5s ease-in-out infinite;
 }

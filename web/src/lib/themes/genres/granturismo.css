@@ -1,4 +1,4 @@
-/* Gran Turismo. Premium and calm: white space, hairline frames, ultra-thin wide capitals in navy, one red line along the bottom. */
+/* Gran Turismo. Premium and calm: white space, hairline telemetry frames, ultra-thin wide capitals in navy, redline accent along the bottom. */
 :root[data-look='granturismo'] {
 	--z-title: 'Titillium Web', system-ui, sans-serif;
 	--z-title-weight: 300;
@@ -10,23 +10,34 @@
 	--z-caps-spacing: 0.26em;
 	--z-caps-size: 0.72rem;
 	--z-caps-color: #1a3a7a;
+	--z-head-color: #0e1a30;
+	--z-foot-color: #364860;
 	--z-bg: #f2f4f6;
 	--z-ink: #0e1a30;
 	--z-line: #c8d0d8;
 	--z-panel: #ffffff;
 	--z-raised: #f8fafb;
 	--accent: #1a3a7a;
+	--z-accent-ink: #ffffff;
 	--z-radius: 2px;
-	--z-frame: inset 0 0 0 1px #dde2e8, 0 10px 26px -16px rgb(14 26 48 / 0.3);
+	--z-frame: inset 0 0 0 1px #d4dae2, inset 0 2px 0 #1a3a7a, 0 10px 26px -16px rgb(14 26 48 / 0.28);
+	--z-ctl-frame: inset 0 0 0 1px #b8c2ce;
+	--z-well-frame: inset 0 0 0 1px #cdd5df;
 	--z-title-color: #0e1a30;
 	--z-hud-bg: #0e1a30;
 	--z-hud-ink: #ffffff;
-	--z-hud-ink-2: #8a96aa;
-	--z-sel-bg: rgb(255 255 255 / 0.12);
+	--z-hud-ink-2: #a8b4c8;
+	--z-hud-frame: inset 0 -3px 0 #e8281a, 0 10px 26px -16px rgb(14 26 48 / 0.4);
+	--z-sel-bg: rgb(255 255 255 / 0.14);
 	--z-sel-ink: #ffffff;
 	--z-sel-frame: inset 3px 0 0 #e8281a;
 	--z-btn-bg: #1a3a7a;
-	--z-backdrop: linear-gradient(transparent 0 calc(100% - 4px), #e8281a calc(100% - 4px)), radial-gradient(ellipse at 50% 0, #ffffff, #e2e8ee 90%);
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 0 -2px 0 #e8281a;
+	--z-backdrop:
+		linear-gradient(transparent 0 calc(100% - 4px), #e8281a calc(100% - 4px)),
+		linear-gradient(90deg, rgb(26 58 122 / 0.03) 1px, transparent 1px) 0 0 / 80px 80px,
+		radial-gradient(ellipse at 50% 0, #ffffff, #e2e8ee 90%);
 }
 :root[data-look='granturismo'] body {
 	font-weight: 500;
@@ -37,11 +48,26 @@
 	--z-line: #2a3a5a;
 	--z-panel: #0e1424;
 	--z-raised: #141c30;
-	--accent: #4a8af8;
-	--z-accent-ink: #ffffff;
-	--z-frame: inset 0 0 0 1px #1c2640, 0 14px 30px -14px #000000;
+	--accent: #5a98ff;
+	--z-accent-ink: #060a14;
+	--z-accent-text: #78acff;
+	--z-frame: inset 0 0 0 1px #222e4c, inset 0 2px 0 #5a98ff, 0 14px 30px -14px #000000;
+	--z-ctl-frame: inset 0 0 0 1px #2c3c60;
+	--z-well-frame: inset 0 0 0 1px #222e4c;
 	--z-title-color: #ffffff;
-	--z-caps-color: #4a8af8;
+	--z-head-color: #ffffff;
+	--z-caps-color: #78acff;
+	--z-foot-color: #b8c4d8;
 	--z-hud-bg: #04070e;
-	--z-backdrop: linear-gradient(transparent 0 calc(100% - 4px), #e8281a calc(100% - 4px)), radial-gradient(ellipse at 50% 0, rgb(74 138 248 / 0.25), transparent 60%), #060a14;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #98a8c0;
+	--z-hud-frame: inset 0 -3px 0 #e8281a;
+	--z-btn-bg: #5a98ff;
+	--z-btn-ink: #060a14;
+	--z-btn-frame: inset 0 -2px 0 #e8281a;
+	--z-backdrop:
+		linear-gradient(transparent 0 calc(100% - 4px), #e8281a calc(100% - 4px)),
+		linear-gradient(90deg, rgb(90 152 255 / 0.04) 1px, transparent 1px) 0 0 / 80px 80px,
+		radial-gradient(ellipse at 50% 0, rgb(74 138 248 / 0.25), transparent 60%),
+		#060a14;
 }

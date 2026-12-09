@@ -1,4 +1,4 @@
-/* Uncharted. A treasure hunter's journal: lined pages, map contours and a red route line; at night a torch-lit cave glinting with gold. */
+/* Uncharted. A treasure hunter's journal: lined pages with red margin, map contours and a dashed route line; at night a torch-lit cave glinting with gold. */
 :root[data-look='uncharted'] {
 	--z-title: 'Cinzel', Georgia, serif;
 	--z-title-weight: 700;
@@ -10,25 +10,39 @@
 	--z-caps-spacing: 0.1em;
 	--z-body: 'Titillium Web', system-ui, sans-serif;
 	--z-caps-size: 0.8rem;
-	--z-caps-color: #7a3a10;
+	--z-caps-color: #6a320c;
+	--z-head-color: #2a1e10;
+	--z-foot-color: #4e3820;
 	--z-bg: #e8dcc0;
 	--z-ink: #2a1e10;
 	--z-line: #7a5a3a;
 	--z-panel: #f6eed8;
 	--z-raised: #fbf6e8;
-	--accent: #b8501a;
+	--accent: #a64412;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #94380c;
 	--z-radius: 2px;
-	--z-frame: inset 0 0 0 1px rgb(122 90 58 / 0.5), 3px 4px 0 rgb(80 50 20 / 0.15);
-	--z-panel-bg: repeating-linear-gradient(transparent 0 25px, rgb(80 120 180 / 0.18) 25px 26px), var(--z-panel);
+	--z-frame: inset 0 0 0 1px rgb(122 90 58 / 0.55), inset 0 0 0 4px rgb(184 144 80 / 0.14), 3px 4px 0 rgb(80 50 20 / 0.18);
+	--z-panel-bg:
+		linear-gradient(90deg, transparent 22px, rgb(184 30 26 / 0.24) 22px 23px, transparent 23px),
+		repeating-linear-gradient(transparent 0 25px, rgb(80 120 180 / 0.16) 25px 26px),
+		var(--z-panel);
 	--z-title-color: #2a1e10;
-	--z-title-shadow: 2px 2px 0 rgb(184 80 26 / 0.3);
-	--z-hud-bg: #3a2a18;
+	--z-title-shadow: 2px 2px 0 rgb(166 68 18 / 0.25);
+	--z-hud-bg: linear-gradient(180deg, #42301c, #2f2112);
 	--z-hud-ink: #f6eed8;
-	--z-hud-ink-2: #c0a888;
-	--z-sel-bg: rgb(232 160 60 / 0.25);
-	--z-sel-ink: #ffd08a;
-	--z-btn-bg: #b8501a;
-	--z-backdrop: repeating-radial-gradient(circle at 70% 60%, transparent 0 30px, rgb(120 90 50 / 0.12) 30px 31px), linear-gradient(60deg, transparent 0 48%, rgb(184 30 26 / 0.35) 48% 48.4%, transparent 48.4%), radial-gradient(ellipse at 40% 40%, #f2e8d0, #d0bc94 110%);
+	--z-hud-ink-2: #ccb494;
+	--z-hud-frame: inset 0 0 0 1px rgb(200 154 88 / 0.35);
+	--z-sel-bg: rgb(232 160 60 / 0.24);
+	--z-sel-ink: #ffd898;
+	--z-sel-frame: inset 3px 0 0 #e8a03c;
+	--z-btn-bg: #a64412;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 0 0 0 1px rgb(255 240 210 / 0.25);
+	--z-backdrop:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='320'%3E%3Cpath d='M20 280 Q140 210 220 160 T440 40' fill='none' stroke='%23b81e1a' stroke-width='2' stroke-dasharray='7 6' opacity='.32'/%3E%3Ccircle cx='440' cy='40' r='5' fill='none' stroke='%23b81e1a' stroke-width='2' opacity='.35'/%3E%3C/svg%3E") 0 0 / 480px 320px repeat,
+		repeating-radial-gradient(circle at 70% 60%, transparent 0 30px, rgb(120 90 50 / 0.12) 30px 31px),
+		radial-gradient(ellipse at 40% 40%, #f2e8d0, #d0bc94 110%);
 }
 :root[data-look='uncharted'] body {
 	font-weight: 500;
@@ -42,13 +56,31 @@
 	--z-raised: #241a10;
 	--accent: #f0b040;
 	--z-accent-ink: #120c06;
-	--z-frame: inset 0 0 0 1px rgb(200 144 42 / 0.4), 0 14px 30px -14px #000000;
-	--z-panel-bg: var(--z-panel);
+	--z-accent-text: #f0b040;
+	--z-frame: inset 0 0 0 1px rgb(200 144 42 / 0.42), inset 0 0 0 4px rgb(200 144 42 / 0.1), 0 14px 30px -14px #000000;
+	--z-panel-bg:
+		linear-gradient(90deg, transparent 22px, rgb(240 176 64 / 0.16) 22px 23px, transparent 23px),
+		var(--z-panel);
 	--z-title-color: #f0d080;
 	--z-title-shadow: 0 0 18px rgb(240 176 64 / 0.5);
-	--z-caps-color: #c8902a;
+	--z-head-color: #f0d080;
+	--z-caps-color: #d8a03c;
+	--z-foot-color: #c8b494;
 	--z-hud-bg: #0a0604;
-	--z-backdrop: radial-gradient(ellipse at 20% 60%, rgb(255 150 40 / 0.3), transparent 40%), radial-gradient(ellipse at 85% 30%, rgb(255 150 40 / 0.2), transparent 35%), #120c06;
+	--z-hud-ink: #f0e4c8;
+	--z-hud-ink-2: #b8a484;
+	--z-hud-frame: inset 0 0 0 1px rgb(200 144 42 / 0.35);
+	--z-sel-bg: rgb(240 176 64 / 0.22);
+	--z-sel-ink: #ffe098;
+	--z-sel-frame: inset 3px 0 0 #f0b040;
+	--z-btn-bg: #f0b040;
+	--z-btn-ink: #120c06;
+	--z-btn-frame: none;
+	--z-backdrop:
+		repeating-radial-gradient(circle at 70% 60%, transparent 0 30px, rgb(240 176 64 / 0.05) 30px 31px),
+		radial-gradient(ellipse at 20% 60%, rgb(255 150 40 / 0.3), transparent 40%),
+		radial-gradient(ellipse at 85% 30%, rgb(255 150 40 / 0.2), transparent 35%),
+		#120c06;
 	--z-scene: radial-gradient(ellipse at 20% 60%, rgb(255 150 40 / 0.22), transparent 30%);
 	--z-scene-anim: z-flicker 2.4s infinite;
 }

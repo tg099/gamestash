@@ -1,4 +1,4 @@
-/* Animal Crossing. Soft island-phone apps: very round cream cards with a puffy edge, brown text, mint highlights, a dotted lawn; evening with stars. */
+/* Animal Crossing. Soft island-phone apps: very round cream cards with a puffy edge, warm Nook brown text, island teal highlights, a dotted blossom lawn; evening with drifting starlight. */
 :root[data-look='animalx'] {
 	--z-title: 'Baloo 2', ui-rounded, system-ui, sans-serif;
 	--z-title-weight: 800;
@@ -9,56 +9,73 @@
 	--z-caps-case: none;
 	--z-caps-spacing: 0.02em;
 	--z-caps-size: 1rem;
-	--z-caps-color: #19a890;
-	--z-bg: #f8f4e0;
-	--z-ink: #6a5a3a;
+	--z-head-color: #4f3e24;
+	--z-caps-color: #0b6e5f;
+	--z-foot-color: #4f3e24;
+	--z-bg: #f6f0d8;
+	--z-ink: #4f3e24;
 	--z-line: #c8b890;
-	--z-panel: #fffdf3;
-	--z-raised: #fff8e4;
-	--accent: #19c8b0;
+	--z-panel: #fffdf4;
+	--z-raised: #fff7df;
+	--accent: #0c7868;
 	--z-accent-ink: #ffffff;
-	--z-accent-text: #108a78;
+	--z-accent-text: #0c7868;
 	--z-radius: 28px;
-	--z-frame: 0 6px 0 #e8dfc0, 0 10px 24px -14px rgb(106 90 58 / 0.4);
-	--z-title-color: #7a6a4a;
+	--z-frame: inset 0 0 0 2px #ede3c4, 0 6px 0 #e2d6b4, 0 12px 24px -14px rgb(79 62 36 / 0.35);
+	--z-title-color: #544126;
 	--z-title-shadow: 0 3px 0 #ffffff;
-	--z-hud-bg: #fffdf3;
-	--z-hud-ink: #6a5a3a;
-	--z-hud-ink-2: #a8987a;
-	--z-hud-frame: 0 6px 0 #e8dfc0;
-	--z-sel-bg: #19c8b0;
+	--z-hud-bg: #fffdf4;
+	--z-hud-ink: #4f3e24;
+	--z-hud-ink-2: #6b5738;
+	--z-hud-frame: inset 0 0 0 2px #ede3c4, 0 6px 0 #e2d6b4;
+	--z-sel-bg: #0c7868;
 	--z-sel-ink: #ffffff;
 	--z-sel-frame: none;
-	--z-btn-bg: #19c8b0;
+	--z-btn-bg: #0c7868;
 	--z-btn-ink: #ffffff;
-	--z-btn-frame: 0 4px 0 #108a78;
-	--z-backdrop: radial-gradient(circle at 25% 25%, #b8e0a0 0 12px, transparent 13px) 0 0 / 64px 64px, radial-gradient(circle at 75% 75%, #ffd0d8 0 6px, transparent 7px) 0 0 / 64px 64px, #d8eec0;
+	--z-btn-frame: 0 4px 0 #085448;
+	--z-backdrop:
+		radial-gradient(circle at 25% 25%, #b8e0a0 0 12px, transparent 13px) 0 0 / 64px 64px,
+		radial-gradient(circle at 75% 75%, #ffd0d8 0 6px, transparent 7px) 0 0 / 64px 64px,
+		radial-gradient(circle at 75% 25%, #fff5a8 0 4px, transparent 5px) 0 0 / 64px 64px,
+		linear-gradient(#e4f4c8, #d4eab8);
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cellipse cx='72' cy='96' rx='5' ry='3' fill='%23ffb8c8' opacity='0.55' transform='rotate(-25 72 96)'/%3E%3Cellipse cx='240' cy='210' rx='4.5' ry='2.8' fill='%23ffffff' opacity='0.65' transform='rotate(18 240 210)'/%3E%3Cellipse cx='160' cy='310' rx='5' ry='3' fill='%23ffb8c8' opacity='0.5' transform='rotate(-12 160 310)'/%3E%3Cellipse cx='310' cy='60' rx='4' ry='2.5' fill='%23fff6b8' opacity='0.65' transform='rotate(30 310 60)'/%3E%3C/svg%3E") 0 0 / 360px 360px;
+	--z-scroll: 60px 360px;
+	--z-scene-anim: z-scroll 34s linear infinite;
 }
 :root[data-look='animalx'] body {
 	font-weight: 600;
 }
 :root[data-look='animalx'][data-scheme='dark'] {
-	--z-bg: #2a3a5a;
+	--z-bg: #243250;
 	--z-ink: #fff8e8;
 	--z-line: #4a5a7a;
-	--z-panel: #34446a;
-	--z-raised: #3e507a;
+	--z-panel: #2f3f63;
+	--z-raised: #3a4c74;
 	--accent: #ffd86a;
-	--z-accent-ink: #2a3a5a;
+	--z-accent-ink: #1e2840;
 	--z-accent-text: #ffd86a;
+	--z-head-color: #fff8e8;
 	--z-caps-color: #ffd86a;
-	--z-frame: 0 6px 0 #1e2a44, 0 10px 24px -14px #000000;
+	--z-caps-shadow: none;
+	--z-foot-color: #e6dfc8;
+	--z-foot-shadow: none;
+	--z-frame: inset 0 0 0 2px #445780, 0 6px 0 #18233a, 0 10px 24px -14px #000000;
 	--z-title-color: #fff8e8;
-	--z-title-shadow: 0 3px 0 #1e2a44;
-	--z-hud-bg: #34446a;
+	--z-title-shadow: 0 3px 0 #18233a;
+	--z-hud-bg: #2f3f63;
 	--z-hud-ink: #fff8e8;
-	--z-hud-ink-2: #b8c0d8;
-	--z-hud-frame: 0 6px 0 #1e2a44;
+	--z-hud-ink-2: #c8d2e8;
+	--z-hud-frame: inset 0 0 0 2px #445780, 0 6px 0 #18233a;
 	--z-sel-bg: #ffd86a;
-	--z-sel-ink: #2a3a5a;
+	--z-sel-ink: #1e2840;
 	--z-sel-frame: none;
 	--z-btn-bg: #ffd86a;
-	--z-btn-ink: #2a3a5a;
+	--z-btn-ink: #1e2840;
 	--z-btn-frame: 0 4px 0 #b8902a;
-	--z-backdrop: radial-gradient(circle at 25% 25%, #3a4e70 0 12px, transparent 13px) 0 0 / 64px 64px, radial-gradient(circle, rgb(255 255 255 / 0.75) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.45) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, #2a3a5a;
+	--z-overlay: none;
+	--z-backdrop: radial-gradient(circle at 25% 25%, #344768 0 12px, transparent 13px) 0 0 / 64px 64px, radial-gradient(circle, rgb(255 255 255 / 0.75) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.45) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, #243250;
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Ccircle cx='80' cy='120' r='3' fill='%23ffd86a' opacity='0.65'/%3E%3Ccircle cx='210' cy='260' r='2.5' fill='%23ffd86a' opacity='0.55'/%3E%3Ccircle cx='300' cy='90' r='2.8' fill='%23fff8e8' opacity='0.6'/%3E%3Ccircle cx='140' cy='310' r='2.2' fill='%23ffd86a' opacity='0.6'/%3E%3C/svg%3E") 0 0 / 360px 360px;
+	--z-scroll: 0 -360px;
+	--z-scene-anim: z-scroll 30s linear infinite;
 }

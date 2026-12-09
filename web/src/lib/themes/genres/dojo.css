@@ -10,7 +10,9 @@
 	--z-caps-weight: 800;
 	--z-caps-spacing: 0.24em;
 	--z-caps-size: 0.78rem;
-	--z-caps-color: #c8102e;
+	--z-caps-color: #b40e28;
+	--z-head-color: #1a1614;
+	--z-foot-color: #463e36;
 	--z-bg: #f3ecdc;
 	--z-ink: #1a1614;
 	--z-line: #2a2420;
@@ -18,17 +20,20 @@
 	--z-raised: #fffdf6;
 	--accent: #c8102e;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #b40e28;
 	--z-radius: 2px;
 	--z-frame: inset 4px 0 0 #1a1614, inset 0 0 0 1px rgb(42 36 32 / 0.5), 0 10px 26px -16px rgb(40 20 10 / 0.5);
 	--z-title-color: #1a1614;
 	--z-hud-bg: #15110f;
 	--z-hud-ink: #f3ecdc;
-	--z-hud-ink-2: #a89c88;
+	--z-hud-ink-2: #b4a896;
 	--z-hud-hover: rgb(243 236 220 / 0.08);
 	--z-hud-frame: inset -4px 0 0 #c8102e;
-	--z-sel-bg: rgb(200 16 46 / 0.25);
-	--z-sel-ink: #ff8090;
+	--z-sel-bg: rgb(200 16 46 / 0.28);
+	--z-sel-ink: #ff98a4;
 	--z-sel-frame: inset 3px 0 0 #c8102e;
+	--z-btn-bg: #c8102e;
+	--z-btn-ink: #ffffff;
 	--z-backdrop:
 		var(--hills) 0 100% / 1200px 260px repeat-x,
 		radial-gradient(circle at 80% 22%, #c8102e 0 110px, transparent 111px),
@@ -43,18 +48,28 @@
 }
 :root[data-look='dojo'][data-scheme='dark'] {
 	--hills: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260V170l120-80 80 60 120-90 110 100 90-50 120 80 120-110 120 90 100-50 120 80 100-60v190z' fill='%23000' opacity='.6'/%3E%3Cpath d='M0 260v-50l150-60 110 50 140-60 140 80 140-60 140 70 140-60 140 60 100-40v70z' fill='%23000' opacity='.9'/%3E%3C/svg%3E");
-	--z-caps-color: #e23a4a;
+	--z-caps-color: #f06a78;
+	--z-head-color: #efe8dc;
+	--z-foot-color: #b8ae9c;
 	--z-bg: #0b0b10;
 	--z-ink: #efe8dc;
 	--z-line: #c8102e;
 	--z-panel: rgb(14 12 16 / 0.9);
 	--z-tone: #0e0c10;
 	--z-raised: #1a161c;
-	--accent: #e23a4a;
+	--accent: #cf2335;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #ff7888;
 	--z-frame: inset 4px 0 0 #e23a4a, inset 0 0 0 1px rgb(200 16 46 / 0.4), 0 14px 30px -14px #000000;
 	--z-title-color: #efe8dc;
 	--z-title-shadow: 0 0 20px rgb(226 58 74 / 0.35);
 	--z-hud-bg: #08070a;
+	--z-hud-ink: #f3ecdc;
+	--z-hud-ink-2: #b4a896;
+	--z-sel-bg: rgb(207 35 53 / 0.28);
+	--z-sel-ink: #ff98a4;
+	--z-btn-bg: #cf2335;
+	--z-btn-ink: #ffffff;
 	--z-backdrop:
 		var(--hills) 0 100% / 1200px 260px repeat-x,
 		radial-gradient(circle at 80% 22%, #b01020 0 110px, rgb(176 16 32 / 0.25) 118px, transparent 240px),

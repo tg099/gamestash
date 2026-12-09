@@ -1,4 +1,4 @@
-/* Splatoon. Big ink splats in two team colours over a halftone page, cartoon-outlined cards and bold graffiti headlines. */
+/* Splatoon. Big ink splats in two team colours over a halftone page, drifting ink droplets, cartoon-outlined cards and bold graffiti headlines. */
 :root[data-look='splatoon'] {
 	--z-title: 'Luckiest Guy', system-ui, sans-serif;
 	--z-title-weight: 400;
@@ -10,31 +10,48 @@
 	--z-caps-spacing: 0.04em;
 	--z-body: 'Baloo 2', ui-rounded, system-ui, sans-serif;
 	--z-caps-size: 1rem;
+	--z-head-color: #1a1a1a;
 	--z-caps-color: #1a1a1a;
+	--z-foot-color: #2c2c34;
 	--z-bg: #f4f4f4;
 	--z-ink: #1a1a1a;
 	--z-line: #1a1a1a;
 	--z-panel: #ffffff;
 	--z-raised: #f4f4f4;
-	--accent: #603bff;
+	--accent: #522ee8;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #522ee8;
 	--z-radius: 20px;
 	--z-frame: 0 0 0 3px #1a1a1a, 5px 6px 0 3px #1a1a1a;
 	--z-title-color: #eaff3d;
-	--z-title-shadow: 4px 5px 0 #603bff;
+	--z-title-shadow: 4px 5px 0 #522ee8;
 	--z-title-stroke: 7px;
 	--z-title-stroke-color: #1a1a1a;
 	--z-hud-bg: #1a1a1a;
 	--z-hud-ink: #ffffff;
-	--z-hud-ink-2: #bbbbbb;
-	--z-hud-frame: 0 0 0 3px #1a1a1a, 5px 6px 0 3px #603bff;
+	--z-hud-ink-2: #c4c4cc;
+	--z-hud-frame: 0 0 0 3px #1a1a1a, 5px 6px 0 3px #522ee8;
+	--z-hud-hover: rgb(255 255 255 / 0.14);
 	--z-sel-bg: #eaff3d;
 	--z-sel-ink: #1a1a1a;
 	--z-sel-frame: none;
-	--z-btn-bg: #603bff;
+	--z-btn-bg: #522ee8;
 	--z-btn-ink: #ffffff;
 	--z-btn-frame: 0 0 0 2px #1a1a1a;
-	--z-backdrop: radial-gradient(circle at 12% 18%, #eaff3d 0 60px, transparent 61px), radial-gradient(circle at 17% 26%, #eaff3d 0 34px, transparent 35px), radial-gradient(circle at 8% 30%, #eaff3d 0 18px, transparent 19px), radial-gradient(circle at 86% 74%, #603bff 0 80px, transparent 81px), radial-gradient(circle at 78% 64%, #603bff 0 36px, transparent 37px), radial-gradient(circle at 93% 86%, #603bff 0 22px, transparent 23px), radial-gradient(circle at 62% 12%, #603bff 0 14px, transparent 15px), radial-gradient(circle at 34% 88%, #eaff3d 0 26px, transparent 27px), radial-gradient(circle, rgb(0 0 0 / 0.08) 2px, transparent 2.6px) 0 0 / 14px 14px, #f4f4f4;
+	--z-backdrop:
+		radial-gradient(circle at 12% 18%, #eaff3d 0 60px, transparent 61px),
+		radial-gradient(circle at 17% 26%, #eaff3d 0 34px, transparent 35px),
+		radial-gradient(circle at 8% 30%, #eaff3d 0 18px, transparent 19px),
+		radial-gradient(circle at 86% 74%, #522ee8 0 80px, transparent 81px),
+		radial-gradient(circle at 78% 64%, #522ee8 0 36px, transparent 37px),
+		radial-gradient(circle at 93% 86%, #522ee8 0 22px, transparent 23px),
+		radial-gradient(circle at 62% 12%, #522ee8 0 14px, transparent 15px),
+		radial-gradient(circle at 34% 88%, #eaff3d 0 26px, transparent 27px),
+		radial-gradient(circle, rgb(0 0 0 / 0.08) 2px, transparent 2.6px) 0 0 / 14px 14px,
+		#f4f4f4;
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Ccircle cx='48' cy='70' r='5' fill='%23eaff3d' opacity='0.45'/%3E%3Ccircle cx='180' cy='150' r='4' fill='%23522ee8' opacity='0.28'/%3E%3Ccircle cx='295' cy='240' r='6' fill='%23eaff3d' opacity='0.4'/%3E%3Ccircle cx='110' cy='300' r='4.5' fill='%23522ee8' opacity='0.25'/%3E%3C/svg%3E") 0 0 / 360px 360px;
+	--z-scroll: 40px 360px;
+	--z-scene-anim: z-scroll 26s linear infinite;
 }
 :root[data-look='splatoon'] body {
 	font-weight: 600;
@@ -47,7 +64,12 @@
 	--z-raised: #22222a;
 	--accent: #3dff6a;
 	--z-accent-ink: #0e0e14;
+	--z-accent-text: #3dff6a;
+	--z-head-color: #ffffff;
 	--z-caps-color: #eaff3d;
+	--z-caps-shadow: none;
+	--z-foot-color: #d4d4e0;
+	--z-foot-shadow: none;
 	--z-frame: 0 0 0 3px #eaff3d, 5px 6px 0 3px #ff3dc8;
 	--z-title-color: #3dff6a;
 	--z-title-shadow: 4px 5px 0 #ff3dc8;
@@ -55,13 +77,28 @@
 	--z-title-stroke-color: #0e0e14;
 	--z-hud-bg: #18181e;
 	--z-hud-ink: #ffffff;
-	--z-hud-ink-2: #aaaaaa;
+	--z-hud-ink-2: #c0c0cc;
+	--z-hud-hover: rgb(255 255 255 / 0.12);
 	--z-hud-frame: 0 0 0 3px #eaff3d, 5px 6px 0 3px #ff3dc8;
 	--z-sel-bg: #ff3dc8;
 	--z-sel-ink: #0e0e14;
 	--z-sel-frame: none;
 	--z-btn-bg: #3dff6a;
 	--z-btn-ink: #0e0e14;
-	--z-btn-frame: none;
-	--z-backdrop: radial-gradient(circle at 12% 18%, #3dff6a 0 60px, transparent 61px), radial-gradient(circle at 17% 26%, #3dff6a 0 34px, transparent 35px), radial-gradient(circle at 8% 30%, #3dff6a 0 18px, transparent 19px), radial-gradient(circle at 86% 74%, #ff3dc8 0 80px, transparent 81px), radial-gradient(circle at 78% 64%, #ff3dc8 0 36px, transparent 37px), radial-gradient(circle at 93% 86%, #ff3dc8 0 22px, transparent 23px), radial-gradient(circle at 62% 12%, #ff3dc8 0 14px, transparent 15px), radial-gradient(circle at 34% 88%, #3dff6a 0 26px, transparent 27px), radial-gradient(circle, rgb(255 255 255 / 0.06) 2px, transparent 2.6px) 0 0 / 14px 14px, #0e0e14;
+	--z-btn-frame: 0 0 0 2px #0e0e14;
+	--z-overlay: none;
+	--z-backdrop:
+		radial-gradient(circle at 12% 18%, #3dff6a 0 60px, transparent 61px),
+		radial-gradient(circle at 17% 26%, #3dff6a 0 34px, transparent 35px),
+		radial-gradient(circle at 8% 30%, #3dff6a 0 18px, transparent 19px),
+		radial-gradient(circle at 86% 74%, #ff3dc8 0 80px, transparent 81px),
+		radial-gradient(circle at 78% 64%, #ff3dc8 0 36px, transparent 37px),
+		radial-gradient(circle at 93% 86%, #ff3dc8 0 22px, transparent 23px),
+		radial-gradient(circle at 62% 12%, #ff3dc8 0 14px, transparent 15px),
+		radial-gradient(circle at 34% 88%, #3dff6a 0 26px, transparent 27px),
+		radial-gradient(circle, rgb(255 255 255 / 0.06) 2px, transparent 2.6px) 0 0 / 14px 14px,
+		#0e0e14;
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Ccircle cx='48' cy='70' r='5' fill='%233dff6a' opacity='0.35'/%3E%3Ccircle cx='180' cy='150' r='4' fill='%23ff3dc8' opacity='0.35'/%3E%3Ccircle cx='295' cy='240' r='6' fill='%233dff6a' opacity='0.3'/%3E%3Ccircle cx='110' cy='300' r='4.5' fill='%23ff3dc8' opacity='0.3'/%3E%3C/svg%3E") 0 0 / 360px 360px;
+	--z-scroll: 40px 360px;
+	--z-scene-anim: z-scroll 26s linear infinite;
 }

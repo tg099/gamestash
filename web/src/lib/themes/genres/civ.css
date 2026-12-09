@@ -10,25 +10,31 @@
 	--z-caps-spacing: 0.18em;
 	--z-body: 'Titillium Web', system-ui, sans-serif;
 	--z-caps-size: 0.74rem;
-	--z-caps-color: #8a6a1a;
+	--z-caps-color: #6c500c;
+	--z-head-color: #2a2010;
+	--z-foot-color: #463a24;
 	--z-bg: #e8dcbc;
 	--z-ink: #2a2010;
 	--z-line: #8a6a2a;
 	--z-panel: #f6eed6;
 	--z-raised: #fbf6e6;
 	--accent: #2a6aa8;
+	--z-accent-ink: #ffffff;
 	--z-radius: 4px;
 	--z-frame: inset 0 0 0 1px #8a6a2a, inset 0 0 0 4px #f6eed6, inset 0 0 0 5px rgb(200 160 60 / 0.5), 0 12px 28px -14px rgb(0 0 0 / 0.45);
+	--z-ctl-frame: inset 0 0 0 1px #8a6a2a;
+	--z-well-frame: inset 0 0 0 1px rgb(138 106 42 / 0.55);
 	--z-title-color: #3a2a10;
 	--z-title-shadow: 0 1px 0 #ffffff;
 	--z-hud-bg: #2a3a4a;
 	--z-hud-ink: #f6eed6;
-	--z-hud-ink-2: #a8b0b8;
+	--z-hud-ink-2: #b8c2ca;
 	--z-hud-frame: inset 0 0 0 1px #c8a03a;
-	--z-sel-bg: rgb(200 160 60 / 0.2);
+	--z-sel-bg: rgb(200 160 60 / 0.22);
 	--z-sel-ink: #f0d080;
 	--z-sel-frame: inset 0 0 0 1px rgb(200 160 60 / 0.6);
 	--z-btn-bg: #2a6aa8;
+	--z-btn-ink: #ffffff;
 	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100' fill='none' stroke='%238a6a2a' stroke-opacity='0.2'/%3E%3Cpath d='M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34' fill='none' stroke='%238a6a2a' stroke-opacity='0.14'/%3E%3C/svg%3E") 0 0 / 56px 100px, radial-gradient(ellipse 30% 20% at 30% 40%, rgb(90 140 60 / 0.25), transparent 70%), radial-gradient(ellipse 35% 25% at 75% 70%, rgb(60 110 160 / 0.25), transparent 70%), radial-gradient(ellipse at 50% 50%, #f2e8cc, #d0c094 110%);
 }
 :root[data-look='civ'] body {
@@ -42,10 +48,19 @@
 	--z-line: #c8a03a;
 	--accent: #e8c060;
 	--z-accent-ink: #0a1428;
+	--z-accent-text: #e8c060;
 	--z-frame: inset 0 0 0 1px #c8a03a, inset 0 0 0 4px #121e36, inset 0 0 0 5px rgb(200 160 60 / 0.35), 0 12px 28px -14px rgb(0 0 0 / 0.45);
+	--z-ctl-frame: inset 0 0 0 1px #c8a03a;
+	--z-well-frame: inset 0 0 0 1px rgb(200 160 58 / 0.45);
 	--z-title-color: #f0d890;
 	--z-title-shadow: 0 0 16px rgb(232 192 96 / 0.45);
-	--z-caps-color: #c8a03a;
+	--z-head-color: #f0e6cc;
+	--z-caps-color: #d8b458;
+	--z-foot-color: #c4bea8;
 	--z-hud-bg: #060c18;
+	--z-hud-ink: #f6eed6;
+	--z-hud-ink-2: #9cb0c8;
+	--z-btn-bg: #e8c060;
+	--z-btn-ink: #0a1428;
 	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100' fill='none' stroke='%23c8a03a' stroke-opacity='0.12'/%3E%3Cpath d='M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34' fill='none' stroke='%23c8a03a' stroke-opacity='0.08'/%3E%3C/svg%3E") 0 0 / 56px 100px, radial-gradient(circle at 50% 50%, rgb(60 120 200 / 0.35), transparent 50%), #0a1428;
 }

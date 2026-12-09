@@ -8,29 +8,32 @@
 	--z-caps: 'Baloo 2', ui-rounded, system-ui, sans-serif;
 	--z-caps-weight: 700;
 	--z-caps-size: 0.98rem;
-	--z-caps-color: #e0559a;
-	--z-head-color: #e0559a;
-	--z-foot-color: #8a3a6a;
+	--z-caps-color: #a61460;
+	--z-head-color: #6a144a;
+	--z-foot-color: #6a144a;
 	--z-bg: #ffe6f2;
 	--z-ink: #5a1a4a;
 	--z-line: #ff6fb5;
 	--z-panel: #ffffff;
 	--z-raised: #fff4fa;
-	--accent: #22c3a6;
+	--accent: #0d7a66;
 	--z-accent-ink: #ffffff;
-	--z-accent-text: #12907a;
+	--z-accent-text: #0d7a66;
 	--z-radius: 26px;
 	--z-frame: 0 0 0 4px #ff6fb5, 0 8px 0 4px #e0559a;
-	--z-title-color: #ff4fa3;
+	--z-title-color: #c2186e;
 	--z-title-stroke: 9px;
 	--z-title-stroke-color: #ffffff;
-	--z-title-shadow: 0 6px 0 #e0559a;
+	--z-title-shadow: 0 6px 0 #ff6fb5;
 	--z-hud-bg: #ffffff;
 	--z-hud-ink: #5a1a4a;
+	--z-hud-ink-2: #7a3062;
 	--z-hud-frame: 0 0 0 4px #ff6fb5, 0 8px 0 4px #e0559a;
-	--z-sel-bg: #ff6fb5;
+	--z-sel-bg: #c2186e;
 	--z-sel-ink: #ffffff;
-	--z-btn-frame: 0 4px 0 #13907a;
+	--z-btn-bg: #0d7a66;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: 0 4px 0 #095244;
 	--z-backdrop:
 		radial-gradient(circle, #ffffff 0 6px, transparent 7px) 0 0 / 60px 60px,
 		radial-gradient(circle, #ffc2e0 0 6px, transparent 7px) 30px 30px / 60px 60px,
@@ -44,8 +47,10 @@
 }
 :root[data-look='sugar'][data-scheme='dark'] {
 	--z-caps-color: #ff8fd0;
+	--z-caps-shadow: none;
 	--z-head-color: #ff8fd0;
 	--z-foot-color: #e0b8d8;
+	--z-foot-shadow: none;
 	--z-bg: #2a1240;
 	--z-ink: #fff0fa;
 	--z-line: #ff8fd0;
@@ -60,10 +65,14 @@
 	--z-title-shadow: 0 6px 0 #a03a80, 0 0 24px rgb(255 143 208 / 0.5);
 	--z-hud-bg: #3a1d5a;
 	--z-hud-ink: #fff0fa;
+	--z-hud-ink-2: #e4c6ec;
 	--z-hud-frame: 0 0 0 4px #ff8fd0, 0 8px 0 4px #a03a80;
 	--z-sel-bg: #ff8fd0;
 	--z-sel-ink: #2a1240;
+	--z-btn-bg: #5ef0d0;
+	--z-btn-ink: #2a1240;
 	--z-btn-frame: 0 4px 0 #2aa890;
+	--z-overlay: none;
 	--z-backdrop:
 		radial-gradient(circle, rgb(255 143 208 / 0.3) 0 6px, transparent 7px) 0 0 / 60px 60px,
 		radial-gradient(circle, rgb(94 240 208 / 0.2) 0 6px, transparent 7px) 30px 30px / 60px 60px,

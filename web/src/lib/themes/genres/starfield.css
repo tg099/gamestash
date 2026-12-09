@@ -9,24 +9,38 @@
 	--z-caps-case: uppercase;
 	--z-caps-spacing: 0.3em;
 	--z-caps-size: 0.72rem;
-	--z-caps-color: #2a5ab8;
+	--z-caps-color: #204da8;
 	--z-bg: #eef0f0;
 	--z-ink: #1a1a1a;
 	--z-line: #1a1a1a;
 	--z-panel: #ffffff;
 	--z-raised: #f6f6f6;
-	--accent: #2a5ab8;
+	--accent: #204da8;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #1c4496;
 	--z-radius: 0px;
-	--z-frame: inset 0 0 0 1px rgb(26 26 26 / 0.2);
-	--z-panel-bg: linear-gradient(90deg, #e8501a 0 25%, #f0a01a 25% 50%, #f8d01a 50% 75%, #2a5ab8 75%) 0 0 / 100% 4px no-repeat, var(--z-panel);
+	--z-frame: inset 0 0 0 1px rgb(26 26 26 / 0.22), inset 0 -2px 0 rgb(26 26 26 / 0.08), 0 8px 22px -14px rgb(16 24 40 / 0.28);
+	--z-ctl-frame: inset 0 0 0 1px rgb(26 26 26 / 0.26);
+	--z-well-frame: inset 0 0 0 1px rgb(26 26 26 / 0.16);
+	--z-panel-bg: linear-gradient(90deg, #e8501a 0 25%, #f0a01a 25% 50%, #f8d01a 50% 75%, #204da8 75%) 0 0 / 100% 4px no-repeat, var(--z-panel);
 	--z-title-color: #1a1a1a;
+	--z-head-color: #1a1a1a;
+	--z-foot-color: #464a50;
 	--z-hud-bg: #1a1a1a;
 	--z-hud-ink: #eef0f0;
-	--z-hud-ink-2: #9a9a9a;
-	--z-sel-bg: #2a5ab8;
+	--z-hud-ink-2: #a4a8b0;
+	--z-hud-frame: inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 4px 0 0 #e8501a;
+	--z-sel-bg: #204da8;
 	--z-sel-ink: #ffffff;
-	--z-btn-bg: #e8501a;
-	--z-backdrop: linear-gradient(transparent 0 10px, #e8501a 10px 16px, #f0a01a 16px 22px, #f8d01a 22px 28px, #2a5ab8 28px 34px, transparent 34px) 0 0 / 100% 40px repeat-x, radial-gradient(ellipse 160% 50% at 50% 130%, #c8ccd0 60%, transparent 61%), linear-gradient(#f8f8f6, #dfe2e4);
+	--z-sel-frame: inset 3px 0 0 #f8d01a;
+	--z-btn-bg: #c83c0c;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 0 -2px 0 rgb(0 0 0 / 0.22);
+	--z-backdrop:
+		linear-gradient(transparent 0 10px, #e8501a 10px 16px, #f0a01a 16px 22px, #f8d01a 22px 28px, #204da8 28px 34px, transparent 34px) 0 0 / 100% 40px repeat-x,
+		repeating-radial-gradient(circle at 50% 130%, transparent 0 140px, rgb(26 26 26 / 0.05) 140px 141px),
+		radial-gradient(ellipse 160% 50% at 50% 130%, #c8ccd0 60%, transparent 61%),
+		linear-gradient(#f8f8f6, #dfe2e4);
 }
 :root[data-look='starfield'] body {
 	font-weight: 500;
@@ -40,9 +54,27 @@
 	--z-raised: #181b20;
 	--accent: #f0a01a;
 	--z-accent-ink: #06070a;
-	--z-frame: inset 0 0 0 1px rgb(238 240 240 / 0.2);
+	--z-accent-text: #ffc14a;
+	--z-frame: inset 0 0 0 1px rgb(238 240 240 / 0.22), 0 10px 28px -12px rgb(0 0 0 / 0.6);
+	--z-ctl-frame: inset 0 0 0 1px rgb(238 240 240 / 0.24);
+	--z-well-frame: inset 0 0 0 1px rgb(238 240 240 / 0.14);
+	--z-panel-bg: linear-gradient(90deg, #e8501a 0 25%, #f0a01a 25% 50%, #f8d01a 50% 75%, #3a76e8 75%) 0 0 / 100% 3px no-repeat, var(--z-panel);
 	--z-title-color: #ffffff;
+	--z-head-color: #eef0f0;
+	--z-caps-color: #f0b030;
+	--z-foot-color: #9aa2b0;
 	--z-hud-bg: #0a0b0e;
 	--z-hud-ink: #eef0f0;
+	--z-hud-ink-2: #9aa2b0;
+	--z-hud-frame: inset 0 0 0 1px rgb(240 160 26 / 0.25), inset 4px 0 0 #f0a01a;
+	--z-sel-bg: rgb(240 160 26 / 0.18);
+	--z-sel-ink: #ffd278;
+	--z-sel-frame: inset 3px 0 0 #f0a01a;
+	--z-btn-bg: #f0a01a;
+	--z-btn-ink: #06070a;
+	--z-btn-frame: none;
 	--z-backdrop: linear-gradient(transparent 0 10px, #e8501a 10px 16px, #f0a01a 16px 22px, #f8d01a 22px 28px, #2a5ab8 28px 34px, transparent 34px) 0 0 / 100% 40px repeat-x, radial-gradient(ellipse 160% 50% at 50% 135%, #2a3a5a 60%, rgb(120 160 255 / 0.4) 60.4%, transparent 62%), radial-gradient(circle, rgb(255 255 255 / 0.8) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.48) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, #06070a;
+	--z-scene: radial-gradient(circle, rgb(255 255 255 / 0.7) 0 1.2px, transparent 2px) 18px 40px / 193px 167px;
+	--z-pulse-low: 0.25;
+	--z-scene-anim: z-pulse 4.5s ease-in-out infinite;
 }

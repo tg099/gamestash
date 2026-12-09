@@ -18,6 +18,7 @@
 	--z-caps-size: 1.05rem;
 	--z-caps-spacing: 0.12em;
 	--z-caps-color: #2b1b4a;
+	--z-head-color: #2b1b4a;
 	--z-foot-color: #2b1b4a;
 	--z-bg: #ffd6f5;
 	--z-ink: #2b1b4a;
@@ -27,9 +28,11 @@
 	--z-panel-bg: var(--btns), var(--bar) 0 0 / 100% 22px no-repeat, var(--z-panel);
 	--accent: #01cdfe;
 	--z-accent-ink: #2b1b4a;
-	--z-accent-text: #0a7aa8;
+	--z-accent-text: #086590;
 	--z-radius: 0px;
 	--z-frame: var(--bevel), 4px 4px 0 rgb(43 27 74 / 0.25);
+	--z-ctl-frame: var(--bevel);
+	--z-well-frame: inset 1px 1px 0 #808080, inset -1px -1px 0 #ffffff;
 	--z-title-color: transparent;
 	--z-title-fill: linear-gradient(90deg, #ff71ce, #01cdfe);
 	--z-title-filter: drop-shadow(3px 3px 0 #2b1b4a);
@@ -52,11 +55,6 @@
 	--z-scroll: 0 40px, 0 0;
 	--z-scene-anim: z-scroll 2.4s linear infinite;
 }
-:root[data-look='vapor'] *,
-:root[data-look='vapor'] *::before,
-:root[data-look='vapor'] *::after {
-	border-radius: 0 !important;
-}
 :root[data-look='vapor'] .group:not(.plain) {
 	padding-top: 22px;
 }
@@ -67,6 +65,7 @@
 		linear-gradient(#3a2060, #3a2060) calc(100% - 38px) 5px / 12px 12px no-repeat;
 	--bevel: inset 1px 1px 0 #7a5aaa, inset -1px -1px 0 #0a0418, inset 2px 2px 0 #4a2a78, inset -2px -2px 0 #1a0a30;
 	--z-caps-color: #ff9ae0;
+	--z-head-color: #ffe9ff;
 	--z-foot-color: #e0c8f0;
 	--z-bg: #1a0a2e;
 	--z-ink: #ffe9ff;
@@ -77,6 +76,7 @@
 	--z-accent-ink: #1a0a2e;
 	--z-accent-text: #ff9ae0;
 	--z-frame: var(--bevel), 4px 4px 0 rgb(0 0 0 / 0.45);
+	--z-well-frame: inset 1px 1px 0 #0a0418, inset -1px -1px 0 #7a5aaa;
 	--z-title-filter: drop-shadow(0 0 10px rgb(255 113 206 / 0.7));
 	--z-hud-bg: var(--bar) 0 0 / 100% 22px no-repeat, #2a1648;
 	--z-hud-ink: #ffe9ff;

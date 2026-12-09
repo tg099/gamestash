@@ -13,6 +13,8 @@
 	--z-caps-prefix: '\25B8  ';
 	--z-caps-size: 0.74rem;
 	--z-caps-color: #5a4a2a;
+	--z-head-color: #2a2416;
+	--z-foot-color: #463a24;
 	--z-bg: #e8dcc0;
 	--z-ink: #2a2416;
 	--z-line: #6b5a3a;
@@ -23,15 +25,19 @@
 	--z-accent-ink: #ffffff;
 	--z-radius: 2px;
 	--z-frame: inset 0 0 0 1px #6b5a3a, inset 0 0 0 4px #faf4e4, inset 0 0 0 5px rgb(107 90 58 / 0.35), 0 8px 20px -12px rgb(60 40 10 / 0.45);
+	--z-ctl-frame: inset 0 0 0 1px #6b5a3a;
+	--z-well-frame: inset 0 0 0 1px rgb(107 90 58 / 0.5);
 	--z-title-color: #2a2416;
 	--z-hud-bg: #2a2416;
 	--z-hud-ink: #efe6cc;
-	--z-hud-ink-2: #a89a7a;
+	--z-hud-ink-2: #c4b698;
 	--z-hud-hover: rgb(239 230 204 / 0.08);
-	--z-hud-frame: none;
+	--z-hud-frame: inset 0 0 0 1px #6b5a3a;
 	--z-sel-bg: rgb(178 34 34 / 0.25);
-	--z-sel-ink: #ff8a7a;
+	--z-sel-ink: #ff9a8a;
 	--z-sel-frame: inset 3px 0 0 #b22222;
+	--z-btn-bg: #b22222;
+	--z-btn-ink: #ffffff;
 	--z-backdrop:
 		repeating-radial-gradient(circle at 25% 35%, transparent 0 22px, rgb(120 90 50 / 0.2) 22px 23.5px),
 		repeating-radial-gradient(circle at 78% 72%, transparent 0 26px, rgb(120 90 50 / 0.16) 26px 27.5px),
@@ -43,25 +49,32 @@
 	font-weight: 500;
 }
 :root[data-look='command'][data-scheme='dark'] {
-	--z-caps-color: #00c8ff;
+	--z-caps-color: #3ad4ff;
+	--z-head-color: #cfefff;
+	--z-foot-color: #98c8e0;
 	--z-bg: #020c16;
 	--z-ink: #cfefff;
 	--z-line: #00c8ff;
-	--z-panel: rgb(2 20 36 / 0.85);
+	--z-panel: rgb(2 20 36 / 0.88);
 	--z-tone: #021424;
 	--z-raised: rgb(0 200 255 / 0.08);
 	--accent: #00c8ff;
 	--z-accent-ink: #021424;
+	--z-accent-text: #4ad8ff;
 	--z-frame: inset 0 0 0 1px rgb(0 200 255 / 0.45), 0 0 24px -8px rgb(0 200 255 / 0.45);
+	--z-ctl-frame: inset 0 0 0 1px rgb(0 200 255 / 0.4);
+	--z-well-frame: inset 0 0 0 1px rgb(0 200 255 / 0.3);
 	--z-title-color: #9fe8ff;
 	--z-title-shadow: 0 0 14px rgb(0 200 255 / 0.6);
-	--z-hud-bg: rgb(1 10 20 / 0.9);
+	--z-hud-bg: rgb(1 10 20 / 0.92);
 	--z-hud-ink: #cfefff;
-	--z-hud-ink-2: #6a9ab8;
+	--z-hud-ink-2: #8cb8d4;
 	--z-hud-frame: inset 0 0 0 1px rgb(0 200 255 / 0.35);
-	--z-sel-bg: rgb(0 200 255 / 0.14);
+	--z-sel-bg: rgb(0 200 255 / 0.16);
 	--z-sel-ink: #7fe0ff;
 	--z-sel-frame: inset 3px 0 0 #00c8ff;
+	--z-btn-bg: #00c8ff;
+	--z-btn-ink: #021424;
 	--z-backdrop:
 		repeating-radial-gradient(circle at 25% 35%, transparent 0 22px, rgb(0 200 255 / 0.12) 22px 23.5px),
 		repeating-radial-gradient(circle at 78% 72%, transparent 0 26px, rgb(0 200 255 / 0.1) 26px 27.5px),

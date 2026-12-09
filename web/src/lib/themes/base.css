@@ -135,17 +135,25 @@
 :root[data-look] .pg {
 	background: transparent;
 }
+:root[data-look] .page {
+	background: var(--z-backdrop, var(--bg));
+	background-attachment: fixed;
+}
 
 /* boxes: the theme's edge instead of glass */
-:root[data-look]:not([data-look='zelda']) .glass::before,
-:root[data-look]:not([data-look='zelda']) .glass::after {
+:root[data-look]:not([data-look='zelda']) .glass:not(.tint)::before,
+:root[data-look]:not([data-look='zelda']) .glass:not(.tint)::after {
 	display: none;
 }
-:root[data-look]:not([data-look='zelda']) .glass {
+:root[data-look]:not([data-look='zelda']) .glass:not(.tint) {
 	background: var(--z-panel-bg, var(--glass-bg));
 	box-shadow: var(--z-frame);
 	-webkit-backdrop-filter: none;
 	backdrop-filter: none;
+}
+:root[data-look]:not([data-look='zelda']) .auth .card {
+	border-radius: var(--z-radius);
+	clip-path: var(--z-clip);
 }
 :root[data-look]:not([data-look='zelda']) .group:not(.plain) {
 	background: var(--z-panel-bg, var(--z-panel));
@@ -202,21 +210,108 @@
 :root[data-look]:not([data-look='zelda']) .section-head .caps::before {
 	content: var(--z-caps-prefix);
 }
-:root[data-look]:not([data-look='zelda']) .section-foot {
+:root[data-look]:not([data-look='zelda']) .section-foot,
+:root[data-look]:not([data-look='zelda']) .section-lead,
+:root[data-look]:not([data-look='zelda']) .auth :is(.claim, .foot) {
 	color: var(--z-foot-color);
 	text-shadow: var(--z-foot-shadow);
 }
+:root[data-look]:not([data-look='zelda']) .sub-head {
+	color: var(--z-caps-color);
+	text-shadow: var(--z-caps-shadow);
+}
+:root[data-look]:not([data-look='zelda']) .auth .name {
+	font-family: var(--z-title);
+	font-weight: var(--z-title-weight);
+	text-transform: var(--z-title-case);
+	letter-spacing: var(--z-title-spacing);
+	color: var(--z-title-color);
+	text-shadow: var(--z-title-shadow);
+}
+:root[data-look]:not([data-look='zelda']) :is(.navbar, .sbar) .title,
+:root[data-look]:not([data-look='zelda']) .sbar .here {
+	color: var(--z-head-color);
+	text-shadow: var(--z-caps-shadow);
+}
+:root[data-look]:not([data-look='zelda']) .sbar .crumb {
+	color: var(--z-foot-color);
+	text-shadow: var(--z-foot-shadow);
+}
+:root[data-look]:not([data-look='zelda']) .sbar .crumb:hover {
+	color: var(--z-head-color);
+}
 
-/* filled buttons and picked capsules */
+/* filled buttons, picked capsules, switches, segmented controls, and toast undo */
+:root[data-look]:not([data-look='zelda']) .pb {
+	border-radius: var(--z-radius);
+}
 :root[data-look]:not([data-look='zelda']) .pb-fill,
+:root[data-look]:not([data-look='zelda']) .glass.tint,
 :root[data-look]:not([data-look='zelda']) .pick[aria-checked='true'],
-:root[data-look]:not([data-look='zelda']) .pick[aria-pressed='true'] {
+:root[data-look]:not([data-look='zelda']) .pick[aria-pressed='true'],
+:root[data-look]:not([data-look='zelda']) .chip[aria-checked='true'],
+:root[data-look]:not([data-look='zelda']) .toast .undo {
 	background: var(--z-btn-bg);
 	color: var(--z-btn-ink);
 	box-shadow: var(--z-btn-frame);
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+:root[data-look]:not([data-look='zelda']) .glass.tint::before,
+:root[data-look]:not([data-look='zelda']) .glass.tint::after {
+	display: none;
+}
+:root[data-look]:not([data-look='zelda']) .sbar .gbtn:disabled {
+	opacity: 1;
+	background: var(--fill-3);
+	color: var(--label-3);
+	box-shadow: none;
+}
+:root[data-look]:not([data-look='zelda']) .sw[role='switch'] {
+	background: var(--well);
+	box-shadow: var(--z-well-frame);
 }
 :root[data-look]:not([data-look='zelda']) .sw[role='switch'][aria-checked='true'] {
 	background: var(--accent);
+}
+:root[data-look]:not([data-look='zelda']) .sw[role='switch'] .knob {
+	background: var(--z-knob, var(--label));
+}
+:root[data-look]:not([data-look='zelda']) .sw[role='switch'][aria-checked='true'] .knob {
+	background: var(--z-accent-ink, #ffffff);
+}
+:root[data-look]:not([data-look='zelda']) .sw[role='switch']:active .knob {
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	background: var(--z-knob, var(--label));
+}
+:root[data-look]:not([data-look='zelda']) .sw[role='switch'][aria-checked='true']:active .knob {
+	background: var(--z-accent-ink, #ffffff);
+}
+:root[data-look]:not([data-look='zelda']) .segc {
+	background: var(--well);
+	box-shadow: var(--z-well-frame);
+}
+:root[data-look]:not([data-look='zelda']) .segc .thumb {
+	background: var(--z-btn-bg);
+	box-shadow: var(--z-btn-frame);
+}
+:root[data-look]:not([data-look='zelda']) .segc button.on {
+	color: var(--z-btn-ink);
+}
+:root[data-look]:not([data-look='zelda']) :focus-visible:not(.in) {
+	outline: 3px solid var(--accent);
+	outline-offset: 2px;
+}
+:root[data-look]:not([data-look='zelda']) .field input:focus-visible {
+	outline: none;
+}
+:root[data-look]:not([data-look='zelda']) .field:has(input:focus-visible) {
+	outline: 3px solid var(--accent);
+	outline-offset: 2px;
+}
+:root[data-look]:not([data-look='zelda']) .group .cell:focus-visible {
+	outline-offset: -3px;
 }
 
 /* sidebar and tab bar */
@@ -224,10 +319,13 @@
 	--label: var(--z-hud-ink);
 	--label-2: var(--z-hud-ink-2);
 	--fill-3: var(--z-hud-hover);
+	--well: color-mix(in srgb, var(--z-hud-ink) 14%, var(--z-hud-bg));
+	--z-well-frame: inset 0 0 0 1.5px color-mix(in srgb, var(--z-hud-ink) 45%, transparent);
+	--z-knob: var(--z-hud-ink);
 	background: var(--z-hud-bg);
 	color: var(--z-hud-ink);
 	box-shadow: var(--z-hud-frame, var(--z-frame));
-	clip-path: var(--z-clip);
+	clip-path: var(--z-hud-clip, var(--z-clip));
 }
 :root[data-look]:not([data-look='zelda']) .sidebar .brand {
 	font-family: var(--z-title);
@@ -251,10 +349,21 @@
 	filter: var(--z-img-filter);
 }
 
-/* pixel themes: square corners, crisp type */
-:root:is([data-look='la']) *,
-:root:is([data-look='la']) *::before,
-:root:is([data-look='la']) *::after {
+/* pixel themes: square corners on UI controls while leaving previews, radios, and avatars intact */
+:root:is(
+	[data-look='la'],
+	[data-look='amiga'],
+	[data-look='blocks'],
+	[data-look='c64'],
+	[data-look='celeste'],
+	[data-look='deadcells'],
+	[data-look='sandbox'],
+	[data-look='shovelknight'],
+	[data-look='spaceinvaders'],
+	[data-look='stardew'],
+	[data-look='undertale'],
+	[data-look='vapor']
+) :is(.group, .glass, .pb, .pick, .chip, .gbtn, .fld input, .field, .sw, .sw .knob, .segc, .segc .thumb, .segc button, .toast, .toast .undo, .tag, .tile-icon, .cell-pill, .crumb, .tabs .lens, .side-item, .side-me, .areas .area) {
 	border-radius: 0 !important;
 }
 

@@ -1,4 +1,4 @@
-/* The Witcher 3. Light: a bestiary page; dark: a grim night in the wilds, silver and blood red, a heavy vignette. */
+/* The Witcher 3. Light: a bestiary page with silver-steel and crimson seals; dark: a grim night in the wilds, silver and blood red, drifting mist and a heavy vignette. */
 :root[data-look='witcher'] {
 	--z-title: 'Cinzel', Georgia, serif;
 	--z-title-weight: 700;
@@ -9,29 +9,40 @@
 	--z-caps-case: uppercase;
 	--z-caps-spacing: 0.18em;
 	--z-caps-size: 0.8rem;
-	--z-caps-color: #6a5030;
+	--z-caps-color: #5e4426;
+	--z-head-color: #2a1e12;
+	--z-foot-color: #4a3620;
 	--z-bg: #e4d8bc;
 	--z-ink: #2a1e12;
 	--z-line: #6a5030;
 	--z-panel: #f2e8d0;
 	--z-raised: #f8f0dc;
+	--z-panel-bg:
+		linear-gradient(135deg, #9a1a12 0 7px, transparent 7.5px),
+		linear-gradient(-135deg, #6a5030 0 7px, transparent 7.5px),
+		repeating-linear-gradient(0deg, rgb(106 80 48 / 0.03) 0 1px, transparent 1px 6px),
+		var(--z-panel);
 	--accent: #9a1a12;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #8c160e;
 	--z-radius: 0px;
-	--z-frame: inset 0 0 0 1px #6a5030, inset 0 2px 0 #9a1a12, 0 10px 24px -14px rgb(40 20 0 / 0.5);
+	--z-frame: inset 0 0 0 1px #6a5030, inset 0 2px 0 #9a1a12, inset 0 0 0 4px rgb(106 80 48 / 0.16), 0 10px 24px -14px rgb(40 20 0 / 0.5);
 	--z-title-color: #2a1e12;
 	--z-title-shadow: 0 1px 0 rgb(255 250 230 / 0.8);
 	--z-hud-bg: #1a1612;
 	--z-hud-ink: #e8e0d0;
-	--z-hud-ink-2: #a8a090;
-	--z-hud-frame: inset 0 2px 0 #9a1a12;
-	--z-sel-bg: rgb(200 40 26 / 0.2);
-	--z-sel-ink: #ff8a7a;
+	--z-hud-ink-2: #b8b0a0;
+	--z-hud-frame: inset 0 2px 0 #9a1a12, inset 0 0 0 1px rgb(180 165 140 / 0.25);
+	--z-sel-bg: rgb(200 40 26 / 0.22);
+	--z-sel-ink: #ff988a;
 	--z-sel-frame: inset 3px 0 0 #c8281a;
 	--z-btn-bg: #9a1a12;
 	--z-btn-ink: #ffffff;
-	--z-btn-frame: none;
-	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 113 L109 63 L218 63 L327 44 L436 121 L545 116 L655 126 L764 117 L873 57 L982 128 L1091 81 L1200 118 L1200 260Z' fill='%233a2a18' opacity='.18'/%3E%3Cpath d='M0 260 L0 198 L109 187 L218 156 L327 174 L436 220 L545 199 L655 210 L764 153 L873 158 L982 158 L1091 157 L1200 163 L1200 260Z' fill='%233a2a18' opacity='.3'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, repeating-linear-gradient(0deg, rgb(90 60 20 / 0.04) 0 1px, transparent 1px 5px), radial-gradient(ellipse at 50% 40%, #f0e6cc, #cfc0a0 120%);
+	--z-btn-frame: inset 0 0 0 1px rgb(255 240 220 / 0.3);
+	--z-backdrop:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 113 L109 63 L218 63 L327 44 L436 121 L545 116 L655 126 L764 117 L873 57 L982 128 L1091 81 L1200 118 L1200 260Z' fill='%233a2a18' opacity='.18'/%3E%3Cpath d='M0 260 L0 198 L109 187 L218 156 L327 174 L436 220 L545 199 L655 210 L764 153 L873 158 L982 158 L1091 157 L1200 163 L1200 260Z' fill='%233a2a18' opacity='.3'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x,
+		repeating-linear-gradient(0deg, rgb(90 60 20 / 0.04) 0 1px, transparent 1px 5px),
+		radial-gradient(ellipse at 50% 40%, #f0e6cc, #cfc0a0 120%);
 }
 :root[data-look='witcher'][data-scheme='dark'] {
 	--z-bg: #0e0d0c;
@@ -39,17 +50,32 @@
 	--z-line: #a8a090;
 	--z-panel: rgb(20 18 16 / 0.92);
 	--z-raised: rgb(216 208 192 / 0.05);
+	--z-panel-bg:
+		linear-gradient(135deg, rgb(200 40 26 / 0.85) 0 7px, transparent 7.5px),
+		linear-gradient(-135deg, rgb(184 176 160 / 0.55) 0 7px, transparent 7.5px),
+		var(--z-panel);
 	--accent: #c8281a;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #f46658;
 	--z-tone: #141210;
-	--z-caps-color: #a8a090;
-	--z-frame: inset 0 0 0 1px rgb(160 150 130 / 0.35), inset 0 2px 0 rgb(200 40 26 / 0.75), 0 16px 34px -16px #000000;
+	--z-caps-color: #c2b8a4;
+	--z-head-color: #e8e0d0;
+	--z-foot-color: #b4aa98;
+	--z-frame: inset 0 0 0 1px rgb(160 150 130 / 0.35), inset 0 2px 0 rgb(200 40 26 / 0.8), 0 16px 34px -16px #000000;
 	--z-title-color: #e8e0d0;
 	--z-title-shadow: 0 2px 10px #000000;
 	--z-hud-bg: #0a0908;
 	--z-hud-ink: #d8d0c0;
-	--z-hud-ink-2: #8a8478;
-	--z-hud-frame: none;
-	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 113 L109 63 L218 63 L327 44 L436 121 L545 116 L655 126 L764 117 L873 57 L982 128 L1091 81 L1200 118 L1200 260Z' fill='%23000000' opacity='.6'/%3E%3Cpath d='M0 260 L0 198 L109 187 L218 156 L327 174 L436 220 L545 199 L655 210 L764 153 L873 158 L982 158 L1091 157 L1200 163 L1200 260Z' fill='%23000000' opacity='.9'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, radial-gradient(ellipse at 30% 20%, rgb(120 110 100 / 0.18), transparent 50%), #0e0d0c;
+	--z-hud-ink-2: #9e9688;
+	--z-hud-frame: inset 0 2px 0 #c8281a, inset 0 0 0 1px rgb(160 150 130 / 0.25);
+	--z-sel-bg: rgb(200 40 26 / 0.24);
+	--z-sel-ink: #ff988a;
+	--z-btn-bg: #b82216;
+	--z-btn-ink: #ffffff;
+	--z-backdrop:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 113 L109 63 L218 63 L327 44 L436 121 L545 116 L655 126 L764 117 L873 57 L982 128 L1091 81 L1200 118 L1200 260Z' fill='%23000000' opacity='.6'/%3E%3Cpath d='M0 260 L0 198 L109 187 L218 156 L327 174 L436 220 L545 199 L655 210 L764 153 L873 158 L982 158 L1091 157 L1200 163 L1200 260Z' fill='%23000000' opacity='.9'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x,
+		radial-gradient(ellipse at 30% 20%, rgb(120 110 100 / 0.18), transparent 50%),
+		radial-gradient(ellipse at 75% 95%, rgb(200 40 26 / 0.18), transparent 45%),
+		#0e0d0c;
 	--z-overlay: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / .6) 100%);
 }

@@ -10,7 +10,7 @@
 	--z-caps-spacing: 0.2em;
 	--z-body: 'Rajdhani', system-ui, sans-serif;
 	--z-caps-size: 1rem;
-	--z-caps-color: #ff4655;
+	--z-caps-color: #b41828;
 	--f-large: 2.6rem;
 	--f-t1: 2rem;
 	--f-t2: 1.55rem;
@@ -21,23 +21,34 @@
 	--z-panel: #ffffff;
 	--z-raised: #f6f4f0;
 	--accent: #ff4655;
-	--z-accent-ink: #ffffff;
+	--z-accent-ink: #0f1923;
+	--z-accent-text: #c21c2c;
 	--z-radius: 0px;
 	--z-clip: polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
-	--z-frame: inset 0 0 0 1px rgb(15 25 35 / 0.22);
+	--z-hud-clip: none;
+	--z-frame: inset 0 0 0 1px rgb(15 25 35 / 0.24), inset 0 3px 0 #ff4655;
+	--z-ctl-frame: inset 0 0 0 1px rgb(15 25 35 / 0.28);
+	--z-well-frame: inset 0 0 0 1px rgb(15 25 35 / 0.16);
 	--z-title-color: #0f1923;
-	--z-title-shadow: none;
+	--z-title-shadow: 3px 3px 0 rgb(255 70 85 / 0.35);
+	--z-head-color: #0f1923;
+	--z-foot-color: #2c3844;
 	--z-hud-bg: #0f1923;
 	--z-hud-ink: #ece8e1;
-	--z-hud-ink-2: #8a929a;
-	--z-hud-frame: none;
+	--z-hud-ink-2: #9aa4ae;
+	--z-hud-frame: inset 0 3px 0 #ff4655;
 	--z-sel-bg: #ff4655;
-	--z-sel-ink: #ffffff;
-	--z-sel-frame: none;
+	--z-sel-ink: #0f1923;
+	--z-sel-frame: inset 3px 0 0 #0f1923;
 	--z-btn-bg: #ff4655;
-	--z-btn-ink: #ffffff;
-	--z-btn-frame: none;
-	--z-backdrop: linear-gradient(120deg, transparent 0 68%, rgb(255 70 85 / 0.14) 68% 80%, transparent 80%), linear-gradient(120deg, transparent 0 82%, rgb(15 25 35 / 0.08) 82% 84%, transparent 84%), linear-gradient(90deg, rgb(15 25 35 / 0.05) 1px, transparent 1px) 0 0 / 80px 100%, #ece8e1;
+	--z-btn-ink: #0f1923;
+	--z-btn-frame: inset 0 0 0 1.5px #0f1923;
+	--z-backdrop:
+		linear-gradient(120deg, transparent 0 66%, rgb(255 70 85 / 0.16) 66% 79%, transparent 79%),
+		linear-gradient(120deg, transparent 0 81%, rgb(15 25 35 / 0.1) 81% 83%, transparent 83%),
+		linear-gradient(rgb(15 25 35 / 0.04) 1px, transparent 1px) 0 0 / 80px 80px,
+		linear-gradient(90deg, rgb(15 25 35 / 0.05) 1px, transparent 1px) 0 0 / 80px 80px,
+		#ece8e1;
 }
 :root[data-look='valorant'] body {
 	font-weight: 500;
@@ -49,13 +60,31 @@
 	--z-panel: #172532;
 	--z-raised: #1f2f3e;
 	--accent: #ff4655;
-	--z-accent-ink: #ffffff;
-	--z-frame: inset 0 0 0 1px rgb(236 232 225 / 0.15);
+	--z-accent-ink: #0f1923;
+	--z-accent-text: #ff6e7a;
+	--z-frame: inset 0 0 0 1px rgb(236 232 225 / 0.18), inset 0 3px 0 #ff4655;
+	--z-ctl-frame: inset 0 0 0 1px rgb(236 232 225 / 0.22);
+	--z-well-frame: inset 0 0 0 1px rgb(236 232 225 / 0.12);
 	--z-title-color: #ece8e1;
-	--z-title-shadow: none;
+	--z-title-shadow: 3px 3px 0 rgb(255 70 85 / 0.45);
+	--z-head-color: #ece8e1;
+	--z-caps-color: #ff6e7a;
+	--z-foot-color: #9aa4ae;
 	--z-hud-bg: #0a121a;
 	--z-hud-ink: #ece8e1;
-	--z-hud-ink-2: #8a929a;
-	--z-hud-frame: none;
-	--z-backdrop: linear-gradient(120deg, transparent 0 68%, rgb(255 70 85 / 0.18) 68% 80%, transparent 80%), linear-gradient(120deg, transparent 0 82%, rgb(236 232 225 / 0.06) 82% 84%, transparent 84%), linear-gradient(90deg, rgb(236 232 225 / 0.04) 1px, transparent 1px) 0 0 / 80px 100%, #0f1923;
+	--z-hud-ink-2: #8a96a2;
+	--z-hud-frame: inset 0 3px 0 #ff4655;
+	--z-sel-bg: #ff4655;
+	--z-sel-ink: #0f1923;
+	--z-sel-frame: inset 3px 0 0 #ece8e1;
+	--z-btn-bg: #ff4655;
+	--z-btn-ink: #0f1923;
+	--z-btn-frame: none;
+	--z-backdrop:
+		linear-gradient(120deg, transparent 0 66%, rgb(255 70 85 / 0.2) 66% 79%, transparent 79%),
+		linear-gradient(120deg, transparent 0 81%, rgb(236 232 225 / 0.07) 81% 83%, transparent 83%),
+		linear-gradient(rgb(236 232 225 / 0.03) 1px, transparent 1px) 0 0 / 80px 80px,
+		linear-gradient(90deg, rgb(236 232 225 / 0.04) 1px, transparent 1px) 0 0 / 80px 80px,
+		radial-gradient(ellipse at 85% 15%, rgb(255 70 85 / 0.18), transparent 50%),
+		#0f1923;
 }

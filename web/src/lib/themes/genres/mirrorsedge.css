@@ -9,24 +9,36 @@
 	--z-caps-case: uppercase;
 	--z-caps-spacing: 0.24em;
 	--z-caps-size: 0.72rem;
-	--z-caps-color: #e8281a;
+	--z-caps-color: #b4180e;
 	--z-bg: #f8f8f8;
 	--z-ink: #1a1c20;
 	--z-line: #c8ccd0;
 	--z-panel: #ffffff;
 	--z-raised: #f6f8fa;
-	--accent: #e8281a;
+	--accent: #c81e12;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #b4180e;
 	--z-radius: 0px;
-	--z-frame: 0 12px 30px -18px rgb(26 28 32 / 0.25);
+	--z-frame: inset 0 0 0 1px rgb(26 28 32 / 0.1), inset 4px 0 0 #c81e12, 0 12px 28px -18px rgb(26 28 32 / 0.28);
+	--z-ctl-frame: inset 0 0 0 1px rgb(26 28 32 / 0.18);
+	--z-well-frame: inset 0 0 0 1px rgb(26 28 32 / 0.12);
 	--z-title-color: #1a1c20;
+	--z-head-color: #1a1c20;
+	--z-foot-color: #484e56;
 	--z-hud-bg: #ffffff;
 	--z-hud-ink: #1a1c20;
-	--z-hud-ink-2: #8a9096;
-	--z-hud-frame: 0 12px 30px -18px rgb(26 28 32 / 0.25);
-	--z-sel-bg: #e8281a;
+	--z-hud-ink-2: #545a62;
+	--z-hud-frame: inset 0 0 0 1px rgb(26 28 32 / 0.1), inset 0 3px 0 #c81e12, 0 12px 28px -18px rgb(26 28 32 / 0.25);
+	--z-sel-bg: #c81e12;
 	--z-sel-ink: #ffffff;
-	--z-btn-bg: #e8281a;
-	--z-backdrop: linear-gradient(115deg, transparent 0 62%, #e8281a 62% 63%, transparent 63%), linear-gradient(#bfe0f8 0 40%, transparent 40%), linear-gradient(90deg, #f0f2f4 0 18%, #ffffff 18% 34%, #e8ecef 34% 52%, #ffffff 52% 70%, #eef0f2 70% 86%, #ffffff 86%);
+	--z-sel-frame: inset 3px 0 0 #1a1c20;
+	--z-btn-bg: #c81e12;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 0 -2px 0 rgb(0 0 0 / 0.2);
+	--z-backdrop:
+		linear-gradient(115deg, transparent 0 61.5%, #c81e12 61.5% 62.6%, transparent 62.6% 64%, rgb(64 184 232 / 0.18) 64% 66%, transparent 66%),
+		linear-gradient(#bfe0f8 0 40%, transparent 40%),
+		linear-gradient(90deg, #f0f2f4 0 18%, #ffffff 18% 34%, #e8ecef 34% 52%, #ffffff 52% 70%, #eef0f2 70% 86%, #ffffff 86%);
 }
 :root[data-look='mirrorsedge'][data-scheme='dark'] {
 	--z-bg: #1a1c20;
@@ -34,10 +46,27 @@
 	--z-line: #3a3e44;
 	--z-panel: #22252a;
 	--z-raised: #2a2e34;
-	--z-frame: 0 14px 30px -16px #000000;
+	--accent: #ff4536;
+	--z-accent-ink: #14161a;
+	--z-accent-text: #ff6e62;
+	--z-frame: inset 0 0 0 1px rgb(255 255 255 / 0.1), inset 4px 0 0 #ff4536, 0 14px 30px -16px #000000;
+	--z-ctl-frame: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+	--z-well-frame: inset 0 0 0 1px rgb(255 255 255 / 0.1);
 	--z-title-color: #f0f2f4;
+	--z-head-color: #f0f2f4;
+	--z-caps-color: #ff6e62;
+	--z-foot-color: #9aa2ac;
 	--z-hud-bg: #22252a;
 	--z-hud-ink: #f0f2f4;
-	--z-hud-frame: 0 14px 30px -16px #000000;
-	--z-backdrop: linear-gradient(115deg, transparent 0 62%, #e8281a 62% 63%, transparent 63%), linear-gradient(#2a3a5a 0 40%, transparent 40%), linear-gradient(90deg, #1e2024 0 18%, #24272c 18% 34%, #1a1c20 34% 52%, #24272c 52% 70%, #1e2024 70% 86%, #24272c 86%);
+	--z-hud-ink-2: #9aa2ac;
+	--z-hud-frame: inset 0 0 0 1px rgb(255 255 255 / 0.1), inset 0 3px 0 #ff4536, 0 14px 30px -16px #000000;
+	--z-sel-bg: #ff4536;
+	--z-sel-ink: #14161a;
+	--z-sel-frame: inset 3px 0 0 #ffffff;
+	--z-btn-bg: #ff4536;
+	--z-btn-ink: #14161a;
+	--z-backdrop:
+		linear-gradient(115deg, transparent 0 61.5%, #ff4536 61.5% 62.6%, transparent 62.6% 64%, rgb(64 184 232 / 0.12) 64% 66%, transparent 66%),
+		linear-gradient(#2a3a5a 0 40%, transparent 40%),
+		linear-gradient(90deg, #1e2024 0 18%, #24272c 18% 34%, #1a1c20 34% 52%, #24272c 52% 70%, #1e2024 70% 86%, #24272c 86%);
 }

@@ -14,14 +14,16 @@
 	--z-head-color: var(--ink);
 	--z-caps-weight: 600;
 	--z-caps-color: var(--ink);
-	--z-foot-color: #23365e;
+	--z-caps-shadow: 0 1px 0 rgb(255 255 255 / 0.5);
+	--z-foot-color: #16264a;
+	--z-foot-shadow: 0 1px 0 rgb(255 255 255 / 0.45);
 	--z-panel: #fffaf0;
 	--z-raised: #ffffff;
 	--z-radius: 20px;
 	--z-frame: 0 0 0 3px var(--ink), 0 6px 0 3px var(--ink);
 	--z-hud-bg: #fffaf0;
 	--z-hud-ink: var(--ink);
-	--z-hud-ink-2: #4a5a7a;
+	--z-hud-ink-2: #405070;
 	--z-sel-bg: #ffd23f;
 	--z-sel-ink: var(--ink);
 	--z-sel-frame: inset 0 0 0 2.5px var(--ink);
@@ -36,14 +38,15 @@
 		var(--cloud) 98% 1% / 300px auto no-repeat,
 		var(--cloud) 40% 92% / 280px auto no-repeat,
 		var(--cloud) 92% 99% / 220px auto no-repeat,
-		linear-gradient(180deg, #4fb6ec 0%, #a8e0f8 70%, #7fcdf2 100%);
+		linear-gradient(180deg, #4fb6ec 0%, #a8e0f8 70%, #78caf2 100%);
 
-	--accent: #2f9e44;
-	--accent-text: #1f7a32;
+	--accent: #248438;
+	--z-accent-ink: #ffffff;
+	--accent-text: #1b6b2b;
 	--bg: #8fd3f5;
 	--label: var(--ink);
-	--label-2: #4a5a7a;
-	--label-3: #8a96b0;
+	--label-2: #405070;
+	--label-3: #5c6c8e;
 	--sep: rgb(29 43 79 / 0.18);
 	--fill: rgb(29 43 79 / 0.16);
 	--fill-2: rgb(29 43 79 / 0.11);
@@ -67,7 +70,9 @@
 	--cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='140' viewBox='0 0 360 140'%3E%3Cg fill='%23243e6e'%3E%3Ccircle cx='80' cy='86' r='34'/%3E%3Ccircle cx='132' cy='62' r='44'/%3E%3Ccircle cx='192' cy='80' r='34'/%3E%3Crect x='56' y='86' width='166' height='34' rx='17'/%3E%3C/g%3E%3Cpath d='M222 104c26 2 40-14 30-28-8-10-24-6-20 6' fill='none' stroke='%23243e6e' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E");
 	--z-head-color: #f4f1e6;
 	--z-caps-color: #e8eef8;
-	--z-foot-color: #b8c2d8;
+	--z-caps-shadow: 0 2px 0 #050b18;
+	--z-foot-color: #c2cce0;
+	--z-foot-shadow: 0 1px 2px rgb(5 11 24 / 0.7);
 	--z-panel: #172a4d;
 	--z-raised: #213a66;
 	--z-hud-bg: #172a4d;
@@ -81,11 +86,12 @@
 		var(--cloud) 45% 96% / 280px auto no-repeat,
 		linear-gradient(180deg, #0b1d3a 0%, #163a66 100%);
 	--accent: #ffd23f;
+	--z-accent-ink: #050b18;
 	--accent-text: #ffe27a;
 	--bg: #0b1d3a;
 	--label: #f4f1e6;
 	--label-2: #b8c2d8;
-	--label-3: #7886a6;
+	--label-3: #9aa8c8;
 	--sep: rgb(244 241 230 / 0.14);
 	--fill: rgb(244 241 230 / 0.18);
 	--fill-2: rgb(244 241 230 / 0.12);

@@ -1,4 +1,5 @@
-/* Dragon Quest. The classic black menu windows with a white rounded border and pixel type, over a blue sky and green fields; at night in the dungeon. */
+/* Dragon Quest. Classic black command windows with crisp white rounded borders and pixel type,
+   over a bright sky, distant castle and green fields; at night in a torchlit stone dungeon. */
 :root[data-look='dq'] {
 	--z-title: 'DotGothic16', system-ui, sans-serif;
 	--z-title-weight: 400;
@@ -9,35 +10,62 @@
 	--z-caps-case: none;
 	--z-caps-spacing: 0.04em;
 	--z-caps-size: 1rem;
-	--z-caps-color: #ffffff;
+	--z-caps-color: #081224;
+	--z-caps-shadow: 0 1px 0 rgb(255 255 255 / 0.45);
+	--z-head-color: #081224;
+	--z-foot-color: #081224;
+	--z-foot-shadow: 0 1px 0 rgb(255 255 255 / 0.4);
 	--z-bg: #58b0f0;
 	--z-ink: #ffffff;
 	--z-line: #ffffff;
 	--z-panel: #000000;
-	--z-raised: #1a1a1a;
-	--accent: #3a8af8;
+	--z-raised: #161822;
+	--z-panel-bg:
+		linear-gradient(rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.14)) 50% 6px / calc(100% - 16px) 1px no-repeat,
+		var(--z-panel);
+	--accent: #4aa3ff;
+	--z-accent-ink: #061024;
+	--z-accent-text: #74beff;
+	--z-green-text: #6ee89e;
+	--z-red-text: #ff8a8e;
+	--z-orange-text: #ffc266;
 	--z-radius: 10px;
-	--z-frame: inset 0 0 0 3px #ffffff, 0 0 0 2px #000000;
-	--z-title-color: #ffffff;
-	--z-title-shadow: 3px 3px 0 #000000;
-	--z-caps-shadow: 2px 2px 0 #000000;
-	--z-head-color: #ffffff;
-	--z-foot-color: #ffffff;
-	--z-foot-shadow: 1px 1px 0 #000000;
+	--z-frame: inset 0 0 0 3px #ffffff, inset 0 0 0 5px #000000, 0 0 0 2px #000000, 0 6px 0 rgb(0 0 0 / 0.25);
+	--z-title-color: #081224;
+	--z-title-shadow: 0 2px 0 rgb(255 255 255 / 0.65);
 	--z-hud-bg: #000000;
 	--z-hud-ink: #ffffff;
-	--z-hud-ink-2: #bbbbbb;
+	--z-hud-ink-2: #c8d0e0;
 	--z-hud-frame: inset 0 0 0 3px #ffffff, 0 0 0 2px #000000;
-	--z-sel-bg: transparent;
+	--z-sel-bg: rgb(74 163 255 / 0.24);
 	--z-sel-ink: #ffffff;
 	--z-sel-frame: inset 3px 0 0 #ffffff;
-	--z-btn-bg: #000000;
+	--z-btn-bg: #10203a;
 	--z-btn-ink: #ffffff;
 	--z-btn-frame: inset 0 0 0 2px #ffffff;
-	--z-backdrop: radial-gradient(70px 24px at 24% 20%, #ffffff 98%, transparent 100%), linear-gradient(#58b0f0 0 60%, #3aa83a 60%);
+	--z-backdrop:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='140'%3E%3Cpath d='M0 140V100h60v-26h12v-14h10v14h12v26h46v-18h14v-34h10v-18h8v18h10v34h14v18h90v-12h24v-20h14v20h24v12h120v-22h16v-16h12v16h16v22h130v40z' fill='%2328648e' opacity='.22'/%3E%3C/svg%3E") 50% 60% / 640px 140px repeat-x,
+		radial-gradient(70px 24px at 24% 18%, #ffffff 98%, transparent 100%),
+		radial-gradient(54px 18px at 29% 16%, #ffffff 98%, transparent 100%),
+		radial-gradient(80px 24px at 78% 14%, #ffffff 98%, transparent 100%),
+		linear-gradient(#58b0f0 0%, #8cd0ff 56%, #4cb84c 56.5%, #3aa83a 100%);
 	--z-caps-prefix: '\25B6  ';
 }
 :root[data-look='dq'][data-scheme='dark'] {
 	--z-bg: #0a0a14;
-	--z-backdrop: linear-gradient(#0a0a14 3px, transparent 3px) 0 0 / 48px 24px, linear-gradient(90deg, #0a0a14 3px, transparent 3px) 0 0 / 48px 48px, linear-gradient(90deg, #0a0a14 3px, transparent 3px) 24px 24px / 48px 48px, #1a1a2a;
+	--z-title-color: #ffffff;
+	--z-title-shadow: 3px 3px 0 #000000;
+	--z-head-color: #ffffff;
+	--z-caps-color: #ffe066;
+	--z-caps-shadow: 2px 2px 0 #000000;
+	--z-foot-color: #d4dcff;
+	--z-foot-shadow: 1px 1px 0 #000000;
+	--z-accent-text: #74beff;
+	--z-backdrop:
+		radial-gradient(ellipse at 20% 25%, rgb(255 150 50 / 0.16), transparent 40%),
+		radial-gradient(ellipse at 80% 75%, rgb(255 130 40 / 0.12), transparent 40%),
+		linear-gradient(#0a0a14 3px, transparent 3px) 0 0 / 48px 24px,
+		linear-gradient(90deg, #0a0a14 3px, transparent 3px) 0 0 / 48px 48px,
+		linear-gradient(90deg, #0a0a14 3px, transparent 3px) 24px 24px / 48px 48px,
+		#1a1a2a;
 }

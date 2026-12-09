@@ -1,4 +1,5 @@
-/* Mega Drive. 16-bit chrome: metallic gradient headlines, ribbed console plastic; at night black and red with gold chrome titles. */
+/* Mega Drive. 16-bit chrome: metallic gradient headlines, ribbed console plastic & dial ring;
+   at night black and red with gold chrome titles and 16-bit crimson bevels. */
 :root[data-look='megadrive'] {
 	--z-title: 'Russo One', system-ui, sans-serif;
 	--z-title-weight: 400;
@@ -10,25 +11,37 @@
 	--z-caps-spacing: 0.14em;
 	--z-body: 'Titillium Web', system-ui, sans-serif;
 	--z-caps-size: 0.76rem;
-	--z-caps-color: #e8141a;
+	--z-caps-color: #a80c12;
+	--z-head-color: #1a1a1a;
+	--z-foot-color: #2a2c30;
 	--z-bg: #c8ccd0;
 	--z-ink: #1a1a1a;
 	--z-line: #4a4e52;
 	--z-panel: #eef0f2;
 	--z-raised: #f8f9fa;
-	--accent: #e8141a;
+	--accent: #c41016;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #b40e14;
 	--z-radius: 4px;
-	--z-frame: inset 0 0 0 1px #8a9096, inset 0 -3px 0 rgb(0 0 0 / 0.12);
+	--z-frame: inset 0 1px 0 #ffffff, inset 0 0 0 1px #8a9096, inset 0 -3px 0 rgb(0 0 0 / 0.16), 0 8px 20px -14px rgb(0 0 0 / 0.35);
+	--z-ctl-frame: inset 0 0 0 1px #70767c;
+	--z-well-frame: inset 0 1px 2px rgb(0 0 0 / 0.16), inset 0 0 0 1px #8a9096;
 	--z-title-fill: linear-gradient(180deg, #ffffff 0%, #c8ccd0 50%, #6a7076 52%, #c8ccd0 100%);
 	--z-title-color: transparent;
 	--z-title-filter: drop-shadow(2px 2px 0 #1a1a1a);
 	--z-hud-bg: #1a1a1a;
 	--z-hud-ink: #eef0f2;
-	--z-hud-ink-2: #8a9096;
-	--z-sel-bg: #e8141a;
+	--z-hud-ink-2: #b8bec4;
+	--z-hud-frame: inset 0 -3px 0 #c41016, inset 0 0 0 1px #3a3e42;
+	--z-sel-bg: #c41016;
 	--z-sel-ink: #ffffff;
 	--z-btn-bg: #1a1a1a;
-	--z-backdrop: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.05) 0 2px, transparent 2px 4px), radial-gradient(ellipse at 30% 0, #ffffff, #b0b4b8 90%);
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 -2px 0 #c41016;
+	--z-backdrop:
+		radial-gradient(circle at 82% 82%, transparent 0 118px, rgb(26 26 26 / 0.08) 119px 124px, transparent 125px 158px, rgb(196 16 22 / 0.12) 159px 162px, transparent 163px),
+		repeating-linear-gradient(0deg, rgb(0 0 0 / 0.05) 0 2px, transparent 2px 4px),
+		radial-gradient(ellipse at 30% 0, #ffffff, #b0b4b8 90%);
 }
 :root[data-look='megadrive'] :is(.t-large, .t-title1, .section-head .caps) {
 	font-style: italic;
@@ -39,10 +52,30 @@
 	--z-line: #3a3a3a;
 	--z-panel: #141414;
 	--z-raised: #1e1e1e;
-	--z-frame: inset 0 0 0 1px #2e2e2e, inset 0 -3px 0 #e8141a;
+	--accent: #ff4a4a;
+	--z-accent-ink: #140404;
+	--z-accent-text: #ff6a6a;
+	--z-frame: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 0 0 1px #2e2e2e, inset 0 -3px 0 #e8141a;
+	--z-ctl-frame: inset 0 0 0 1px #3a3a3a;
+	--z-well-frame: inset 0 0 0 1px #2e2e2e;
 	--z-title-fill: linear-gradient(180deg, #fff0a0 0%, #f0b020 50%, #c86a10 52%, #f0b020 100%);
 	--z-title-color: transparent;
 	--z-title-filter: drop-shadow(2px 2px 0 #000000);
-	--z-hud-bg: #000000;
-	--z-backdrop: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.03) 0 2px, transparent 2px 4px), radial-gradient(ellipse at 50% 120%, rgb(232 20 26 / 0.3), transparent 55%), #0a0a0a;
+	--z-head-color: #f0f0f0;
+	--z-caps-color: #ff6a6a;
+	--z-foot-color: #c4c8cc;
+	--z-hud-bg: #050505;
+	--z-hud-ink: #f0f0f0;
+	--z-hud-ink-2: #a8aeb4;
+	--z-hud-frame: inset 0 -3px 0 #e8141a, inset 0 0 0 1px #2a2a2a;
+	--z-sel-bg: #ff4a4a;
+	--z-sel-ink: #140404;
+	--z-btn-bg: #ff4a4a;
+	--z-btn-ink: #140404;
+	--z-btn-frame: inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -2px 0 #9a0c12;
+	--z-backdrop:
+		radial-gradient(circle at 82% 82%, transparent 0 118px, rgb(255 255 255 / 0.04) 119px 124px, transparent 125px 158px, rgb(232 20 26 / 0.22) 159px 162px, transparent 163px),
+		repeating-linear-gradient(0deg, rgb(255 255 255 / 0.03) 0 2px, transparent 2px 4px),
+		radial-gradient(ellipse at 50% 120%, rgb(232 20 26 / 0.3), transparent 55%),
+		#0a0a0a;
 }

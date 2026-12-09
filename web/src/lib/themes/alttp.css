@@ -11,12 +11,12 @@
 	--z-head-color: #f8f8f8;
 	--z-caps-color: #f8f8f8;
 	--z-caps-shadow: 2px 2px 0 #000000;
-	--z-foot-color: #eaf4e0;
-	--z-foot-shadow: 1px 1px 0 #000000;
+	--z-foot-color: #f0f8e8;
+	--z-foot-shadow: 2px 2px 0 #000000;
 	--z-panel: #1a2a68;
 	--z-raised: #24388a;
 	--z-radius: 8px;
-	--z-frame: inset 0 0 0 2px #f8f8f8, inset 0 0 0 4px var(--z-panel), inset 0 0 0 5px #8890c8, 0 4px 0 rgb(0 0 0 / 0.35);
+	--z-frame: inset 0 0 0 2px #f8f8f8, inset 0 0 0 4px var(--z-panel), inset 0 0 0 5px #8890c8, 0 4px 0 rgb(0 0 0 / 0.38);
 	--z-hud-bg: #000000;
 	--z-hud-frame: inset 0 0 0 2px #f8f8f8, inset 0 0 0 4px #000000, inset 0 0 0 5px #6a6a8a;
 	--z-hud-ink: #f8f8f8;
@@ -31,16 +31,17 @@
 	--z-well-frame: inset 0 0 0 2px #8890c8;
 	--z-sheet-shadow: 0 0 0 3px #f8f8f8, 0 16px 40px rgb(0 0 0 / 0.6);
 	--z-backdrop:
-		radial-gradient(circle at 25% 30%, #2c7230 2px, transparent 2.5px) 0 0 / 24px 24px,
-		radial-gradient(circle at 75% 75%, #56a452 2px, transparent 2.5px) 0 0 / 24px 24px,
-		#3c8a3c;
+		radial-gradient(circle at 25% 30%, #245c28 2px, transparent 2.5px) 0 0 / 24px 24px,
+		radial-gradient(circle at 75% 75%, #489448 2px, transparent 2.5px) 0 0 / 24px 24px,
+		linear-gradient(180deg, #3a843a 0%, #2f7230 100%);
 
 	--accent: #40c840;
+	--z-accent-ink: #0b220b;
 	--accent-text: #78e870;
-	--bg: #3c8a3c;
+	--bg: #347b34;
 	--label: #f8f8f8;
-	--label-2: #c0c8f0;
-	--label-3: #8088b8;
+	--label-2: #c4ccf4;
+	--label-3: #a2aad8;
 	--sep: rgb(248 248 248 / 0.22);
 	--fill: rgb(248 248 248 / 0.22);
 	--fill-2: rgb(248 248 248 / 0.15);
@@ -72,19 +73,20 @@
 :root[data-look='alttp'][data-scheme='dark'] {
 	--z-panel: #120c2a;
 	--z-raised: #201844;
-	--z-frame: inset 0 0 0 2px #e8d8f0, inset 0 0 0 4px var(--z-panel), inset 0 0 0 5px #9878b8, 0 4px 0 rgb(0 0 0 / 0.4);
-	--z-foot-color: #f0e0f0;
+	--z-frame: inset 0 0 0 2px #e8d8f0, inset 0 0 0 4px var(--z-panel), inset 0 0 0 5px #9878b8, 0 4px 0 rgb(0 0 0 / 0.45);
+	--z-foot-color: #f4e6f8;
 	--z-ctl-frame: inset 0 0 0 2px #9878b8;
 	--z-well-frame: inset 0 0 0 2px #9878b8;
 	--z-backdrop:
-		radial-gradient(circle at 25% 30%, #46284a 2px, transparent 2.5px) 0 0 / 24px 24px,
-		radial-gradient(circle at 75% 75%, #74506e 2px, transparent 2.5px) 0 0 / 24px 24px,
-		#5a3a5c;
+		radial-gradient(circle at 25% 30%, #3d2246 2px, transparent 2.5px) 0 0 / 24px 24px,
+		radial-gradient(circle at 75% 75%, #6e486c 2px, transparent 2.5px) 0 0 / 24px 24px,
+		linear-gradient(180deg, #523458 0%, #3f2446 100%);
 	--accent: #e868a8;
+	--z-accent-ink: #120c2a;
 	--accent-text: #f898c8;
-	--bg: #5a3a5c;
-	--label-2: #d0c0e0;
-	--label-3: #9080a8;
+	--bg: #4b2e50;
+	--label-2: #d4c4e4;
+	--label-3: #a898c6;
 	--ctl: #0a0618;
 	--well: #0a0618;
 	--on-tint: #120c2a;

@@ -1,4 +1,5 @@
-/* Cities: Skylines. The city from above: road grid, parks and a river in pastel by day; at night streets glowing yellow and windows like dust of light. */
+/* Cities: Skylines. The city from above: road grid, zoning parks and a river in pastel by day;
+   at night streets glowing warm amber and windows like dust of light. */
 :root[data-look='cities'] {
 	--z-title: 'Titillium Web', system-ui, sans-serif;
 	--z-title-weight: 700;
@@ -8,24 +9,39 @@
 	--z-caps-weight: 700;
 	--z-caps-case: uppercase;
 	--z-caps-spacing: 0.16em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
 	--z-caps-size: 0.74rem;
-	--z-caps-color: #2a7a5a;
+	--z-caps-color: #166844;
+	--z-head-color: #14201a;
+	--z-foot-color: #2e4238;
 	--z-bg: #dde8d8;
 	--z-ink: #14201a;
 	--z-line: #8aa898;
 	--z-panel: #ffffff;
 	--z-raised: #f4f8f4;
-	--accent: #2a9a6a;
+	--accent: #18724c;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #166844;
 	--z-radius: 10px;
-	--z-frame: inset 0 0 0 1px #c8d8cc, 0 10px 24px -14px rgb(20 32 26 / 0.35);
+	--z-frame: inset 0 0 0 1px #c0d2c4, inset 0 3px 0 #18724c, 0 10px 24px -14px rgb(20 32 26 / 0.35);
+	--z-ctl-frame: inset 0 0 0 1px #9ab4a4;
+	--z-well-frame: inset 0 0 0 1px #b0c6b8;
 	--z-title-color: #14201a;
 	--z-hud-bg: #1e3a2e;
 	--z-hud-ink: #eef6f0;
-	--z-hud-ink-2: #9ab8a8;
-	--z-sel-bg: #2a9a6a;
+	--z-hud-ink-2: #b4cec0;
+	--z-hud-frame: inset 0 0 0 1px #365c4a, inset 0 3px 0 #3ad08a;
+	--z-sel-bg: #18724c;
 	--z-sel-ink: #ffffff;
-	--z-btn-bg: #2a9a6a;
-	--z-backdrop: linear-gradient(#ffffff 6px, transparent 6px) 0 0 / 180px 140px, linear-gradient(90deg, #ffffff 6px, transparent 6px) 0 0 / 180px 140px, radial-gradient(ellipse 22% 16% at 30% 40%, #a8d898 98%, transparent 100%), linear-gradient(100deg, transparent 0 60%, #8ac8e8 60% 64%, transparent 64%), linear-gradient(rgb(0 0 0 / 0.04) 1px, transparent 1px) 0 0 / 20px 20px, #dde8d8;
+	--z-btn-bg: #18724c;
+	--z-btn-ink: #ffffff;
+	--z-backdrop:
+		linear-gradient(#ffffff 6px, transparent 6px) 0 0 / 180px 140px,
+		linear-gradient(90deg, #ffffff 6px, transparent 6px) 0 0 / 180px 140px,
+		radial-gradient(ellipse 22% 16% at 30% 40%, #a8d898 98%, transparent 100%),
+		linear-gradient(100deg, transparent 0 60%, #8ac8e8 60% 64%, transparent 64%),
+		linear-gradient(rgb(0 0 0 / 0.04) 1px, transparent 1px) 0 0 / 20px 20px,
+		#dde8d8;
 }
 :root[data-look='cities'] body {
 	font-weight: 500;
@@ -38,9 +54,26 @@
 	--z-raised: #181e24;
 	--accent: #ffd06a;
 	--z-accent-ink: #06080c;
-	--z-frame: inset 0 0 0 1px #1e2a26, 0 10px 24px -12px #000000;
+	--z-accent-text: #ffd06a;
+	--z-frame: inset 0 0 0 1px #1e2a26, inset 0 2px 0 rgb(255 208 106 / 0.65), 0 10px 24px -12px #000000;
+	--z-ctl-frame: inset 0 0 0 1px #2e3e38;
+	--z-well-frame: inset 0 0 0 1px #24302c;
 	--z-title-color: #ffffff;
+	--z-head-color: #ffffff;
 	--z-caps-color: #ffd06a;
+	--z-foot-color: #b4c2bc;
 	--z-hud-bg: #04060a;
-	--z-backdrop: linear-gradient(rgb(255 208 106 / 0.5) 3px, transparent 3px) 0 0 / 180px 140px, linear-gradient(90deg, rgb(255 208 106 / 0.5) 3px, transparent 3px) 0 0 / 180px 140px, radial-gradient(circle, rgb(255 230 160 / 0.6) 0 1.5px, transparent 2px) 0 0 / 18px 18px, linear-gradient(100deg, transparent 0 60%, #0a1a2a 60% 64%, transparent 64%), #06080c;
+	--z-hud-ink: #eef2f0;
+	--z-hud-ink-2: #9cb2a8;
+	--z-hud-frame: inset 0 0 0 1px #24302c, inset 0 3px 0 #ffd06a;
+	--z-sel-bg: #ffd06a;
+	--z-sel-ink: #06080c;
+	--z-btn-bg: #ffd06a;
+	--z-btn-ink: #06080c;
+	--z-backdrop:
+		linear-gradient(rgb(255 208 106 / 0.5) 3px, transparent 3px) 0 0 / 180px 140px,
+		linear-gradient(90deg, rgb(255 208 106 / 0.5) 3px, transparent 3px) 0 0 / 180px 140px,
+		radial-gradient(circle, rgb(255 230 160 / 0.6) 0 1.5px, transparent 2px) 0 0 / 18px 18px,
+		linear-gradient(100deg, transparent 0 60%, #0a1a2a 60% 64%, transparent 64%),
+		#06080c;
 }

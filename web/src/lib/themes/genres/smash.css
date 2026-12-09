@@ -10,7 +10,9 @@
 	--z-caps-spacing: 0.14em;
 	--z-body: 'Rajdhani', system-ui, sans-serif;
 	--z-caps-size: 1.05rem;
-	--z-caps-color: #d8201a;
+	--z-head-color: #111111;
+	--z-caps-color: #b81a14;
+	--z-foot-color: #2c2c30;
 	--f-large: 2.6rem;
 	--f-t1: 2rem;
 	--f-t2: 1.55rem;
@@ -21,17 +23,21 @@
 	--z-panel: #ffffff;
 	--z-raised: #f6f6f6;
 	--accent: #d8201a;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #c21b16;
 	--z-radius: 0px;
 	--z-clip: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%);
+	--z-hud-clip: none;
 	--z-frame: inset 0 0 0 2px #111111, inset 0 -5px 0 #d8201a;
 	--z-title-color: #111111;
 	--z-title-shadow: 4px 4px 0 #f0b020;
 	--z-hud-bg: #111111;
 	--z-hud-ink: #ffffff;
-	--z-hud-ink-2: #aaaaaa;
+	--z-hud-ink-2: #b8b8c0;
 	--z-sel-bg: #d8201a;
 	--z-sel-ink: #ffffff;
 	--z-btn-bg: #d8201a;
+	--z-btn-ink: #ffffff;
 	--z-backdrop: repeating-linear-gradient(135deg, transparent 0 40px, rgb(216 32 26 / 0.06) 40px 80px), radial-gradient(ellipse at 70% 30%, rgb(240 176 32 / 0.3), transparent 50%), #f2f2f2;
 }
 :root[data-look='smash'] body {
@@ -45,10 +51,23 @@
 	--z-raised: #202020;
 	--accent: #ff8a1a;
 	--z-accent-ink: #0c0c0c;
+	--z-accent-text: #ff9a38;
+	--z-head-color: #ffffff;
+	--z-caps-color: #ff9a38;
+	--z-caps-shadow: none;
+	--z-foot-color: #d4d4dc;
+	--z-foot-shadow: none;
 	--z-frame: inset 0 0 0 2px #d8201a, inset 0 -5px 0 #ff8a1a;
 	--z-title-color: #ffffff;
 	--z-title-shadow: 4px 4px 0 #d8201a, 0 0 20px rgb(255 138 26 / 0.5);
 	--z-hud-bg: #080808;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #b8b8c0;
+	--z-sel-bg: #ff8a1a;
+	--z-sel-ink: #0c0c0c;
+	--z-btn-bg: #ff8a1a;
+	--z-btn-ink: #0c0c0c;
+	--z-overlay: none;
 	--z-backdrop: radial-gradient(ellipse at 50% 120%, rgb(255 90 0 / 0.55), transparent 55%), repeating-linear-gradient(135deg, transparent 0 40px, rgb(216 32 26 / 0.06) 40px 80px), #0c0c0c;
 	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='39' cy='145' r='5.5' fill='%23d8201a' opacity='.18'/%3E%3Ccircle cx='39' cy='145' r='1.8' fill='%23d8201a' opacity='0.80'/%3E%3Ccircle cx='197' cy='282' r='4.6' fill='%23d8201a' opacity='.18'/%3E%3Ccircle cx='197' cy='282' r='1.5' fill='%23d8201a' opacity='0.87'/%3E%3Ccircle cx='272' cy='362' r='3.5' fill='%23ffd23a' opacity='.18'/%3E%3Ccircle cx='272' cy='362' r='1.2' fill='%23ffd23a' opacity='0.63'/%3E%3Ccircle cx='13' cy='236' r='6.2' fill='%23ff8a1a' opacity='.18'/%3E%3Ccircle cx='13' cy='236' r='2.1' fill='%23ff8a1a' opacity='0.90'/%3E%3Ccircle cx='306' cy='375' r='4.4' fill='%23ffd23a' opacity='.18'/%3E%3Ccircle cx='306' cy='375' r='1.5' fill='%23ffd23a' opacity='0.70'/%3E%3Ccircle cx='153' cy='247' r='4.8' fill='%23ffd23a' opacity='.18'/%3E%3Ccircle cx='153' cy='247' r='1.6' fill='%23ffd23a' opacity='0.87'/%3E%3Ccircle cx='322' cy='208' r='4.9' fill='%23ffd23a' opacity='.18'/%3E%3Ccircle cx='322' cy='208' r='1.6' fill='%23ffd23a' opacity='0.91'/%3E%3Ccircle cx='276' cy='74' r='5.7' fill='%23ffd23a' opacity='.18'/%3E%3Ccircle cx='276' cy='74' r='1.9' fill='%23ffd23a' opacity='0.61'/%3E%3Ccircle cx='176' cy='345' r='5.2' fill='%23d8201a' opacity='.18'/%3E%3Ccircle cx='176' cy='345' r='1.7' fill='%23d8201a' opacity='0.86'/%3E%3Ccircle cx='273' cy='196' r='5.8' fill='%23d8201a' opacity='.18'/%3E%3Ccircle cx='273' cy='196' r='1.9' fill='%23d8201a' opacity='0.96'/%3E%3Ccircle cx='90' cy='124' r='6.5' fill='%23d8201a' opacity='.18'/%3E%3Ccircle cx='90' cy='124' r='2.2' fill='%23d8201a' opacity='0.88'/%3E%3Ccircle cx='159' cy='350' r='4.0' fill='%23d8201a' opacity='.18'/%3E%3Ccircle cx='159' cy='350' r='1.3' fill='%23d8201a' opacity='0.65'/%3E%3Ccircle cx='199' cy='45' r='5.0' fill='%23ff8a1a' opacity='.18'/%3E%3Ccircle cx='199' cy='45' r='1.7' fill='%23ff8a1a' opacity='0.83'/%3E%3Ccircle cx='97' cy='331' r='3.8' fill='%23ffd23a' opacity='.18'/%3E%3Ccircle cx='97' cy='331' r='1.3' fill='%23ffd23a' opacity='0.76'/%3E%3Ccircle cx='274' cy='97' r='5.8' fill='%23d8201a' opacity='.18'/%3E%3Ccircle cx='274' cy='97' r='1.9' fill='%23d8201a' opacity='0.80'/%3E%3Ccircle cx='266' cy='244' r='6.5' fill='%23ffd23a' opacity='.18'/%3E%3Ccircle cx='266' cy='244' r='2.2' fill='%23ffd23a' opacity='0.86'/%3E%3C/svg%3E") 0 0 / 360px 380px;
 	--z-scroll: 20px -380px;

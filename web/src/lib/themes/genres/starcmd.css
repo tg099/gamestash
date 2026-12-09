@@ -20,21 +20,31 @@
 	--z-caps-size: 0.62rem;
 	--z-caps-spacing: 0.22em;
 	--z-caps-case: uppercase;
-	--z-caps-color: #0a84c6;
+	--z-caps-color: #076aa3;
 	--z-bg: #e9eef3;
 	--z-ink: #0b1a26;
-	--z-line: #0a84c6;
+	--z-line: #076aa3;
 	--z-panel: #ffffff;
 	--z-raised: #f2f6fa;
 	--z-panel-bg: var(--brackets), var(--z-panel);
-	--accent: #0a84c6;
+	--accent: #076aa3;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #065a8c;
 	--z-radius: 2px;
-	--z-frame: inset 0 0 0 1px rgb(10 132 198 / 0.22), 0 8px 24px -14px rgb(10 40 70 / 0.35);
+	--z-frame: inset 0 0 0 1px rgb(7 106 163 / 0.24), 0 8px 24px -14px rgb(10 40 70 / 0.35);
+	--z-ctl-frame: inset 0 0 0 1px rgb(7 106 163 / 0.32);
+	--z-well-frame: inset 0 0 0 1px rgb(7 106 163 / 0.22);
 	--z-title-color: #0b1a26;
+	--z-head-color: #0b1a26;
+	--z-foot-color: #364b5c;
 	--z-hud-bg: var(--brackets), #ffffff;
 	--z-hud-ink: #0b1a26;
-	--z-sel-frame: inset 2px 0 0 #0a84c6;
+	--z-hud-ink-2: #3c5468;
+	--z-sel-bg: rgb(7 106 163 / 0.14);
+	--z-sel-ink: #054d78;
+	--z-sel-frame: inset 2px 0 0 #076aa3;
+	--z-btn-bg: #076aa3;
+	--z-btn-ink: #ffffff;
 	--z-backdrop:
 		radial-gradient(circle, rgb(20 60 90 / 0.13) 1px, transparent 1.5px) 0 0 / 22px 22px,
 		linear-gradient(#f4f7fa, #dfe6ee);
@@ -48,14 +58,24 @@
 	--z-tone: #040e1a;
 	--z-raised: rgb(58 214 255 / 0.08);
 	--accent: #3ad6ff;
-	--z-accent-ink: #001018;
-	--z-frame: inset 0 0 0 1px rgb(58 214 255 / 0.18), 0 0 30px -10px rgb(58 214 255 / 0.35);
+	--z-accent-ink: #020810;
+	--z-accent-text: #6ee2ff;
+	--z-frame: inset 0 0 0 1px rgb(58 214 255 / 0.22), 0 0 30px -10px rgb(58 214 255 / 0.35);
+	--z-ctl-frame: inset 0 0 0 1px rgb(58 214 255 / 0.3);
+	--z-well-frame: inset 0 0 0 1px rgb(58 214 255 / 0.2);
 	--z-title-color: #bff2ff;
 	--z-title-shadow: 0 0 14px rgb(58 214 255 / 0.6);
+	--z-head-color: #d8f6ff;
 	--z-caps-color: #3ad6ff;
-	--z-hud-bg: var(--brackets), rgb(2 8 16 / 0.88);
+	--z-foot-color: #92b8ce;
+	--z-hud-bg: var(--brackets), rgb(2 8 16 / 0.9);
 	--z-hud-ink: #d8f6ff;
-	--z-hud-ink-2: #7fa8c0;
+	--z-hud-ink-2: #8ab4cc;
+	--z-sel-bg: rgb(58 214 255 / 0.18);
+	--z-sel-ink: #bff2ff;
+	--z-sel-frame: inset 2px 0 0 #3ad6ff;
+	--z-btn-bg: #3ad6ff;
+	--z-btn-ink: #020810;
 	--z-backdrop:
 		radial-gradient(circle, #ffffff 0 1px, transparent 1.5px) 0 0 / 97px 89px,
 		radial-gradient(circle, rgb(255 255 255 / 0.6) 0 1px, transparent 1.5px) 31px 47px / 61px 73px,

@@ -20,9 +20,13 @@
 	--z-line: #1a1208;
 	--z-panel: #fff4dc;
 	--z-raised: #ffffff;
-	--accent: #e05a10;
+	--accent: #be4404;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #a83a02;
 	--z-radius: 4px;
 	--z-frame: 0 0 0 3px #1a1208, 5px 5px 0 3px #1a1208;
+	--z-ctl-frame: inset 0 0 0 2px #1a1208;
+	--z-well-frame: inset 0 0 0 1.5px rgb(26 18 8 / 0.6);
 	--z-title-color: #ffd23a;
 	--z-title-stroke: 7px;
 	--z-title-stroke-color: #1a1208;
@@ -36,7 +40,8 @@
 	--z-sel-bg: #ffd23a;
 	--z-sel-ink: #1a1208;
 	--z-sel-frame: inset 0 0 0 2px #1a1208;
-	--z-btn-bg: #e05a10;
+	--z-btn-bg: #be4404;
+	--z-btn-ink: #ffffff;
 	--z-btn-frame: 0 0 0 2px #1a1208, 3px 3px 0 2px #1a1208;
 	--z-backdrop: repeating-linear-gradient(135deg, rgb(26 18 8 / 0.08) 0 2px, transparent 2px 9px), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 75 L133 120 L267 30 L400 35 L533 88 L667 65 L800 118 L933 117 L1067 109 L1200 62 L1200 260Z' fill='%23a85a1a' opacity='.6'/%3E%3Cpath d='M0 260 L0 204 L133 145 L267 216 L400 206 L533 214 L667 161 L800 192 L933 184 L1067 196 L1200 171 L1200 260Z' fill='%23a85a1a' opacity='.85'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, linear-gradient(#ffd890, #f0a030);
 }
@@ -51,10 +56,21 @@
 	--z-line: #000000;
 	--accent: #ffd23a;
 	--z-accent-ink: #1a1208;
+	--z-accent-text: #ffd23a;
 	--z-frame: 0 0 0 3px #000000, 5px 5px 0 3px #e05a10;
+	--z-ctl-frame: inset 0 0 0 2px #000000;
+	--z-well-frame: inset 0 0 0 1.5px rgb(255 210 58 / 0.45);
+	--z-title-color: #ffd23a;
+	--z-title-shadow: 4px 4px 0 #000000;
 	--z-head-color: #ffd23a;
 	--z-foot-color: #e0d0f0;
 	--z-caps-color: #ffd23a;
 	--z-hud-bg: #120820;
+	--z-hud-ink: #fff4dc;
+	--z-hud-ink-2: #d8c090;
+	--z-sel-bg: #ffd23a;
+	--z-sel-ink: #1a1208;
+	--z-btn-bg: #ffd23a;
+	--z-btn-ink: #1a1208;
 	--z-backdrop: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.2) 0 2px, transparent 2px 9px), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 75 L133 120 L267 30 L400 35 L533 88 L667 65 L800 118 L933 117 L1067 109 L1200 62 L1200 260Z' fill='%23000000' opacity='.75'/%3E%3Cpath d='M0 260 L0 204 L133 145 L267 216 L400 206 L533 214 L667 161 L800 192 L933 184 L1067 196 L1200 171 L1200 260Z' fill='%23000000' opacity='.95'/%3E%3C/svg%3E") 0 100% / 1200px 260px repeat-x, radial-gradient(circle, rgb(255 255 255 / 0.8) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.48) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, linear-gradient(#1a0e2a, #4a2a5a);
 }

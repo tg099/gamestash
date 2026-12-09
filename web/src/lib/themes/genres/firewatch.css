@@ -1,4 +1,4 @@
-/* Firewatch. A flat vector sunset: layered orange and wine-red mountain ridges and pine forest; at night violet hills with a wildfire glowing behind them. */
+/* Firewatch. A flat vector sunset: layered orange and wine-red mountain ridges, lookout tower and pine forest; at night violet hills with a wildfire glowing behind them. */
 :root[data-look='firewatch'] {
 	--z-title: 'Titillium Web', system-ui, sans-serif;
 	--z-title-weight: 700;
@@ -8,26 +8,41 @@
 	--z-caps-weight: 700;
 	--z-caps-case: uppercase;
 	--z-caps-spacing: 0.2em;
+	--z-body: 'Titillium Web', system-ui, sans-serif;
 	--z-caps-size: 0.76rem;
-	--z-caps-color: #a83a1a;
+	--z-caps-color: #8c2408;
 	--z-bg: #ffd28a;
 	--z-ink: #3a1418;
 	--z-line: #c85a3a;
 	--z-panel: rgb(255 246 232 / 0.92);
 	--z-tone: #fff6e8;
 	--z-raised: #ffffff;
-	--accent: #e8501a;
+	--z-panel-bg:
+		linear-gradient(90deg, #b8320a 0 4px, transparent 4px) 0 0 / 100% 100% no-repeat,
+		var(--z-panel);
+	--accent: #b8320a;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #a42a06;
 	--z-radius: 4px;
-	--z-frame: inset 0 0 0 1px rgb(200 90 58 / 0.4);
-	--z-title-color: #ffffff;
-	--z-title-shadow: 0 2px 0 #a83a1a;
+	--z-frame: inset 0 0 0 1px rgb(200 90 58 / 0.45), 0 10px 24px -16px rgb(90 26 16 / 0.35);
+	--z-title-color: #3a1418;
+	--z-title-shadow: 0 2px 0 rgb(255 232 200 / 0.7);
 	--z-head-color: #3a1418;
+	--z-foot-color: #4a1a1c;
 	--z-hud-bg: #3a1418;
 	--z-hud-ink: #ffe8d0;
-	--z-hud-ink-2: #d0a090;
-	--z-sel-bg: #e8501a;
+	--z-hud-ink-2: #d8ac9c;
+	--z-hud-frame: inset -3px 0 0 #e86a2a;
+	--z-sel-bg: #b8320a;
 	--z-sel-ink: #ffffff;
-	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 82 L46 139 L92 51 L138 122 L185 61 L231 143 L277 112 L323 77 L369 63 L415 38 L462 95 L508 112 L554 102 L600 56 L646 48 L692 121 L738 57 L785 101 L831 117 L877 56 L923 113 L969 80 L1015 112 L1062 111 L1108 124 L1154 44 L1200 50 L1200 260Z' fill='%235a1a2a' opacity='.95'/%3E%3Cpath d='M0 260 L0 162 L46 169 L92 178 L138 179 L185 171 L231 187 L277 213 L323 199 L369 196 L415 172 L462 155 L508 185 L554 190 L600 193 L646 176 L692 167 L738 180 L785 200 L831 156 L877 218 L923 196 L969 220 L1015 200 L1062 173 L1108 170 L1154 196 L1200 195 L1200 260Z' fill='%235a1a2a' opacity='1'/%3E%3C/svg%3E") 0 100% / 1200px 200px repeat-x, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 75 L133 63 L267 86 L400 86 L533 103 L667 45 L800 112 L933 132 L1067 123 L1200 78 L1200 260Z' fill='%23a83a2a' opacity='.85'/%3E%3Cpath d='M0 260 L0 153 L133 179 L267 218 L400 202 L533 213 L667 196 L800 195 L933 150 L1067 183 L1200 157 L1200 260Z' fill='%23a83a2a' opacity='.9'/%3E%3C/svg%3E") 0 92% / 1200px 300px repeat-x, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 37 L171 43 L343 138 L514 117 L686 114 L857 57 L1029 85 L1200 76 L1200 260Z' fill='%23e8703a' opacity='.8'/%3E%3Cpath d='M0 260 L0 162 L171 175 L343 155 L514 213 L686 174 L857 146 L1029 171 L1200 212 L1200 260Z' fill='%23e8703a' opacity='.85'/%3E%3C/svg%3E") 0 80% / 1200px 300px repeat-x, linear-gradient(#ffe0a0 0%, #ffb070 60%, #ff8a50 100%);
+	--z-btn-bg: #b8320a;
+	--z-btn-ink: #ffffff;
+	--z-backdrop:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 82 L46 139 L92 51 L138 122 L185 61 L231 143 L277 112 L323 77 L369 63 L415 38 L462 95 L508 112 L554 102 L600 56 L646 48 L692 121 L738 57 L785 101 L831 117 L877 56 L923 113 L969 80 L1015 112 L1062 111 L1108 124 L1154 44 L1200 50 L1200 260Z' fill='%235a1a2a' opacity='.95'/%3E%3Cpath d='M0 260 L0 162 L46 169 L92 178 L138 179 L185 171 L231 187 L277 213 L323 199 L369 196 L415 172 L462 155 L508 185 L554 190 L600 193 L646 176 L692 167 L738 180 L785 200 L831 156 L877 218 L923 196 L969 220 L1015 200 L1062 173 L1108 170 L1154 196 L1200 195 L1200 260Z' fill='%235a1a2a' opacity='1'/%3E%3C/svg%3E") 0 100% / 1200px 200px repeat-x,
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 75 L133 63 L267 86 L400 86 L533 103 L667 45 L800 112 L933 132 L1067 123 L1200 78 L1200 260Z' fill='%23a83a2a' opacity='.85'/%3E%3Cpath d='M0 260 L0 153 L133 179 L267 218 L400 202 L533 213 L667 196 L800 195 L933 150 L1067 183 L1200 157 L1200 260Z' fill='%23a83a2a' opacity='.9'/%3E%3C/svg%3E") 0 92% / 1200px 300px repeat-x,
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 37 L171 43 L343 138 L514 117 L686 114 L857 57 L1029 85 L1200 76 L1200 260Z' fill='%23e8703a' opacity='.8'/%3E%3Cpath d='M0 260 L0 162 L171 175 L343 155 L514 213 L686 174 L857 146 L1029 171 L1200 212 L1200 260Z' fill='%23e8703a' opacity='.85'/%3E%3Cpath d='M574 62 h16 l-2 10 h-12 z M572 72 h20 v4 h-20 z M576 76 l-4 42 h4 l3 -22 h6 l3 22 h4 l-4 -42 z' fill='%23a83a2a' opacity='.9'/%3E%3C/svg%3E") 0 80% / 1200px 300px repeat-x,
+		radial-gradient(circle at 72% 24%, #fff6d0 0 46px, rgb(255 246 208 / 0.35) 54px, transparent 150px),
+		linear-gradient(#ffe0a0 0%, #ffb070 60%, #ff8a50 100%);
 }
 :root[data-look='firewatch'] body {
 	font-weight: 500;
@@ -39,14 +54,26 @@
 	--z-panel: rgb(30 18 44 / 0.9);
 	--z-tone: #1e122c;
 	--z-raised: #2a1a3e;
+	--z-panel-bg:
+		linear-gradient(90deg, #ff6a3a 0 4px, transparent 4px) 0 0 / 100% 100% no-repeat,
+		var(--z-panel);
 	--accent: #ff6a3a;
 	--z-accent-ink: #1a1030;
+	--z-accent-text: #ff8a5a;
 	--z-frame: inset 0 0 0 1px rgb(255 106 58 / 0.35), 0 0 28px -8px rgb(255 106 58 / 0.45);
 	--z-title-color: #ffd0a0;
 	--z-title-shadow: 0 0 18px rgb(255 106 58 / 0.6);
 	--z-head-color: #ffe8d8;
 	--z-caps-color: #ff8a5a;
+	--z-foot-color: #d0b8c8;
 	--z-hud-bg: #120a22;
+	--z-hud-ink: #ffe8d8;
+	--z-hud-ink-2: #c8a8b8;
+	--z-hud-frame: inset -3px 0 0 #ff6a3a;
+	--z-sel-bg: #ff6a3a;
+	--z-sel-ink: #1a1030;
+	--z-btn-bg: #ff6a3a;
+	--z-btn-ink: #1a1030;
 	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 82 L46 139 L92 51 L138 122 L185 61 L231 143 L277 112 L323 77 L369 63 L415 38 L462 95 L508 112 L554 102 L600 56 L646 48 L692 121 L738 57 L785 101 L831 117 L877 56 L923 113 L969 80 L1015 112 L1062 111 L1108 124 L1154 44 L1200 50 L1200 260Z' fill='%2306030c' opacity='.95'/%3E%3Cpath d='M0 260 L0 162 L46 169 L92 178 L138 179 L185 171 L231 187 L277 213 L323 199 L369 196 L415 172 L462 155 L508 185 L554 190 L600 193 L646 176 L692 167 L738 180 L785 200 L831 156 L877 218 L923 196 L969 220 L1015 200 L1062 173 L1108 170 L1154 196 L1200 195 L1200 260Z' fill='%2306030c' opacity='1'/%3E%3C/svg%3E") 0 100% / 1200px 200px repeat-x, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 75 L133 63 L267 86 L400 86 L533 103 L667 45 L800 112 L933 132 L1067 123 L1200 78 L1200 260Z' fill='%232a1238' opacity='.9'/%3E%3Cpath d='M0 260 L0 153 L133 179 L267 218 L400 202 L533 213 L667 196 L800 195 L933 150 L1067 183 L1200 157 L1200 260Z' fill='%232a1238' opacity='.95'/%3E%3C/svg%3E") 0 92% / 1200px 300px repeat-x, radial-gradient(circle, rgb(255 255 255 / 0.7) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.42) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, radial-gradient(ellipse at 70% 100%, rgb(255 90 30 / 0.4), transparent 50%), linear-gradient(#120a28, #4a1a4a);
 	--z-scene: radial-gradient(ellipse at 70% 100%, rgb(255 90 30 / 0.3), transparent 40%);
 	--z-scene-anim: z-flicker 2.6s infinite;

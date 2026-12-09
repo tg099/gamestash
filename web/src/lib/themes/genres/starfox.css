@@ -1,4 +1,4 @@
-/* Star Fox. SNES-era polygon flight: a wireframe ground rushing towards you, Arwing blue and white, italic jet capitals; in space a glowing cyan wire floor. */
+/* Star Fox. SNES-era polygon flight: a wireframe ground rushing towards you, Arwing blue and white, italic jet capitals; in space a glowing cyan wire floor and tactical cockpit HUD. */
 :root[data-look='starfox'] {
 	--z-title: 'Orbitron', system-ui, sans-serif;
 	--z-title-weight: 800;
@@ -9,27 +9,33 @@
 	--z-caps-case: uppercase;
 	--z-caps-spacing: 0.2em;
 	--z-body: 'Rajdhani', system-ui, sans-serif;
-	--z-caps-size: 0.76rem;
-	--z-caps-color: #2a6ad8;
+	--z-caps-size: 0.78rem;
+	--z-head-color: #0b1830;
+	--z-caps-color: #13429c;
+	--z-foot-color: #0b1830;
 	--z-bg: #a8d0f0;
 	--z-ink: #0e1a30;
-	--z-line: #2a6ad8;
+	--z-line: #1d58c8;
 	--z-panel: #ffffff;
 	--z-raised: #f2f6fc;
-	--accent: #2a6ad8;
+	--accent: #1d58c8;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #1a4eb4;
 	--z-radius: 4px;
 	--z-clip: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-	--z-frame: inset 0 0 0 1px #2a6ad8, inset 0 3px 0 #e0e6ee;
-	--z-title-color: #ffffff;
-	--z-title-shadow: 3px 3px 0 #2a6ad8;
-	--z-head-color: #0e1a30;
+	--z-hud-clip: none;
+	--z-frame: inset 0 0 0 1.5px #1d58c8, inset 0 3px 0 #d6e4f8;
+	--z-title-color: #0b1830;
+	--z-title-shadow: 2px 2px 0 #ffffff, 4px 4px 0 rgb(29 88 200 / 0.35);
 	--z-hud-bg: #0e1a30;
 	--z-hud-ink: #ffffff;
-	--z-hud-ink-2: #8aa0c0;
-	--z-sel-bg: #2a6ad8;
+	--z-hud-ink-2: #9cb2d2;
+	--z-hud-frame: inset 0 0 0 1.5px #3ad8ff, inset 0 3px 0 #1d58c8;
+	--z-sel-bg: #1d58c8;
 	--z-sel-ink: #ffffff;
-	--z-btn-bg: #2a6ad8;
-	--z-scene: linear-gradient(rgb(42 106 216 / 0.5) 2px, transparent 2px) 0 0 / 100% 50px, linear-gradient(90deg, rgb(42 106 216 / 0.5) 2px, transparent 2px) 0 0 / 64px 100%, #d8ecfa;
+	--z-btn-bg: #1d58c8;
+	--z-btn-ink: #ffffff;
+	--z-scene: linear-gradient(rgb(29 88 200 / 0.5) 2px, transparent 2px) 0 0 / 100% 50px, linear-gradient(90deg, rgb(29 88 200 / 0.5) 2px, transparent 2px) 0 0 / 64px 100%, #d8ecfa;
 	--z-scene-inset: 55% -60% -20% -60%;
 	--z-scene-transform: perspective(260px) rotateX(62deg);
 	--z-scene-origin: 50% 0;
@@ -48,15 +54,28 @@
 	--z-bg: #020618;
 	--z-ink: #d8f0ff;
 	--z-line: #3ad8ff;
-	--z-panel: rgb(4 10 30 / 0.85);
+	--z-panel: rgb(4 10 30 / 0.88);
 	--z-tone: #040a1e;
 	--z-raised: #0a1430;
 	--accent: #3ad8ff;
 	--z-accent-ink: #020618;
-	--z-frame: inset 0 0 0 1px rgb(58 216 255 / 0.45), 0 0 28px -8px rgb(58 216 255 / 0.55);
+	--z-accent-text: #5ee2ff;
+	--z-head-color: #d8f0ff;
+	--z-caps-color: #5ee2ff;
+	--z-caps-shadow: 0 0 10px rgb(58 216 255 / 0.35);
+	--z-foot-color: #a8cde8;
+	--z-foot-shadow: none;
+	--z-frame: inset 0 0 0 1.5px rgb(58 216 255 / 0.65), inset 0 3px 0 #3ad8ff, inset 0 0 18px rgb(58 216 255 / 0.16);
 	--z-title-color: #d8f8ff;
-	--z-title-shadow: 3px 3px 0 #2a6ad8, 0 0 16px rgb(58 216 255 / 0.6);
+	--z-title-shadow: 3px 3px 0 #1d58c8, 0 0 16px rgb(58 216 255 / 0.6);
 	--z-hud-bg: #02040e;
+	--z-hud-ink: #d8f0ff;
+	--z-hud-ink-2: #8cb4d8;
+	--z-hud-frame: inset 0 0 0 1px rgb(58 216 255 / 0.5), inset 0 3px 0 #3ad8ff;
+	--z-sel-bg: #3ad8ff;
+	--z-sel-ink: #020618;
+	--z-btn-bg: #3ad8ff;
+	--z-btn-ink: #020618;
 	--z-scene: linear-gradient(rgb(58 216 255 / 0.7) 2px, transparent 2px) 0 0 / 100% 50px, linear-gradient(90deg, rgb(58 216 255 / 0.7) 2px, transparent 2px) 0 0 / 64px 100%, #020618;
 	--z-scene-inset: 55% -60% -20% -60%;
 	--z-scene-transform: perspective(260px) rotateX(62deg);
@@ -64,5 +83,10 @@
 	--z-scene-mask: linear-gradient(transparent, #000 22%);
 	--z-scroll: 0 50px, 0 0;
 	--z-scene-anim: z-scroll 0.7s linear infinite;
-	--z-backdrop: radial-gradient(circle, rgb(255 255 255 / 0.9) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.54) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, linear-gradient(#020618 0%, #0a1a4a 55%, #020618 55%);
+	--z-overlay: repeating-linear-gradient(0deg, transparent 0 3px, rgb(58 216 255 / 0.03) 3px 4px);
+	--z-backdrop:
+		radial-gradient(circle, rgb(255 255 255 / 0.9) 0 1px, transparent 1.5px) 0 0 / 97px 71px,
+		radial-gradient(circle, rgb(58 216 255 / 0.55) 0 1px, transparent 1.5px) 41px 29px / 131px 109px,
+		radial-gradient(ellipse at 50% 52%, rgb(58 216 255 / 0.22), transparent 55%),
+		linear-gradient(#020618 0%, #0a1a4a 55%, #020618 55%);
 }

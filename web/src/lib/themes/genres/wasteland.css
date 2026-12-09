@@ -18,6 +18,7 @@
 	--z-caps-spacing: 0.08em;
 	--z-caps-size: 0.78rem;
 	--z-caps-color: #4a2410;
+	--z-head-color: #2a1a0c;
 	--z-foot-color: #4a2a14;
 	--z-bg: #e8b878;
 	--z-ink: #2a1a0c;
@@ -25,8 +26,9 @@
 	--z-panel: #e8d2a8;
 	--z-raised: #f2e2c0;
 	--z-panel-bg: var(--rivets), repeating-linear-gradient(90deg, rgb(120 60 20 / 0.05) 0 2px, transparent 2px 9px), var(--z-panel);
-	--accent: #c2410c;
+	--accent: #a63408;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #9e3006;
 	--z-radius: 3px;
 	--z-frame: inset 0 0 0 2px #6b3a1c, 4px 4px 0 rgb(60 30 10 / 0.35);
 	--z-title-color: #3a1c08;
@@ -36,10 +38,13 @@
 	--z-hud-ink-2: #c8a878;
 	--z-hud-hover: rgb(242 226 192 / 0.08);
 	--z-hud-frame: inset 0 0 0 2px #1a0c04, 4px 4px 0 rgb(60 30 10 / 0.35);
-	--z-sel-bg: #c2410c;
+	--z-sel-bg: #a63408;
 	--z-sel-ink: #ffffff;
+	--z-btn-bg: #a63408;
+	--z-btn-ink: #ffffff;
 	--z-btn-frame: inset 0 -3px 0 rgb(0 0 0 / 0.25);
 	--z-backdrop:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='180'%3E%3Cpath d='M0 180V130l120-26 95 14 140-44 80 34 150-18 110-40 135 46 115-24 145 28 110-16V180Z' fill='%238a4e22' opacity='.22'/%3E%3C/svg%3E") 0 100% / 1200px 180px repeat-x,
 		radial-gradient(circle at 82% 12%, #fff8dc 0 46px, rgb(255 236 180 / 0.6) 56px, transparent 220px),
 		radial-gradient(140% 40% at 30% 100%, #c98d4e 60%, transparent 61%),
 		radial-gradient(120% 34% at 85% 100%, #b87a3e 60%, transparent 61%),
@@ -51,6 +56,7 @@
 :root[data-look='wasteland'][data-scheme='dark'] {
 	--rivet: #5a5a48;
 	--z-caps-color: #9cff3a;
+	--z-head-color: #e0e6c8;
 	--z-foot-color: #a8b090;
 	--z-bg: #0f120c;
 	--z-ink: #e0e6c8;
@@ -59,17 +65,21 @@
 	--z-raised: #24271c;
 	--accent: #9cff3a;
 	--z-accent-ink: #0f120c;
-	--z-frame: inset 0 0 0 2px #3a3e2c, 0 0 0 1px rgb(156 255 58 / 0.15);
+	--z-accent-text: #9cff3a;
+	--z-frame: inset 0 0 0 2px #3a3e2c, 0 0 0 1px rgb(156 255 58 / 0.18);
 	--z-title-color: #c8ff8a;
 	--z-title-shadow: 0 0 14px rgb(156 255 58 / 0.55);
 	--z-hud-bg: var(--rivets), #121410;
 	--z-hud-ink: #e0e6c8;
-	--z-hud-ink-2: #8a9070;
+	--z-hud-ink-2: #9aa080;
 	--z-hud-frame: inset 0 0 0 2px #2a2e20;
 	--z-sel-bg: rgb(156 255 58 / 0.18);
 	--z-sel-ink: #c8ff8a;
 	--z-sel-frame: inset 3px 0 0 #9cff3a;
+	--z-btn-bg: #9cff3a;
+	--z-btn-ink: #0f120c;
 	--z-backdrop:
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='180'%3E%3Cpath d='M0 180V130l120-26 95 14 140-44 80 34 150-18 110-40 135 46 115-24 145 28 110-16V180Z' fill='%23040604' opacity='.7'/%3E%3C/svg%3E") 0 100% / 1200px 180px repeat-x,
 		radial-gradient(circle at 85% 15%, rgb(220 255 180 / 0.25) 0 26px, transparent 60px),
 		radial-gradient(140% 40% at 30% 100%, #161a10 60%, transparent 61%),
 		radial-gradient(circle at 30% 100%, rgb(120 255 60 / 0.2), transparent 60%),

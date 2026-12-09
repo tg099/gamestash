@@ -23,8 +23,11 @@
 	--z-raised: #fff8dc;
 	--accent: #e4222c;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #c4121c;
 	--z-radius: 3px;
 	--z-frame: 0 0 0 3px #111111, 7px 7px 0 3px #111111;
+	--z-ctl-frame: inset 0 0 0 2px #111111;
+	--z-well-frame: inset 0 0 0 1.5px #111111;
 	--z-title-color: #ffe14a;
 	--z-title-stroke: 8px;
 	--z-title-stroke-color: #111111;
@@ -37,6 +40,8 @@
 	--z-sel-bg: #ffd23f;
 	--z-sel-ink: #111111;
 	--z-sel-frame: inset 0 0 0 2px #111111;
+	--z-btn-bg: #e4222c;
+	--z-btn-ink: #ffffff;
 	--z-btn-frame: 0 0 0 2px #111111, 3px 3px 0 2px #111111;
 	--z-backdrop:
 		radial-gradient(circle, rgb(228 34 44 / 0.28) 2.2px, transparent 2.8px) 0 0 / 12px 12px,
@@ -56,13 +61,21 @@
 	--z-raised: #221010;
 	--accent: #ffd23f;
 	--z-accent-ink: #111111;
+	--z-accent-text: #ffd23f;
 	--z-frame: 0 0 0 3px #ffd23f, 7px 7px 0 3px #e4222c;
+	--z-ctl-frame: inset 0 0 0 2px #ffd23f;
+	--z-well-frame: inset 0 0 0 1.5px rgb(255 210 63 / 0.45);
 	--z-title-color: #ffd23f;
+	--z-title-shadow: 6px 6px 0 #e4222c;
 	--z-hud-bg: #0a0202;
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #c8c0b8;
 	--z-hud-frame: 0 0 0 3px #ffd23f, 7px 7px 0 3px #e4222c;
 	--z-sel-bg: #e4222c;
 	--z-sel-ink: #ffffff;
 	--z-sel-frame: none;
+	--z-btn-bg: #ffd23f;
+	--z-btn-ink: #111111;
 	--z-btn-frame: 0 0 0 2px #111111, 3px 3px 0 2px #e4222c;
 	--z-backdrop:
 		radial-gradient(circle, rgb(255 210 63 / 0.12) 2.2px, transparent 2.8px) 0 0 / 12px 12px,

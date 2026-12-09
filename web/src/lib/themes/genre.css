@@ -191,8 +191,8 @@
 	--z-tone: var(--z-panel);
 	--bg: var(--z-bg);
 	--label: var(--z-ink);
-	--label-2: color-mix(in oklab, var(--z-ink) 70%, var(--z-tone));
-	--label-3: color-mix(in oklab, var(--z-ink) 42%, var(--z-tone));
+	--label-2: color-mix(in oklab, var(--z-ink) 76%, var(--z-tone));
+	--label-3: color-mix(in oklab, var(--z-ink) 54%, var(--z-tone));
 	--sep: color-mix(in srgb, var(--z-line) 38%, transparent);
 	--fill: color-mix(in srgb, var(--z-ink) 18%, transparent);
 	--fill-2: color-mix(in srgb, var(--z-ink) 12%, transparent);
@@ -203,13 +203,24 @@
 	--tint: var(--z-ink);
 	--tint-fill: var(--z-ink);
 	--on-tint: var(--z-tone);
-	--green: color-mix(in oklab, #30a46c 80%, var(--z-ink));
-	--green-text: color-mix(in oklab, #30a46c 70%, var(--z-ink));
-	--red-text: color-mix(in oklab, #e5484d 75%, var(--z-ink));
-	--orange-text: color-mix(in oklab, #f29b26 65%, var(--z-ink));
+	--red: var(--z-red, #e5484d);
+	--red-text: var(--z-red-text, #c42b30);
+	--orange: var(--z-orange, #f29b26);
+	--orange-text: var(--z-orange-text, #9e4f00);
+	--green: var(--z-green, #30a46c);
+	--green-text: var(--z-green-text, #1d7a4a);
 	--scrim: rgb(0 0 0 / 0.55);
 	color-scheme: light;
 }
 :root[data-kit='genre'][data-scheme='dark'] {
+	--red: var(--z-red, #ec5a5e);
+	--red-text: var(--z-red-text, #ff7b7e);
+	--orange: var(--z-orange, #f5a524);
+	--orange-text: var(--z-orange-text, #ffb854);
+	--green: var(--z-green, #3dbf7f);
+	--green-text: var(--z-green-text, #54d996);
 	color-scheme: dark;
+}
+:root[data-kit='genre'][data-scrollbars='classic'] * {
+	scrollbar-color: color-mix(in srgb, var(--z-line) 55%, transparent) transparent;
 }

@@ -10,7 +10,7 @@
 	--z-caps-spacing: 0.16em;
 	--z-body: 'Rajdhani', system-ui, sans-serif;
 	--z-caps-size: 1rem;
-	--z-caps-color: #da292a;
+	--z-caps-color: #ad1c1e;
 	--f-large: 2.6rem;
 	--f-t1: 2rem;
 	--f-t2: 1.55rem;
@@ -20,19 +20,34 @@
 	--z-line: #121416;
 	--z-panel: #ffffff;
 	--z-raised: #f6f4f0;
-	--accent: #da292a;
+	--accent: #c82224;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #b21c1e;
 	--z-radius: 0px;
 	--z-clip: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
-	--z-frame: inset 0 0 0 1px rgb(18 20 22 / 0.2), inset 0 3px 0 #da292a;
+	--z-hud-clip: none;
+	--z-frame: inset 0 0 0 1px rgb(18 20 22 / 0.24), inset 0 4px 0 #c82224;
+	--z-ctl-frame: inset 0 0 0 1px rgb(18 20 22 / 0.26);
+	--z-well-frame: inset 0 0 0 1px rgb(18 20 22 / 0.16);
 	--z-title-color: #121416;
-	--z-title-shadow: 3px 3px 0 rgb(218 41 42 / 0.45);
+	--z-title-shadow: 3px 3px 0 rgb(200 34 36 / 0.42);
+	--z-head-color: #121416;
+	--z-foot-color: #363a40;
 	--z-hud-bg: #121416;
 	--z-hud-ink: #f0ece6;
-	--z-hud-ink-2: #8a8e92;
-	--z-sel-bg: #da292a;
+	--z-hud-ink-2: #9aa0a6;
+	--z-hud-frame: inset 0 3px 0 #c82224;
+	--z-sel-bg: #c82224;
 	--z-sel-ink: #ffffff;
-	--z-btn-bg: #da292a;
-	--z-backdrop: linear-gradient(110deg, transparent 0 58%, rgb(218 41 42 / 0.9) 58% 59%, transparent 59% 61%, rgb(218 41 42 / 0.25) 61% 75%, transparent 75%), radial-gradient(ellipse at 30% 0, #ffffff, #dcd6ce 90%);
+	--z-sel-frame: inset 3px 0 0 #f0ece6;
+	--z-btn-bg: #c82224;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 0 -2px 0 rgb(0 0 0 / 0.25);
+	--z-backdrop:
+		linear-gradient(110deg, transparent 0 58%, rgb(200 34 36 / 0.9) 58% 59.2%, transparent 59.2% 61%, rgb(200 34 36 / 0.22) 61% 75%, transparent 75%),
+		linear-gradient(rgb(18 20 22 / 0.035) 1px, transparent 1px) 0 0 / 72px 72px,
+		linear-gradient(90deg, rgb(18 20 22 / 0.035) 1px, transparent 1px) 0 0 / 72px 72px,
+		radial-gradient(ellipse at 30% 0, #ffffff, #dcd6ce 90%);
 }
 :root[data-look='apex'] body {
 	font-weight: 500;
@@ -43,8 +58,30 @@
 	--z-line: #3a3e42;
 	--z-panel: #1c1f22;
 	--z-raised: #26292c;
-	--z-frame: inset 0 0 0 1px #34383c, inset 0 3px 0 #da292a;
+	--accent: #da292a;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #ff6b6d;
+	--z-frame: inset 0 0 0 1px #383e44, inset 0 4px 0 #da292a;
+	--z-ctl-frame: inset 0 0 0 1px #3a4048;
+	--z-well-frame: inset 0 0 0 1px #2a2e34;
 	--z-title-color: #f0ece6;
+	--z-title-shadow: 3px 3px 0 rgb(218 41 42 / 0.55);
+	--z-head-color: #f0ece6;
+	--z-caps-color: #ff6b6d;
+	--z-foot-color: #9aa0a8;
 	--z-hud-bg: #0c0e10;
-	--z-backdrop: linear-gradient(110deg, transparent 0 58%, rgb(218 41 42 / 0.8) 58% 59%, transparent 59% 61%, rgb(218 41 42 / 0.18) 61% 75%, transparent 75%), #121416;
+	--z-hud-ink: #f0ece6;
+	--z-hud-ink-2: #9aa0a8;
+	--z-hud-frame: inset 0 3px 0 #da292a;
+	--z-sel-bg: #da292a;
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: inset 3px 0 0 #f0ece6;
+	--z-btn-bg: #da292a;
+	--z-btn-ink: #ffffff;
+	--z-backdrop:
+		linear-gradient(110deg, transparent 0 58%, rgb(218 41 42 / 0.85) 58% 59.2%, transparent 59.2% 61%, rgb(218 41 42 / 0.18) 61% 75%, transparent 75%),
+		linear-gradient(rgb(240 236 230 / 0.03) 1px, transparent 1px) 0 0 / 72px 72px,
+		linear-gradient(90deg, rgb(240 236 230 / 0.03) 1px, transparent 1px) 0 0 / 72px 72px,
+		radial-gradient(ellipse at 70% 10%, rgb(218 41 42 / 0.14), transparent 55%),
+		#121416;
 }

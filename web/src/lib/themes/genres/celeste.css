@@ -8,41 +8,38 @@
 	--z-caps-weight: 700;
 	--z-caps-case: uppercase;
 	--z-caps-spacing: 0.04em;
-	--z-caps-color: #ffffff;
+	--z-caps-color: #4e1c5c;
+	--z-caps-shadow: 1px 1px 0 rgb(255 255 255 / 0.65);
 	--z-smooth: none;
-	--z-caps-shadow: 2px 2px 0 #3a1a4a;
 	--z-foot-color: #3a1a4a;
-	--z-head-color: #ffffff;
+	--z-foot-shadow: 0 1px 0 rgb(255 255 255 / 0.55);
+	--z-head-color: #3a1a4a;
 	--z-bg: #ffd8e8;
 	--z-ink: #3a1a4a;
 	--z-line: #b05aa8;
 	--z-panel: #fff8fc;
 	--z-raised: #ffeef6;
-	--accent: #d8306a;
+	--accent: #c8225a;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #b81d52;
 	--z-radius: 0px;
 	--z-frame: 0 0 0 3px #3a1a4a, 5px 5px 0 3px #b05aa8;
-	--z-title-color: #ffffff;
-	--z-title-shadow: 3px 3px 0 #3a1a4a;
+	--z-title-color: #3a1a4a;
+	--z-title-shadow: 3px 3px 0 #ffffff;
 	--z-hud-bg: #3a1a4a;
 	--z-hud-ink: #fff8fc;
 	--z-hud-ink-2: #d8b8e0;
-	--z-hud-frame: 0 0 0 3px #3a1a4a, 5px 5px 0 3px #d8306a;
-	--z-sel-bg: #d8306a;
+	--z-hud-frame: 0 0 0 3px #3a1a4a, 5px 5px 0 3px #c8225a;
+	--z-sel-bg: #c8225a;
 	--z-sel-ink: #ffffff;
 	--z-sel-frame: none;
-	--z-btn-bg: #d8306a;
+	--z-btn-bg: #c8225a;
 	--z-btn-ink: #ffffff;
 	--z-btn-frame: 0 0 0 2px #3a1a4a, 3px 3px 0 2px #3a1a4a;
-	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 105 L150 125 L300 67 L450 135 L600 80 L750 100 L900 136 L1050 84 L1200 139 L1200 260Z' fill='%237a4ab0' opacity='.45'/%3E%3Cpath d='M0 260 L0 187 L150 216 L300 214 L450 188 L600 157 L750 211 L900 204 L1050 172 L1200 147 L1200 260Z' fill='%237a4ab0' opacity='.75'/%3E%3C/svg%3E") 0 100% / 1200px 300px repeat-x, linear-gradient(#ffb0d0 0%, #d8a0f0 50%, #a898f8 100%);
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 105 L150 125 L300 67 L450 135 L600 80 L750 100 L900 136 L1050 84 L1200 139 L1200 260Z' fill='%238c5cc4' opacity='.32'/%3E%3Cpath d='M0 260 L0 187 L150 216 L300 214 L450 188 L600 157 L750 211 L900 204 L1050 172 L1200 147 L1200 260Z' fill='%239c70d4' opacity='.48'/%3E%3C/svg%3E") 0 100% / 1200px 300px repeat-x, linear-gradient(#ffb0d0 0%, #d8a0f0 50%, #b4a4f8 100%);
 	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='9' cy='47' r='1.5' fill='%23ffffff' opacity='0.66'/%3E%3Ccircle cx='44' cy='91' r='1.9' fill='%23ffffff' opacity='0.99'/%3E%3Ccircle cx='17' cy='27' r='1.3' fill='%23ffffff' opacity='0.81'/%3E%3Ccircle cx='77' cy='224' r='1.1' fill='%23ffffff' opacity='0.74'/%3E%3Ccircle cx='77' cy='150' r='1.7' fill='%23ffffff' opacity='0.68'/%3E%3Ccircle cx='81' cy='221' r='1.7' fill='%23ffffff' opacity='0.94'/%3E%3Ccircle cx='129' cy='80' r='2.0' fill='%23ffffff' opacity='0.61'/%3E%3Ccircle cx='262' cy='326' r='1.8' fill='%23ffffff' opacity='0.68'/%3E%3Ccircle cx='156' cy='141' r='1.4' fill='%23ffffff' opacity='0.79'/%3E%3Ccircle cx='97' cy='114' r='1.7' fill='%23ffffff' opacity='0.86'/%3E%3Ccircle cx='298' cy='361' r='2.2' fill='%23ffffff' opacity='0.92'/%3E%3Ccircle cx='112' cy='70' r='1.7' fill='%23ffffff' opacity='0.64'/%3E%3Ccircle cx='72' cy='346' r='1.7' fill='%23ffffff' opacity='0.87'/%3E%3Ccircle cx='105' cy='118' r='2.0' fill='%23ffffff' opacity='0.65'/%3E%3Ccircle cx='76' cy='129' r='1.5' fill='%23ffffff' opacity='0.82'/%3E%3Ccircle cx='46' cy='42' r='2.2' fill='%23ffffff' opacity='0.98'/%3E%3Ccircle cx='75' cy='65' r='2.2' fill='%23ffffff' opacity='0.79'/%3E%3Ccircle cx='179' cy='297' r='1.3' fill='%23ffffff' opacity='0.99'/%3E%3Ccircle cx='177' cy='224' r='2.0' fill='%23ffffff' opacity='0.66'/%3E%3Ccircle cx='259' cy='261' r='2.2' fill='%23ffffff' opacity='0.70'/%3E%3Ccircle cx='273' cy='369' r='1.4' fill='%23ffffff' opacity='0.64'/%3E%3Ccircle cx='209' cy='170' r='2.2' fill='%23ffffff' opacity='0.65'/%3E%3C/svg%3E") 0 0 / 360px 380px, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='32' cy='84' r='2.0' fill='%23ffffff' opacity='0.80'/%3E%3Ccircle cx='257' cy='42' r='2.3' fill='%23ffffff' opacity='0.81'/%3E%3Ccircle cx='336' cy='331' r='2.1' fill='%23ffffff' opacity='0.82'/%3E%3Ccircle cx='279' cy='199' r='2.2' fill='%23ffffff' opacity='0.93'/%3E%3Ccircle cx='339' cy='80' r='1.6' fill='%23ffffff' opacity='0.61'/%3E%3Ccircle cx='189' cy='274' r='2.2' fill='%23ffffff' opacity='0.62'/%3E%3Ccircle cx='18' cy='136' r='1.7' fill='%23ffffff' opacity='0.89'/%3E%3Ccircle cx='177' cy='203' r='2.7' fill='%23ffffff' opacity='0.83'/%3E%3Ccircle cx='206' cy='290' r='2.4' fill='%23ffffff' opacity='0.72'/%3E%3Ccircle cx='33' cy='250' r='2.8' fill='%23ffffff' opacity='0.77'/%3E%3Ccircle cx='29' cy='181' r='2.7' fill='%23ffffff' opacity='0.67'/%3E%3Ccircle cx='352' cy='324' r='1.7' fill='%23ffffff' opacity='0.62'/%3E%3Ccircle cx='111' cy='147' r='1.8' fill='%23ffffff' opacity='0.80'/%3E%3Ccircle cx='182' cy='199' r='2.0' fill='%23ffffff' opacity='0.80'/%3E%3C/svg%3E") 100px 60px / 270px 285px;
 	--z-scroll: -360px 380px, -270px 285px;
 	--z-scene-anim: z-scroll 18s linear infinite;
-}
-:root[data-look='celeste'] *,
-:root[data-look='celeste'] *::before,
-:root[data-look='celeste'] *::after {
-	border-radius: 0 !important;
 }
 :root[data-look='celeste'][data-scheme='dark'] {
 	--z-bg: #1a1438;
@@ -52,8 +49,12 @@
 	--z-raised: #2e2458;
 	--accent: #5ac8ff;
 	--z-accent-ink: #0a0818;
+	--z-accent-text: #7cd6ff;
+	--z-head-color: #f8e8ff;
+	--z-caps-color: #8ad8ff;
 	--z-caps-shadow: 2px 2px 0 #0a0818;
 	--z-foot-color: #d8c8f0;
+	--z-foot-shadow: none;
 	--z-frame: 0 0 0 3px #0a0818, 5px 5px 0 3px #6a4ab8;
 	--z-title-color: #ffffff;
 	--z-title-shadow: 3px 3px 0 #6a4ab8;
@@ -68,6 +69,7 @@
 	--z-btn-ink: #0a0818;
 	--z-btn-frame: 0 0 0 2px #0a0818, 3px 3px 0 2px #0a0818;
 	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='260'%3E%3Cpath d='M0 260 L0 105 L150 125 L300 67 L450 135 L600 80 L750 100 L900 136 L1050 84 L1200 139 L1200 260Z' fill='%2306040e' opacity='.7'/%3E%3Cpath d='M0 260 L0 187 L150 216 L300 214 L450 188 L600 157 L750 211 L900 204 L1050 172 L1200 147 L1200 260Z' fill='%2306040e' opacity='.95'/%3E%3C/svg%3E") 0 100% / 1200px 300px repeat-x, radial-gradient(circle, rgb(255 255 255 / 0.75) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.45) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, linear-gradient(#0e0a24 0%, #2a1e5a 60%, #4a2a7a 100%);
-	--z-scene: none;
-	--z-scene-anim: none;
+	--z-scene: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='380'%3E%3Ccircle cx='34' cy='72' r='1.5' fill='%23c8eeff' opacity='0.65'/%3E%3Ccircle cx='120' cy='160' r='1.9' fill='%23ffffff' opacity='0.72'/%3E%3Ccircle cx='215' cy='50' r='1.4' fill='%23c8eeff' opacity='0.62'/%3E%3Ccircle cx='302' cy='210' r='1.8' fill='%23ffffff' opacity='0.78'/%3E%3Ccircle cx='78' cy='312' r='1.6' fill='%23c8eeff' opacity='0.68'/%3E%3Ccircle cx='252' cy='334' r='2.0' fill='%23ffffff' opacity='0.70'/%3E%3C/svg%3E") 0 0 / 360px 380px;
+	--z-scroll: -360px 380px;
+	--z-scene-anim: z-scroll 24s linear infinite;
 }

@@ -2,7 +2,7 @@
    sickly tiles with rust stains under a flickering light. Dark: blood dripping from the top,
    film grain and a heavy vignette. */
 :root[data-look='horror'] {
-	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.13'/%3E%3C/svg%3E");
+	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
 	--z-body: 'Special Elite', 'Courier New', monospace;
 	--z-title: 'Special Elite', 'Courier New', monospace;
 	--z-title-weight: 400;
@@ -13,6 +13,8 @@
 	--z-caps-case: uppercase;
 	--z-caps-spacing: 0.12em;
 	--z-caps-color: #8a1010;
+	--z-head-color: #1e2420;
+	--z-foot-color: #3a443c;
 	--z-bg: #e6ece6;
 	--z-ink: #1e2420;
 	--z-line: #6a786a;
@@ -20,8 +22,9 @@
 	--z-raised: #ffffff;
 	--accent: #8a1010;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #8a1010;
 	--z-radius: 1px;
-	--z-frame: inset 0 0 0 1px #9aa89a, 0 6px 18px -10px rgb(0 0 0 / 0.35);
+	--z-frame: inset 0 0 0 1px #8a988a, inset 0 0 0 3px rgb(110 60 30 / 0.08), 0 6px 18px -10px rgb(0 0 0 / 0.35);
 	--z-title-color: #2a302c;
 	--z-title-anim: z-flicker 7s infinite;
 	--z-hud-bg: #2a2e2a;
@@ -30,21 +33,25 @@
 	--z-hud-hover: rgb(230 236 230 / 0.08);
 	--z-hud-frame: none;
 	--z-sel-bg: rgb(224 80 80 / 0.16);
-	--z-sel-ink: #ff8a8a;
+	--z-sel-ink: #ff9a9a;
 	--z-btn-bg: #8a1010;
+	--z-btn-ink: #ffffff;
 	--z-backdrop:
 		radial-gradient(ellipse at 78% 82%, rgb(110 60 30 / 0.35), transparent 22%),
 		radial-gradient(ellipse at 15% 20%, rgb(110 60 30 / 0.22), transparent 15%),
 		radial-gradient(ellipse at 60% 30%, rgb(120 130 60 / 0.12), transparent 25%),
 		linear-gradient(rgb(0 0 0 / 0.08) 1px, transparent 1px) 0 0 / 48px 48px,
 		linear-gradient(90deg, rgb(0 0 0 / 0.08) 1px, transparent 1px) 0 0 / 48px 48px,
+		radial-gradient(ellipse at center, transparent 58%, rgb(20 30 20 / 0.16) 100%),
 		#e6ece6;
 	--z-overlay: var(--grain) 0 0 / 180px 180px;
 	--z-overlay-anim: z-grain 0.45s steps(1) infinite;
 }
 :root[data-look='horror'][data-scheme='dark'] {
-	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
-	--z-caps-color: #b02020;
+	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");
+	--z-caps-color: #e05050;
+	--z-head-color: #d8d0c8;
+	--z-foot-color: #a89c94;
 	--z-bg: #070606;
 	--z-ink: #d8d0c8;
 	--z-line: #6a1a1a;
@@ -52,13 +59,18 @@
 	--z-tone: #120e0e;
 	--z-raised: #1e1818;
 	--accent: #a40000;
-	--z-accent-text: #e04040;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #e85858;
 	--z-frame: inset 0 0 0 1px rgb(140 20 20 / 0.55), 0 14px 30px -14px #000000;
 	--z-title-color: #c8c0b8;
 	--z-title-shadow: 0 0 2px #000000, 0 0 18px rgb(164 0 0 / 0.5);
 	--z-hud-bg: #0c0909;
 	--z-hud-ink: #d8d0c8;
-	--z-hud-ink-2: #8a807a;
+	--z-hud-ink-2: #9a8e88;
+	--z-sel-bg: rgb(224 80 80 / 0.22);
+	--z-sel-ink: #ffa8a8;
+	--z-btn-bg: #a40000;
+	--z-btn-ink: #ffffff;
 	--z-backdrop:
 		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='70'%3E%3Cg fill='%235a0000'%3E%3Crect width='300' height='9'/%3E%3Crect x='30' width='6' height='34' rx='3'/%3E%3Ccircle cx='33' cy='37' r='5'/%3E%3Crect x='110' width='4' height='22' rx='2'/%3E%3Ccircle cx='112' cy='24' r='3.5'/%3E%3Crect x='190' width='7' height='50' rx='3.5'/%3E%3Ccircle cx='193.5' cy='53' r='6'/%3E%3Crect x='250' width='3' height='16' rx='1.5'/%3E%3Ccircle cx='251.5' cy='18' r='3'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 300px 70px repeat-x,
 		radial-gradient(ellipse at 50% 120%, rgb(120 0 0 / 0.4), transparent 60%),

@@ -2,7 +2,7 @@
    marker line. Light: desert camouflage. Dark: through night-vision goggles, green, grainy, with
    scan lines and a dark rim. */
 :root[data-look='tactical'] {
-	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
+	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.14'/%3E%3C/svg%3E");
 	--z-body: 'Saira Condensed', system-ui, sans-serif;
 	--z-title: 'Saira Condensed', system-ui, sans-serif;
 	--z-title-weight: 700;
@@ -15,6 +15,7 @@
 	--z-caps-prefix: '// ';
 	--z-caps-size: 0.74rem;
 	--z-caps-color: #2a2418;
+	--z-head-color: #1e1a10;
 	--z-foot-color: #2a2418;
 	--z-bg: #c9b48a;
 	--z-ink: #1e1a10;
@@ -22,21 +23,26 @@
 	--z-panel: rgb(245 238 220 / 0.95);
 	--z-tone: #f5eedc;
 	--z-raised: #fffaf0;
-	--accent: #ff6a00;
+	--accent: #c24800;
 	--z-accent-ink: #ffffff;
-	--z-accent-text: #c84a00;
+	--z-accent-text: #a83c00;
 	--z-radius: 0px;
 	--z-clip: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
-	--z-frame: inset 0 0 0 1px #5a4a2a, inset 0 3px 0 #ff6a00;
+	--z-hud-clip: none;
+	--z-frame: inset 0 0 0 1px #5a4a2a, inset 0 3px 0 #c24800;
+	--z-ctl-frame: inset 0 0 0 1px #5a4a2a;
+	--z-well-frame: inset 0 0 0 1px rgb(90 74 42 / 0.45);
 	--z-title-color: #1e1a10;
 	--z-hud-bg: #2a2418;
 	--z-hud-ink: #efe6d0;
 	--z-hud-ink-2: #a89a7a;
 	--z-hud-hover: rgb(239 230 208 / 0.08);
-	--z-hud-frame: inset 0 3px 0 #ff6a00;
+	--z-hud-frame: inset 0 3px 0 #c24800;
 	--z-sel-bg: rgb(255 106 0 / 0.18);
-	--z-sel-ink: #ff8a3a;
+	--z-sel-ink: #ff9c52;
 	--z-sel-frame: inset 3px 0 0 #ff6a00;
+	--z-btn-bg: #c24800;
+	--z-btn-ink: #ffffff;
 	--z-backdrop:
 		radial-gradient(closest-side, #8f7a54 70%, transparent 72%) 0 0 / 220px 160px,
 		radial-gradient(closest-side, #a8936a 70%, transparent 72%) 110px 60px / 260px 180px,
@@ -48,6 +54,7 @@
 	font-weight: 500;
 }
 :root[data-look='tactical'][data-scheme='dark'] {
+	--z-head-color: #8cff8c;
 	--z-caps-color: #8cff8c;
 	--z-foot-color: #6ad06a;
 	--z-bg: #020802;
@@ -60,12 +67,14 @@
 	--z-accent-ink: #021a02;
 	--z-accent-text: #b8ffb8;
 	--z-frame: inset 0 0 0 1px rgb(140 255 140 / 0.45), inset 0 3px 0 #8cff8c;
+	--z-ctl-frame: inset 0 0 0 1px rgb(140 255 140 / 0.38);
+	--z-well-frame: inset 0 0 0 1px rgb(140 255 140 / 0.24);
 	--z-title-color: #b8ffb8;
 	--z-title-shadow: 0 0 10px rgb(140 255 140 / 0.7);
 	--z-body-glow: 0 0 5px rgb(140 255 140 / 0.45);
 	--z-hud-bg: rgb(2 12 2 / 0.92);
 	--z-hud-ink: #8cff8c;
-	--z-hud-ink-2: #4ab04a;
+	--z-hud-ink-2: #58c058;
 	--z-hud-hover: rgb(140 255 140 / 0.08);
 	--z-hud-frame: inset 0 3px 0 #8cff8c;
 	--z-sel-bg: rgb(140 255 140 / 0.16);

@@ -26,11 +26,14 @@
 	--z-line: #000000;
 	--z-panel: #ffffff;
 	--z-raised: #f2f2f2;
-	--accent: #e81818;
+	--accent: #c81010;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #c81010;
 	--z-radius: 0px;
-	--z-frame: 0 0 0 4px #000000;
+	--z-frame: 0 0 0 4px #000000, 6px 6px 0 2px rgb(0 0 0 / 0.14);
 	--z-caps-color: #000000;
+	--z-head-color: #000000;
+	--z-foot-color: #333333;
 	--z-title-color: #000000;
 	--z-title-shadow: none;
 	--z-hud-bg: #ffffff;
@@ -38,17 +41,12 @@
 	--z-hud-ink-2: #555555;
 	--z-hud-frame: 0 0 0 4px #000000;
 	--z-sel-bg: transparent;
-	--z-sel-ink: #e81818;
-	--z-sel-frame: inset 0 0 0 2px #e81818;
+	--z-sel-ink: #c81010;
+	--z-sel-frame: inset 0 0 0 2px #c81010;
 	--z-btn-bg: #ffffff;
-	--z-btn-ink: #e86a00;
-	--z-btn-frame: inset 0 0 0 3px #e86a00;
-	--z-backdrop: #ffffff;
-}
-:root[data-look='undertale'] *,
-:root[data-look='undertale'] *::before,
-:root[data-look='undertale'] *::after {
-	border-radius: 0 !important;
+	--z-btn-ink: #b84a00;
+	--z-btn-frame: inset 0 0 0 3px #b84a00;
+	--z-backdrop: linear-gradient(rgb(0 0 0 / 0.04) 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(90deg, rgb(0 0 0 / 0.04) 1px, transparent 1px) 0 0 / 48px 48px, #ffffff;
 }
 :root[data-look='undertale'][data-scheme='dark'] {
 	--z-bg: #000000;
@@ -58,19 +56,22 @@
 	--z-raised: #111111;
 	--accent: #ffde00;
 	--z-accent-ink: #000000;
+	--z-accent-text: #ffde00;
 	--z-frame: 0 0 0 4px #ffffff;
 	--z-caps-color: #ffffff;
+	--z-head-color: #ffffff;
+	--z-foot-color: #cccccc;
 	--z-title-color: #ffffff;
 	--z-title-shadow: none;
 	--z-hud-bg: #000000;
 	--z-hud-ink: #ffffff;
-	--z-hud-ink-2: #aaaaaa;
+	--z-hud-ink-2: #b4b4b4;
 	--z-hud-frame: 0 0 0 4px #ffffff;
 	--z-sel-bg: transparent;
 	--z-sel-ink: #ffde00;
 	--z-sel-frame: inset 0 0 0 2px #ffde00;
 	--z-btn-bg: #000000;
-	--z-btn-ink: #ff8a00;
-	--z-btn-frame: inset 0 0 0 3px #ff8a00;
-	--z-backdrop: #000000;
+	--z-btn-ink: #ff9a1a;
+	--z-btn-frame: inset 0 0 0 3px #ff9a1a;
+	--z-backdrop: linear-gradient(rgb(0 255 0 / 0.06) 1px, transparent 1px) 0 0 / 48px 48px, linear-gradient(90deg, rgb(0 255 0 / 0.06) 1px, transparent 1px) 0 0 / 48px 48px, #000000;
 }

@@ -35,13 +35,15 @@
 	--px-hud-ink: #fcfcfc;
 	--px-hud-2: #bcbcbc;
 	--px-heart: #d82800;
-	--px-sel: #00a800;
+	--px-sel: #007e00;
+	--px-sel-ink: #fcfcfc;
+	--px-sel-shadow: 2px 2px 0 #000;
 	--z-backdrop:
 		linear-gradient(45deg, var(--px-dither) 25%, transparent 25%, transparent 75%, var(--px-dither) 75%) 0 0 / 16px 16px,
 		linear-gradient(45deg, var(--px-dither) 25%, transparent 25%, transparent 75%, var(--px-dither) 75%) 8px 8px / 16px 16px,
 		var(--px-sand);
 
-	--accent: #00a800;
+	--accent: #007e00;
 	--accent-text: #005800;
 	--mark-bg: #000000;
 	--mark-rim: #000000;
@@ -62,7 +64,7 @@
 
 	--label: #000000;
 	--label-2: #6c3a10;
-	--label-3: #a87c48;
+	--label-3: #7a4e1e;
 	--sep: rgb(0 0 0 / 0.28);
 	--fill: rgb(136 20 0 / 0.2);
 	--fill-2: rgb(136 20 0 / 0.14);
@@ -132,7 +134,7 @@
 }
 
 /* ------------------------------------------------------------ dungeon (dark) */
-:root[data-look='zelda'][data-theme='dark'] {
+:root[data-look='zelda'][data-scheme='dark'] {
 	--px-sand: #000000;
 	--px-sand-2: #000000;
 	--px-dither: #001830;
@@ -140,6 +142,8 @@
 	--px-drop: #004058;
 	--px-hud: #000000;
 	--px-sel: #58d854;
+	--px-sel-ink: #000000;
+	--px-sel-shadow: none;
 	--z-backdrop:
 		linear-gradient(#001830 2px, transparent 2px) 0 0 / 32px 16px,
 		linear-gradient(90deg, #001830 2px, transparent 2px) 0 0 / 32px 16px,
@@ -163,7 +167,7 @@
 
 	--label: #fcfcfc;
 	--label-2: #bcbcbc;
-	--label-3: #7c7c7c;
+	--label-3: #8c8c8c;
 	--sep: rgb(0 168 168 / 0.4);
 	--fill: rgb(0 168 168 / 0.3);
 	--fill-2: rgb(0 168 168 / 0.2);
@@ -183,86 +187,27 @@
 	--chart: #58d854;
 
 	color-scheme: dark;
-}
-@media (prefers-color-scheme: dark) {
-	:root[data-look='zelda']:not([data-theme='light']) {
-		--px-sand: #000000;
-		--px-sand-2: #000000;
-		--px-dither: #001830;
-		--px-line: #00a8a8;
-		--px-drop: #004058;
-		--px-hud: #000000;
-		--px-sel: #58d854;
-	--z-backdrop:
-		linear-gradient(#001830 2px, transparent 2px) 0 0 / 32px 16px,
-		linear-gradient(90deg, #001830 2px, transparent 2px) 0 0 / 32px 16px,
-		#000000;
-
-		--accent: #58d854;
-		--accent-text: #58d854;
-		--mark-bg: #000000;
-		--mark-rim: #00a8a8;
-
-		--bg: #000000;
-		--bg-grouped: #000000;
-		--cell-grouped: #000000;
-		--sheet: #000000;
-		--sheet-solid: #000000;
-		--sheet-cell: #001830;
-		--elevated: #001830;
-		--glass-bg: #000000;
-		--glass-strong: #000000;
-		--scrim: rgb(0 0 0 / 0.75);
-
-		--label: #fcfcfc;
-		--label-2: #bcbcbc;
-		--label-3: #7c7c7c;
-		--sep: rgb(0 168 168 / 0.4);
-		--fill: rgb(0 168 168 / 0.3);
-		--fill-2: rgb(0 168 168 / 0.2);
-		--fill-3: rgb(0 168 168 / 0.14);
-		--ctl: #001830;
-		--well: #001830;
-
-		--red: #f83800;
-		--red-text: #fc7460;
-		--orange: #fca044;
-		--orange-text: #fca044;
-		--green: #58d854;
-		--green-text: #58d854;
-		--tint: #fcfcfc;
-		--tint-fill: #fcfcfc;
-		--on-tint: #000000;
-		--chart: #58d854;
-
-		color-scheme: dark;
-	}
-}
-/* the dungeon floor: dark bricks */
-:root[data-look='zelda'][data-theme='dark'] {
+	/* the dungeon floor: dark bricks */
 	background-image:
 		linear-gradient(var(--px-dither) 2px, transparent 2px),
 		linear-gradient(90deg, var(--px-dither) 2px, transparent 2px);
 	background-size: 32px 16px;
 	background-position: 0 0;
 }
-@media (prefers-color-scheme: dark) {
-	:root[data-look='zelda']:not([data-theme='light']) {
-		background-image:
-			linear-gradient(var(--px-dither) 2px, transparent 2px),
-			linear-gradient(90deg, var(--px-dither) 2px, transparent 2px);
-		background-size: 32px 16px;
-		background-position: 0 0;
-	}
-}
 
 /* ------------------------------------------------------------ shapes: square, hard, no glass */
 :root[data-look='zelda'] *,
 :root[data-look='zelda'] *::before,
 :root[data-look='zelda'] *::after {
-	border-radius: 0 !important;
 	-webkit-backdrop-filter: none !important;
 	backdrop-filter: none !important;
+}
+:root[data-look='zelda'] :is(.group, .glass, .pb, .pick, .chip, .gbtn, .fld input, .field, .sw, .sw .knob, .segc, .segc .thumb, .segc button, .toast, .toast .undo, .tag, .tile-icon, .cell-pill, .crumb, .tabs .lens, .side-item, .side-me, .areas .area) {
+	border-radius: 0 !important;
+}
+:root[data-look='zelda'] .page {
+	background: var(--z-backdrop);
+	background-attachment: fixed;
 }
 :root[data-look='zelda'] body {
 	background: transparent;
@@ -272,11 +217,13 @@
 :root[data-look='zelda'] :is(input, select, textarea, button) {
 	font-family: inherit;
 }
-:root[data-look='zelda'] .glass::before,
-:root[data-look='zelda'] .glass::after {
+:root[data-look='zelda'] .glass:not(.tint)::before,
+:root[data-look='zelda'] .glass:not(.tint)::after,
+:root[data-look='zelda'] .glass.tint::before,
+:root[data-look='zelda'] .glass.tint::after {
 	display: none;
 }
-:root[data-look='zelda'] .glass {
+:root[data-look='zelda'] .glass:not(.tint) {
 	background: var(--glass-bg);
 	box-shadow: var(--glass-shadow);
 }
@@ -300,7 +247,8 @@
 	line-height: 1.45;
 	text-transform: uppercase;
 }
-:root[data-look='zelda'] .section-head .caps {
+:root[data-look='zelda'] .section-head .caps,
+:root[data-look='zelda'] .sub-head {
 	font-family: var(--px-title);
 	font-size: 0.62rem;
 	font-weight: 400;
@@ -308,28 +256,84 @@
 	text-transform: uppercase;
 	color: var(--label-2);
 }
-:root[data-look='zelda'] :is(.pb, .gbtn, .text-btn, .pick, .tag) {
+:root[data-look='zelda'] .section-lead,
+:root[data-look='zelda'] .auth :is(.claim, .foot) {
+	color: var(--label-2);
+}
+:root[data-look='zelda'] .auth .name {
+	font-family: var(--px-title);
+	font-weight: 400;
+	text-transform: uppercase;
+	color: var(--label);
+}
+:root[data-look='zelda'] :is(.navbar, .sbar) .title,
+:root[data-look='zelda'] .sbar .here {
+	color: var(--label);
+}
+:root[data-look='zelda'] .sbar .crumb {
+	color: var(--label-2);
+}
+:root[data-look='zelda'] .sbar .crumb:hover {
+	color: var(--label);
+}
+:root[data-look='zelda'] :is(.pb, .gbtn, .text-btn, .pick, .chip, .tag) {
 	font-family: var(--px-title);
 	font-size: 0.62rem;
 	font-weight: 400;
 	text-transform: uppercase;
 	letter-spacing: 0;
 }
-:root[data-look='zelda'] :is(.pb, .gbtn, .pick) {
+:root[data-look='zelda'] :is(.pb, .gbtn, .pick, .chip) {
 	box-shadow:
 		0 0 0 2px var(--px-line),
 		3px 3px 0 2px var(--px-drop);
 }
-:root[data-look='zelda'] :is(.pb, .gbtn, .pick):active {
+:root[data-look='zelda'] :is(.pb, .gbtn, .pick, .chip):active {
 	transform: translate(3px, 3px);
 	box-shadow: 0 0 0 2px var(--px-line);
 }
 :root[data-look='zelda'] .pb-fill,
+:root[data-look='zelda'] .glass.tint,
 :root[data-look='zelda'] .pick[aria-checked='true'],
-:root[data-look='zelda'] .pick[aria-pressed='true'] {
+:root[data-look='zelda'] .pick[aria-pressed='true'],
+:root[data-look='zelda'] .chip[aria-checked='true'] {
 	background: var(--px-sel);
-	color: #fcfcfc;
-	text-shadow: 2px 2px 0 #000;
+	color: var(--px-sel-ink);
+	text-shadow: var(--px-sel-shadow);
+}
+:root[data-look='zelda'] .sbar .gbtn:disabled {
+	opacity: 1;
+	background: var(--fill-3);
+	color: var(--label-3);
+	box-shadow: 0 0 0 2px var(--px-line);
+	text-shadow: none;
+}
+:root[data-look='zelda'] .toast .undo {
+	font-family: var(--px-title);
+	font-size: 0.58rem;
+	font-weight: 400;
+	text-transform: uppercase;
+	background: var(--px-sel);
+	color: var(--px-sel-ink);
+	text-shadow: var(--px-sel-shadow);
+	box-shadow: 0 0 0 2px var(--px-line);
+}
+:root[data-look='zelda'] .segc {
+	background: var(--well);
+	box-shadow: 0 0 0 2px var(--px-line);
+}
+:root[data-look='zelda'] .segc .thumb {
+	background: var(--px-sel);
+	box-shadow:
+		inset -2px -2px 0 rgb(0 0 0 / 0.35),
+		inset 2px 2px 0 rgb(255 255 255 / 0.3);
+}
+:root[data-look='zelda'] .segc button {
+	color: var(--label-2);
+}
+:root[data-look='zelda'] .segc button.on {
+	color: var(--px-sel-ink);
+	text-shadow: var(--px-sel-shadow);
 }
 :root[data-look='zelda'] .tag {
 	padding: 4px 6px;
@@ -454,7 +458,7 @@
 }
 :root[data-look='zelda'] .sw[role='switch'][aria-checked='true'] .knob {
 	transform: translateX(34px);
-	background: #fcfcfc;
+	background: var(--px-sel-ink);
 }
 :root[data-look='zelda'] .sw[role='switch']:active .knob {
 	scale: none;

@@ -24,20 +24,28 @@
 	--z-panel: #eef0f2;
 	--z-raised: #f8f9fa;
 	--z-panel-bg: var(--hazard) 0 0 / 6px 100% no-repeat, var(--z-panel);
-	--accent: #ff5a00;
+	--accent: #c84200;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #b23800;
 	--z-radius: 0px;
 	--z-clip: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+	--z-hud-clip: none;
 	--z-frame: inset 0 0 0 1px #8a9098, inset 0 2px 0 #ffffff;
+	--z-ctl-frame: inset 0 0 0 1px #7c848e;
+	--z-well-frame: inset 0 0 0 1px #98a0a8;
 	--z-title-color: #15181c;
 	--z-title-shadow: 2px 2px 0 #f5c400;
+	--z-head-color: #15181c;
+	--z-foot-color: #383e46;
 	--z-hud-bg: var(--hazard) 0 0 / 100% 8px no-repeat, #15181c;
 	--z-hud-ink: #e6eaee;
-	--z-hud-ink-2: #8a9098;
+	--z-hud-ink-2: #9aa2ac;
 	--z-hud-hover: rgb(255 255 255 / 0.06);
-	--z-hud-frame: none;
-	--z-sel-bg: #ff5a00;
+	--z-hud-frame: inset 0 0 0 1px #2e343c;
+	--z-sel-bg: #c84200;
 	--z-sel-ink: #ffffff;
+	--z-btn-bg: #c84200;
+	--z-btn-ink: #ffffff;
 	--z-backdrop:
 		var(--hazard) 0 0 / 100% 14px repeat-x,
 		var(--hazard) 0 100% / 100% 14px repeat-x,
@@ -49,18 +57,30 @@
 	font-weight: 500;
 }
 :root[data-look='mecha'][data-scheme='dark'] {
-	--z-caps-color: #8a96a4;
+	--z-caps-color: #9aa6b4;
+	--z-head-color: #e6eaee;
+	--z-foot-color: #9aa6b4;
 	--z-bg: #0c0e10;
 	--z-ink: #e6eaee;
 	--z-line: #3a4048;
 	--z-panel: #15191d;
 	--z-raised: #1d2228;
-	--accent: #ff7a1a;
+	--accent: #ff8224;
 	--z-accent-ink: #0c0e10;
+	--z-accent-text: #ff9c4a;
 	--z-frame: inset 0 0 0 1px #3a4048, inset 0 2px 0 rgb(255 255 255 / 0.05);
+	--z-ctl-frame: inset 0 0 0 1px #3a4048;
+	--z-well-frame: inset 0 0 0 1px #2e343c;
 	--z-title-color: #e6eaee;
 	--z-title-shadow: 2px 2px 0 #ff7a1a;
 	--z-hud-bg: var(--hazard) 0 0 / 100% 8px no-repeat, #101317;
+	--z-hud-ink: #e6eaee;
+	--z-hud-ink-2: #9aa6b4;
+	--z-sel-bg: #ff8224;
+	--z-sel-ink: #0c0e10;
+	--z-sel-frame: inset 3px 0 0 #f5c400;
+	--z-btn-bg: #ff8224;
+	--z-btn-ink: #0c0e10;
 	--z-backdrop:
 		var(--hazard) 0 0 / 100% 14px repeat-x,
 		var(--hazard) 0 100% / 100% 14px repeat-x,

@@ -1,5 +1,10 @@
-/* Amiga Workbench. Bevelled grey windows with a striped title bar on blue (light), the classic blue-white-orange Workbench at night. */
+/* Amiga Workbench. Light: Workbench 2.0 bevelled grey windows with striped title bar;
+   dark: classic Workbench 1.3 deep blue, crisp white, and bright amber-orange highlights. */
 :root[data-look='amiga'] {
+	--bar: repeating-linear-gradient(#ffffff 0 2px, #004488 2px 4px) 0 0 / 100% 18px no-repeat;
+	--gadgets:
+		linear-gradient(#c8c8c8, #c8c8c8) calc(100% - 5px) 4px / 10px 10px no-repeat,
+		linear-gradient(#004488, #004488) 6px 4px / 10px 10px no-repeat;
 	--z-title: 'Pixelify Sans', ui-monospace, monospace;
 	--z-title-weight: 700;
 	--z-title-case: none;
@@ -9,57 +14,71 @@
 	--z-caps-case: none;
 	--z-caps-spacing: 0.02em;
 	--z-caps-size: 0.95rem;
-	--z-bg: #aaaaaa;
+	--z-bg: #b8b8b8;
 	--z-ink: #000000;
 	--z-line: #000000;
-	--z-panel: #aaaaaa;
-	--z-raised: #bbbbbb;
-	--accent: #5577aa;
+	--z-panel: #c8c8c8;
+	--z-raised: #d8d8d8;
+	--accent: #004488;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #003a75;
 	--z-radius: 0px;
-	--z-frame: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #000000, inset 2px 2px 0 #dddddd, inset -2px -2px 0 #666666;
-	--z-panel-bg: repeating-linear-gradient(#ffffff 0 2px, #5577aa 2px 4px) 0 0 / 100% 18px no-repeat, var(--z-panel);
+	--z-frame: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #000000, inset 2px 2px 0 #eaeaea, inset -2px -2px 0 #707070, 3px 3px 0 rgb(0 0 0 / 0.25);
+	--z-ctl-frame: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #404040;
+	--z-well-frame: inset 1px 1px 0 #404040, inset -1px -1px 0 #ffffff;
+	--z-panel-bg: var(--gadgets), var(--bar), var(--z-panel);
 	--z-title-color: #000000;
+	--z-head-color: #000000;
 	--z-caps-color: #000000;
-	--z-hud-bg: repeating-linear-gradient(#ffffff 0 2px, #5577aa 2px 4px) 0 0 / 100% 18px no-repeat, #aaaaaa;
+	--z-foot-color: #1a1a1a;
+	--z-hud-bg: var(--bar), #c0c0c0;
 	--z-hud-ink: #000000;
-	--z-hud-ink-2: #444444;
-	--z-hud-frame: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #000000;
-	--z-sel-bg: #5577aa;
+	--z-hud-ink-2: #363636;
+	--z-hud-frame: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #000000, 3px 3px 0 rgb(0 0 0 / 0.25);
+	--z-sel-bg: #004488;
 	--z-sel-ink: #ffffff;
-	--z-btn-bg: #aaaaaa;
-	--z-btn-ink: #000000;
-	--z-btn-frame: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #000000;
-	--z-backdrop: #5577aa;
+	--z-btn-bg: #004488;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 1px 1px 0 #6699cc, inset -1px -1px 0 #001830;
+	--z-backdrop:
+		linear-gradient(#004488, #004488) 0 0 / 100% 18px no-repeat,
+		repeating-conic-gradient(#b8b8b8 0 25%, #b0b0b0 0 50%) 0 0 / 4px 4px;
 	--z-smooth: none;
-}
-:root[data-look='amiga'] *,
-:root[data-look='amiga'] *::before,
-:root[data-look='amiga'] *::after {
-	border-radius: 0 !important;
 }
 :root[data-look='amiga'] .group:not(.plain) {
 	padding-top: 18px;
 }
 :root[data-look='amiga'][data-scheme='dark'] {
-	--z-bg: #0055aa;
+	--bar: repeating-linear-gradient(#ffffff 0 2px, #003878 2px 4px) 0 0 / 100% 18px no-repeat;
+	--gadgets:
+		linear-gradient(#ffb020, #ffb020) calc(100% - 5px) 4px / 10px 10px no-repeat,
+		linear-gradient(#ffffff, #ffffff) 6px 4px / 10px 10px no-repeat;
+	--z-bg: #003878;
 	--z-ink: #ffffff;
 	--z-line: #000000;
-	--z-panel: #0055aa;
-	--z-raised: #1166bb;
-	--accent: #ff8800;
+	--z-panel: #003878;
+	--z-raised: #0a4c96;
+	--accent: #ffb020;
 	--z-accent-ink: #000000;
-	--z-frame: inset 0 0 0 2px #ffffff, inset 0 0 0 4px #0055aa, inset 0 0 0 5px #000000;
-	--z-panel-bg: repeating-linear-gradient(#ffffff 0 2px, #0055aa 2px 4px) 0 0 / 100% 18px no-repeat, var(--z-panel);
+	--z-accent-text: #ffb833;
+	--z-frame: inset 0 0 0 2px #ffffff, inset 0 0 0 4px #003878, inset 0 0 0 5px #000000;
+	--z-ctl-frame: inset 0 0 0 1.5px #ffffff;
+	--z-well-frame: inset 0 0 0 1.5px #000000;
+	--z-panel-bg: var(--gadgets), var(--bar), var(--z-panel);
 	--z-title-color: #ffffff;
-	--z-caps-color: #ff8800;
-	--z-hud-bg: repeating-linear-gradient(#ffffff 0 2px, #0055aa 2px 4px) 0 0 / 100% 18px no-repeat, #0055aa;
+	--z-head-color: #ffffff;
+	--z-caps-color: #ffb833;
+	--z-foot-color: #dceaff;
+	--z-hud-bg: var(--bar), #003878;
 	--z-hud-ink: #ffffff;
-	--z-hud-ink-2: #bbccdd;
+	--z-hud-ink-2: #c8dcf4;
 	--z-hud-frame: inset 0 0 0 2px #ffffff;
-	--z-sel-bg: #ff8800;
+	--z-sel-bg: #ffb020;
 	--z-sel-ink: #000000;
-	--z-btn-bg: #ff8800;
+	--z-btn-bg: #ffb020;
 	--z-btn-ink: #000000;
 	--z-btn-frame: inset 0 0 0 2px #000000;
-	--z-backdrop: #0055aa;
+	--z-backdrop:
+		linear-gradient(#ffffff, #ffffff) 0 0 / 100% 2px no-repeat,
+		#003878;
 }

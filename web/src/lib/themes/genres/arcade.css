@@ -15,6 +15,7 @@
 	--z-caps-weight: 400;
 	--z-caps-case: uppercase;
 	--z-caps-color: #111111;
+	--z-head-color: #111111;
 	--z-foot-color: #111111;
 	--z-bg: #ffd400;
 	--z-ink: #111111;
@@ -25,7 +26,9 @@
 	--z-accent-ink: #ffffff;
 	--z-radius: 4px;
 	--z-frame: 0 0 0 3px #111111, 6px 6px 0 3px #e4222c;
-	--z-title-color: #e4222c;
+	--z-ctl-frame: inset 0 0 0 2px #111111;
+	--z-well-frame: inset 0 0 0 2px #111111;
+	--z-title-color: #b8121c;
 	--z-title-shadow: 3px 3px 0 #111111;
 	--z-hud-bg: #111111;
 	--z-hud-ink: #fffdf5;
@@ -34,7 +37,8 @@
 	--z-hud-frame: 0 0 0 3px #111111, 6px 6px 0 3px #1c3fd8;
 	--z-sel-bg: #ffd400;
 	--z-sel-ink: #111111;
-	--z-btn-bg: #e4222c;
+	--z-btn-bg: #c81420;
+	--z-btn-ink: #ffffff;
 	--z-btn-frame: 0 0 0 2px #111111, 3px 3px 0 2px #111111;
 	--z-backdrop: #ffd400;
 	--z-scene: repeating-conic-gradient(from 0deg at 50% 50%, #ffd400 0 6deg, #ffbf00 6deg 12deg);
@@ -43,6 +47,7 @@
 }
 :root[data-look='arcade'][data-scheme='dark'] {
 	--z-caps-color: #ff8ad8;
+	--z-head-color: #ffffff;
 	--z-foot-color: #c8c8e8;
 	--z-bg: #000000;
 	--z-ink: #ffffff;
@@ -51,18 +56,23 @@
 	--z-raised: #14142a;
 	--accent: #ffd400;
 	--z-accent-ink: #000000;
+	--z-accent-text: #ffd400;
 	--z-radius: 10px;
 	--z-frame: inset 0 0 0 3px #2121ff, inset 0 0 0 6px #0a0a12, inset 0 0 0 8px #2121ff, 0 0 18px rgb(33 33 255 / 0.45);
+	--z-ctl-frame: inset 0 0 0 2px #2121ff;
+	--z-well-frame: inset 0 0 0 2px #2121ff;
 	--z-title-color: #ffd400;
 	--z-title-shadow: 3px 3px 0 #e4222c;
 	--z-hud-bg: #000000;
 	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #b8c4ff;
 	--z-hud-frame: inset 0 0 0 3px #2121ff, inset 0 0 0 6px #000000, inset 0 0 0 8px #2121ff;
-	--z-sel-bg: rgb(255 212 0 / 0.15);
+	--z-sel-bg: rgb(255 212 0 / 0.18);
 	--z-sel-ink: #ffd400;
+	--z-sel-frame: inset 0 0 0 1px rgb(255 212 0 / 0.5);
 	--z-btn-bg: #ffd400;
 	--z-btn-ink: #000000;
-	--z-btn-frame: none;
+	--z-btn-frame: 0 0 0 2px #000000;
 	--z-backdrop: radial-gradient(circle, rgb(255 200 150 / 0.4) 0 2px, transparent 2.5px) 0 0 / 36px 36px, #000000;
 	--z-scene: none;
 	--z-scene-anim: none;

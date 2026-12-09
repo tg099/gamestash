@@ -17,7 +17,7 @@
 	--z-caps-color: var(--c3);
 	--z-head-color: var(--c3);
 	--z-title-color: var(--c3);
-	--z-foot-color: var(--c2);
+	--z-foot-color: var(--c3);
 	--z-panel: var(--c1);
 	--z-raised: var(--c0);
 	--z-radius: 0px;
@@ -27,13 +27,14 @@
 	--z-hud-ink: var(--c0);
 	--z-hud-ink-2: var(--c1);
 	--z-hud-hover: rgb(155 188 15 / 0.12);
-	--z-sel-bg: var(--c2);
-	--z-sel-ink: var(--c0);
+	--z-sel-bg: var(--c1);
+	--z-sel-ink: var(--c3);
 	--z-btn-bg: var(--c3);
 	--z-btn-ink: var(--c0);
 	--z-btn-frame: 3px 3px 0 var(--c2);
 	--z-ctl-frame: 0 0 0 2px var(--c3);
 	--z-well-frame: inset 0 0 0 2px var(--c3);
+	--z-accent-ink: var(--c0);
 	--z-sheet-shadow: 0 0 0 3px var(--c3), 8px 8px 0 3px var(--c2);
 	--z-img-filter: grayscale(1) sepia(1) hue-rotate(40deg) saturate(2.4) brightness(0.8) contrast(1.15);
 	--z-backdrop:
@@ -45,12 +46,12 @@
 	--f-t1: 1.1rem;
 	--f-t2: 0.95rem;
 	--f-t3: 0.85rem;
-	--accent: var(--c2);
+	--accent: var(--c3);
 	--accent-text: var(--c3);
 	--bg: var(--c0);
 	--label: var(--c3);
 	--label-2: var(--c2);
-	--label-3: rgb(48 98 48 / 0.7);
+	--label-3: var(--c2);
 	--sep: rgb(15 56 15 / 0.35);
 	--fill: rgb(15 56 15 / 0.22);
 	--fill-2: rgb(15 56 15 / 0.15);
@@ -96,6 +97,7 @@
 	--z-btn-ink: var(--c3);
 	--z-ctl-frame: 0 0 0 2px var(--c1);
 	--z-well-frame: inset 0 0 0 2px var(--c1);
+	--z-accent-ink: var(--c3);
 	--z-sheet-shadow: 0 0 0 3px var(--c1), 8px 8px 0 3px var(--c2);
 	--z-img-filter: grayscale(1) sepia(1) hue-rotate(40deg) saturate(2) brightness(0.65) contrast(1.2);
 	--z-backdrop:
@@ -107,7 +109,7 @@
 	--bg: #0a2a0a;
 	--label: var(--c0);
 	--label-2: var(--c1);
-	--label-3: rgb(139 172 15 / 0.6);
+	--label-3: var(--c1);
 	--sep: rgb(139 172 15 / 0.35);
 	--fill: rgb(155 188 15 / 0.22);
 	--fill-2: rgb(155 188 15 / 0.15);
@@ -137,11 +139,27 @@
 	color-scheme: dark;
 }
 
-/* the switch knob stays in the palette */
+/* keep the DMG switch knob and segmented control crisp inside the 4-shade palette */
+:root[data-look='la'] .sidebar .sw[role='switch'] {
+	--well: var(--z-hud-bg);
+	--z-well-frame: inset 0 0 0 2px var(--z-hud-ink);
+}
+:root[data-look='la']:not([data-scheme='dark']) .sidebar .sw[role='switch'][aria-checked='true'] {
+	background: var(--c1);
+	--z-accent-ink: var(--c3);
+}
 :root[data-look='la'] .sw[role='switch'] .knob {
-	background: var(--thumb);
 	box-shadow: none;
 }
-:root[data-look='la'] .sw[role='switch'][aria-checked='true'] .knob {
-	background: var(--on-tint);
+:root[data-look='la'] .sw[role='switch']:active .knob {
+	scale: none;
+}
+:root[data-look='la'] .segc .thumb {
+	box-shadow: none;
+}
+:root[data-look='la'] .segc button {
+	color: var(--label);
+}
+:root[data-look='la'] .segc button.on {
+	color: var(--z-btn-ink);
 }

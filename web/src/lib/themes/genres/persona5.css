@@ -11,6 +11,8 @@
 	--z-body: 'Titillium Web', system-ui, sans-serif;
 	--z-caps-size: 1.1rem;
 	--z-caps-color: #000000;
+	--z-head-color: #000000;
+	--z-foot-color: #262626;
 	--f-large: 2.6rem;
 	--f-t1: 2rem;
 	--f-t2: 1.55rem;
@@ -20,28 +22,38 @@
 	--z-line: #000000;
 	--z-panel: #ffffff;
 	--z-raised: #f2f2f2;
-	--accent: #e60012;
+	--z-panel-bg:
+		linear-gradient(135deg, #e60012 0 10px, #000000 10px 13px, transparent 13.5px),
+		var(--z-panel);
+	--accent: #d40010;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #b8000e;
 	--z-radius: 0px;
 	--z-frame: 0 0 0 3px #000000, 7px 7px 0 3px #e60012;
 	--z-clip: none;
-	--z-title-color: #ffffff;
+	--z-title-color: #000000;
 	--z-title-shadow: none;
 	--z-hud-bg: #000000;
 	--z-hud-ink: #ffffff;
-	--z-hud-ink-2: #bbbbbb;
+	--z-hud-ink-2: #cccccc;
 	--z-hud-frame: 0 0 0 3px #000000, 7px 7px 0 3px #e60012;
 	--z-sel-bg: #e60012;
 	--z-sel-ink: #ffffff;
-	--z-sel-frame: none;
+	--z-sel-frame: 2px 2px 0 #ffffff;
 	--z-btn-bg: #000000;
 	--z-btn-ink: #ffffff;
 	--z-btn-frame: 4px 4px 0 #e60012;
-	--z-backdrop: linear-gradient(160deg, transparent 0 58%, #e60012 58% 70%, transparent 70%), linear-gradient(160deg, transparent 0 72%, #000000 72% 74%, transparent 74%), radial-gradient(circle, rgb(0 0 0 / 0.18) 2px, transparent 2.6px) 0 0 / 11px 11px, #f4f4f4;
+	--z-backdrop:
+		linear-gradient(160deg, transparent 0 56%, #e60012 56% 68%, transparent 68%),
+		linear-gradient(160deg, transparent 0 70%, #000000 70% 72.5%, transparent 72.5%),
+		linear-gradient(160deg, transparent 0 74%, #000000 74% 74.6%, transparent 74.6%),
+		radial-gradient(circle, rgb(0 0 0 / 0.16) 2px, transparent 2.6px) 0 0 / 11px 11px,
+		#f4f4f4;
 }
-:root[data-look='persona5'][data-scheme] .t-large {
+:root[data-look='persona5'] .t-large {
 	display: inline-block;
 	padding: 2px 14px 0;
+	color: #ffffff;
 	background: #000000;
 	-webkit-background-clip: border-box;
 	background-clip: border-box;
@@ -49,6 +61,7 @@
 	box-shadow: 6px 6px 0 #e60012;
 }
 :root[data-look='persona5'][data-scheme='dark'] .t-large {
+	color: #000000;
 	background: #ffffff;
 }
 :root[data-look='persona5'][data-scheme='dark'] {
@@ -57,18 +70,32 @@
 	--z-line: #ffffff;
 	--z-panel: #111111;
 	--z-raised: #1c1c1c;
+	--z-panel-bg:
+		linear-gradient(135deg, #e60012 0 10px, #ffffff 10px 13px, transparent 13.5px),
+		var(--z-panel);
 	--accent: #e60012;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #ff5460;
 	--z-frame: 0 0 0 3px #ffffff, 7px 7px 0 3px #e60012;
 	--z-caps-color: #ffffff;
-	--z-title-color: #000000;
+	--z-head-color: #ffffff;
+	--z-foot-color: #d0d0d0;
+	--z-title-color: #ffffff;
 	--z-title-shadow: none;
 	--z-hud-bg: #000000;
 	--z-hud-ink: #ffffff;
-	--z-hud-ink-2: #bbbbbb;
+	--z-hud-ink-2: #cccccc;
 	--z-hud-frame: 0 0 0 3px #ffffff, 7px 7px 0 3px #e60012;
+	--z-sel-bg: #e60012;
+	--z-sel-ink: #ffffff;
+	--z-sel-frame: 2px 2px 0 #ffffff;
 	--z-btn-bg: #ffffff;
 	--z-btn-ink: #000000;
 	--z-btn-frame: 4px 4px 0 #e60012;
-	--z-backdrop: linear-gradient(160deg, transparent 0 58%, #e60012 58% 70%, transparent 70%), linear-gradient(160deg, transparent 0 72%, #ffffff 72% 73%, transparent 73%), radial-gradient(circle, rgb(230 0 18 / 0.3) 2px, transparent 2.6px) 0 0 / 11px 11px, #0a0a0a;
+	--z-backdrop:
+		linear-gradient(160deg, transparent 0 56%, #e60012 56% 68%, transparent 68%),
+		linear-gradient(160deg, transparent 0 70%, #ffffff 70% 71.8%, transparent 71.8%),
+		linear-gradient(160deg, transparent 0 73.5%, #ffffff 73.5% 74%, transparent 74%),
+		radial-gradient(circle, rgb(230 0 18 / 0.28) 2px, transparent 2.6px) 0 0 / 11px 11px,
+		#0a0a0a;
 }

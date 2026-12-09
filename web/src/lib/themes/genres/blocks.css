@@ -13,26 +13,32 @@
 	--z-caps-size: 0.75rem;
 	--z-caps-spacing: 0.08em;
 	--z-caps-color: #1c1c3a;
+	--z-head-color: #1c1c3a;
+	--z-foot-color: #36365e;
 	--z-bg: #f4f6fb;
 	--z-ink: #1c1c3a;
 	--z-line: #1c1c3a;
 	--z-panel: #ffffff;
 	--z-raised: #f0f2fa;
-	--accent: #00a0e0;
+	--accent: #0068a8;
 	--z-accent-ink: #ffffff;
+	--z-accent-text: #005d96;
 	--z-radius: 0px;
 	--z-frame: inset 0 0 0 2px #1c1c3a, 5px 5px 0 #1c1c3a;
+	--z-ctl-frame: inset 0 0 0 2px #1c1c3a;
+	--z-well-frame: inset 0 0 0 2px #1c1c3a;
 	--z-title-color: transparent;
 	--z-title-fill: linear-gradient(90deg, #ff3b3b, #ff9a1f, #f5c400, #2fbf5f, #00a0e0, #3b5bff, #a04bff);
 	--z-title-filter: drop-shadow(3px 3px 0 #1c1c3a);
 	--z-hud-bg: #1c1c3a;
 	--z-hud-ink: #ffffff;
-	--z-hud-ink-2: #a8a8c8;
+	--z-hud-ink-2: #b8b8d8;
 	--z-hud-hover: rgb(255 255 255 / 0.08);
-	--z-hud-frame: 5px 5px 0 #00a0e0;
-	--z-sel-bg: #00a0e0;
+	--z-hud-frame: 5px 5px 0 #0068a8;
+	--z-sel-bg: #0068a8;
 	--z-sel-ink: #ffffff;
-	--z-btn-bg: #3b5bff;
+	--z-btn-bg: #1e40af;
+	--z-btn-ink: #ffffff;
 	--z-btn-frame: inset 0 3px 0 rgb(255 255 255 / 0.35), inset 0 -3px 0 rgb(0 0 0 / 0.25);
 	--z-backdrop:
 		linear-gradient(rgb(0 0 40 / 0.06) 1px, transparent 1px) 0 0 / 32px 32px,
@@ -43,16 +49,13 @@
 	--z-scroll: 0 320px;
 	--z-scene-anim: z-scroll 22s linear infinite;
 }
-:root[data-look='blocks'] *,
-:root[data-look='blocks'] *::before,
-:root[data-look='blocks'] *::after {
-	border-radius: 0 !important;
-}
 :root[data-look='blocks'] .tile-icon {
 	box-shadow: inset 3px 3px 0 rgb(255 255 255 / 0.4), inset -3px -3px 0 rgb(0 0 0 / 0.25);
 }
 :root[data-look='blocks'][data-scheme='dark'] {
-	--z-caps-color: #00c8ff;
+	--z-caps-color: #4ad8ff;
+	--z-head-color: #ffffff;
+	--z-foot-color: #b4b8e0;
 	--z-bg: #05050c;
 	--z-ink: #ffffff;
 	--z-line: #3a3a6a;
@@ -60,10 +63,18 @@
 	--z-raised: #16162a;
 	--accent: #00c8ff;
 	--z-accent-ink: #05050c;
+	--z-accent-text: #4ad8ff;
 	--z-frame: inset 0 0 0 2px #3a3a6a, 5px 5px 0 #00c8ff;
+	--z-ctl-frame: inset 0 0 0 2px #3a3a6a;
+	--z-well-frame: inset 0 0 0 2px #3a3a6a;
 	--z-title-filter: drop-shadow(0 0 10px rgb(0 200 255 / 0.5));
 	--z-hud-bg: #0d0d1a;
+	--z-hud-ink-2: #a8b0d8;
 	--z-hud-frame: inset 0 0 0 2px #3a3a6a, 5px 5px 0 #b04bff;
+	--z-sel-bg: #00c8ff;
+	--z-sel-ink: #05050c;
+	--z-btn-bg: #00c8ff;
+	--z-btn-ink: #05050c;
 	--z-backdrop:
 		linear-gradient(rgb(120 120 255 / 0.08) 1px, transparent 1px) 0 0 / 32px 32px,
 		linear-gradient(90deg, rgb(120 120 255 / 0.08) 1px, transparent 1px) 0 0 / 32px 32px,

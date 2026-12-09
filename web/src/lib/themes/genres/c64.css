@@ -1,4 +1,5 @@
-/* Commodore 64. Light: the beige computer case with a rainbow stripe; dark: the famous blue screen in light blue, READY. and a blinking cursor. */
+/* Commodore 64. Light: the beige breadbin computer case with vent grooves and a rainbow stripe;
+   dark: the famous blue BASIC V2 screen with light-blue overscan border, READY. and blinking cursor. */
 :root[data-look='c64'] {
 	--z-title: 'Press Start 2P', ui-monospace, monospace;
 	--z-title-weight: 400;
@@ -15,20 +16,32 @@
 	--z-line: #3a2a1a;
 	--z-panel: #f4eedc;
 	--z-raised: #fbf6ea;
-	--accent: #4040e0;
-	--z-radius: 6px;
-	--z-frame: 0 0 0 2px #6a5a48, 0 4px 0 2px #6a5a48;
+	--accent: #2c2cb8;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #2c2cb8;
+	--z-radius: 0px;
+	--z-frame: inset 2px 2px 0 #fffdf6, inset -2px -2px 0 #c8b898, 0 0 0 2px #5a4a3a, 0 4px 0 2px #3a2a1a;
+	--z-ctl-frame: inset 0 0 0 2px #5a4a3a;
+	--z-well-frame: inset 2px 2px 0 #c8b898, inset -2px -2px 0 #fffdf6, 0 0 0 1px #5a4a3a;
 	--z-title-color: #3a2a1a;
 	--z-title-shadow: 3px 3px 0 #c8b898;
-	--z-caps-color: #6a5a48;
-	--z-hud-bg: #5a4a3a;
+	--z-head-color: #3a2a1a;
+	--z-caps-color: #4a3a28;
+	--z-foot-color: #4a3a28;
+	--z-hud-bg: #4a3c2e;
 	--z-hud-ink: #f4eedc;
-	--z-hud-ink-2: #c8b8a0;
-	--z-sel-bg: #4040e0;
-	--z-sel-ink: #a0a0ff;
-	--z-btn-bg: #4040e0;
-	--z-btn-ink: #a0a0ff;
-	--z-backdrop: linear-gradient(transparent 0 calc(100% - 46px), #b81818 calc(100% - 46px) calc(100% - 38px), #e8801a calc(100% - 38px) calc(100% - 30px), #e8d01a calc(100% - 30px) calc(100% - 22px), #3a9a3a calc(100% - 22px) calc(100% - 14px), #2a5ab8 calc(100% - 14px) calc(100% - 6px), transparent calc(100% - 6px)), repeating-linear-gradient(90deg, rgb(58 42 26 / 0.05) 0 2px, transparent 2px 6px), #e8e0c8;
+	--z-hud-ink-2: #d4c4ac;
+	--z-hud-frame: inset 0 2px 0 #70604c, 0 0 0 2px #2a1c10;
+	--z-sel-bg: #2c2cb8;
+	--z-sel-ink: #ffffff;
+	--z-btn-bg: #2c2cb8;
+	--z-btn-ink: #ffffff;
+	--z-btn-frame: inset 2px 2px 0 rgb(255 255 255 / 0.28), inset -2px -2px 0 rgb(0 0 0 / 0.35), 0 0 0 2px #2a1c10;
+	--z-backdrop:
+		linear-gradient(transparent 0 calc(100% - 46px), #b81818 calc(100% - 46px) calc(100% - 38px), #e8801a calc(100% - 38px) calc(100% - 30px), #e8d01a calc(100% - 30px) calc(100% - 22px), #3a9a3a calc(100% - 22px) calc(100% - 14px), #2a5ab8 calc(100% - 14px) calc(100% - 6px), transparent calc(100% - 6px)),
+		repeating-linear-gradient(0deg, rgb(58 42 26 / 0.08) 0 3px, transparent 3px 9px) 0 0 / 100% 36px no-repeat,
+		repeating-linear-gradient(90deg, rgb(58 42 26 / 0.04) 0 2px, transparent 2px 6px),
+		#e8e0c8;
 	--f-body: 1.2rem;
 	--f-callout: 1.15rem;
 	--f-sub: 1.1rem;
@@ -40,34 +53,39 @@
 	--f-t3: 0.85rem;
 	--z-smooth: none;
 }
-:root[data-look='c64'] *,
-:root[data-look='c64'] *::before,
-:root[data-look='c64'] *::after {
-	border-radius: 0 !important;
-}
 :root[data-look='c64'][data-scheme='dark'] {
-	--z-bg: #4040e0;
-	--z-ink: #a0a0ff;
-	--z-line: #a0a0ff;
-	--z-panel: #4040e0;
-	--z-raised: #5050f0;
-	--accent: #a0a0ff;
-	--z-accent-ink: #4040e0;
-	--z-frame: inset 0 0 0 2px #a0a0ff;
-	--z-title-color: #a0a0ff;
+	--z-bg: #202096;
+	--z-ink: #d2d2ff;
+	--z-line: #c8c8ff;
+	--z-panel: #202096;
+	--z-raised: #2828a2;
+	--accent: #c8c8ff;
+	--z-accent-ink: #181878;
+	--z-accent-text: #d6d6ff;
+	--z-frame: inset 0 0 0 2px #b8b8ff, inset 0 0 0 4px #202096;
+	--z-ctl-frame: inset 0 0 0 2px #b8b8ff;
+	--z-well-frame: inset 0 0 0 2px #9898f8;
+	--z-title-color: #d6d6ff;
 	--z-title-shadow: none;
-	--z-caps-color: #a0a0ff;
-	--z-foot-color: #a0a0ff;
-	--z-head-color: #a0a0ff;
-	--z-hud-bg: #4040e0;
-	--z-hud-ink: #a0a0ff;
-	--z-hud-ink-2: #8080e8;
-	--z-hud-frame: inset 0 0 0 2px #a0a0ff;
-	--z-sel-bg: #a0a0ff;
-	--z-sel-ink: #4040e0;
-	--z-btn-bg: #a0a0ff;
-	--z-btn-ink: #4040e0;
+	--z-caps-color: #d6d6ff;
+	--z-foot-color: #c8c8ff;
+	--z-head-color: #d6d6ff;
+	--z-hud-bg: #202096;
+	--z-hud-ink: #d6d6ff;
+	--z-hud-ink-2: #b0b0ff;
+	--z-hud-frame: inset 0 0 0 2px #b8b8ff;
+	--z-sel-bg: #c8c8ff;
+	--z-sel-ink: #181878;
+	--z-btn-bg: #c8c8ff;
+	--z-btn-ink: #181878;
+	--z-btn-frame: none;
 	--z-title-suffix: '\2588';
 	--z-title-prefix: 'READY. ';
-	--z-backdrop: linear-gradient(#a0a0ff, #a0a0ff) 0 0 / 100% 22px no-repeat, linear-gradient(#a0a0ff, #a0a0ff) 0 100% / 100% 22px no-repeat, #4040e0;
+	--z-backdrop:
+		linear-gradient(#7c7ce8, #7c7ce8) 0 0 / 100% 20px no-repeat,
+		linear-gradient(#7c7ce8, #7c7ce8) 0 100% / 100% 20px no-repeat,
+		linear-gradient(90deg, #7c7ce8, #7c7ce8) 0 0 / 16px 100% no-repeat,
+		linear-gradient(90deg, #7c7ce8, #7c7ce8) 100% 0 / 16px 100% no-repeat,
+		#202096;
+	--z-overlay: repeating-linear-gradient(0deg, rgb(0 0 24 / 0.16) 0 1px, transparent 1px 3px);
 }

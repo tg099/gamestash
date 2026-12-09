@@ -1,4 +1,4 @@
-/* Shovel Knight. NES-era pixel adventure: chunky outlined boxes, gold headlines, a blue sky with blocky clouds, grass and dirt. */
+/* Shovel Knight. NES-era pixel adventure: chunky outlined boxes, knight-blue & gold headlines, a blue sky with blocky clouds, distant castle battlements, grass and dirt. */
 :root[data-look='shovelknight'] {
 	--z-title: 'Press Start 2P', ui-monospace, monospace;
 	--z-title-weight: 400;
@@ -10,7 +10,8 @@
 	--z-caps-spacing: 0.04em;
 	--z-body: 'Pixelify Sans', ui-monospace, monospace;
 	--z-caps-size: 0.6rem;
-	--z-caps-color: #ffffff;
+	--z-caps-color: #0e1644;
+	--z-caps-shadow: 1px 1px 0 rgb(255 255 255 / 0.5);
 	--f-large: 1.35rem;
 	--f-t1: 1.1rem;
 	--f-t2: 0.95rem;
@@ -21,28 +22,25 @@
 	--z-line: #10184a;
 	--z-panel: #fff8e0;
 	--z-raised: #ffffff;
-	--accent: #2a6af8;
+	--accent: #1d54d8;
+	--z-accent-ink: #ffffff;
+	--z-accent-text: #1a4cc4;
 	--z-radius: 0px;
 	--z-frame: 0 0 0 3px #10184a, 0 4px 0 3px #10184a;
-	--z-title-color: #ffd23a;
-	--z-title-shadow: 3px 3px 0 #10184a;
-	--z-caps-shadow: 2px 2px 0 #10184a;
-	--z-head-color: #ffffff;
-	--z-foot-color: #ffffff;
-	--z-foot-shadow: 1px 1px 0 #10184a;
+	--z-title-color: #0e1644;
+	--z-title-shadow: 3px 3px 0 #ffd23a;
+	--z-head-color: #0e1644;
+	--z-foot-color: #0e1644;
+	--z-foot-shadow: 0 1px 0 rgb(255 255 255 / 0.65);
 	--z-hud-bg: #10184a;
 	--z-hud-ink: #fff8e0;
 	--z-hud-ink-2: #a8b8e8;
 	--z-sel-bg: #ffd23a;
 	--z-sel-ink: #10184a;
-	--z-btn-bg: #2a6af8;
+	--z-btn-bg: #1d54d8;
+	--z-btn-ink: #ffffff;
 	--z-btn-frame: 0 0 0 2px #10184a, 0 3px 0 2px #10184a;
-	--z-backdrop: radial-gradient(56px 18px at 18% 18%, #ffffff 98%, transparent 100%), radial-gradient(40px 14px at 72% 12%, #ffffff 98%, transparent 100%), linear-gradient(#5ab0f8 0 72%, #3a9a3a 72% 75%, #8a5a2a 75%);
-}
-:root[data-look='shovelknight'] *,
-:root[data-look='shovelknight'] *::before,
-:root[data-look='shovelknight'] *::after {
-	border-radius: 0 !important;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='120'%3E%3Cpath d='M0 120V68h28V48h16v20h16V36h24v32h32V56h18v12h28V28h20v40h22V52h16v16h34V40h20v28h46v52Z' fill='%233262a8' opacity='.32'/%3E%3C/svg%3E") 0 86% / 320px 120px repeat-x, radial-gradient(56px 18px at 18% 18%, #ffffff 98%, transparent 100%), radial-gradient(40px 14px at 72% 12%, #ffffff 98%, transparent 100%), linear-gradient(#5ab0f8 0 86%, #3a9a3a 86% 89%, #764a20 89%);
 }
 :root[data-look='shovelknight'][data-scheme='dark'] {
 	--z-bg: #0a0a2a;
@@ -52,7 +50,22 @@
 	--z-line: #ffd23a;
 	--accent: #ffd23a;
 	--z-accent-ink: #10184a;
+	--z-accent-text: #ffd23a;
 	--z-frame: 0 0 0 3px #000000, 0 4px 0 3px #ffd23a;
+	--z-title-color: #ffd23a;
+	--z-title-shadow: 3px 3px 0 #000000;
+	--z-head-color: #fff8e0;
+	--z-caps-color: #ffd23a;
+	--z-caps-shadow: 2px 2px 0 #000000;
+	--z-foot-color: #d8d4f0;
+	--z-foot-shadow: none;
 	--z-hud-bg: #05051a;
-	--z-backdrop: radial-gradient(circle, rgb(255 255 255 / 0.8) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.48) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, linear-gradient(#0a0a2a 0 72%, #1a2a1a 72%);
+	--z-hud-ink: #fff8e0;
+	--z-hud-ink-2: #a8b8e8;
+	--z-sel-bg: #ffd23a;
+	--z-sel-ink: #10184a;
+	--z-btn-bg: #ffd23a;
+	--z-btn-ink: #10184a;
+	--z-btn-frame: 0 0 0 2px #000000, 0 3px 0 2px #000000;
+	--z-backdrop: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='120'%3E%3Cpath d='M0 120V68h28V48h16v20h16V36h24v32h32V56h18v12h28V28h20v40h22V52h16v16h34V40h20v28h46v52Z' fill='%23050514' opacity='.85'/%3E%3C/svg%3E") 0 72% / 320px 120px repeat-x, radial-gradient(circle, rgb(255 255 255 / 0.8) 0 1px, transparent 1.5px) 0 0 / 97px 71px, radial-gradient(circle, rgb(255 255 255 / 0.48) 0 1px, transparent 1.5px) 41px 29px / 131px 109px, linear-gradient(#0a0a2a 0 72%, #1a2a1a 72%);
 }

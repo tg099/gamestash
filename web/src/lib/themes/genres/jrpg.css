@@ -6,30 +6,35 @@
 	--z-title-weight: 400;
 	--z-caps: 'DotGothic16', system-ui, sans-serif;
 	--z-caps-weight: 400;
-	--z-caps-color: #ffffff;
-	--z-caps-shadow: 2px 2px 0 #10184a;
-	--z-foot-color: #ffffff;
-	--z-foot-shadow: 1px 1px 0 #10184a;
-	--z-head-color: #ffffff;
+	--z-caps-color: #0e1c52;
+	--z-caps-shadow: 0 1px 0 rgb(255 255 255 / 0.55);
+	--z-foot-color: #0e1c52;
+	--z-foot-shadow: 0 1px 0 rgb(255 255 255 / 0.45);
+	--z-head-color: #0c1848;
 	--z-bg: #8fc8ff;
 	--z-ink: #ffffff;
 	--z-line: #e8ecff;
-	--z-panel: #2a4fc8;
-	--z-tone: #1f3fa8;
-	--z-raised: rgb(255 255 255 / 0.12);
-	--z-panel-bg: linear-gradient(180deg, #3a6ae0 0%, #1f3fa8 100%);
+	--z-panel: #2248b8;
+	--z-tone: #1a3a9c;
+	--z-raised: rgb(255 255 255 / 0.14);
+	--z-panel-bg: linear-gradient(180deg, #2d59cf 0%, #173494 100%);
 	--accent: #ffe066;
 	--z-accent-ink: #10184a;
+	--z-accent-text: #ffe47a;
+	--z-green-text: #7ef4ae;
+	--z-red-text: #ffd4d6;
+	--z-orange-text: #ffd07a;
 	--z-radius: 8px;
 	--z-frame: inset 0 0 0 2px #e8ecff, inset 0 0 0 3px #7080c8, 0 4px 0 rgb(16 24 74 / 0.35);
-	--z-body-glow: 2px 2px 0 rgb(0 0 0 / 0.45);
-	--z-title-color: #ffffff;
-	--z-title-shadow: 3px 3px 0 #10184a;
+	--z-body-glow: 1px 1px 0 rgb(0 0 0 / 0.4);
+	--z-title-color: #0a1442;
+	--z-title-shadow: 0 2px 0 rgb(255 255 255 / 0.65);
+	--z-hud-bg: linear-gradient(180deg, #274ec0 0%, #142d86 100%);
 	--z-hud-ink: #ffffff;
-	--z-hud-ink-2: #c8d4ff;
-	--z-sel-bg: rgb(255 255 255 / 0.18);
+	--z-hud-ink-2: #dce6ff;
+	--z-sel-bg: rgb(16 24 74 / 0.62);
 	--z-sel-ink: #ffe066;
-	--z-sel-frame: inset 0 0 0 1px rgb(255 224 102 / 0.6);
+	--z-sel-frame: inset 0 0 0 1px rgb(255 224 102 / 0.7);
 	--z-btn-bg: #ffe066;
 	--z-btn-ink: #10184a;
 	--z-btn-frame: inset 0 0 0 2px #ffffff;
@@ -37,13 +42,26 @@
 		radial-gradient(60px 22px at 18% 22%, #ffffff 98%, transparent 100%),
 		radial-gradient(44px 18px at 22% 19%, #ffffff 98%, transparent 100%),
 		radial-gradient(70px 24px at 78% 14%, #ffffff 98%, transparent 100%),
-		linear-gradient(#8fc8ff 0%, #c8e8ff 58%, #9ad07a 58.5%, #6ab04a 100%);
+		linear-gradient(#8fc8ff 0%, #c8e8ff 58%, #9ad07a 58.5%, #78ba56 100%);
 }
 :root[data-look='jrpg'][data-scheme='dark'] {
 	--z-bg: #05081a;
 	--z-panel: #1a2890;
 	--z-tone: #101a6a;
 	--z-panel-bg: linear-gradient(180deg, #2a3fbf 0%, #101a6a 100%);
+	--z-title-color: #ffffff;
+	--z-title-shadow: 3px 3px 0 #0a103a;
+	--z-head-color: #ffffff;
+	--z-caps-color: #ffe066;
+	--z-caps-shadow: 2px 2px 0 #0a103a;
+	--z-foot-color: #d4e0ff;
+	--z-foot-shadow: 1px 1px 0 #0a103a;
+	--z-hud-bg: linear-gradient(180deg, #2438ad 0%, #101a6a 100%);
+	--z-hud-ink: #ffffff;
+	--z-hud-ink-2: #d0dcff;
+	--z-sel-bg: rgb(8 12 48 / 0.68);
+	--z-sel-ink: #ffe066;
+	--z-accent-text: #ffe066;
 	--z-backdrop:
 		radial-gradient(circle, #ffffff 0 1px, transparent 1.5px) 0 0 / 89px 71px,
 		radial-gradient(circle, rgb(255 240 180 / 0.8) 0 1.5px, transparent 2px) 30px 40px / 157px 131px,
