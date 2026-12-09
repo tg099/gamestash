@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { app } from '#lib/state.svelte.ts';
 	import Glyph, { type GlyphName } from './Glyph.svelte';
 	import { t } from './i18n.svelte.ts';
 	import { Spring } from './motion.ts';
@@ -8,6 +10,8 @@
 	let p = $state(0);
 	let shown = $state<{ text: string; icon: GlyphName; tone: string; undo?: () => void } | null>(null);
 	const spring = new Spring(0, (v) => (p = v), 0.002);
+	const withSide = $derived(!!app.user && !app.user.must_change_password);
+	onDestroy(() => spring.stop());
 
 	$effect(() => {
 		const cur = ui.toast;
@@ -18,20 +22,22 @@
 	});
 </script>
 
-<div class="toast-wrap" role="status" aria-live="polite">
+<div class="toast-wrap" class:with-side={withSide} role="status" aria-live="polite">
 	{#if shown}
 		<div class="toast glass strong" class:fault={shown.tone === 'fault'} style:--p={p}>
-			<button class="msg" onclick={() => (ui.toast = null)}>
+			<button type="button" class="msg" onclick={() => (ui.toast = null)}>
 				<Glyph name={shown.icon} size={18} weight={2.4} />
 				<span>{shown.text}</span>
 			</button>
 			{#if shown.undo}
 				<button
+					type="button"
 					class="undo lq"
 					onclick={() => {
-						shown?.undo?.();
+						const undo = shown?.undo;
 						ui.toast = null;
-						ui.say(t('toast.undone'), 'undo', 'info');
+						undo?.();
+						if (ui.toast === null) ui.say(t('toast.undone'), 'undo', 'info');
 					}}><Glyph name="undo" size={16} weight={2.4} /> {t('common.undo')}</button
 				>
 			{/if}
@@ -48,13 +54,18 @@
 		z-index: 500;
 		display: flex;
 		justify-content: center;
+		padding: 0 12px;
 		pointer-events: none;
+	}
+	.toast-wrap.with-side {
+		left: var(--side);
 	}
 	.toast {
 		pointer-events: auto;
 		display: flex;
 		align-items: center;
 		gap: 6px;
+		max-width: 100%;
 		padding: 6px 6px 6px 16px;
 		min-height: 48px;
 		border-radius: 999px;
@@ -67,6 +78,7 @@
 		color: var(--red);
 	}
 	.msg {
+		min-width: 0;
 		text-align: left;
 		display: flex;
 		align-items: center;
@@ -74,6 +86,8 @@
 		padding-right: 12px;
 	}
 	.undo {
+		flex: none;
+		white-space: nowrap;
 		display: flex;
 		align-items: center;
 		gap: 4px;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { api, post } from '#lib/api.ts';
 	import { serviceName } from '#lib/format.ts';
 	import Glyph from '../Glyph.svelte';
@@ -56,12 +57,27 @@
 
 	// "test from this PC": the browser loads a game name; Gamestash notes it if the PC's DNS sent it there
 	let pc = $state<{ state: 'idle' | 'running' | 'ok' | 'bad'; ip?: string; url?: string; nonce?: string }>({ state: 'idle' });
+	let pcRun = 0;
+	let alive = true;
+	onDestroy(() => {
+		alive = false;
+		pcRun++;
+	});
+	$effect(() => {
+		if (!active) {
+			pcRun++;
+			if (pc.state === 'running') pc = { state: 'idle' };
+		}
+	});
 	async function pcWait(nonce: string, url: string) {
+		const runId = ++pcRun;
 		pc = { state: 'running', url, nonce };
 		for (let i = 0; i < 16; i++) {
 			await new Promise((r) => setTimeout(r, 750));
+			if (!alive || runId !== pcRun) return;
 			try {
 				const r = await api<{ seen: boolean; client: string | null }>(`/api/admin/dns-check/pc/${nonce}`);
+				if (!alive || runId !== pcRun) return;
 				if (r.seen) {
 					pc = { state: 'ok', ip: r.client ?? '' };
 					return;
@@ -70,7 +86,7 @@
 				break;
 			}
 		}
-		pc = { state: 'bad', url, nonce };
+		if (alive && runId === pcRun) pc = { state: 'bad', url, nonce };
 	}
 	async function pcTest() {
 		if (pc.state === 'running') return;
@@ -120,12 +136,12 @@
 					<div class="group">
 						<label class="cell">
 							<span class="lbl">{t('extras.d.server')}</span>
-							<input class="in mono" bind:value={f.dns_server} placeholder={t('extras.d.serverPh')} inputmode="decimal" autocomplete="off" spellcheck="false" />
+							<input class="in mono" bind:value={f.dns_server} placeholder={t('extras.d.serverPh')} autocomplete="off" spellcheck="false" />
 						</label>
 						{#if !embedded}
 							<label class="cell">
 								<span class="lbl">{t('extras.d.ip')}</span>
-								<input class="in mono" bind:value={f.gamestash_ip} placeholder={form.guess_ip ?? t('extras.d.ipPh')} inputmode="decimal" autocomplete="off" spellcheck="false" />
+								<input class="in mono" bind:value={f.gamestash_ip} placeholder={form.guess_ip ?? t('extras.d.ipPh')} autocomplete="off" spellcheck="false" />
 							</label>
 						{/if}
 						{#if technitium}

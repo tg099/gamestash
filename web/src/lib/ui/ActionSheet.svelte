@@ -8,7 +8,7 @@
 
 <script lang="ts">
 	import { t } from './i18n.svelte.ts';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { Spring } from './motion.ts';
 	import { nav, pages } from './ui.svelte.ts';
 
@@ -27,6 +27,7 @@
 	let first: HTMLButtonElement | undefined = $state();
 	let restore: HTMLElement | null = null;
 	const spring = new Spring(0, (v) => (p = v), 0.002);
+	onDestroy(() => spring.stop());
 	// two of these can be mounted (the app's and the queue's): ids of their own
 	const uid = $props.id();
 

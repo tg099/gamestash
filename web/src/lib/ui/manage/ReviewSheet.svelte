@@ -84,7 +84,7 @@
 									{#if sp}<SpeedTag speed={sp} />{/if}
 									<span class="chev"><Glyph name="chevronRight" size={18} weight={2.4} /></span>
 								{:else}
-									<Switch checked={!kept.has(keyOf(x))} label={t('manage.reviewPick', { name: itemLabel(x.service, x.item) })} onchange={(v) => toggle(x, v)} />
+									<Switch bind:checked={() => !kept.has(keyOf(x)), (v) => toggle(x, v)} label={t('manage.reviewPick', { name: itemLabel(x.service, x.item) })} />
 								{/if}
 							</div>
 						</li>

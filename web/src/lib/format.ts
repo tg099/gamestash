@@ -38,7 +38,7 @@ const nf = (n: number, digits: number) => n.toLocaleString(i18n.locale, { maximu
 
 /** bytes in decimal units like Windows and Steam show them: 812 MB, 1,4 GB, 1,62 TB */
 export function bytes(n: number | null | undefined): string {
-	const v = n ?? 0;
+	const v = Math.max(0, n ?? 0);
 	if (v < 1e6) return `${nf(v / 1e3, 0)} KB`;
 	if (v < 1e9) return `${nf(v / 1e6, v < 1e7 ? 1 : 0)} MB`;
 	if (v < 1e12) return `${nf(v / 1e9, v < 1e10 ? 2 : 1)} GB`;
@@ -57,9 +57,11 @@ export const mbit = (bytesPerSecond: number) => `${nf((bytesPerSecond * 8) / 1e6
 
 /** waiting time saved: 25 Min., 3,5 Std., 2,1 Tage */
 export function waited(seconds: number): string {
-	if (seconds < 3600) return t('dur.min', { n: nf(Math.max(1, Math.round(seconds / 60)), 0) });
-	if (seconds < 86400 * 2) return t('dur.h', { n: nf(seconds / 3600, seconds < 36000 ? 1 : 0) });
-	return t('dur.d', { n: nf(seconds / 86400, 1) });
+	const s = Math.max(0, seconds);
+	const mins = Math.max(1, Math.round(s / 60));
+	if (mins < 60) return t('dur.min', { n: nf(mins, 0) });
+	if (s < 86400 * 2) return t('dur.h', { n: nf(s / 3600, s < 36000 ? 1 : 0) });
+	return t('dur.d', { n: nf(s / 86400, 1) });
 }
 
 /**

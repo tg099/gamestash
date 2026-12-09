@@ -5,6 +5,10 @@
 
 	const sources = $derived((wide ? [game.header_image, game.capsule] : [game.capsule, game.header_image]).filter((x): x is string => !!x));
 	let failed = $state(0);
+	$effect(() => {
+		sources;
+		failed = 0;
+	});
 	const src = $derived(sources[failed]);
 	// a wide header shown in a portrait frame sits in the middle, on a blurred copy of itself
 	const letterbox = $derived(!wide && src !== undefined && src === game.header_image);

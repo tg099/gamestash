@@ -62,7 +62,7 @@
 	});
 </script>
 
-<Sheet bind:open={extras.reviewOpen} label={t('extras.r.title')}>
+<Sheet bind:open={extras.reviewOpen} label={t('extras.r.title')} onclosed={() => (loaded = '')}>
 	{#snippet header()}
 		<SheetBar title={t('extras.r.title')} />
 	{/snippet}
@@ -87,8 +87,8 @@
 						<p class="num-xl">{bytes(r.hit)}</p>
 						<p class="lead"><span class="strong">{t('extras.r.fromCache')}</span> · {t('extras.r.fromCacheText')}</p>
 						<div class="split" role="img" aria-label={t('extras.r.share', { share: percent(r.hit, total) })}>
-							<span class="hit" style:flex-grow={r.hit}></span>
-							<span class="miss" style:flex-grow={r.miss}></span>
+							{#if r.hit > 0}<span class="hit" style:flex-grow={r.hit}></span>{/if}
+							{#if r.miss > 0}<span class="miss" style:flex-grow={r.miss}></span>{/if}
 						</div>
 						<div class="legend t-foot t-2">
 							<span><i class="sw hit"></i>{t('extras.r.share', { share: percent(r.hit, total) })}</span>

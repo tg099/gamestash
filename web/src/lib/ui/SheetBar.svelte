@@ -138,10 +138,15 @@
 		color: var(--label-3);
 	}
 	.here {
-		flex: 0 1 auto;
+		flex: 0 2 auto;
 		min-width: 0;
 		font-weight: 600;
 		transition: opacity 200ms var(--ease);
+	}
+	.here.hidden {
+		flex: 0 0 0;
+		max-width: 0;
+		pointer-events: none;
 	}
 
 	/* a confirm that can't be used yet: plain and quiet, not a faded tint */

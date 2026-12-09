@@ -34,7 +34,7 @@
 						<span class="b strong">{t('prefill.gm.title')}</span>
 						<span class="b t-foot t-2">{gm?.active ? t('prefill.gm.onBy', { who: whoPlays(gm) }) : t('prefill.gm.offLong')}</span>
 					</span>
-					<Switch checked={!!gm?.active} label={t('prefill.gm.title')} onchange={toggle} />
+					<Switch bind:checked={() => !!gm?.active, toggle} label={t('prefill.gm.title')} />
 				</div>
 			{/if}
 			{#if first}

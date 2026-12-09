@@ -40,7 +40,7 @@
 				<span class="b">{t('steam.g.follow')}</span>
 				<span class="b t-foot t-2">{follow ? t(textOf(mode), { n: days }) : t('steam.g.followOff')}</span>
 			</span>
-			<Switch checked={follow} label={t('steam.g.follow')} onchange={onfollow} />
+			<Switch bind:checked={() => follow, onfollow} label={t('steam.g.follow')} />
 		</div>
 		{#if follow}
 			<button class="cell" aria-expanded={picking} onclick={() => (picking = !picking)}>

@@ -50,7 +50,7 @@
 		<div class="group">
 			<div class="cell">
 				<span class="grow"><span class="b">{t('steam.set.autoApprove')}</span><span class="b t-foot t-2">{t('steam.set.autoApproveText')}</span></span>
-				<Switch checked={s.defaults.auto_approve} label={t('steam.set.autoApprove')} onchange={(v) => steamSettings.save({ auto_approve: v })} />
+				<Switch bind:checked={() => s.defaults.auto_approve, (v) => steamSettings.save({ auto_approve: v })} label={t('steam.set.autoApprove')} />
 			</div>
 			<label class="cell">
 				<span class="grow">{t('steam.set.defaultQuota')}</span>

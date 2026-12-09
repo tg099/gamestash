@@ -38,7 +38,7 @@
 			{#each switches as sw (sw.key)}
 				<div class="cell">
 					<span class="grow"><span class="b">{t(sw.label)}</span><span class="b t-foot t-2">{t(sw.text)}</span></span>
-					<Switch checked={s.defaults[sw.key]} label={t(sw.label)} onchange={(v) => steamSettings.save({ [sw.key]: v })} />
+					<Switch bind:checked={() => s.defaults[sw.key], (v) => steamSettings.save({ [sw.key]: v })} label={t(sw.label)} />
 				</div>
 			{/each}
 		</div>

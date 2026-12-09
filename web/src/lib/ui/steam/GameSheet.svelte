@@ -497,7 +497,7 @@
 								{#each ownedDlcs as x (x.app_id)}
 									<li class="cell">
 										<span class="grow">{x.name}</span>
-										<Switch checked={x.selected} label={x.name} onchange={(v) => toggleDlc(x.app_id, v)} />
+										<Switch bind:checked={() => x.selected, (v) => toggleDlc(x.app_id, v)} label={x.name} />
 									</li>
 								{/each}
 							</ul>

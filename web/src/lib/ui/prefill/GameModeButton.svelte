@@ -52,7 +52,7 @@
 				{gm?.active ? whoPlays(gm) : t('prefill.gm.offShort')}
 			</span>
 		</span>
-		<Switch checked={!!gm?.active} label={t('prefill.gm.title')} onchange={toggle} />
+		<Switch bind:checked={() => !!gm?.active, toggle} label={t('prefill.gm.title')} />
 	</div>
 </div>
 

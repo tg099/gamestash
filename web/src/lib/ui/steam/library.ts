@@ -108,7 +108,8 @@ export async function readLibrary(picked: FileList): Promise<InstalledGame[]> {
 			continue;
 		}
 		// …/steamapps/common/<game>/<path inside the game>
-		const at = parts.findIndex((p) => p.toLowerCase() === 'common');
+		let at = parts.findIndex((p, i) => p.toLowerCase() === 'common' && i > 0 && parts[i - 1].toLowerCase() === 'steamapps');
+		if (at < 0) at = parts.findIndex((p) => p.toLowerCase() === 'common');
 		if (at < 0 || parts.length < at + 3) continue;
 		const key = parts.slice(0, at + 2).join('/').toLowerCase();
 		let files = folders.get(key);
@@ -124,7 +125,8 @@ export async function readLibrary(picked: FileList): Promise<InstalledGame[]> {
 			/* unreadable: skipped */
 		}
 		if (!acf) continue;
-		const files = folders.get(`${m.dir}/common/${acf.installdir}`.toLowerCase());
+		const dir = acf.installdir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+		const files = folders.get(`${m.dir}/common/${dir}`.toLowerCase());
 		if (files?.size) games.push({ ...acf, files });
 	}
 	return games;

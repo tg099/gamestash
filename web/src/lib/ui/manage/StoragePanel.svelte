@@ -99,7 +99,7 @@
 							<span class="t-sub t-2">{t('manage.ofLimit', { limit: bytes(st.limit_bytes) })}</span>
 						</p>
 						<div class="meter" class:warn={fill > 0.9} role="meter" aria-valuemin="0" aria-valuemax={st.limit_bytes} aria-valuenow={st.used_bytes} aria-label={t('manage.ofLimit', { limit: bytes(st.limit_bytes) })} title={percent(st.used_bytes, st.limit_bytes)}>
-							<span style:width="{Math.min(100, fill * 100)}%"></span>
+							<span style:width={fill > 0 ? `max(4px, ${Math.min(100, fill * 100)}%)` : '0'}></span>
 						</div>
 						<p class="t-foot t-2">{t('manage.disk', { free: bytes(st.disk_free), total: bytes(st.disk_total) })}</p>
 					</div>
@@ -125,7 +125,7 @@
 					<div class="group">
 						<div class="cell">
 							<span class="grow">{t('manage.tidy.auto')}</span>
-							<Switch checked={st.tidy.auto} label={t('manage.tidy.auto')} onchange={setAuto} />
+							<Switch bind:checked={() => st.tidy.auto, setAuto} label={t('manage.tidy.auto')} />
 						</div>
 						<button class="cell" onclick={() => manage.tidyNow()} disabled={tidying}>
 							<span class="grow">
@@ -268,7 +268,6 @@
 	.meter span {
 		display: block;
 		height: 100%;
-		min-width: 4px;
 		border-radius: 999px;
 		background: var(--accent);
 	}

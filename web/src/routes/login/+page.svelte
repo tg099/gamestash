@@ -46,7 +46,7 @@
 		<Field label={t('users.username')} bind:value={username} autocomplete="username" />
 		<Field label={t('auth.password')} type="password" bind:value={password} autocomplete="current-password" />
 		{#if error}<p class="err" role="alert">{error}</p>{/if}
-		<button class="pb glass tint lq" disabled={busy || !username || !password}>{busy ? t('auth.signingIn') : t('auth.signin')}</button>
+		<button class="pb glass tint lq" disabled={busy || !username.trim() || !password}>{busy ? t('auth.signingIn') : t('auth.signin')}</button>
 		<p class="t-foot t-2 note">{t('auth.noAccount')}</p>
 	</form>
 </AuthPage>

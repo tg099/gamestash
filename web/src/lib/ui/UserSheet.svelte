@@ -164,7 +164,7 @@
 	{/snippet}
 	<div class="wrap">
 		<div class="me">
-			<span class="av uav" style:--uh={userHue(user?.id ?? (username || 'new'))}>{(name || '?').charAt(0).toUpperCase()}</span>
+			<span class="av uav" style:--uh={userHue(user?.id ?? (username || 'new'))}>{(name.trim() || '?').charAt(0).toUpperCase()}</span>
 			<p class="t-sub t-2">
 				{#if user}{user.must_change_password ? t('users.neverSignedIn') : t('users.seen', { ago: ago(user.last_seen_at) })}
 				{:else}{t('users.startPwBefore')}{/if}

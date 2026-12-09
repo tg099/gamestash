@@ -14,7 +14,7 @@
 	import { LOOKS, LOOK_LIST } from '#lib/themes/looks.ts';
 	import ThemePicker from '../ThemePicker.svelte';
 	import UsersPanel from '../UsersPanel.svelte';
-	import { i18n, t, type Key, type LangPref } from '../i18n.svelte.ts';
+	import { i18n, t, type Key } from '../i18n.svelte.ts';
 	import { ago, nav, pages, ui, userHue } from '../ui.svelte.ts';
 	import DnsPanel from '../extras/DnsPanel.svelte';
 	import HaPanel from '../extras/HaPanel.svelte';
@@ -132,12 +132,23 @@
 			stick = Math.max(0, Math.floor(rest + (parseFloat(getComputedStyle(l).marginTop) || 0)));
 			listMax = Math.max(160, sc.clientHeight - padTop - padBottom - stick);
 		};
+		let raf = 0;
+		const schedule = () => {
+			if (raf) return;
+			raf = requestAnimationFrame(() => {
+				raf = 0;
+				fit();
+			});
+		};
 		fit();
-		const ro = new ResizeObserver(fit);
+		const ro = new ResizeObserver(schedule);
 		ro.observe(sc);
 		const head = sc.querySelector('.large');
 		if (head) ro.observe(head);
-		return () => ro.disconnect();
+		return () => {
+			if (raf) cancelAnimationFrame(raf);
+			ro.disconnect();
+		};
 	});
 
 	// small hints in the list: what needs a look
@@ -172,12 +183,6 @@
 			}
 		};
 	}
-
-	// ------------------------------------------------------------ look
-	let lang = $state<LangPref>(i18n.pref);
-	$effect(() => {
-		if (lang !== i18n.pref) ui.setLang(lang);
-	});
 
 	// ------------------------------------------------------------ updates: one platform at a time
 	type Plat = 'steam' | 'epicgames' | 'uplay' | 'blizzard' | 'riot';
@@ -241,7 +246,7 @@
 		<section class="section">
 			<div class="group">
 				<div class="cell me">
-					<span class="avatar uav" aria-hidden="true" style:--uh={userHue(me.id)}>{(me.display_name || '?').charAt(0).toUpperCase()}</span>
+					<span class="avatar uav" aria-hidden="true" style:--uh={userHue(me.id)}>{(me.display_name.trim() || '?').charAt(0).toUpperCase()}</span>
 					<span class="grow">
 						<input class="name" bind:value={name} onblur={saveName} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} maxlength="60" aria-label={t('account.name')} title={t('set.you.rename')} />
 						<span class="b t-foot t-2">@{me.username} · {me.is_admin ? t('users.admin') : t('users.user')}</span>
@@ -289,7 +294,7 @@
 				<div class="section-head"><span class="caps">{t('account.language')}</span></div>
 				<div class="group pad">
 					<Segmented
-						bind:value={lang}
+						bind:value={() => i18n.pref, (v) => ui.setLang(v)}
 						label={t('account.language')}
 						options={[
 							{ value: 'system', label: t('lang.system') },
@@ -524,6 +529,10 @@
 	@media (max-width: 720px) {
 		.pane {
 			margin: 8px 16px 0;
+		}
+		.plat :global(.segc button) {
+			padding: 0 2px;
+			font-size: var(--f-foot);
 		}
 	}
 

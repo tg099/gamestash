@@ -9,20 +9,34 @@ export function steady(node: HTMLElement) {
 	let width = -1;
 	let words = wording(node);
 	let tallest = 0;
+	let raf = 0;
+	let nextMin: string | null = null;
+	const schedule = (value: string) => {
+		nextMin = value;
+		if (raf) return;
+		raf = requestAnimationFrame(() => {
+			raf = 0;
+			if (nextMin !== null) {
+				node.style.minHeight = nextMin;
+				nextMin = null;
+			}
+		});
+	};
 	const reset = () => {
 		tallest = 0;
-		node.style.minHeight = '';
+		schedule('');
 	};
 	const ro = new ResizeObserver(() => {
 		const w = node.offsetWidth;
 		if (w !== width) {
 			width = w;
 			reset();
+			return;
 		}
 		const h = node.offsetHeight;
 		if (h > tallest) {
 			tallest = h;
-			node.style.minHeight = `${h}px`;
+			schedule(`${h}px`);
 		}
 	});
 	const mo = new MutationObserver(() => {
@@ -30,14 +44,12 @@ export function steady(node: HTMLElement) {
 		if (next === words) return;
 		words = next;
 		reset();
-		const h = node.offsetHeight;
-		tallest = h;
-		node.style.minHeight = `${h}px`;
 	});
 	ro.observe(node);
 	mo.observe(node, { characterData: true, childList: true, subtree: true });
 	return {
 		destroy: () => {
+			if (raf) cancelAnimationFrame(raf);
 			ro.disconnect();
 			mo.disconnect();
 		}

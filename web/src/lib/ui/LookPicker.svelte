@@ -48,12 +48,12 @@
 		<input type="search" bind:value={query} placeholder={t('look.search')} aria-label={t('look.search')} />
 	</label>
 	<div class="chips" role="radiogroup" aria-label={t('look.cats')}>
-		<button class="chip" role="radio" aria-checked={only === 'all'} onclick={() => (only = 'all')}>
+		<button type="button" class="chip" role="radio" aria-checked={only === 'all'} onclick={() => (only = 'all')}>
 			{t('look.all')} <span class="n">{found.length}</span>
 		</button>
 		{#each CATS as c (c.id)}
 			{#if count(c.id) > 0 || only === c.id}
-				<button class="chip" role="radio" aria-checked={only === c.id} onclick={() => (only = only === c.id ? 'all' : c.id)}>
+				<button type="button" class="chip" role="radio" aria-checked={only === c.id} onclick={() => (only = only === c.id ? 'all' : c.id)}>
 					{catLabel(c)} <span class="n">{count(c.id)}</span>
 				</button>
 			{/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, del, post } from '#lib/api.ts';
+	import { post } from '#lib/api.ts';
 	import { bytes, num } from '#lib/format.ts';
 	import Glyph from '../Glyph.svelte';
 	import Sheet from '../Sheet.svelte';
@@ -159,9 +159,6 @@
 		display: grid;
 		gap: 8px;
 		padding: 16px 20px;
-	}
-	.strong {
-		font-weight: 500;
 	}
 	.wide {
 		width: calc(100% - 32px);

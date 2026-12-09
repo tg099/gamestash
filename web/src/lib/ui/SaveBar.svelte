@@ -12,8 +12,8 @@
 	<div class="dock">
 		<div class="bar glass" role="region" aria-label={t('save.unsaved')}>
 			<span class="grow t-sub">{t('save.unsaved')}</span>
-			<button class="pb" onclick={onreset} disabled={busy}>{t('save.discard')}</button>
-			<button class="pb pb-fill" onclick={onsave} disabled={busy}>{busy ? t('save.saving') : t('common.save')}</button>
+			<button type="button" class="pb" onclick={onreset} disabled={busy}>{t('save.discard')}</button>
+			<button type="button" class="pb pb-fill" onclick={onsave} disabled={busy}>{busy ? t('save.saving') : t('common.save')}</button>
 		</div>
 	</div>
 {/if}

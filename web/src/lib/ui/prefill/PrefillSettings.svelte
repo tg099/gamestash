@@ -246,7 +246,7 @@
 					<span class="b">{t('prefill.daily.switch')}</span>
 					{#if d}<span class="b t-foot t-2">{t('prefill.daily.today', { amount: bytes(d.status.today ?? 0) })}</span>{/if}
 				</span>
-				<Switch checked={s.daily_gb != null} label={t('prefill.daily.switch')} onchange={setDaily} />
+				<Switch bind:checked={() => s?.daily_gb != null, setDaily} label={t('prefill.daily.switch')} />
 			</div>
 			{#if s.daily_gb != null}
 				<label class="cell">
@@ -268,7 +268,7 @@
 				</label>
 			{/if}
 		</div>
-		<p class="section-foot">{gbError ? t('err.prefill_daily_invalid') : t('prefill.daily.foot')}</p>
+		<p class="section-foot" class:warn={gbError}>{gbError ? t('err.prefill_daily_invalid') : t('prefill.daily.foot')}</p>
 	</section>
 
 	<section class="section">
@@ -277,7 +277,7 @@
 			{#each PRIO as p (p.key)}
 				<div class="cell">
 					<span class="grow"><span class="b">{t(p.label)}</span><span class="b t-foot t-2">{p.key === 'played' ? t('prefill.prio.playedFoot', { n: prio.played_days }) : t(p.foot)}</span></span>
-					<Switch checked={prio[p.key]} label={t(p.label)} onchange={(v) => setPrio({ [p.key]: v })} />
+					<Switch bind:checked={() => prio[p.key], (v) => setPrio({ [p.key]: v })} label={t(p.label)} />
 				</div>
 			{/each}
 			{#if prio.played}

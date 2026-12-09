@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The signed-in app: sidebar (desktop) or tab bar (phone) and one view per tab.
 	// Every place has a URL: /, /games, /downloads, /settings.
-	import { onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import Logo from '#lib/components/Logo.svelte';
 	import { app } from '#lib/state.svelte.ts';
@@ -52,6 +52,7 @@
 		},
 		0.002
 	);
+	onDestroy(() => lensSpring.stop());
 	const tabIndex = $derived(TABS.findIndex((x) => x.id === nav.tab));
 	let lensReady = false;
 	$effect(() => {
@@ -145,7 +146,7 @@
 				</nav>
 				<GameModeButton />
 				<button class="side-me" aria-current={nav.tab === 'settings' ? 'page' : undefined} onclick={() => nav.select('settings')}>
-					<span class="avatar uav" style:--uh={userHue(app.user?.id ?? 0)}>{app.user?.display_name.charAt(0).toUpperCase()}</span>
+					<span class="avatar uav" style:--uh={userHue(app.user?.id ?? 0)}>{(app.user?.display_name.trim() || '?').charAt(0).toUpperCase()}</span>
 					<span class="grow">
 						<span class="b clip">{app.user?.display_name}</span>
 						<span class="b t-foot t-2">{app.user?.is_admin ? t('users.admin') : t('users.user')}</span>

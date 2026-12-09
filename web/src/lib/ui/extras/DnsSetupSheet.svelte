@@ -273,7 +273,7 @@
 				<div class="group">
 					<label class="cell">
 						<span class="lbl">{t('dns.ip')}</span>
-						<input class="in mono" bind:value={ip} onchange={saveIp} placeholder={setup.guess_ip ?? '192.168.1.20'} inputmode="decimal" autocomplete="off" spellcheck="false" />
+						<input class="in mono" bind:value={ip} onchange={saveIp} placeholder={setup.guess_ip ?? '192.168.1.20'} autocomplete="off" spellcheck="false" />
 					</label>
 				</div>
 				<p class="section-foot">{t('dns.ipFoot')}</p>
@@ -285,7 +285,7 @@
 					<div class="group">
 						<div class="cell">
 							<span class="grow">{t('dns.ownOn')}</span>
-							<Switch checked={own.enabled} label={t('dns.ownOn')} onchange={(v) => !ownBusy && setOwn(v)} />
+							<Switch bind:checked={() => own.enabled, (v) => !ownBusy && setOwn(v)} label={t('dns.ownOn')} />
 						</div>
 						<label class="cell">
 							<span class="lbl">{t('dns.forwarders')}</span>

@@ -26,6 +26,8 @@ class AppState {
 			const s = await api<{ setup_needed: boolean; user: User | null }>('/api/auth/state');
 			this.setupNeeded = s.setup_needed;
 			if (s.user) await this.signedIn(s.user);
+		} catch (e) {
+			ui.fail(e);
 		} finally {
 			this.ready = true;
 		}

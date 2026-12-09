@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends string">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { Spring } from './motion.ts';
 
 	// Segmented control with a liquid lens: the thumb is a spring and stretches along its path
@@ -28,6 +28,7 @@
 		spring.set(idx);
 		ready = true;
 	});
+	onDestroy(() => spring.stop());
 	$effect(() => {
 		const i = idx;
 		if (ready) spring.to(i, { response: 0.36, damping: 0.78 });

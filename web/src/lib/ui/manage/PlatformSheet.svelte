@@ -81,7 +81,7 @@
 			{#if manage.items === null}
 				<div class="group"><p class="cell t-2">{t('manage.loading')}</p></div>
 			{:else if !shown.length}
-				<div class="group"><p class="cell t-2">{q ? t('manage.noMatch', { q }) : t('manage.emptyPlatform')}</p></div>
+				<div class="group"><p class="cell t-2">{q.trim() ? t('manage.noMatch', { q: q.trim() }) : t('manage.emptyPlatform')}</p></div>
 			{:else}
 				<ul class="group">
 					{#each shown.slice(0, limit) as it (it.key)}
@@ -107,7 +107,7 @@
 					{/if}
 				</ul>
 				<p class="section-foot">
-					{q ? t('manage.matches', { n: num(shown.length), of: num(all.length) }) : `${t('manage.platformFoot', { n: num(all.length), size: bytes(total) })}${service === 'steam' ? ` ${t('manage.platformFootSteam')}` : ''}`}
+					{q.trim() ? t('manage.matches', { n: num(shown.length), of: num(all.length) }) : `${t('manage.platformFoot', { n: num(all.length), size: bytes(total) })}${service === 'steam' ? ` ${t('manage.platformFootSteam')}` : ''}`}
 				</p>
 			{/if}
 		</div>

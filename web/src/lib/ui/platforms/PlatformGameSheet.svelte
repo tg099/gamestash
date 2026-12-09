@@ -198,10 +198,12 @@
 		}
 	}
 	const patch = (p: POverride) => save({ ...own, ...p });
-	function reset(...keys: (keyof POverride)[]) {
+	async function reset(...keys: (keyof POverride)[]) {
+		const wasKnown = known;
 		const o: POverride = { ...own };
 		for (const k of keys) delete o[k];
-		save(o);
+		await save(o);
+		if (keys.includes('choices') && wasKnown) await check();
 	}
 
 	// a choice shows at once; once saved, the size is worked out again for it (the file lists are cached by then)
@@ -230,6 +232,7 @@
 			await del(`/api/blizzard/products/${encodeURIComponent(g.id)}`);
 			platforms.gameOpen = false;
 			platforms.load(service);
+			platforms.loadBlizzardProducts();
 		} catch (e) {
 			ui.fail(e);
 		}

@@ -26,6 +26,6 @@ export function when(ts: number | null | undefined): string {
 	const d = new Date(ts * 1000);
 	const days = (d.getTime() - Date.now()) / 86400000;
 	const opts: Intl.DateTimeFormatOptions =
-		days < 6 ? { weekday: 'short', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+		Math.abs(days) < 6 ? { weekday: 'short', hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
 	return d.toLocaleString(i18n.locale, opts);
 }

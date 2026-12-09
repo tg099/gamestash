@@ -28,7 +28,7 @@
 	});
 
 	const value = $derived(parseDecimal(gb) * 1e9);
-	const valid = $derived(mode === 'auto' || (Number.isFinite(value) && value >= 1e9));
+	const valid = $derived(mode === 'auto' || (Number.isFinite(value) && value >= 1e9 && value <= 1e15));
 	const effective = $derived(st ? (mode === 'auto' ? (st.env_limit > 0 ? Math.min(st.env_limit, st.disk_limit) : st.disk_limit) : Math.min(value, st.disk_limit)) : 0);
 	const evicts = $derived(st && valid ? Math.max(0, st.used_bytes - effective * 0.97) : 0);
 	const error = $derived(mode === 'fixed' && gb && !valid ? t('manage.limitTooSmall') : '');

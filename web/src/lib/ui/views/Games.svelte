@@ -30,7 +30,10 @@
 			if (platform !== 'steam') platforms.load(platform);
 		};
 		manage.ondeleted.push(reload);
-		return () => manage.ondeleted.splice(manage.ondeleted.indexOf(reload), 1);
+		return () => {
+			const idx = manage.ondeleted.indexOf(reload);
+			if (idx >= 0) manage.ondeleted.splice(idx, 1);
+		};
 	});
 	onDestroy(() => steam.stop());
 
@@ -252,7 +255,7 @@
 		</div>
 
 		{#if shown.length === 0}
-			<div class="section"><p class="t-sub t-2 nothing">{query ? t('steam.noMatch', { q: query }) : t('steam.noneHere')}</p></div>
+			<div class="section"><p class="t-sub t-2 nothing">{query.trim() ? t('steam.noMatch', { q: query.trim() }) : t('steam.noneHere')}</p></div>
 		{:else if layout === 'grid'}
 			<div class="section wide">
 				<ul class="grid">

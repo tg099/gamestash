@@ -73,6 +73,7 @@
 	let pageEl: HTMLElement | undefined = $state();
 	let bodyEl: HTMLElement | undefined = $state();
 	let restoreFocus: HTMLElement | null = null;
+	let leaveTimer: ReturnType<typeof setTimeout> | null = null;
 	const rm = reducedMotion();
 
 	const spring = new Spring(0, (v) => (x = v));
@@ -116,6 +117,10 @@
 	});
 
 	async function present(v = 0) {
+		if (leaveTimer) {
+			clearTimeout(leaveTimer);
+			leaveTimer = null;
+		}
 		shown = true;
 		open = true;
 		leaving = false;
@@ -157,7 +162,11 @@
 		if (instant) return finish();
 		if (rm) {
 			leaving = true;
-			setTimeout(finish, 200);
+			if (leaveTimer) clearTimeout(leaveTimer);
+			leaveTimer = setTimeout(() => {
+				leaveTimer = null;
+				finish();
+			}, 200);
 			return;
 		}
 		// let go after a swipe: on out of the window; otherwise a short fade
@@ -165,6 +174,10 @@
 	}
 
 	function finish() {
+		if (leaveTimer) {
+			clearTimeout(leaveTimer);
+			leaveTimer = null;
+		}
 		if (shown) return;
 		spring.stop();
 		leaving = false;
@@ -175,6 +188,10 @@
 	}
 
 	onDestroy(() => {
+		if (leaveTimer) {
+			clearTimeout(leaveTimer);
+			leaveTimer = null;
+		}
 		spring.stop();
 		if (shown) pages.hide(id);
 		pages.remove(id);

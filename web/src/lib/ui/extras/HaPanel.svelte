@@ -57,7 +57,7 @@
 				await put<HaState>('/api/admin/homeassistant', {
 					enabled: f.enabled,
 					host: f.host,
-					port: Number(f.port) || 0,
+					port: Number.isInteger(Number(f.port)) ? Number(f.port) : 0,
 					tls: f.tls,
 					user: f.user,
 					password: secretOut(f.password, f.cleared),

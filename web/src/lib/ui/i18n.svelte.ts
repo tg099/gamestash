@@ -26,7 +26,7 @@ class I18n {
 	system = $state<Lang>(detect());
 	lang = $derived<Lang>(this.pref === 'system' ? this.system : this.pref);
 	/** BCP 47 locale for dates and numbers */
-	locale = $derived(this.lang === 'de' ? 'de-DE' : navigator.language?.toLowerCase().startsWith('en') ? navigator.language : 'en-GB');
+	locale = $derived(this.lang === 'de' ? 'de-DE' : typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('en') ? navigator.language : 'en-GB');
 
 	set(p: LangPref) {
 		this.pref = p === 'de' || p === 'en' ? p : 'system';

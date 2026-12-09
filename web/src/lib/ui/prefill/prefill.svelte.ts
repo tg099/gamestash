@@ -297,7 +297,7 @@ export function openJob(service: string, gameId: string | number): Job | null {
 
 /** progress of a job, 0…1 */
 export const progress = (j: Job) =>
-	j.bytes_total > 0 ? Math.min(1, j.bytes_done / j.bytes_total) : j.items_total > 0 ? j.items_done / j.items_total : 0;
+	Math.max(0, Math.min(1, j.bytes_total > 0 ? j.bytes_done / j.bytes_total : j.items_total > 0 ? j.items_done / j.items_total : 0));
 
 /** a game's download in a few words: "Lädt · 45 %", "Update wartet · 12 %", "Angehalten" */
 export function jobLine(j: Job): string {

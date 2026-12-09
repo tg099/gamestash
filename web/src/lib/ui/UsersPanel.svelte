@@ -19,7 +19,7 @@
 				{#each users.list as u (u.id)}
 					<li>
 						<button class="cell" style:--inset="56px" onclick={() => ui.editUser(u.id)}>
-							<span class="av uav" style:--uh={userHue(u.id)} aria-hidden="true">{u.display_name.charAt(0).toUpperCase()}</span>
+							<span class="av uav" style:--uh={userHue(u.id)} aria-hidden="true">{(u.display_name.trim() || '?').charAt(0).toUpperCase()}</span>
 							<span class="grow">
 								<span class="b name">
 									<span class="clip">{u.display_name}</span>{#if u.id === app.user?.id}<span class="you">({t('users.you')})</span>{/if}

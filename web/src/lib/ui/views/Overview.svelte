@@ -101,7 +101,7 @@
 						aria-label={t('home.storedOf', { limit: bytes(s.limit_bytes) })}
 						title={percent(s.used_bytes, s.limit_bytes)}
 					>
-						<span style:width="{Math.min(100, fill * 100)}%"></span>
+						<span style:width={fill > 0 ? `max(4px, ${Math.min(100, fill * 100)}%)` : '0'}></span>
 					</div>
 					<p class="sub">{t('home.storedOf', { limit: bytes(s.limit_bytes) })}</p>
 				</div>
@@ -218,7 +218,7 @@
 									<span class="b clip mono host">{u.host}</span>
 									<span class="b t-foot t-2">{t('unknown.meta', { size: bytes(u.bytes), ago: ago(u.last_seen) })}</span>
 								</span>
-								<Switch checked={u.cache} label={t('unknown.cache', { host: u.host })} onchange={(v) => toggleUnknown(u.host, v)} />
+								<Switch bind:checked={() => u.cache, (v) => toggleUnknown(u.host, v)} label={t('unknown.cache', { host: u.host })} />
 							</div>
 						</li>
 					{/each}
@@ -313,7 +313,6 @@
 	.meter span {
 		display: block;
 		height: 100%;
-		min-width: 4px;
 		border-radius: 999px;
 		background: var(--accent);
 	}

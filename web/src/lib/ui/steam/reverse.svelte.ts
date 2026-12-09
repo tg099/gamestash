@@ -230,8 +230,10 @@ async function status(session: string, signal: AbortSignal): Promise<Status | nu
 		try {
 			return await api<Status>(`/api/steam/reverse/${session}`);
 		} catch (e) {
-			// only a lost session starts over: a hiccup (server busy, network) is asked again
-			if ((e as { status?: number }).status === 404) return null;
+			// only a lost session starts over; auth loss stops the run
+			const st = (e as { status?: number }).status;
+			if (st === 404) return null;
+			if (st === 401 || st === 403) throw new Stopped();
 			await sleep(3000, signal);
 		}
 	}

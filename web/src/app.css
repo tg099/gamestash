@@ -979,6 +979,9 @@ a.cell:active {
 	color: var(--label);
 	font: inherit;
 }
+.cell .in.mono {
+	font-size: var(--f-sub);
+}
 .cell .in::placeholder {
 	color: var(--label-3);
 }

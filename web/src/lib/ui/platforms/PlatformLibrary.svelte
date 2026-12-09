@@ -151,7 +151,7 @@
 	</div>
 
 	{#if shown.length === 0}
-		<div class="section"><p class="t-sub t-2 nothing">{query ? t('plat.noMatch', { q: query }) : t('plat.noneHere')}</p></div>
+		<div class="section"><p class="t-sub t-2 nothing">{query.trim() ? t('plat.noMatch', { q: query.trim() }) : t('plat.noneHere')}</p></div>
 	{:else if layout === 'grid'}
 		<div class="section wide">
 			<ul class="grid">
