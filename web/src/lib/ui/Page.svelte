@@ -111,7 +111,7 @@
 		<!-- nothing but a soft edge under what floats at the top, once content slides beneath it -->
 		<span class="top-edge" class:on={solid} style:height="calc(var(--safe-top) + {top + 24}px)" aria-hidden="true"></span>
 	{/if}
-	<div class="scroller" bind:this={scroller} {onscroll} style:padding-top={padTop}>
+	<div class="scroller" class:scrolled={solid || (!large && !hero)} class:pinned={!!pin} style:--pin={pin} bind:this={scroller} {onscroll} style:padding-top={padTop}>
 		{#if hero}
 			{@render hero()}
 		{:else if large}

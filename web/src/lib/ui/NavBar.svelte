@@ -22,7 +22,7 @@
 </script>
 
 <div class="navbar" class:solid>
-	<span class="edge" aria-hidden="true" style:left={edge}></span>
+	<span class="edge" class:pinned={!!edge} aria-hidden="true" style:--edge-left={edge}></span>
 	<div class="nb-row">
 		<div class="lead">
 			{#if back}
@@ -65,6 +65,17 @@
 	}
 	.solid .edge {
 		opacity: 1;
+	}
+	.edge.pinned {
+		left: calc(var(--edge-left) - 16px);
+		-webkit-mask-image:
+			linear-gradient(to bottom, #000 calc(100% - 40px), transparent),
+			linear-gradient(to right, transparent, #000 28px);
+		-webkit-mask-composite: source-in;
+		mask-image:
+			linear-gradient(to bottom, #000 calc(100% - 40px), transparent),
+			linear-gradient(to right, transparent, #000 28px);
+		mask-composite: intersect;
 	}
 	.nb-row {
 		position: relative;

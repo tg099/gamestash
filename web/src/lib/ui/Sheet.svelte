@@ -291,7 +291,7 @@
 		ontouchcancel={tend}
 	>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="scroller" bind:this={bodyEl} onscroll={() => (scrollY = bodyEl?.scrollTop ?? 0)}>
+		<div class="scroller" class:scrolled={scrollY > 2} bind:this={bodyEl} onscroll={() => (scrollY = bodyEl?.scrollTop ?? 0)}>
 			<div class="col">
 				{#if !ownTitle}<h1 class="t-large ptitle" bind:this={titleEl}>{title}</h1>{/if}
 				{@render children?.()}

@@ -140,6 +140,52 @@
 	background-attachment: fixed;
 }
 
+/* scroll fades on custom themes: dissolve scrolling content into the real backdrop instead
+   of painting a flat --bg glass wash over gradients, clouds or scenes */
+:root[data-look] :is(.navbar .edge, .head .edge, .top-edge, .dock-edge) {
+	display: none;
+}
+:root[data-look] .scroller.scrolled {
+	-webkit-mask-image: linear-gradient(
+		to bottom,
+		transparent calc(var(--safe-top) + var(--bar) - 22px),
+		#000 calc(var(--safe-top) + var(--bar) + 6px)
+	);
+	mask-image: linear-gradient(
+		to bottom,
+		transparent calc(var(--safe-top) + var(--bar) - 22px),
+		#000 calc(var(--safe-top) + var(--bar) + 6px)
+	);
+}
+@media (min-width: 721px) {
+	:root[data-look] .scroller.scrolled.pinned {
+		-webkit-mask-image:
+			linear-gradient(to right, #000 0, #000 calc(var(--side) + var(--pin) - 16px), transparent calc(var(--side) + var(--pin) + 8px)),
+			linear-gradient(to bottom, transparent 0, #000 56px);
+		-webkit-mask-composite: source-over;
+		mask-image:
+			linear-gradient(to right, #000 0, #000 calc(var(--side) + var(--pin) - 16px), transparent calc(var(--side) + var(--pin) + 8px)),
+			linear-gradient(to bottom, transparent 0, #000 56px);
+		mask-composite: add;
+	}
+}
+@media (max-width: 720px) {
+	:root[data-look] .pg > .scroller {
+		-webkit-mask-image: linear-gradient(to top, transparent calc(var(--safe-bottom) + 12px), #000 calc(var(--safe-bottom) + 52px));
+		mask-image: linear-gradient(to top, transparent calc(var(--safe-bottom) + 12px), #000 calc(var(--safe-bottom) + 52px));
+	}
+	:root[data-look] .pg > .scroller.scrolled {
+		-webkit-mask-image:
+			linear-gradient(to bottom, transparent calc(var(--safe-top) + var(--bar) - 22px), #000 calc(var(--safe-top) + var(--bar) + 6px)),
+			linear-gradient(to top, transparent calc(var(--safe-bottom) + 12px), #000 calc(var(--safe-bottom) + 52px));
+		-webkit-mask-composite: source-in;
+		mask-image:
+			linear-gradient(to bottom, transparent calc(var(--safe-top) + var(--bar) - 22px), #000 calc(var(--safe-top) + var(--bar) + 6px)),
+			linear-gradient(to top, transparent calc(var(--safe-bottom) + 12px), #000 calc(var(--safe-bottom) + 52px));
+		mask-composite: intersect;
+	}
+}
+
 /* boxes: the theme's edge instead of glass */
 :root[data-look]:not([data-look='zelda']) .glass:not(.tint)::before,
 :root[data-look]:not([data-look='zelda']) .glass:not(.tint)::after {
