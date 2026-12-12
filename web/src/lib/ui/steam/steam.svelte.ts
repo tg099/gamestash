@@ -1,5 +1,5 @@
 // The Steam side as the UI sees it: linked accounts, the merged library, and which sheet is open.
-import { api } from '#lib/api.ts';
+import { api, del, put } from '#lib/api.ts';
 import { cache } from '#lib/cache.svelte.ts';
 import { i18n } from '../i18n.svelte.ts';
 
@@ -19,6 +19,8 @@ export type Game = {
 	pending: { bytes: number; detected_at: number; reason: string } | null;
 	last_played: number | null;
 	playing: boolean;
+	blocking: boolean;
+	ignore_game_mode: boolean;
 	preload: boolean;
 	requested: { mine: boolean; pending: number; approved: boolean } | null;
 	release_date: number | null;
@@ -43,10 +45,12 @@ export type Account = {
 	state: 'connecting' | 'connected' | 'offline' | 'signin';
 	error: string | null;
 	retry_at: number | null;
-	playing: { app_id: number; name: string | null } | null;
+	ignore_game_mode: boolean;
+	playing: { app_id: number; name: string | null; ignored: boolean } | null;
 	synced_at: number | null;
 	games: number;
 };
+export type IgnoredGame = { app_id: number; name: string | null; playing: boolean };
 export type Mode = 'auto' | 'played' | 'ask' | 'never';
 export type Settings = { update_mode: Mode; played_days: number; languages: string[]; os: string[]; branch: string; dlcs: number[] | null };
 export type Override = Partial<Omit<Settings, 'dlcs'>> & { dlcs?: number[] | null };
@@ -142,6 +146,16 @@ class Steam {
 	open(id: number) {
 		this.gameId = id;
 		this.gameOpen = true;
+	}
+
+	ignoredGames = () => api<IgnoredGame[]>('/api/steam/gamemode/ignored');
+
+	ignoreGameMode(appId: number, ignore: boolean) {
+		return ignore ? put(`/api/steam/gamemode/ignored/${appId}`) : del(`/api/steam/gamemode/ignored/${appId}`);
+	}
+
+	setAccountGameMode(accountId: number, ignore: boolean) {
+		return put(`/api/steam/accounts/${accountId}/gamemode`, { ignore_game_mode: ignore });
 	}
 }
 export const steam = new Steam();

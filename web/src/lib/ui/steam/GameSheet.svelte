@@ -15,7 +15,7 @@
 	import { cacheLine, type Action } from '../game/game.ts';
 	import { t, type Key } from '../i18n.svelte.ts';
 	import { manage } from '../manage/index.ts';
-	import { openJob } from '../prefill/prefill.svelte.ts';
+	import { openJob, prefill } from '../prefill/prefill.svelte.ts';
 	import { ago, nav, ui } from '../ui.svelte.ts';
 	import ReverseSheet from './ReverseSheet.svelte';
 	import { languageName, steam, type Detail, type Mode, type Override, type Preview } from './steam.svelte.ts';
@@ -181,6 +181,18 @@
 		}
 	}
 
+	async function toggleIgnoreGameMode(ignore: boolean) {
+		if (!g) return;
+		try {
+			await steam.ignoreGameMode(g.app_id, ignore);
+			ui.say(t(ignore ? 'steam.gm.ignoredToast' : 'steam.gm.unignoredToast', { game: g.name }));
+			await Promise.all([refresh(), prefill.load()]);
+		} catch (e) {
+			ui.fail(e);
+			await refresh();
+		}
+	}
+
 	async function skipPending() {
 		if (!g) return;
 		try {
@@ -289,7 +301,8 @@
 	});
 	const tags = $derived.by(() => {
 		const x: { text: string; cls: string }[] = [];
-		if (g?.playing) x.push({ text: t('steam.b.playing'), cls: 'accent' });
+		if (g?.blocking) x.push({ text: t('steam.b.playing'), cls: 'accent' });
+		if (g?.ignore_game_mode) x.push({ text: t('steam.b.gmIgnored'), cls: '' });
 		if (g?.preload) x.push({ text: t('steam.b.preload'), cls: 'accent' });
 		return x;
 	});
@@ -423,6 +436,20 @@
 					onmode={(m, n) => patch({ update_mode: m, played_days: n })}
 					onreset={() => reset('update_mode', 'played_days')}
 				/>
+			{/if}
+
+			{#if admin}
+				<section class="section">
+					<div class="group">
+						<div class="cell">
+							<span class="grow">
+								<span class="b">{t('steam.g.gmIgnore')}</span>
+								<span class="b t-foot t-2">{t('steam.g.gmIgnoreText')}</span>
+							</span>
+							<Switch bind:checked={() => g.ignore_game_mode, toggleIgnoreGameMode} label={t('steam.g.gmIgnore')} />
+						</div>
+					</div>
+				</section>
 			{/if}
 
 			{#if admin && openRequests}{@render requestList()}{/if}

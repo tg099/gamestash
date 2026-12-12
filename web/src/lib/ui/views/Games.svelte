@@ -114,7 +114,29 @@
 		if (o.since && now - o.since < 120) return null;
 		return o.reason === 'replaced' ? 'replaced' : 'down';
 	});
-	const playing = $derived(games.filter((g) => g.playing));
+	const blocking = $derived(games.filter((g) => g.blocking));
+	let ignoringId = $state<number | null>(null);
+
+	async function ignoreGame(g: Game) {
+		if (ignoringId === g.app_id) return;
+		ignoringId = g.app_id;
+		try {
+			await steam.ignoreGameMode(g.app_id, true);
+			await Promise.all([steam.load(), prefill.load()]);
+			ui.say(t('steam.gm.ignoredToast', { game: g.name }), 'check', 'good', async () => {
+				try {
+					await steam.ignoreGameMode(g.app_id, false);
+					await Promise.all([steam.load(), prefill.load()]);
+				} catch (e) {
+					ui.fail(e);
+				}
+			});
+		} catch (e) {
+			ui.fail(e);
+		} finally {
+			if (ignoringId === g.app_id) ignoringId = null;
+		}
+	}
 
 	const shown = $derived.by(() => {
 		const q = query.trim().toLowerCase();
@@ -144,7 +166,7 @@
 	];
 
 	function badge(g: Game): { text: string; cls: string } | null {
-		if (g.playing) return { text: t('steam.b.playing'), cls: 'accent' };
+		if (g.blocking) return { text: t('steam.b.playing'), cls: 'accent' };
 		if (g.pending) return { text: t('steam.b.update'), cls: 'warn' };
 		if (g.mark === 'new') return { text: t('steam.b.new'), cls: 'accent' };
 		if (g.mark === 'suggested') return { text: t('steam.b.suggested'), cls: 'accent' };
@@ -210,15 +232,20 @@
 			</div>
 		{/if}
 
-		{#if playing.length || (admin && pending.length)}
+		{#if blocking.length || (admin && pending.length)}
 			<div class="section">
 				<ul class="group notes">
-					{#each playing as g (g.app_id)}
+					{#each blocking as g (g.app_id)}
 						<li>
-							<button class="cell" style:--inset="56px" onclick={() => steam.open(g.app_id)}>
-								<span class="tile-icon" style:background="var(--accent)"><Glyph name="play" size={16} /></span>
-								<span class="grow"><span class="b clip">{t('steam.now.playing', { game: g.name })}</span><span class="b t-foot t-2">{t('steam.now.playingText')}</span></span>
-							</button>
+							<div class="cell playing-row" style:--inset="56px">
+								<button type="button" class="row-open" onclick={() => steam.open(g.app_id)}>
+									<span class="tile-icon" style:background="var(--accent)"><Glyph name="play" size={16} /></span>
+									<span class="grow"><span class="b clip">{t('steam.now.playing', { game: g.name })}</span><span class="b t-foot t-2">{t('steam.now.playingText')}</span></span>
+								</button>
+								{#if admin}
+									<button type="button" class="cell-pill" disabled={ignoringId === g.app_id} onclick={() => ignoreGame(g)}>{t('steam.gm.ignore')}</button>
+								{/if}
+							</div>
 						</li>
 					{/each}
 					{#each admin ? pending : [] as g (g.app_id)}
@@ -359,6 +386,26 @@
 	.note .grow {
 		flex: 1;
 		min-width: 0;
+	}
+	.playing-row {
+		padding: 0 16px 0 0;
+	}
+	.row-open {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		flex: 1;
+		min-width: 0;
+		min-height: 52px;
+		padding: 12px 0 12px 16px;
+		text-align: left;
+	}
+	.row-open:active {
+		opacity: 0.6;
+	}
+	.row-open:focus-visible {
+		outline-offset: -3px;
+		border-radius: calc(var(--r-group) - 4px);
 	}
 	.tools {
 		display: flex;

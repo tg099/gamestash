@@ -26,6 +26,7 @@
 	import ApiKeys from '../prefill/ApiKeys.svelte';
 	import PrefillSettings from '../prefill/PrefillSettings.svelte';
 	import CdnServers from '../steam/CdnServers.svelte';
+	import GameModeIgnored from '../steam/GameModeIgnored.svelte';
 	import Requests from '../steam/Requests.svelte';
 	import SteamAccounts from '../steam/SteamAccounts.svelte';
 	import SteamDefaults from '../steam/SteamDefaults.svelte';
@@ -324,7 +325,10 @@
 			{:else}{#key plat}<PlatformDefaults service={plat} active={onTab} />{/key}{/if}
 		</div>
 	{:else if a.id === 'internet'}
-		<div class="stack"><PrefillSettings active={onTab} /></div>
+		<div class="stack">
+			<PrefillSettings active={onTab} />
+			<GameModeIgnored active={onTab} />
+		</div>
 	{:else if a.id === 'people'}
 		<div class="stack">
 			<UsersPanel active={onTab} />

@@ -49,7 +49,7 @@ export type Status = {
 	today: number;
 	latency: { phase: 'learning' | 'rising' | 'holding' | 'backing' | 'quiet'; base_ms: number | null; current_ms: number | null; target: number };
 };
-export type GameSource = { id: string; label: string; reason: string | null; since: number; until: number | null };
+export type GameSource = { id: string; label: string; reason: string | null; since: number; until: number | null; game_id?: string | null };
 export type GameMode = { active: boolean; sources: GameSource[] };
 export type Overview = {
 	status: Status;
