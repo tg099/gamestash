@@ -6,6 +6,7 @@
 	import Glyph, { type GlyphName } from '../Glyph.svelte';
 	import { t, type Key } from '../i18n.svelte.ts';
 	import { ago, nav, ui } from '../ui.svelte.ts';
+	import { steam } from '../steam/steam.svelte.ts';
 	import ManualSheet from './ManualSheet.svelte';
 	import { hintText, prefill, progress, statusText, when, type Job } from './prefill.svelte.ts';
 
@@ -29,6 +30,53 @@
 	const STATUS_ICON: Record<string, GlyphName> = { running: 'downloads', starting: 'downloads', idle: 'check', paused: 'pause' };
 	const statusIcon = $derived<GlyphName>(d?.status.reason === 'game_mode' ? 'games' : d?.status.reason === 'window' ? 'clock' : (STATUS_ICON[d?.status.state ?? 'idle'] ?? 'pause'));
 	const statusTile = $derived(d?.status.state === 'running' || d?.status.state === 'starting' ? 'var(--accent)' : d?.status.state === 'idle' ? 'var(--tile-green)' : 'var(--tile-orange)');
+
+	type BlockingGame = { appId: number; name: string };
+	const blockingGames = $derived.by<BlockingGame[]>(() => {
+		if (d?.status.reason !== 'game_mode') return [];
+		const seen = new Set<number>();
+		const list: BlockingGame[] = [];
+		for (const s of d.game_mode.sources) {
+			if (!s.id.startsWith('steam:') || !s.game_id || !/^\d+$/.test(s.game_id)) continue;
+			const appId = Number(s.game_id);
+			if (!Number.isSafeInteger(appId) || appId <= 0 || seen.has(appId)) continue;
+			seen.add(appId);
+			list.push({ appId, name: s.reason?.trim() || t('steam.gm.appFallback', { id: appId }) });
+		}
+		return list;
+	});
+	let ignoring = $state(false);
+	let ignoreMenuOpen = $state(false);
+	$effect(() => {
+		if (ignoreMenuOpen && blockingGames.length === 0) ignoreMenuOpen = false;
+	});
+	const ignoreActions = $derived<Action[]>(
+		blockingGames.map((g) => ({
+			label: g.name,
+			run: () => ignoreBlocking(g)
+		}))
+	);
+
+	async function ignoreBlocking(g: BlockingGame) {
+		if (ignoring) return;
+		ignoring = true;
+		try {
+			await steam.ignoreGameMode(g.appId, true);
+			await Promise.all([prefill.load(), steam.load()]);
+			ui.say(t('prefill.gm.ignoredToast', { game: g.name }), 'check', 'good', async () => {
+				try {
+					await steam.ignoreGameMode(g.appId, false);
+					await Promise.all([prefill.load(), steam.load()]);
+				} catch (e) {
+					ui.fail(e);
+				}
+			});
+		} catch (e) {
+			ui.fail(e);
+		} finally {
+			ignoring = false;
+		}
+	}
 
 	const reasonKey = (j: Job) => `prefill.reason.${j.reason}` as Key;
 
@@ -200,6 +248,13 @@
 					</span>
 					{#if d.status.state === 'running' && d.status.limit}
 						<span class="tag">{t('prefill.queue.cap', { speed: speed(d.status.limit) })}</span>
+					{:else if admin && blockingGames.length}
+						<button
+							type="button"
+							class="cell-pill"
+							disabled={ignoring}
+							onclick={() => (blockingGames.length === 1 ? ignoreBlocking(blockingGames[0]) : (ignoreMenuOpen = true))}
+						>{t('prefill.gm.ignore')}</button>
 					{/if}
 				</div>
 			</li>
@@ -316,6 +371,12 @@
 	title={menuFor?.title ?? ''}
 	message={t('prefill.job.menuMsg')}
 	actions={menu}
+/>
+<ActionSheet
+	bind:open={ignoreMenuOpen}
+	title={t('prefill.gm.ignorePickTitle')}
+	message={t('prefill.gm.ignorePickMsg')}
+	actions={ignoreActions}
 />
 
 <style>
