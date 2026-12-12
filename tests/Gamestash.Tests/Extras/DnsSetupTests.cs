@@ -80,7 +80,8 @@ public sealed class DnsSetupTests : IDisposable
 
         var sh = DnsExports.Render("openwrt.sh", Names(), o);
         Assert.StartsWith("#!/bin/sh\n", sh);
-        Assert.Contains("add address '/windowsupdate.com/192.168.1.20'\nadd local '/windowsupdate.com/'\n", sh);
+        Assert.Contains("add address '/windowsupdate.com/192.168.1.20'\nadd server '/windowsupdate.com/'\n", sh);
+        Assert.DoesNotContain("add local ", sh);
         Assert.Contains("uci commit dhcp", sh);
 
         Assert.Contains("LANCACHE_IP=192.168.1.20\nUPSTREAM_DNS=9.9.9.9 1.1.1.1", DnsExports.Render("lancache-dns.env", Names(), o with { Upstream = ["9.9.9.9", "1.1.1.1"] }));
@@ -507,6 +508,8 @@ public sealed class DnsSetupTests : IDisposable
                     return FakeHttp.Ok(Ok(new { }));
                 case "/api/apps/config/get": return FakeHttp.Ok(Ok(new { config = configs.GetValueOrDefault(q["name"]!) }));
                 case "/api/apps/config/set":
+                    if (req.Content?.Headers.ContentType?.MediaType != "application/x-www-form-urlencoded" || req.Content.Headers.ContentLength is not > 0)
+                        return new HttpResponseMessage(HttpStatusCode.BadRequest);
                     configs[q["name"]!] = System.Web.HttpUtility.ParseQueryString(body)["config"]!;
                     return FakeHttp.Ok(Ok(new { }));
                 case "/api/zones/list": return FakeHttp.Ok(Ok(new { zones = zones.Select(z => new { name = z }) }));
@@ -552,6 +555,12 @@ public sealed class DnsSetupTests : IDisposable
         _data.Settings.Set(DnsCheckSettings.Key, new DnsCheckSettings("192.168.1.2", "192.168.1.20", TechnitiumToken: "old"));
         var bad = await apply.ApplyAsync(DnsKinds.Technitium, true, default);
         Assert.Equal(new ApplyStep("request", "failed", "token"), bad.Steps.Single());
+
+        var proxyErr = Apply(new FakeHttp((_, _) => new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent("<html>502</html>", Encoding.UTF8, "text/html") }));
+        _data.Settings.Set(DnsCheckSettings.Key, new DnsCheckSettings("192.168.1.2", "192.168.1.20", TechnitiumToken: "tok"));
+        var err = await proxyErr.ApplyAsync(DnsKinds.Technitium, false, default);
+        Assert.False(err.Ok);
+        Assert.Equal(new ApplyStep("request", "failed", "HTTP 502"), err.Steps.Single());
     }
 
     [Fact]

@@ -217,7 +217,8 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
         var ours = ip.ToString();
         var now = time.GetUtcNow().ToUnixTimeSeconds();
 
-        var steamAnswer = await probe.QueryAsync(server, SteamName, DnsQuery.A, ct);
+        var primary = ip.AddressFamily == AddressFamily.InterNetworkV6 ? DnsQuery.Aaaa : DnsQuery.A;
+        var steamAnswer = await probe.QueryAsync(server, SteamName, primary, ct);
         var fname = s.FailoverName.Trim().TrimEnd('.');
         var mine = OwnAddresses();
         mine.Add(ours);
@@ -225,6 +226,7 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
         {
             var status = Judge(a, ours, fname);
             if (status != "ok") return new DomainResult(name, status, a.Addresses, a.Cnames);
+            if (primary != DnsQuery.A) return new DomainResult(name, "ok", a.Addresses, a.Cnames);
             var v6 = await probe.QueryAsync(server, name, DnsQuery.Aaaa, ct);
             var leaks = v6.Addresses.Where(x => !mine.Contains(x)).ToArray();
             return new DomainResult(name, leaks.Length > 0 ? "ipv6" : "ok", a.Addresses, a.Cnames, leaks);
@@ -241,7 +243,7 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
             try
             {
                 if (name == SteamName) return steam;
-                return await Judged(name, await probe.QueryAsync(server, name, DnsQuery.A, ct));
+                return await Judged(name, await probe.QueryAsync(server, name, primary, ct));
             }
             finally
             {
@@ -258,7 +260,7 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
         FailoverResult? failover = null;
         if (fname.Length > 0)
         {
-            var a = await probe.QueryAsync(server, fname, DnsQuery.A, ct);
+            var a = await probe.QueryAsync(server, fname, primary, ct);
             var txt = await probe.QueryAsync(server, fname, DnsQuery.Txt, ct);
             var (health, reason, text) = Health(txt.Texts, ours);
             failover = new FailoverResult(fname, Judge(a, ours), a.Addresses, health, reason, text);
@@ -273,8 +275,13 @@ public sealed partial class DnsCheck(CacheDomains domains, IDnsProbe probe, IHtt
     }
 
     // ------------------------------------------------------------------ Technitium API (optional)
-    public static string TechnitiumBase(DnsCheckSettings s, IPEndPoint server) =>
-        (s.TechnitiumUrl.Trim() is { Length: > 0 } u ? u : $"http://{(server.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{server.Address}]" : server.Address.ToString())}:5380").TrimEnd('/');
+    public static string TechnitiumBase(DnsCheckSettings s, IPEndPoint server)
+    {
+        var raw = s.TechnitiumUrl.Trim() is { Length: > 0 } u
+            ? u
+            : $"http://{(server.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{server.Address}]" : server.Address.ToString())}:5380";
+        return DnsApply.NormalizeBaseUrl(raw) ?? raw.TrimEnd('/');
+    }
 
     private async Task<TechnitiumResult> ReadTechnitiumAsync(DnsCheckSettings s, IPEndPoint server, CancellationToken ct)
     {

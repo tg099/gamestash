@@ -173,7 +173,9 @@ public static class DnsExports
         sb.Append("add() { uci add_list \"dhcp.@dnsmasq[0].$1=$2\"; echo \"$1 $2\" >> \"$LIST\"; }\n");
         foreach (var (_, list) in names.ByService)
             foreach (var n in list)
-                sb.Append($"add address '/{n}/{o.Ip}'\nadd local '/{n}/'\n");
+                // OpenWrt's dnsmasq.init treats 'local' as a single option (not a list), whereas 'server' is a list
+                // and dnsmasq treats server=/domain/ (empty target) identically to local=/domain/ (blocks AAAA leaks).
+                sb.Append($"add address '/{n}/{o.Ip}'\nadd server '/{n}/'\n");
         sb.Append("uci commit dhcp\n/etc/init.d/dnsmasq restart\necho \"Gamestash: $(wc -l < \"$LIST\") entries\"\n");
         return sb.ToString();
     }

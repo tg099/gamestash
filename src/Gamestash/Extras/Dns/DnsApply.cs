@@ -27,6 +27,8 @@ public sealed class TechnitiumApi(HttpClient client, string baseUrl, string toke
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(path.Contains("downloadAndInstall") ? 60 : 8));
         using var res = await client.SendAsync(req, cts.Token);
+        if (!res.IsSuccessStatusCode && !string.Equals(res.Content.Headers.ContentType?.MediaType, "application/json", StringComparison.OrdinalIgnoreCase))
+            res.EnsureSuccessStatusCode();
         var doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync(cts.Token), default, cts.Token);
         var status = doc.RootElement.TryGetProperty("status", out var st) ? st.GetString() : null;
         if (status == "ok") return doc;
@@ -189,7 +191,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         return new Stop();
     }
 
-    private static string BaseUrl(string url, string id, List<ApplyStep> steps)
+    internal static string? NormalizeBaseUrl(string url)
     {
         var u = url.Trim();
         if (u.IndexOfAny(['#', '?']) is >= 0 and var cut) u = u[..cut];
@@ -198,10 +200,13 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         foreach (var tail in new[] { "/index.html", "/login.html", "/admin", "/api", "/control" })
             if (u.EndsWith(tail, StringComparison.OrdinalIgnoreCase)) u = u[..^tail.Length];
         u = u.TrimEnd('/');
+        if (u.Length == 0) return null;
         if (!u.Contains("://")) u = "http://" + u;
-        if (!Uri.TryCreate(u, UriKind.Absolute, out var root) || root.Scheme is not ("http" or "https")) throw Fail(steps, id, "url");
-        return u;
+        return Uri.TryCreate(u, UriKind.Absolute, out var root) && root.Scheme is ("http" or "https") ? u : null;
     }
+
+    private static string BaseUrl(string url, string id, List<ApplyStep> steps) =>
+        NormalizeBaseUrl(url) ?? throw Fail(steps, id, "url");
 
     // ------------------------------------------------------------------ Technitium
     private async Task TechnitiumAsync(DnsCheckSettings s, IPAddress ip, bool failover, List<ApplyStep> steps, CancellationToken ct)
@@ -360,7 +365,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
             using (var req = Req(HttpMethod.Get, "config/misc/dnsmasq_lines"))
             using (var res = await client.SendAsync(req, ct))
             {
-                res.EnsureSuccessStatusCode();
+                if (!res.IsSuccessStatusCode) throw Fail(steps, "p_lines", await HttpErrorAsync(res, ct));
                 using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
                 current = doc.RootElement.GetProperty("config").GetProperty("misc").GetProperty("dnsmasq_lines").EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
             }

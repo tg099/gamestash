@@ -169,4 +169,31 @@ public sealed class DnsCheckTests : IDisposable
         Assert.Equal("token", r.Technitium!.Error);
         Assert.StartsWith("http://dns.local:5380/api/apps/list", http.Requests.Single().Uri.AbsoluteUri);
     }
+
+    [Fact]
+    public async Task Technitium_base_url_normalizes_missing_scheme_and_ui_fragments()
+    {
+        _dns.Default = _ => FakeDns.A(Ours);
+        var http = new FakeHttp((req, _) => req.RequestUri!.AbsolutePath switch
+        {
+            "/api/apps/list" => FakeHttp.Ok("""{"response":{"apps":[{"name":"LanCache"}]},"status":"ok"}"""),
+            "/api/apps/config/get" => FakeHttp.Ok("""{"response":{"config":"{\"lanCacheEnabled\":true}"},"status":"ok"}"""),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+        });
+        var r = await Make(http).RunAsync(new DnsCheckSettings("192.168.1.2", Ours, "", "192.168.1.2:5380/#apps", "tok"), default);
+        Assert.Null(r.Technitium!.Error);
+        Assert.True(r.Technitium.LanCacheEnabled);
+        Assert.StartsWith("http://192.168.1.2:5380/api/apps/list", http.Requests.First().Uri.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task Ipv6_gamestash_address_queries_aaaa_records()
+    {
+        const string oursV6 = "fd00::20";
+        _dns.Default = _ => new DnsAnswer(true, "NoError", [], [], []);
+        _dns.Answers[(DnsCheck.SteamName, DnsQuery.Aaaa)] = FakeDns.A(oursV6);
+        var r = await Make().RunAsync(new DnsCheckSettings("192.168.1.2", oursV6), default);
+        Assert.True(r.Reachable);
+        Assert.Equal("ok", r.Steam.Status);
+    }
 }
