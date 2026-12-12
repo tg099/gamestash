@@ -3,12 +3,34 @@
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
 candidates (`-rc.N`) and every change on `main` are published with the `testing` image tag.
 
-## Unreleased
+## 0.3.1 (2026-12-12)
+
+### New
+- Ignore specific Steam games in game mode so single-player games, background tools or ASF apps don't pause
+  downloads: click *Ignore* directly in the *Downloads* status banner or the *Games* playing banner, toggle
+  *Ignore in game mode* on any game's detail page, or manage the full list under *Settings → Internet
+  connection* (including adding custom Steam App IDs). Ignored games stay hidden from the playing banners
+  while running.
+- *Automatic game mode* switch per Steam account under *Settings → Steam accounts*, so an account used for
+  tools like ASF can be excluded from triggering game mode altogether.
+
+### Changed
+- Reworked all 141 themes with engine, contrast and dark-mode improvements, plus a seamless top scroll fade
+  and a sticky settings sidebar and title while scrolling.
+- The storage speed test now skips tiny depots that skew read-speed measurements.
 
 ### Fixed
+- AdGuard Home automatic DNS setup failed with `HTTP 415: only content-type application/json is allowed`
+  because the JSON request included a `charset=utf-8` parameter. Pi-hole v6 now uses the same strict
+  `application/json` helper, and Technitium URL/error handling, OpenWrt `uci` server syntax and the IPv6
+  DNS check were hardened as well.
+- Repeat Steam `PlayingSessionStateCallback` updates no longer re-enable game mode after it was turned off
+  manually.
 - A game update that changes again while it is downloading no longer leaves a cancelled download in
   *Done*: the new download takes over what the old one loaded, its start, a pause and its place in the
   queue, so the list shows one entry with the full amount.
+- Assorted backend and frontend bug fixes from a full code review (concurrency, parser edge cases, switch
+  states and UI polish).
 
 ## 0.3.0 (2026-12-06)
 
