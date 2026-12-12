@@ -16,6 +16,7 @@ public sealed class SteamAccount
     public bool TokenInvalid { get; set; }
     public long CreatedAt { get; set; }
     public long? SyncedAt { get; set; }
+    public bool IgnoreGameMode { get; set; }
 
     /// <summary>The 32-bit account id Steam uses in licenses (OwnerAccountID) and family sharing.</summary>
     public uint AccountId => (uint)(SteamId & 0xffffffff);
@@ -58,6 +59,8 @@ public sealed class RequestRow
 public sealed class SteamStore(Db db, Settings settings, TimeProvider time, Web.Changes changes, IPlayLog plays)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private const string GameModeIgnoredKey = "steam.game_mode_ignored";
+    private readonly Lock _ignoredLock = new();
     private long Now => time.GetUtcNow().ToUnixTimeSeconds();
 
     // ------------------------------------------------------------------ settings
@@ -68,6 +71,30 @@ public sealed class SteamStore(Db db, Settings settings, TimeProvider time, Web.
     /// <summary>The cache index id up to which Steam traffic was looked at for suggestions.</summary>
     public long SeenObjectId() => settings.Get<long?>("steam.seen_object") ?? -1;
     public void SetSeenObjectId(long id) => settings.Set("steam.seen_object", id);
+
+    /// <summary>Steam app ids whose presence should not activate game mode (single-player games, ASF, tools).</summary>
+    public IReadOnlySet<uint> GameModeIgnored()
+    {
+        lock (_ignoredLock)
+        {
+            return (settings.Get<uint[]>(GameModeIgnoredKey) ?? []).Where(id => id != 0).ToHashSet();
+        }
+    }
+
+    public bool IsGameModeIgnored(uint appId) => appId != 0 && GameModeIgnored().Contains(appId);
+
+    public void SetGameModeIgnored(uint appId, bool ignored)
+    {
+        if (appId == 0) return;
+        lock (_ignoredLock)
+        {
+            var set = (settings.Get<uint[]>(GameModeIgnoredKey) ?? []).Where(id => id != 0).ToHashSet();
+            var changed = ignored ? set.Add(appId) : set.Remove(appId);
+            if (!changed) return;
+            settings.Set(GameModeIgnoredKey, set.Order().ToArray());
+        }
+        changes.Games();
+    }
 
     // ------------------------------------------------------------------ accounts
     public IReadOnlyList<SteamAccount> Accounts()
@@ -121,6 +148,13 @@ public sealed class SteamStore(Db db, Settings settings, TimeProvider time, Web.
     {
         using var c = db.Open();
         c.Execute("UPDATE steam_accounts SET synced_at = @now WHERE id = @id", new { id, now = Now });
+    }
+
+    public void SetIgnoreGameMode(long accountId, bool ignore)
+    {
+        using var c = db.Open();
+        c.Execute("UPDATE steam_accounts SET ignore_game_mode = @ignore WHERE id = @accountId", new { accountId, ignore });
+        changes.Games();
     }
 
     public void Unlink(long id)

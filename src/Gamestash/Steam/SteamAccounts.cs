@@ -26,6 +26,7 @@ public sealed class SteamAccounts(
     {
         public required SteamAccount Account;
         public required CancellationTokenSource Stop;
+        public readonly Lock PlayGate = new();
         public volatile ConnectionState State = new(Connection.Connecting, null, 0, null, 0);
         public volatile ISteamSession? Session;
         public Task? Loop;
@@ -73,7 +74,11 @@ public sealed class SteamAccounts(
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _stopping = stoppingToken;
-        foreach (var a in store.Accounts().Where(a => !a.TokenInvalid)) Start(a);
+        foreach (var a in store.Accounts())
+        {
+            if (a.TokenInvalid) gameMode.Report($"steam:{a.SteamId}", false, null);
+            else Start(a);
+        }
         return Task.Delay(Timeout.Infinite, stoppingToken).ContinueWith(_ => { }, TaskScheduler.Default);
     }
 
@@ -116,6 +121,40 @@ public sealed class SteamAccounts(
     /// <summary>Connections of a user's accounts (the user is gone).</summary>
     public Task StopUser(long userId) =>
         Task.WhenAll(_runners.Values.Where(r => r.Account.UserId == userId).Select(r => Stop(r.Account.Id)).ToList());
+
+    /// <summary>Re-evaluates game mode for every connected account after ignore settings changed.</summary>
+    public void RefreshGameMode()
+    {
+        var accounts = store.Accounts().ToDictionary(a => a.Id);
+        var ignored = store.GameModeIgnored();
+        foreach (var r in _runners.Values)
+        {
+            lock (r.PlayGate)
+            {
+                if (r.Session is null || r.State.State != Connection.Connected) continue;
+                if (!accounts.TryGetValue(r.Account.Id, out var account))
+                {
+                    gameMode.Report($"steam:{r.Account.SteamId}", false, null);
+                    continue;
+                }
+                r.Account = account;
+                var app = r.State.PlayingApp;
+                ReportPlaying(account, app, app != 0 && ignored.Contains(app));
+            }
+        }
+    }
+
+    private void ReportPlaying(SteamAccount account, uint app, bool appIgnored)
+    {
+        var source = $"steam:{account.SteamId}";
+        if (app == 0 || account.IgnoreGameMode || appIgnored)
+        {
+            gameMode.Report(source, false, null);
+            return;
+        }
+        var name = library.Current.App(app)?.Name ?? $"App {app}";
+        gameMode.Report(source, true, name, app.ToString());
+    }
 
     private static async Task StopRunner(Runner r)
     {
@@ -182,10 +221,20 @@ public sealed class SteamAccounts(
 
             void Playing(uint app)
             {
-                r.State = r.State with { PlayingApp = app };
-                var name = app == 0 ? null : library.Current.App(app)?.Name ?? $"App {app}";
-                gameMode.Report(source, app != 0, name);
-                if (app != 0) store.SetPlayedNow(account.Id, app);
+                lock (r.PlayGate)
+                {
+                    if (!ReferenceEquals(r.Session, session)) return;
+                    r.State = r.State with { PlayingApp = app };
+                    var fresh = store.Account(account.Id);
+                    if (fresh is null)
+                    {
+                        gameMode.Report(source, false, null);
+                        return;
+                    }
+                    r.Account = fresh;
+                    if (app != 0) store.SetPlayedNow(fresh.Id, app);
+                    ReportPlaying(fresh, app, app != 0 && store.IsGameModeIgnored(app));
+                }
             }
             session.PlayingChanged += Playing;
             // the state now: game mode is kept across restarts, so a "playing" from before (the server went
@@ -204,11 +253,15 @@ public sealed class SteamAccounts(
             finally
             {
                 session.PlayingChanged -= Playing;
-                r.Session = null;
+                lock (r.PlayGate)
+                {
+                    r.Session = null;
+                    if (r.State.PlayingApp != 0) r.State = r.State with { PlayingApp = 0 };
+                    // don't clear game mode if a replacement runner has already connected
+                    if (!_runners.TryGetValue(r.Account.Id, out var current) || ReferenceEquals(current, r) || current.Session is null)
+                        gameMode.Report(source, false, null);
+                }
                 Interlocked.Exchange(ref r.DownSince, Now);
-                // don't clear game mode if a replacement runner has already connected
-                if (!_runners.TryGetValue(r.Account.Id, out var current) || ReferenceEquals(current, r) || current.Session is null)
-                    gameMode.Report(source, false, null);
                 await session.DisposeAsync();
             }
             if (ct.IsCancellationRequested) return;

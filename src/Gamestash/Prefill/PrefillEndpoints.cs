@@ -171,7 +171,7 @@ public static class PrefillEndpoints
         return new
         {
             Active = sources.Count > 0,
-            Sources = sources.Select(s => new { s.Id, s.Label, s.Reason, s.Since, s.Until }),
+            Sources = sources.Select(s => new { s.Id, s.Label, s.Reason, s.Since, s.Until, s.GameId }),
         };
     }
 

@@ -124,6 +124,10 @@ public static class SteamFeature
             content_type TEXT
         );
         """),
+        // game mode: accounts whose play status shouldn't pause downloads (e.g. ArchiSteamFarm)
+        new("steam-004", """
+        ALTER TABLE steam_accounts ADD COLUMN ignore_game_mode INTEGER NOT NULL DEFAULT 0;
+        """),
     ];
 
     public static IServiceCollection AddSteam(this IServiceCollection services)

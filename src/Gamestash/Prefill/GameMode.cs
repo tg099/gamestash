@@ -19,7 +19,8 @@ public sealed class GameMode : IGameModeSignals, IGameModeState
     /// <param name="Id">who reports, e.g. "user:3", "key:1", "steam:7656…"</param>
     /// <param name="Label">who that is, for people: "Alex", "Home Assistant"</param>
     /// <param name="Until">ends by itself then (unix seconds), if set</param>
-    public sealed record Source(string Id, string Label, string? Reason, long Since, long? Until);
+    /// <param name="GameId">platform game id if known (e.g. Steam app id), so the UI can ignore it</param>
+    public sealed record Source(string Id, string Label, string? Reason, long Since, long? Until, string? GameId = null);
 
     public GameMode(Settings settings, TimeProvider time)
     {
@@ -57,12 +58,13 @@ public sealed class GameMode : IGameModeSignals, IGameModeState
         }
     }
 
-    public void Report(string source, bool active, string? reason) => Set(source, LabelOf(source), active, reason, null);
+    public void Report(string source, bool active, string? reason, string? gameId = null) =>
+        Set(source, LabelOf(source), active, reason, null, gameId);
 
-    public void Set(string id, string label, bool active, string? reason, TimeSpan? duration)
+    public void Set(string id, string label, bool active, string? reason, TimeSpan? duration, string? gameId = null)
     {
         var changed = active
-            ? Put(id, label, reason, duration)
+            ? Put(id, label, reason, duration, gameId)
             : _sources.TryRemove(id, out _);
         if (!changed) return;
         Save();
@@ -78,13 +80,14 @@ public sealed class GameMode : IGameModeSignals, IGameModeState
         Changed?.Invoke();
     }
 
-    private bool Put(string id, string label, string? reason, TimeSpan? duration)
+    private bool Put(string id, string label, string? reason, TimeSpan? duration, string? gameId)
     {
         reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim()[..Math.Min(reason.Trim().Length, 120)];
+        gameId = string.IsNullOrWhiteSpace(gameId) ? null : gameId.Trim();
         // rounded up to the whole second: a time limit never ends early, at most a moment late
         var until = duration is { } d ? (long)Math.Ceiling((_time.GetUtcNow() + d).ToUnixTimeMilliseconds() / 1000.0) : (long?)null;
         var since = _sources.TryGetValue(id, out var old) ? old.Since : Now;
-        var next = new Source(id, label, reason, since, until);
+        var next = new Source(id, label, reason, since, until, gameId);
         if (old == next) return false;
         _sources[id] = next;
         return true;

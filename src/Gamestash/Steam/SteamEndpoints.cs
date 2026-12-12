@@ -13,6 +13,7 @@ public static class SteamEndpoints
     public sealed record FollowInput(bool Follow);
     public sealed record LoadInput(bool Follow);
     public sealed record QuotaInput(long? MaxBytes);
+    public sealed record AccountGameModeInput(bool IgnoreGameMode);
 
     public static void Map(IEndpointRouteBuilder app)
     {
@@ -24,6 +25,7 @@ public static class SteamEndpoints
         {
             var me = ctx.Account()!;
             var snap = library.Current;
+            var ignored = store.GameModeIgnored();
             var counts = snap.Owners.Where(o => snap.App(o.Key)?.IsGame == true)
                 .SelectMany(o => o.Value.Select(x => x.AccountId)).GroupBy(x => x).ToDictionary(x => x.Key, x => x.Count());
             return store.Accounts().Where(a => me.IsAdmin || a.UserId == me.Id).Select(a =>
@@ -38,14 +40,65 @@ public static class SteamEndpoints
                     SteamId = a.SteamId.ToString(),
                     a.AccountName,
                     a.PersonaName,
+                    a.IgnoreGameMode,
                     State = st.State.ToString().ToLowerInvariant() switch { "signinagain" => "signin", var s => s },
                     st.Error,
                     st.RetryAt,
-                    Playing = st.PlayingApp == 0 ? null : new { AppId = st.PlayingApp, Name = snap.App(st.PlayingApp)?.Name },
+                    Playing = st.State != Connection.Connected || st.PlayingApp == 0 ? null : new
+                    {
+                        AppId = st.PlayingApp,
+                        Name = snap.App(st.PlayingApp)?.Name,
+                        Ignored = a.IgnoreGameMode || ignored.Contains(st.PlayingApp),
+                    },
                     a.SyncedAt,
                     Games = counts.GetValueOrDefault(a.Id),
                 };
             });
+        });
+
+        g.MapPut("/accounts/{id:long}/gamemode", (long id, AccountGameModeInput req, HttpContext ctx, SteamStore store, SteamAccounts accounts) =>
+        {
+            var a = Mine(ctx, store, id);
+            store.SetIgnoreGameMode(a.Id, req.IgnoreGameMode);
+            accounts.RefreshGameMode();
+            return Results.NoContent();
+        });
+
+        // ------------------------------------------------------------ game mode ignore list
+        admin.MapGet("/gamemode/ignored", (SteamStore store, SteamLibrary library, SteamAccounts accounts) =>
+        {
+            var snap = library.Current;
+            var playing = store.Accounts()
+                .Where(a => !a.TokenInvalid)
+                .Select(a => accounts.StateOf(a.Id))
+                .Where(st => st.State == Connection.Connected && st.PlayingApp != 0)
+                .Select(st => st.PlayingApp)
+                .ToHashSet();
+            return store.GameModeIgnored()
+                .Select(id => new
+                {
+                    AppId = id,
+                    Name = snap.App(id)?.Name,
+                    Playing = playing.Contains(id),
+                })
+                .OrderBy(x => x.Name ?? $"App {x.AppId}", StringComparer.OrdinalIgnoreCase)
+                .ThenBy(x => x.AppId);
+        });
+
+        admin.MapPut("/gamemode/ignored/{id:long}", (long id, SteamStore store, SteamAccounts accounts) =>
+        {
+            var appId = AppId(id);
+            store.SetGameModeIgnored(appId, true);
+            accounts.RefreshGameMode();
+            return Results.NoContent();
+        });
+
+        admin.MapDelete("/gamemode/ignored/{id:long}", (long id, SteamStore store, SteamAccounts accounts) =>
+        {
+            var appId = AppId(id);
+            store.SetGameModeIgnored(appId, false);
+            accounts.RefreshGameMode();
+            return Results.NoContent();
         });
 
         g.MapDelete("/accounts/{id:long}", async (long id, HttpContext ctx, SteamStore store, SteamAccounts accounts, SteamLibrary library) =>
@@ -84,7 +137,18 @@ public static class SteamEndpoints
             var played = store.LastPlayed();
             var reqs = store.Requests().Where(r => r.Status is "pending" or "approved").GroupBy(r => (uint)r.AppId).ToDictionary(x => x.Key, x => x.ToList());
             var linked = store.Accounts();
-            var playing = linked.Select(a => accounts.StateOf(a.Id).PlayingApp).Where(x => x != 0).ToHashSet();
+            var ignored = store.GameModeIgnored();
+            var playing = new HashSet<uint>();
+            var blocking = new HashSet<uint>();
+            foreach (var a in linked)
+            {
+                if (a.TokenInvalid) continue;
+                var st = accounts.StateOf(a.Id);
+                if (st.State != Connection.Connected || st.PlayingApp == 0) continue;
+                playing.Add(st.PlayingApp);
+                if (!a.IgnoreGameMode && !ignored.Contains(st.PlayingApp))
+                    blocking.Add(st.PlayingApp);
+            }
             var connected = accounts.Sessions().Count;
             return new
             {
@@ -93,7 +157,7 @@ public static class SteamEndpoints
                 Offline = connected > 0 || linked.Count == 0 ? null : OfflineOf(linked, accounts),
                 Quota = requests.QuotaOf(me.Id),
                 QuotaUsed = requests.UsedBy(me.Id),
-                Games = snap.Games.Select(id => Summary(snap, snap.Apps[id], rows.GetValueOrDefault(id), loader, played, reqs.GetValueOrDefault(id), me, playing.Contains(id))),
+                Games = snap.Games.Select(id => Summary(snap, snap.Apps[id], rows.GetValueOrDefault(id), loader, played, reqs.GetValueOrDefault(id), me, playing.Contains(id), ignored.Contains(id), blocking.Contains(id))),
             };
         });
 
@@ -121,11 +185,22 @@ public static class SteamEndpoints
             var reqs = store.Requests().Where(r => r.AppId == appId).ToList();
             var ownedDlcs = snap.OwnedDlcs(app);
             var dlcIds = app.Dlcs.Concat(app.Depots.Select(d => d.DlcAppId).OfType<uint>()).Concat(ownedDlcs).Distinct();
-            var playing = store.Accounts().Select(a => accounts.StateOf(a.Id).PlayingApp).Contains(appId);
+            var linked = store.Accounts();
+            var appIgnored = store.IsGameModeIgnored(appId);
+            var playing = false;
+            var blocking = false;
+            foreach (var a in linked)
+            {
+                if (a.TokenInvalid) continue;
+                var st = accounts.StateOf(a.Id);
+                if (st.State != Connection.Connected || st.PlayingApp != appId) continue;
+                playing = true;
+                if (!a.IgnoreGameMode && !appIgnored) blocking = true;
+            }
             var branch = app.Branches.FirstOrDefault(b => b.Name == settings.Branch);
             return new
             {
-                Game = Summary(snap, app, row, loader, store.LastPlayed(), reqs.Where(r => r.Status is "pending" or "approved").ToList(), me, playing),
+                Game = Summary(snap, app, row, loader, store.LastPlayed(), reqs.Where(r => r.Status is "pending" or "approved").ToList(), me, playing, appIgnored, blocking),
                 Depots = sel.Select(d => new
                 {
                     d.DepotId,
@@ -318,7 +393,7 @@ public static class SteamEndpoints
     }
 
     private static object Summary(SteamLibrary.Snapshot snap, AppInfo app, GameRow? row, GameLoader loader, IReadOnlyDictionary<uint, long> played,
-        List<RequestRow>? reqs, User me, bool playing)
+        List<RequestRow>? reqs, User me, bool playing, bool ignoreGameMode, bool blocking)
     {
         var state = loader.StateOf(app, row);
         var pending = SteamStore.PendingOf(row);
@@ -338,6 +413,8 @@ public static class SteamEndpoints
             Pending = pending is null ? null : new { pending.Bytes, pending.DetectedAt, pending.Reason },
             LastPlayed = played.TryGetValue(app.AppId, out var lp) ? lp : (long?)null,
             Playing = playing,
+            Blocking = blocking,
+            IgnoreGameMode = ignoreGameMode,
             Preload = app.Preloadable,
             Requested = reqs is { Count: > 0 } ? new { Mine = reqs.Any(r => r.UserId == me.Id), Pending = reqs.Count(r => r.Status == "pending"), Approved = reqs.Any(r => r.Status == "approved") } : null,
             app.ReleaseDate,
