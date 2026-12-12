@@ -192,10 +192,13 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
 
     private static string BaseUrl(string url, string id, List<ApplyStep> steps)
     {
-        var u = url.Trim().TrimEnd('/');
+        var u = url.Trim();
+        if (u.IndexOfAny(['#', '?']) is >= 0 and var cut) u = u[..cut];
+        u = u.TrimEnd('/');
         // what people paste: the admin page instead of the server
-        foreach (var tail in new[] { "/admin", "/api", "/control", "/index.html", "/login.html" })
+        foreach (var tail in new[] { "/index.html", "/login.html", "/admin", "/api", "/control" })
             if (u.EndsWith(tail, StringComparison.OrdinalIgnoreCase)) u = u[..^tail.Length];
+        u = u.TrimEnd('/');
         if (!u.Contains("://")) u = "http://" + u;
         if (!Uri.TryCreate(u, UriKind.Absolute, out var root) || root.Scheme is not ("http" or "https")) throw Fail(steps, id, "url");
         return u;
@@ -385,6 +388,12 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
 
     private static string Trim(string s) => s.Length > 300 ? s[..300] + "…" : s;
 
+    private static async Task<string> HttpErrorAsync(HttpResponseMessage res, CancellationToken ct)
+    {
+        var body = (await res.Content.ReadAsStringAsync(ct)).Trim();
+        return body.Length > 0 ? $"HTTP {(int)res.StatusCode}: {Trim(body)}" : $"HTTP {(int)res.StatusCode}";
+    }
+
     // ------------------------------------------------------------------ AdGuard Home
     private async Task AdguardAsync(DnsCheckSettings s, string[]? rules, List<ApplyStep> steps, CancellationToken ct)
     {
@@ -396,22 +405,31 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         {
             var r = new HttpRequestMessage(m, $"{root}/control/{path}");
             r.Headers.Authorization = new AuthenticationHeaderValue("Basic", basic);
-            if (body is not null) r.Content = JsonContent.Create(body);
+            if (body is not null)
+            {
+                // AdGuard Home's ensureContentType rejects anything other than exact "application/json" (no "; charset=utf-8").
+                // ByteArrayContent also sends an explicit Content-Length rather than chunked transfer encoding.
+                var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(body));
+                content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                r.Content = content;
+            }
             return r;
         }
-        using (var res = await client.SendAsync(Req(HttpMethod.Get, "status"), ct))
+        using (var req = Req(HttpMethod.Get, "status"))
+        using (var res = await client.SendAsync(req, ct))
         {
             if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw Fail(steps, "a_login", "password");
-            res.EnsureSuccessStatusCode();
+            if (!res.IsSuccessStatusCode) throw Fail(steps, "a_login", await HttpErrorAsync(res, ct));
             using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
             steps.Add(new ApplyStep("a_login", "done", doc.RootElement.TryGetProperty("version", out var v) ? v.GetString() : null));
         }
         bool enabled;
         int interval;
         string[] current;
-        using (var res = await client.SendAsync(Req(HttpMethod.Get, "filtering/status"), ct))
+        using (var req = Req(HttpMethod.Get, "filtering/status"))
+        using (var res = await client.SendAsync(req, ct))
         {
-            res.EnsureSuccessStatusCode();
+            if (!res.IsSuccessStatusCode) throw Fail(steps, "a_rules", await HttpErrorAsync(res, ct));
             using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
             var r = doc.RootElement;
             enabled = r.TryGetProperty("enabled", out var e) && e.GetBoolean();
@@ -421,16 +439,18 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         // the rewrites are filtering rules: they only work while filtering is on
         if (rules is not null && !enabled)
         {
-            using var res = await client.SendAsync(Req(HttpMethod.Post, "filtering/config", new { enabled = true, interval }), ct);
-            res.EnsureSuccessStatusCode();
+            using var req = Req(HttpMethod.Post, "filtering/config", new { enabled = true, interval });
+            using var res = await client.SendAsync(req, ct);
+            if (!res.IsSuccessStatusCode) throw Fail(steps, "a_filtering", await HttpErrorAsync(res, ct));
             steps.Add(new ApplyStep("a_filtering", "done"));
         }
         var merged = DnsExports.Merge(current, rules, "!");
         if (merged.SequenceEqual(current)) steps.Add(new ApplyStep("a_rules", "unchanged"));
         else
         {
-            using var res = await client.SendAsync(Req(HttpMethod.Post, "filtering/set_rules", new { rules = merged }), ct);
-            if (!res.IsSuccessStatusCode) throw Fail(steps, "a_rules", $"HTTP {(int)res.StatusCode}: {Trim(await res.Content.ReadAsStringAsync(ct))}");
+            using var req = Req(HttpMethod.Post, "filtering/set_rules", new { rules = merged });
+            using var res = await client.SendAsync(req, ct);
+            if (!res.IsSuccessStatusCode) throw Fail(steps, "a_rules", await HttpErrorAsync(res, ct));
             steps.Add(new ApplyStep("a_rules", "done", rules is null ? null : $"{rules.Count(l => l.StartsWith("||"))}"));
         }
     }

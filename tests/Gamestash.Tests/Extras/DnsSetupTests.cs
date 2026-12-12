@@ -364,9 +364,18 @@ public sealed class DnsSetupTests : IDisposable
     {
         var rules = new List<string> { "||ads.example^" };
         var filtering = false;
+        var postCount = 0;
         var http = new FakeHttp((req, body) =>
         {
             if (req.Headers.Authorization?.Parameter != Convert.ToBase64String(Encoding.UTF8.GetBytes("admin:pw"))) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+            if (req.Method == HttpMethod.Post)
+            {
+                postCount++;
+                if (req.Content?.Headers.ContentType?.ToString() != "application/json")
+                    return new HttpResponseMessage(HttpStatusCode.UnsupportedMediaType) { Content = new StringContent("only content-type application/json is allowed\n") };
+                if (req.Content is not ByteArrayContent || req.Content.Headers.ContentLength is not > 0)
+                    return new HttpResponseMessage(HttpStatusCode.LengthRequired);
+            }
             switch (req.RequestUri!.AbsolutePath)
             {
                 case "/control/status": return FakeHttp.Ok("""{"version":"v0.107.60"}""");
@@ -385,13 +394,82 @@ public sealed class DnsSetupTests : IDisposable
 
         var r = await apply.ApplyAsync(DnsKinds.Adguard, false, default);
         Assert.True(r.Ok, string.Join(", ", r.Steps));
+        Assert.Equal(2, postCount);
         Assert.True(filtering);
         Assert.Equal("||ads.example^", rules[0]);
         Assert.Equal("! gamestash begin", rules[1]);
         Assert.Contains("||lancache.steamcontent.com^$dnsrewrite=192.168.1.20", rules);
 
-        await apply.RemoveAsync(DnsKinds.Adguard, default);
+        var again = await apply.ApplyAsync(DnsKinds.Adguard, false, default);
+        Assert.True(again.Ok);
+        Assert.Equal("unchanged", again.Steps.Single(s => s.Id == "a_rules").Status);
+        Assert.Equal(2, postCount);
+
+        var removed = await apply.RemoveAsync(DnsKinds.Adguard, default);
+        Assert.True(removed.Ok, string.Join(", ", removed.Steps));
+        Assert.Equal(3, postCount);
         Assert.Equal(["||ads.example^"], rules);
+        Assert.False(apply.State.Auto);
+    }
+
+    [Fact]
+    public async Task Adguard_remove_clears_empty_rules_and_reports_filtering_errors()
+    {
+        List<string>? rules = null;
+        var filtering = true;
+        var failConfig = false;
+        var postPaths = new List<string>();
+        var http = new FakeHttp((req, body) =>
+        {
+            if (req.Headers.Authorization?.Parameter != Convert.ToBase64String(Encoding.UTF8.GetBytes("admin:pw"))) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+            if (req.Method == HttpMethod.Post)
+            {
+                postPaths.Add(req.RequestUri!.AbsolutePath);
+                if (req.Content?.Headers.ContentType?.ToString() != "application/json")
+                    return new HttpResponseMessage(HttpStatusCode.UnsupportedMediaType) { Content = new StringContent("only content-type application/json is allowed\n") };
+                if (req.Content is not ByteArrayContent || req.Content.Headers.ContentLength is not > 0)
+                    return new HttpResponseMessage(HttpStatusCode.LengthRequired);
+            }
+            switch (req.RequestUri!.AbsolutePath)
+            {
+                case "/control/status": return FakeHttp.Ok("""{"version":"v0.107.60"}""");
+                case "/control/filtering/status": return FakeHttp.Ok(JsonSerializer.Serialize(new { enabled = filtering, interval = 24, filters = Array.Empty<object>(), user_rules = rules }));
+                case "/control/filtering/config":
+                    if (failConfig) return new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("invalid interval\n") };
+                    filtering = JsonDocument.Parse(body).RootElement.GetProperty("enabled").GetBoolean();
+                    return FakeHttp.Ok("");
+                case "/control/filtering/set_rules":
+                    rules = JsonDocument.Parse(body).RootElement.GetProperty("rules").EnumerateArray().Select(x => x.GetString()!).ToList();
+                    return FakeHttp.Ok("");
+                default: return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+        });
+        var apply = Apply(http);
+        _data.Settings.Set(DnsCheckSettings.Key, new DnsCheckSettings(GamestashIp: "192.168.1.20", Kind: "adguard", AdguardUrl: "http://192.168.1.4:3000/#filters", AdguardUser: "admin", AdguardPassword: apply.Protect("pw")));
+
+        var applied = await apply.ApplyAsync(DnsKinds.Adguard, false, default);
+        Assert.True(applied.Ok, string.Join(", ", applied.Steps));
+        Assert.Equal(["/control/filtering/set_rules"], postPaths);
+        Assert.NotNull(rules);
+        Assert.Equal("! gamestash begin", rules![0]);
+        Assert.Equal("! gamestash end", rules[^1]);
+
+        var removed = await apply.RemoveAsync(DnsKinds.Adguard, default);
+        Assert.True(removed.Ok, string.Join(", ", removed.Steps));
+        Assert.Empty(rules);
+        Assert.Equal(["/control/filtering/set_rules", "/control/filtering/set_rules"], postPaths);
+        Assert.False(apply.State.Auto);
+
+        var removedAgain = await apply.RemoveAsync(DnsKinds.Adguard, default);
+        Assert.True(removedAgain.Ok);
+        Assert.Equal("unchanged", removedAgain.Steps.Single(s => s.Id == "a_rules").Status);
+        Assert.Equal(2, postPaths.Count);
+
+        filtering = false;
+        failConfig = true;
+        var failed = await apply.ApplyAsync(DnsKinds.Adguard, false, default);
+        Assert.False(failed.Ok);
+        Assert.Equal(new ApplyStep("a_filtering", "failed", "HTTP 400: invalid interval"), failed.Steps.Last());
     }
 
     [Fact]
