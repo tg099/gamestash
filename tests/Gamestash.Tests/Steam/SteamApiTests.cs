@@ -363,8 +363,8 @@ public sealed class SteamApiTests : IDisposable
         var session = _app.Steam.Sessions["sam_steam"];
         session.Play(440);
         session.Play(0);
-        Assert.Contains(_app.Signals.Reports, r => r == ($"steam:{SamId}", true, "Team Fortress 2"));
-        Assert.Equal(($"steam:{SamId}", false, null), _app.Signals.Reports[^1]);
+        Assert.Contains(_app.Signals.Reports, r => r == ($"steam:{SamId}", true, "Team Fortress 2", "440"));
+        Assert.Equal(($"steam:{SamId}", false, null, null), _app.Signals.Reports[^1]);
     }
 
     [Fact]

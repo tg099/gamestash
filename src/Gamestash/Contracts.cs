@@ -181,7 +181,8 @@ namespace Gamestash.Prefill
     public interface IGameModeSignals
     {
         /// <param name="source">who reports, e.g. "steam:76561198…"; the same source switches its own report off</param>
-        void Report(string source, bool active, string? reason);
+        /// <param name="gameId">platform game id if known (e.g. Steam app id), so the UI can ignore it</param>
+        void Report(string source, bool active, string? reason, string? gameId = null);
     }
 
     /// <summary>Whether game mode is on right now, as the engine that pauses downloads sees it (Home Assistant shows it).</summary>
@@ -192,7 +193,7 @@ namespace Gamestash.Prefill
 
     public sealed class NoGameModeSignals : IGameModeSignals
     {
-        public void Report(string source, bool active, string? reason) { }
+        public void Report(string source, bool active, string? reason, string? gameId = null) { }
     }
 
     /// <summary>

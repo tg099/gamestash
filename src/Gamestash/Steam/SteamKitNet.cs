@@ -315,6 +315,7 @@ internal sealed class SteamKitSession : ISteamSession
     private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, ulong> _appTokens = new();
     private sealed record CachedServers(IReadOnlyCollection<Server> List, DateTimeOffset At);
     private volatile CachedServers? _servers;
+    private volatile uint _playingApp;
     private int _disposed;
 
     public SteamKitSession(SteamKitNet net, ILogger log)
@@ -341,11 +342,7 @@ internal sealed class SteamKitSession : ISteamSession
             Licenses = cb.LicenseList.Select(l => new LicenseInfo(l.PackageID, l.AccessToken, l.OwnerAccountID, new DateTimeOffset(DateTime.SpecifyKind(l.TimeCreated, DateTimeKind.Utc)))).ToList();
             LicensesChanged?.Invoke(Licenses);
         });
-        _manager.Subscribe<SteamUser.PlayingSessionStateCallback>(cb =>
-        {
-            PlayingApp = cb.PlayingAppID;
-            PlayingChanged?.Invoke(cb.PlayingAppID);
-        });
+        _manager.Subscribe<SteamUser.PlayingSessionStateCallback>(cb => OnPlayingSessionState(cb.PlayingAppID));
         var stop = _stop.Token;
         _loop = Task.Run(async () =>
         {
@@ -362,9 +359,18 @@ internal sealed class SteamKitSession : ISteamSession
     public IReadOnlyList<LicenseInfo>? Licenses { get; private set; }
     public event Action<IReadOnlyList<LicenseInfo>>? LicensesChanged;
     public event Action<uint>? PlayingChanged;
-    public uint PlayingApp { get; private set; }
+    public uint PlayingApp => _playingApp;
     public string? RenewedToken { get; private set; }
     public string? CloseReason { get; private set; }
+
+    /// <summary>Ignores repeat Steam presence updates for the same app so a manual game-mode override sticks.</summary>
+    internal bool OnPlayingSessionState(uint appId)
+    {
+        if (appId == _playingApp) return false;
+        _playingApp = appId;
+        PlayingChanged?.Invoke(appId);
+        return true;
+    }
 
     public async Task LogOnAsync(string accountName, string refreshToken, CancellationToken ct)
     {

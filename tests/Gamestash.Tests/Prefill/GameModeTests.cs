@@ -125,4 +125,37 @@ public sealed class GameModeTests : IAsyncLifetime
         var again = await (await admin.GetAsync("/api/prefill/settings")).Json();
         Assert.Equal(20, again.GetProperty("windows")[0].GetProperty("mbit").GetDouble());
     }
+
+    [Fact]
+    public async Task Game_id_is_exposed_in_gamemode_and_prefill_and_legacy_entries_still_load()
+    {
+        var admin = await _app.Admin();
+        var gm = _app.Service<GameMode>();
+        gm.Report("steam:123", true, "Team Fortress 2", "440");
+        gm.Set("user:1", "Sam", true, "Manual", null);
+
+        foreach (var url in new[] { "/api/gamemode", "/api/prefill" })
+        {
+            var body = await (await admin.GetAsync(url)).Json();
+            var view = url == "/api/prefill" ? body.GetProperty("game_mode") : body;
+            Assert.True(view.GetProperty("active").GetBoolean());
+            var sources = view.GetProperty("sources").EnumerateArray().ToList();
+            var steam = sources.Single(s => s.GetProperty("id").GetString() == "steam:123");
+            Assert.Equal("440", steam.GetProperty("game_id").GetString());
+            Assert.Equal("Team Fortress 2", steam.GetProperty("reason").GetString());
+            var manual = sources.Single(s => s.GetProperty("id").GetString() == "user:1");
+            Assert.Equal(System.Text.Json.JsonValueKind.Null, manual.GetProperty("game_id").ValueKind);
+        }
+
+        // a persisted entry from before gameId existed still loads cleanly
+        var settings = _app.Service<Gamestash.Data.Settings>();
+        using (var c = _app.Service<Gamestash.Data.Db>().Open())
+            Dapper.SqlMapper.Execute(c,
+                "INSERT INTO settings (key, value) VALUES ('prefill.game_mode', @v) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                new { v = """[{"id":"steam:999","label":"Steam","reason":"Old","since":1700000000,"until":null}]""" });
+        var reloaded = new GameMode(settings, TimeProvider.System);
+        var legacy = Assert.Single(reloaded.Sources);
+        Assert.Equal("steam:999", legacy.Id);
+        Assert.Null(legacy.GameId);
+    }
 }

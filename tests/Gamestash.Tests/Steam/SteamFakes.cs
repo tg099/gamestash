@@ -121,9 +121,14 @@ public sealed class FakeSession(FakeSteam steam, ulong steamId, string name, Lis
     public IReadOnlyList<LicenseInfo>? Licenses { get; private set; } = licenses;
     public event Action<IReadOnlyList<LicenseInfo>>? LicensesChanged;
     public event Action<uint>? PlayingChanged;
+    public uint PlayingApp { get; private set; }
     public string? RenewedToken => null;
 
-    public void Play(uint app) => PlayingChanged?.Invoke(app);
+    public void Play(uint app)
+    {
+        PlayingApp = app;
+        PlayingChanged?.Invoke(app);
+    }
     public void Drop() => _closed.TrySetResult();
 
     public void Buy(LicenseInfo l)
@@ -197,15 +202,16 @@ public sealed class FakeQueue : IPrefillQueue
 
 public sealed class FakeSignals : IGameModeSignals, INotifier
 {
-    public readonly List<(string Source, bool Active, string? Reason)> Reports = [];
+    public readonly List<(string Source, bool Active, string? Reason, string? GameId)> Reports = [];
     public readonly List<(NoticeKind Kind, string Title)> Notices = [];
-    public void Report(string source, bool active, string? reason) { lock (Reports) Reports.Add((source, active, reason)); }
+    public void Report(string source, bool active, string? reason, string? gameId = null) { lock (Reports) Reports.Add((source, active, reason, gameId)); }
     public void Notify(NoticeKind kind, string title, string message) { lock (Notices) Notices.Add((kind, title)); }
 }
 
 /// <summary>A Gamestash wired to the fake Steam and a fake prefill engine.</summary>
 /// <param name="dataDir">a data folder to use (and keep): a second instance on it is Gamestash after a restart</param>
-public sealed class SteamApp(string? dataDir = null) : WebApplicationFactory<Program>
+/// <param name="realGameMode">keep the real <see cref="GameMode"/> as <see cref="IGameModeSignals"/> so /api/gamemode and /api/prefill see Steam reports</param>
+public sealed class SteamApp(string? dataDir = null, bool realGameMode = false) : WebApplicationFactory<Program>
 {
     private readonly string _dataDir = dataDir ?? Path.Combine(Path.GetTempPath(), "gamestash-tests", Guid.NewGuid().ToString("N"));
     public FakeSteam Steam { get; } = new();
@@ -224,7 +230,7 @@ public sealed class SteamApp(string? dataDir = null) : WebApplicationFactory<Pro
             s.AddSingleton<ISteamAuth>(Steam);
             s.AddSingleton<ICdnProbe>(Steam);
             s.AddSingleton<IPrefillQueue>(Queue);
-            s.AddSingleton<IGameModeSignals>(Signals);
+            if (!realGameMode) s.AddSingleton<IGameModeSignals>(Signals);
             s.AddSingleton<INotifier>(Signals);
         });
     }

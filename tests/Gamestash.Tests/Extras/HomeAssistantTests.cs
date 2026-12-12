@@ -64,7 +64,7 @@ internal sealed class FakeReadings : IHaReadings
 internal sealed class RecordingSignals : IGameModeSignals
 {
     public ConcurrentQueue<(string Source, bool Active, string? Reason)> Reports { get; } = new();
-    public void Report(string source, bool active, string? reason) => Reports.Enqueue((source, active, reason));
+    public void Report(string source, bool active, string? reason, string? gameId = null) => Reports.Enqueue((source, active, reason));
 }
 
 public sealed class HomeAssistantTests : IDisposable
