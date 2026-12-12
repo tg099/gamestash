@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -336,7 +335,15 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         var client = http.CreateClient(ClientName);
         client.Timeout = TimeSpan.FromSeconds(30);
         string? sid = null;
-        using (var login = await client.PostAsJsonAsync($"{root}/api/auth", new { password = Reveal(s.PiholePassword) ?? "" }, ct))
+        HttpRequestMessage Req(HttpMethod m, string path, object? body = null)
+        {
+            var r = new HttpRequestMessage(m, $"{root}/api/{path}");
+            if (sid is not null) r.Headers.Add("X-FTL-SID", sid);
+            if (body is not null) r.Content = JsonBody(body);
+            return r;
+        }
+        using (var loginReq = Req(HttpMethod.Post, "auth", new { password = Reveal(s.PiholePassword) ?? "" }))
+        using (var login = await client.SendAsync(loginReq, ct))
         {
             if (login.StatusCode == HttpStatusCode.NotFound) throw Fail(steps, "p_login", "v5");
             using var doc = JsonDocument.Parse(await login.Content.ReadAsStringAsync(ct));
@@ -347,17 +354,11 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
             sid = session.TryGetProperty("sid", out var sv) ? sv.GetString() : null;
         }
         steps.Add(new ApplyStep("p_login", "done"));
-        HttpRequestMessage Req(HttpMethod m, string path, object? body = null)
-        {
-            var r = new HttpRequestMessage(m, $"{root}/api/{path}");
-            if (sid is not null) r.Headers.Add("X-FTL-SID", sid);
-            if (body is not null) r.Content = JsonContent.Create(body);
-            return r;
-        }
         try
         {
             string[] current;
-            using (var res = await client.SendAsync(Req(HttpMethod.Get, "config/misc/dnsmasq_lines"), ct))
+            using (var req = Req(HttpMethod.Get, "config/misc/dnsmasq_lines"))
+            using (var res = await client.SendAsync(req, ct))
             {
                 res.EnsureSuccessStatusCode();
                 using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
@@ -368,8 +369,9 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
             else
             {
                 // Pi-hole restarts its DNS with the new lines and rejects lines dnsmasq doesn't accept
-                using var res = await client.SendAsync(Req(HttpMethod.Patch, "config", new { config = new { misc = new { dnsmasq_lines = merged } } }), ct);
-                if (!res.IsSuccessStatusCode) throw Fail(steps, "p_lines", $"HTTP {(int)res.StatusCode}: {Trim(await res.Content.ReadAsStringAsync(ct))}");
+                using var req = Req(HttpMethod.Patch, "config", new { config = new { misc = new { dnsmasq_lines = merged } } });
+                using var res = await client.SendAsync(req, ct);
+                if (!res.IsSuccessStatusCode) throw Fail(steps, "p_lines", await HttpErrorAsync(res, ct));
                 steps.Add(new ApplyStep("p_lines", "done", lines is null ? null : $"{lines.Count(l => l.StartsWith("address="))}"));
             }
         }
@@ -380,13 +382,23 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
                 try
                 {
                     using var logoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                    using var _ = await client.SendAsync(Req(HttpMethod.Delete, "auth"), logoutCts.Token);
+                    using var logoutReq = Req(HttpMethod.Delete, "auth");
+                    using var _ = await client.SendAsync(logoutReq, logoutCts.Token);
                 }
                 catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
         }
     }
 
     private static string Trim(string s) => s.Length > 300 ? s[..300] + "…" : s;
+
+    private static ByteArrayContent JsonBody(object body)
+    {
+        // Exact "application/json" (no "; charset=utf-8") and explicit Content-Length rather than chunked transfer encoding:
+        // AdGuard Home's ensureContentType rejects any parameter on Content-Type with HTTP 415.
+        var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(body));
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        return content;
+    }
 
     private static async Task<string> HttpErrorAsync(HttpResponseMessage res, CancellationToken ct)
     {
@@ -405,14 +417,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         {
             var r = new HttpRequestMessage(m, $"{root}/control/{path}");
             r.Headers.Authorization = new AuthenticationHeaderValue("Basic", basic);
-            if (body is not null)
-            {
-                // AdGuard Home's ensureContentType rejects anything other than exact "application/json" (no "; charset=utf-8").
-                // ByteArrayContent also sends an explicit Content-Length rather than chunked transfer encoding.
-                var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(body));
-                content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-                r.Content = content;
-            }
+            if (body is not null) r.Content = JsonBody(body);
             return r;
         }
         using (var req = Req(HttpMethod.Get, "status"))

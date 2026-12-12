@@ -313,15 +313,25 @@ public sealed class DnsSetupTests : IDisposable
     public async Task Pihole_gets_its_lines_between_markers_and_the_session_is_closed()
     {
         var stored = new List<string> { "server=/fritz.box/192.168.1.1" };
-        var http = new FakeHttp((req, body) => (req.Method.Method, req.RequestUri!.AbsolutePath) switch
+        var http = new FakeHttp((req, body) =>
         {
-            ("POST", "/api/auth") => body.Contains("\"password\":\"pw\"")
-                ? FakeHttp.Ok("""{"session":{"valid":true,"totp":false,"sid":"S1","csrf":"C","validity":300}}""")
-                : FakeHttp.Ok("""{"session":{"valid":false,"totp":false,"sid":null,"csrf":null,"validity":-1,"message":"password incorrect"}}"""),
-            ("GET", "/api/config/misc/dnsmasq_lines") => FakeHttp.Ok(JsonSerializer.Serialize(new { config = new { misc = new { dnsmasq_lines = stored } } })),
-            ("PATCH", "/api/config") => Patch(body),
-            ("DELETE", "/api/auth") => new HttpResponseMessage(HttpStatusCode.NoContent),
-            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+            if (req.Method == HttpMethod.Post || req.Method == HttpMethod.Patch)
+            {
+                if (req.Content?.Headers.ContentType?.ToString() != "application/json")
+                    return new HttpResponseMessage(HttpStatusCode.UnsupportedMediaType);
+                if (req.Content is not ByteArrayContent || req.Content.Headers.ContentLength is not > 0)
+                    return new HttpResponseMessage(HttpStatusCode.LengthRequired);
+            }
+            return (req.Method.Method, req.RequestUri!.AbsolutePath) switch
+            {
+                ("POST", "/api/auth") => body.Contains("\"password\":\"pw\"")
+                    ? FakeHttp.Ok("""{"session":{"valid":true,"totp":false,"sid":"S1","csrf":"C","validity":300}}""")
+                    : FakeHttp.Ok("""{"session":{"valid":false,"totp":false,"sid":null,"csrf":null,"validity":-1,"message":"password incorrect"}}"""),
+                ("GET", "/api/config/misc/dnsmasq_lines") => FakeHttp.Ok(JsonSerializer.Serialize(new { config = new { misc = new { dnsmasq_lines = stored } } })),
+                ("PATCH", "/api/config") => Patch(body),
+                ("DELETE", "/api/auth") => new HttpResponseMessage(HttpStatusCode.NoContent),
+                _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+            };
         });
         HttpResponseMessage Patch(string body)
         {
