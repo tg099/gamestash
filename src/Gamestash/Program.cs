@@ -21,7 +21,9 @@ using Gamestash.Ubisoft;
 using Gamestash.Updates;
 using Gamestash.Users;
 using Gamestash.Web;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.FileProviders;
 
@@ -147,9 +149,16 @@ if (!HealthFeature.FoldersUsable(config, app.Logger))
 }
 app.Services.GetRequiredService<Db>().Migrate();
 
-// requests on the cache port never touch the web UI's pipeline
+// requests on the cache port never touch the web UI's pipeline; disable Kestrel's slow-client and 30 MB body limits here
+// so paused/throttled game launchers and large passthrough uploads aren't cut off (the web UI port keeps Kestrel's defaults)
 app.MapWhen(ctx => config.CachePort > 0 && ctx.Connection.LocalPort == config.CachePort, cache =>
-    cache.Run(ctx => ctx.RequestServices.GetRequiredService<CacheProxy>().HandleAsync(ctx)));
+    cache.Run(ctx =>
+    {
+        if (ctx.Features.Get<IHttpMinResponseDataRateFeature>() is { } minRes) minRes.MinDataRate = null;
+        if (ctx.Features.Get<IHttpMinRequestBodyDataRateFeature>() is { } minReq) minReq.MinDataRate = null;
+        if (ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { } maxBody && !maxBody.IsReadOnly) maxBody.MaxRequestBodySize = null;
+        return ctx.RequestServices.GetRequiredService<CacheProxy>().HandleAsync(ctx);
+    }));
 
 app.UseForwardedHeaders();
 
@@ -235,18 +244,34 @@ static SocketsHttpHandler UpstreamHandler(IServiceProvider sp, bool followRedire
         ConnectTimeout = TimeSpan.FromSeconds(10),
         ConnectCallback = async (context, ct) =>
         {
-            var target = await resolver.ResolveAsync(context.DnsEndPoint.Host, context.DnsEndPoint.Port, ct);
-            var socket = new Socket(target.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-            try
+            var targets = await resolver.ResolveAllAsync(context.DnsEndPoint.Host, context.DnsEndPoint.Port, ct);
+            var perTarget = targets.Count > 1
+                ? TimeSpan.FromMilliseconds(Math.Max(2000, 10_000 / targets.Count))
+                : TimeSpan.FromSeconds(10);
+            Exception? last = null;
+            foreach (var target in targets)
             {
-                await socket.ConnectAsync(target, ct);
-                return new NetworkStream(socket, ownsSocket: true);
+                var socket = new Socket(target.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                SniProxy.ConfigureKeepAlive(socket);
+                try
+                {
+                    using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    attemptCts.CancelAfter(perTarget);
+                    await socket.ConnectAsync(target, attemptCts.Token);
+                    return new NetworkStream(socket, ownsSocket: true);
+                }
+                catch (Exception e) when (e is SocketException or OperationCanceledException && !ct.IsCancellationRequested)
+                {
+                    socket.Dispose();
+                    last = e;
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
             }
-            catch
-            {
-                socket.Dispose();
-                throw;
-            }
+            throw last ?? new UpstreamException($"Could not connect to {context.DnsEndPoint.Host}");
         },
     };
 }

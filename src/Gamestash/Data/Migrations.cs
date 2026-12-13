@@ -116,5 +116,33 @@ internal static class Migrations
         ALTER TABLE users ADD COLUMN accent TEXT NOT NULL DEFAULT '';
         ALTER TABLE users ADD COLUMN look   TEXT NOT NULL DEFAULT 'standard';
         """),
+        // cache_objects: prevent deleted id reuse (AUTOINCREMENT) and store ETag for change detection & If-Range
+        new("core-006", """
+        CREATE TABLE cache_objects_new (
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            ident            TEXT    NOT NULL,
+            uri              TEXT    NOT NULL,
+            service          TEXT    NOT NULL,
+            host             TEXT    NOT NULL,
+            total            INTEGER,
+            content_type     TEXT,
+            content_encoding TEXT,
+            last_modified    TEXT,
+            etag             TEXT,
+            stored_bytes     INTEGER NOT NULL DEFAULT 0,
+            slice_count      INTEGER NOT NULL DEFAULT 0,
+            created_at       INTEGER NOT NULL,
+            last_access      INTEGER NOT NULL,
+            grp              TEXT    NOT NULL DEFAULT '',
+            UNIQUE (ident, uri)
+        );
+        INSERT INTO cache_objects_new (id, ident, uri, service, host, total, content_type, content_encoding, last_modified, etag, stored_bytes, slice_count, created_at, last_access, grp)
+        SELECT id, ident, uri, service, host, total, content_type, content_encoding, last_modified, NULL, stored_bytes, slice_count, created_at, last_access, grp FROM cache_objects;
+        DROP TABLE cache_objects;
+        ALTER TABLE cache_objects_new RENAME TO cache_objects;
+        CREATE INDEX cache_objects_lru ON cache_objects(last_access);
+        CREATE INDEX cache_objects_service ON cache_objects(service);
+        CREATE INDEX cache_objects_group ON cache_objects(service, grp);
+        """),
     ];
 }

@@ -14,10 +14,11 @@ public sealed class Passthrough(IHttpClientFactory http, ILogger<Passthrough> lo
         "Transfer-Encoding", "Upgrade", CacheProxy.LoopHeader,
     };
 
-    public async Task ForwardAsync(HttpContext ctx, string host, string pathAndQuery, Action<long> count)
+    public async Task ForwardAsync(HttpContext ctx, string host, string pathAndQuery, Action<long> count, int port = 80)
     {
         var req = ctx.Request;
-        if (!Uri.TryCreate($"http://{host}{pathAndQuery}", UriKind.Absolute, out var target))
+        var authority = port is > 0 and not 80 ? $"{host}:{port}" : host;
+        if (!Uri.TryCreate($"http://{authority}{pathAndQuery}", UriKind.Absolute, out var target))
         {
             ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
             return;
@@ -25,11 +26,12 @@ public sealed class Passthrough(IHttpClientFactory http, ILogger<Passthrough> lo
         using var msg = new HttpRequestMessage(new HttpMethod(req.Method), target);
         var hasBody = req.ContentLength > 0 || req.Headers.TransferEncoding.Count > 0;
         if (hasBody) msg.Content = new StreamContent(req.Body);
+        else if (req.ContentLength == 0) msg.Content = new ByteArrayContent([]);
         foreach (var (name, values) in req.Headers)
         {
             if (Hop.Contains(name)) continue;
-            if (!msg.Headers.TryAddWithoutValidation(name, values.ToArray()) && hasBody)
-                msg.Content!.Headers.TryAddWithoutValidation(name, values.ToArray());
+            if (!msg.Headers.TryAddWithoutValidation(name, values.ToArray()) && msg.Content is not null)
+                msg.Content.Headers.TryAddWithoutValidation(name, values.ToArray());
         }
         msg.Headers.TryAddWithoutValidation(CacheProxy.LoopHeader, CacheProxy.Name);
 

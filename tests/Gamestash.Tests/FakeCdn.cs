@@ -30,6 +30,8 @@ public sealed class FakeCdn : IAsyncDisposable
     public ConcurrentQueue<string?> LoopHeaders { get; } = new();
     public ConcurrentQueue<string> Signatures { get; } = new();
     public Action<string>? OnRequest { get; set; }
+    /// <summary>Optional hook for custom upstream scenarios; return true if handled.</summary>
+    public Func<HttpContext, Task<bool>>? CustomHandler { get; set; }
     public int Port { get; }
 
     public static byte At(long i) => (byte)((i * 31 + 7) % 251);
@@ -81,6 +83,7 @@ public sealed class FakeCdn : IAsyncDisposable
         Ranges.Enqueue(ctx.Request.Headers.Range.ToString());
         LoopHeaders.Enqueue(ctx.Request.Headers["X-LanCache-Processed-By"].ToString());
         OnRequest?.Invoke(path);
+        if (CustomHandler is not null && await CustomHandler(ctx)) return;
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length != 2 || !long.TryParse(parts[1], out var size))
         {

@@ -68,9 +68,9 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
     public sealed record SessionView(string Client, string Service, string Group, string Host, long Started, long LastSeen,
         long BytesHit, long BytesMiss, double HitSpeed, double MissSpeed, bool Active);
 
-    public sealed record Snapshot(IReadOnlyList<SessionView> Sessions, IReadOnlyList<SessionView> Recent, double ServedSpeed, double InternetSpeed, double LineSpeed)
+    public sealed record Snapshot(IReadOnlyList<SessionView> Sessions, IReadOnlyList<SessionView> Recent, double ServedSpeed, double InternetSpeed, double LineSpeed, double ClientServedSpeed = 0)
     {
-        public static readonly Snapshot Empty = new([], [], 0, 0, 0);
+        public static readonly Snapshot Empty = new([], [], 0, 0, 0, 0);
     }
 
     private string Today => time.GetLocalNow().ToString("yyyy-MM-dd");
@@ -204,6 +204,7 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
         var now = Now;
         var live = new List<SessionView>();
         double served = 0;
+        double clientServed = 0;
         foreach (var (key, s) in _sessions)
         {
             var hit = Interlocked.Read(ref s.Hit);
@@ -224,11 +225,13 @@ public sealed partial class Traffic(Db db, Settings settings, TimeProvider time,
                 }
                 continue;
             }
-            served += s.HitRate + s.MissRate;
+            var rate = s.HitRate + s.MissRate;
+            served += rate;
+            if (!string.Equals(s.Client, "prefill", StringComparison.OrdinalIgnoreCase)) clientServed += rate;
             live.Add(view);
         }
         live.Sort((a, b) => (b.HitSpeed + b.MissSpeed).CompareTo(a.HitSpeed + a.MissSpeed));
-        _snapshot = new Snapshot(live, _recent.Reverse().ToArray(), served, internet, Volatile.Read(ref _line));
+        _snapshot = new Snapshot(live, _recent.Reverse().ToArray(), served, internet, Volatile.Read(ref _line), clientServed);
     }
 
     private void Flush()
