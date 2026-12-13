@@ -75,6 +75,9 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
     public const int ItemDone = 1;
     public const int ItemFailed = 2;
 
+    /// <summary>Rows per SQLite write transaction during bulk insert/delete so live cache commits never wait long.</summary>
+    internal const int BatchSize = 2000;
+
     private const string JobColumns = """
         id, service, ident, game_id, title, reason, priority, requested_by, headers, state, created_at, started_at,
         finished_at, items_total, items_done, items_failed, bytes_total, bytes_done, bytes_needed, bytes_fetched, placed
@@ -82,74 +85,126 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
 
     private long Now => time.GetUtcNow().ToUnixTimeSeconds();
 
+    internal static (string Path, string Uri) NormalizePath(string rawPath)
+    {
+        var path = rawPath.StartsWith('/') ? rawPath : "/" + rawPath;
+        var q = path.IndexOf('?');
+        return (path, q >= 0 ? path[..q] : path);
+    }
+
     public long Insert(PrefillJob job)
     {
         var now = Now;
         var headers = JsonSerializer.Serialize(job.Headers.Select(h => new[] { h.Key, h.Value }).ToArray());
-        using var c = db.Open();
-        using var tx = c.BeginTransaction();
-        var id = c.ExecuteScalar<long>(
-            """
-            INSERT INTO prefill_jobs (service, ident, game_id, title, reason, priority, requested_by, headers, state, created_at, items_total, bytes_total)
-            VALUES (@Service, @Ident, @GameId, @Title, @reason, @Priority, @RequestedBy, @headers, 'waiting', @now, 0, 0) RETURNING id
-            """,
-            new { job.Service, job.Ident, job.GameId, job.Title, reason = job.Reason.ToString().ToLowerInvariant(), job.Priority, job.RequestedBy, headers, now }, tx);
-
-        using (var insert = c.CreateCommand())
+        // Deduplicate by normalized URI before batching, matching UNIQUE (job_id, uri) + INSERT OR IGNORE
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var items = new List<(string Host, string Path, string Uri, long Size, string? Slices)>(job.Items.Count);
+        foreach (var item in job.Items)
         {
-            insert.Transaction = tx;
-            insert.CommandText = "INSERT OR IGNORE INTO prefill_items (job_id, host, path, uri, size, slices) VALUES ($job, $host, $path, $uri, $size, $slices)";
-            var pJob = insert.Parameters.Add("$job", SqliteType.Integer);
-            var pHost = insert.Parameters.Add("$host", SqliteType.Text);
-            var pPath = insert.Parameters.Add("$path", SqliteType.Text);
-            var pUri = insert.Parameters.Add("$uri", SqliteType.Text);
-            var pSize = insert.Parameters.Add("$size", SqliteType.Integer);
-            var pSlices = insert.Parameters.Add("$slices", SqliteType.Text);
-            insert.Prepare();
-            pJob.Value = id;
-            foreach (var item in job.Items)
+            var (path, uri) = NormalizePath(item.Path);
+            if (!seen.Add(uri)) continue;
+            items.Add((item.Host.ToLowerInvariant(), path, uri, Math.Max(0, item.Size), item.Slices));
+        }
+
+        long id;
+        using (var c = db.Open())
+        {
+            id = c.ExecuteScalar<long>(
+                """
+                INSERT INTO prefill_jobs (service, ident, game_id, title, reason, priority, requested_by, headers, state, created_at, items_total, bytes_total)
+                VALUES (@Service, @Ident, @GameId, @Title, @reason, @Priority, @RequestedBy, @headers, 'inserting', @now, 0, 0) RETURNING id
+                """,
+                new { job.Service, job.Ident, job.GameId, job.Title, reason = job.Reason.ToString().ToLowerInvariant(), job.Priority, job.RequestedBy, headers, now });
+        }
+
+        try
+        {
+            long prevMaxId = 0;
+            for (var offset = 0; offset < items.Count; offset += BatchSize)
             {
-                var path = item.Path.StartsWith('/') ? item.Path : "/" + item.Path;
-                var q = path.IndexOf('?');
-                pHost.Value = item.Host.ToLowerInvariant();
-                pPath.Value = path;
-                pUri.Value = q >= 0 ? path[..q] : path;
-                pSize.Value = Math.Max(0, item.Size);
-                pSlices.Value = (object?)item.Slices ?? DBNull.Value;
-                insert.ExecuteNonQuery();
+                var end = Math.Min(offset + BatchSize, items.Count);
+                using var c = db.Open();
+                using var tx = c.BeginTransaction();
+                using (var insert = c.CreateCommand())
+                {
+                    insert.Transaction = tx;
+                    insert.CommandText = "INSERT OR IGNORE INTO prefill_items (job_id, host, path, uri, size, slices) VALUES ($job, $host, $path, $uri, $size, $slices)";
+                    var pJob = insert.Parameters.Add("$job", SqliteType.Integer);
+                    var pHost = insert.Parameters.Add("$host", SqliteType.Text);
+                    var pPath = insert.Parameters.Add("$path", SqliteType.Text);
+                    var pUri = insert.Parameters.Add("$uri", SqliteType.Text);
+                    var pSize = insert.Parameters.Add("$size", SqliteType.Integer);
+                    var pSlices = insert.Parameters.Add("$slices", SqliteType.Text);
+                    insert.Prepare();
+                    pJob.Value = id;
+                    for (var i = offset; i < end; i++)
+                    {
+                        var it = items[i];
+                        pHost.Value = it.Host;
+                        pPath.Value = it.Path;
+                        pUri.Value = it.Uri;
+                        pSize.Value = it.Size;
+                        pSlices.Value = (object?)it.Slices ?? DBNull.Value;
+                        insert.ExecuteNonQuery();
+                    }
+                }
+
+                // what the cache already holds of each file in this batch: those bytes never come from the internet again
+                c.Execute(
+                    """
+                    UPDATE prefill_items SET cached = COALESCE((
+                        SELECT SUM(s.size) FROM cache_objects o JOIN cache_slices s ON s.object_id = o.id
+                        WHERE o.ident = @ident AND o.uri = prefill_items.uri), 0)
+                    WHERE job_id = @id AND id > @prevMaxId
+                    """,
+                    new { id, ident = job.Ident, prevMaxId }, tx);
+                // parts of files: only the listed slices count
+                foreach (var (itemId, uri, slices) in c.Query<(long, string, string)>(
+                             "SELECT id, uri, slices FROM prefill_items WHERE job_id = @id AND id > @prevMaxId AND slices IS NOT NULL",
+                             new { id, prevMaxId }, tx).AsList())
+                {
+                    var wanted = SliceSpec.Parse(slices).ToHashSet();
+                    var have = c.Query<(long Idx, long Size)>(
+                        "SELECT s.idx, s.size FROM cache_objects o JOIN cache_slices s ON s.object_id = o.id WHERE o.ident = @ident AND o.uri = @uri",
+                        new { ident = job.Ident, uri }, tx);
+                    var cached = have.Where(h => wanted.Contains(h.Idx)).Sum(h => h.Size);
+                    c.Execute("UPDATE prefill_items SET cached = @cached WHERE id = @itemId", new { cached, itemId }, tx);
+                }
+                prevMaxId = c.ExecuteScalar<long>("SELECT COALESCE(MAX(id), @prevMaxId) FROM prefill_items WHERE job_id = @id AND id > @prevMaxId", new { id, prevMaxId }, tx);
+                tx.Commit();
+            }
+
+            using (var c = db.Open())
+            using (var tx = c.BeginTransaction())
+            {
+                c.Execute(
+                    """
+                    UPDATE prefill_jobs SET
+                        state = 'waiting',
+                        items_total = (SELECT COUNT(*) FROM prefill_items WHERE job_id = @id),
+                        bytes_total = (SELECT COALESCE(SUM(size), 0) FROM prefill_items WHERE job_id = @id),
+                        bytes_needed = (SELECT COALESCE(SUM(MAX(size - cached, 0)), 0) FROM prefill_items WHERE job_id = @id)
+                    WHERE id = @id AND state = 'inserting'
+                    """,
+                    new { id }, tx);
+                tx.Commit();
             }
         }
-
-        // what the cache already holds of each file: those bytes never come from the internet again
-        c.Execute(
-            """
-            UPDATE prefill_items SET cached = COALESCE((
-                SELECT SUM(s.size) FROM cache_objects o JOIN cache_slices s ON s.object_id = o.id
-                WHERE o.ident = @ident AND o.uri = prefill_items.uri), 0)
-            WHERE job_id = @id
-            """,
-            new { id, ident = job.Ident }, tx);
-        // parts of files: only the listed slices count
-        foreach (var (itemId, uri, slices) in c.Query<(long, string, string)>(
-                     "SELECT id, uri, slices FROM prefill_items WHERE job_id = @id AND slices IS NOT NULL", new { id }, tx).AsList())
+        catch
         {
-            var wanted = SliceSpec.Parse(slices).ToHashSet();
-            var have = c.Query<(long Idx, long Size)>(
-                "SELECT s.idx, s.size FROM cache_objects o JOIN cache_slices s ON s.object_id = o.id WHERE o.ident = @ident AND o.uri = @uri",
-                new { ident = job.Ident, uri }, tx);
-            var cached = have.Where(h => wanted.Contains(h.Idx)).Sum(h => h.Size);
-            c.Execute("UPDATE prefill_items SET cached = @cached WHERE id = @itemId", new { cached, itemId }, tx);
+            try
+            {
+                DeleteItemsBatched(id);
+                using var c = db.Open();
+                c.Execute("DELETE FROM prefill_jobs WHERE id = @id AND state = 'inserting'", new { id });
+            }
+            catch
+            {
+                // best-effort cleanup; ResetRunning also removes stale 'inserting' rows
+            }
+            throw;
         }
-        c.Execute(
-            """
-            UPDATE prefill_jobs SET
-                items_total = (SELECT COUNT(*) FROM prefill_items WHERE job_id = @id),
-                bytes_total = (SELECT COALESCE(SUM(size), 0) FROM prefill_items WHERE job_id = @id),
-                bytes_needed = (SELECT COALESCE(SUM(MAX(size - cached, 0)), 0) FROM prefill_items WHERE job_id = @id)
-            WHERE id = @id
-            """,
-            new { id }, tx);
-        tx.Commit();
+
         changes.Jobs();
         return id;
     }
@@ -157,7 +212,15 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
     /// <summary>The same files queued again for the same game while the first job is still open: that one.</summary>
     public long? FindOpenDuplicate(PrefillJob job)
     {
-        var bytes = job.Items.Sum(i => Math.Max(0, i.Size));
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        long count = 0, bytes = 0;
+        foreach (var item in job.Items)
+        {
+            var (_, uri) = NormalizePath(item.Path);
+            if (!seen.Add(uri)) continue;
+            count++;
+            bytes += Math.Max(0, item.Size);
+        }
         using var c = db.Open();
         return c.ExecuteScalar<long?>(
             """
@@ -167,7 +230,7 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
               AND (SELECT COALESCE(SUM(size), 0) FROM prefill_items i WHERE i.job_id = j.id) = @bytes
             LIMIT 1
             """,
-            new { job.Service, job.Ident, job.GameId, job.Title, count = job.Items.Select(i => i.Path).Distinct().Count(), bytes });
+            new { job.Service, job.Ident, job.GameId, job.Title, count, bytes });
     }
 
     public JobRow? Get(long id)
@@ -276,27 +339,43 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
     /// </summary>
     public string? Complete(long id)
     {
-        using var c = db.Open();
-        using var tx = c.BeginTransaction();
-        var state = c.ExecuteScalar<string?>(
-            """
-            UPDATE prefill_jobs SET finished_at = @now,
-                state = CASE WHEN items_failed > 0 AND items_done = 0 THEN 'failed' ELSE 'done' END,
-                bytes_needed = 0
-            WHERE id = @id AND state IN ('waiting', 'running') RETURNING state
-            """,
-            new { id, now = Now }, tx);
-        if (state is not null) c.Execute("DELETE FROM prefill_items WHERE job_id = @id", new { id }, tx);
-        tx.Commit();
-        if (state is not null) changes.Jobs();
+        string? state;
+        using (var c = db.Open())
+        using (var tx = c.BeginTransaction())
+        {
+            state = c.ExecuteScalar<string?>(
+                """
+                UPDATE prefill_jobs SET finished_at = @now,
+                    state = CASE WHEN items_failed > 0 AND items_done = 0 THEN 'failed' ELSE 'done' END,
+                    bytes_needed = 0
+                WHERE id = @id AND state IN ('waiting', 'running') RETURNING state
+                """,
+                new { id, now = Now }, tx);
+            tx.Commit();
+        }
+        if (state is not null)
+        {
+            DeleteItemsBatched(id);
+            changes.Jobs();
+        }
         return state;
     }
 
     /// <summary>After a restart nothing is running yet: such jobs wait again and continue where they were.</summary>
     public void ResetRunning()
     {
-        using var c = db.Open();
-        c.Execute("UPDATE prefill_jobs SET state = 'waiting' WHERE state = 'running'");
+        List<long> stale;
+        using (var c = db.Open())
+        {
+            c.Execute("UPDATE prefill_jobs SET state = 'waiting' WHERE state = 'running'");
+            stale = c.Query<long>("SELECT id FROM prefill_jobs WHERE state IN ('inserting', 'superseded')").AsList();
+        }
+        foreach (var id in stale)
+        {
+            DeleteItemsBatched(id);
+            using var c = db.Open();
+            c.Execute("DELETE FROM prefill_jobs WHERE id = @id AND state IN ('inserting', 'superseded')", new { id });
+        }
     }
 
     public bool Pause(long id) => Exec("UPDATE prefill_jobs SET state = 'paused' WHERE id = @id AND state IN ('waiting', 'running')", id);
@@ -361,13 +440,19 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
     /// <summary>Stops a job for good. Its file list goes (it can be large); what was loaded stays in the cache.</summary>
     public bool Cancel(long id)
     {
-        using var c = db.Open();
-        using var tx = c.BeginTransaction();
-        var n = c.Execute("UPDATE prefill_jobs SET state = 'cancelled', finished_at = @now WHERE id = @id AND state IN ('waiting', 'running', 'paused')",
-            new { id, now = Now }, tx);
-        if (n > 0) c.Execute("DELETE FROM prefill_items WHERE job_id = @id", new { id }, tx);
-        tx.Commit();
-        if (n > 0) changes.Jobs();
+        int n;
+        using (var c = db.Open())
+        using (var tx = c.BeginTransaction())
+        {
+            n = c.Execute("UPDATE prefill_jobs SET state = 'cancelled', finished_at = @now WHERE id = @id AND state IN ('waiting', 'running', 'paused')",
+                new { id, now = Now }, tx);
+            tx.Commit();
+        }
+        if (n > 0)
+        {
+            DeleteItemsBatched(id);
+            changes.Jobs();
+        }
         return n > 0;
     }
 
@@ -377,20 +462,21 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
     /// </summary>
     public IReadOnlyList<long> CancelOpen(string? service, string? gameId)
     {
-        using var c = db.Open();
-        using var tx = c.BeginTransaction();
-        var ids = c.Query<long>(
-            """
-            SELECT id FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused')
-              AND (@service IS NULL OR service = @service) AND (@gameId IS NULL OR game_id = @gameId)
-            """,
-            new { service, gameId }, tx).AsList();
-        foreach (var id in ids)
+        List<long> ids;
+        using (var c = db.Open())
+        using (var tx = c.BeginTransaction())
         {
-            c.Execute("UPDATE prefill_jobs SET state = 'cancelled', finished_at = @now WHERE id = @id", new { id, now = Now }, tx);
-            c.Execute("DELETE FROM prefill_items WHERE job_id = @id", new { id }, tx);
+            ids = c.Query<long>(
+                """
+                SELECT id FROM prefill_jobs WHERE state IN ('waiting', 'running', 'paused')
+                  AND (@service IS NULL OR service = @service) AND (@gameId IS NULL OR game_id = @gameId)
+                """,
+                new { service, gameId }, tx).AsList();
+            foreach (var id in ids)
+                c.Execute("UPDATE prefill_jobs SET state = 'cancelled', finished_at = @now WHERE id = @id", new { id, now = Now }, tx);
+            tx.Commit();
         }
-        tx.Commit();
+        foreach (var id in ids) DeleteItemsBatched(id);
         if (ids.Count > 0) changes.Jobs();
         return ids;
     }
@@ -403,36 +489,57 @@ public sealed class PrefillStore(Db db, TimeProvider time, Web.Changes changes)
     /// </summary>
     public IReadOnlyList<long> Supersede(long newId)
     {
-        using var c = db.Open();
-        using var tx = c.BeginTransaction();
-        var olds = c.Query<JobRow>(
-            $"""
-            SELECT {JobColumns} FROM prefill_jobs o
-            WHERE o.state IN ('waiting', 'running', 'paused') AND o.id <> @newId
-              AND EXISTS (SELECT 1 FROM prefill_jobs n WHERE n.id = @newId AND n.service = o.service AND n.game_id = o.game_id AND n.game_id <> '')
-            """,
-            new { newId }, tx).AsList();
+        List<JobRow> olds;
+        using (var c = db.Open())
+        using (var tx = c.BeginTransaction())
+        {
+            olds = c.Query<JobRow>(
+                $"""
+                SELECT {JobColumns} FROM prefill_jobs o
+                WHERE o.state IN ('waiting', 'running', 'paused') AND o.id <> @newId
+                  AND EXISTS (SELECT 1 FROM prefill_jobs n WHERE n.id = @newId AND n.service = o.service AND n.game_id = o.game_id AND n.game_id <> '')
+                """,
+                new { newId }, tx).AsList();
+            foreach (var o in olds)
+            {
+                c.Execute(
+                    """
+                    UPDATE prefill_jobs SET
+                        items_total = items_total + @ItemsDone + @ItemsFailed, items_done = items_done + @ItemsDone,
+                        items_failed = items_failed + @ItemsFailed, bytes_total = bytes_total + @BytesDone,
+                        bytes_done = bytes_done + @BytesDone, bytes_fetched = bytes_fetched + @BytesFetched,
+                        created_at = MIN(created_at, @CreatedAt), started_at = COALESCE(MIN(started_at, @StartedAt), started_at, @StartedAt),
+                        state = CASE WHEN @State = 'paused' THEN 'paused' ELSE state END,
+                        priority = CASE WHEN @Placed = 1 THEN @Priority ELSE priority END,
+                        placed = MAX(placed, @Placed)
+                    WHERE id = @newId
+                    """,
+                    new { o.ItemsDone, o.ItemsFailed, o.BytesDone, o.BytesFetched, o.CreatedAt, o.StartedAt, o.State, o.Priority, Placed = o.Placed ? 1 : 0, newId }, tx);
+                c.Execute("UPDATE prefill_jobs SET state = 'superseded' WHERE id = @Id", new { o.Id }, tx);
+            }
+            tx.Commit();
+        }
         foreach (var o in olds)
         {
-            c.Execute(
-                """
-                UPDATE prefill_jobs SET
-                    items_total = items_total + @ItemsDone + @ItemsFailed, items_done = items_done + @ItemsDone,
-                    items_failed = items_failed + @ItemsFailed, bytes_total = bytes_total + @BytesDone,
-                    bytes_done = bytes_done + @BytesDone, bytes_fetched = bytes_fetched + @BytesFetched,
-                    created_at = MIN(created_at, @CreatedAt), started_at = COALESCE(MIN(started_at, @StartedAt), started_at, @StartedAt),
-                    state = CASE WHEN @State = 'paused' THEN 'paused' ELSE state END,
-                    priority = CASE WHEN @Placed = 1 THEN @Priority ELSE priority END,
-                    placed = MAX(placed, @Placed)
-                WHERE id = @newId
-                """,
-                new { o.ItemsDone, o.ItemsFailed, o.BytesDone, o.BytesFetched, o.CreatedAt, o.StartedAt, o.State, o.Priority, Placed = o.Placed ? 1 : 0, newId }, tx);
-            c.Execute("DELETE FROM prefill_items WHERE job_id = @Id", new { o.Id }, tx);
-            c.Execute("DELETE FROM prefill_jobs WHERE id = @Id", new { o.Id }, tx);
+            DeleteItemsBatched(o.Id);
+            using var c = db.Open();
+            c.Execute("DELETE FROM prefill_jobs WHERE id = @Id AND state = 'superseded'", new { o.Id });
         }
-        tx.Commit();
         if (olds.Count > 0) changes.Jobs();
         return olds.Select(o => o.Id).ToList();
+    }
+
+    /// <summary>Deletes a job's item rows in short batched transactions so live cache writes never hit SQLITE_BUSY.</summary>
+    private void DeleteItemsBatched(long jobId)
+    {
+        while (true)
+        {
+            using var c = db.Open();
+            var deleted = c.Execute(
+                "DELETE FROM prefill_items WHERE id IN (SELECT id FROM prefill_items WHERE job_id = @jobId LIMIT @limit)",
+                new { jobId, limit = BatchSize });
+            if (deleted < BatchSize) break;
+        }
     }
 
     /// <summary>Removes a finished job from the list.</summary>

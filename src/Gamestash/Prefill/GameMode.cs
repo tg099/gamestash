@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Gamestash.Data;
 
 namespace Gamestash.Prefill;
@@ -7,14 +6,19 @@ namespace Gamestash.Prefill;
 /// Someone is playing: prefill pauses while any source says so. Sources are the switch in the app (per
 /// person), Home Assistant through an API key, and other features through <see cref="IGameModeSignals"/>
 /// (Steam's "is playing"). Each source switches only its own report off; the switch in the app can also
-/// end all of them at once ("load anyway"). Kept across restarts.
+/// end all of them at once ("load anyway"). Kept across restarts; ephemeral live-presence sources (Steam)
+/// expire shortly after a restart unless refreshed by an active session.
 /// </summary>
 public sealed class GameMode : IGameModeSignals, IGameModeState
 {
     private const string Key = "prefill.game_mode";
+    /// <summary>How long a persisted Steam presence holds after a restart before expiring if Steam doesn't reconnect.</summary>
+    internal static readonly TimeSpan StartupSteamGrace = TimeSpan.FromMinutes(2);
+
     private readonly Settings _settings;
     private readonly TimeProvider _time;
-    private readonly ConcurrentDictionary<string, Source> _sources = new();
+    private readonly Lock _lock = new();
+    private readonly Dictionary<string, Source> _sources = new(StringComparer.Ordinal);
 
     /// <param name="Id">who reports, e.g. "user:3", "key:1", "steam:7656…"</param>
     /// <param name="Label">who that is, for people: "Alex", "Home Assistant"</param>
@@ -28,7 +32,16 @@ public sealed class GameMode : IGameModeSignals, IGameModeState
         _time = time;
         try
         {
-            foreach (var s in settings.Get<Source[]>(Key) ?? []) _sources[s.Id] = s;
+            var graceUntil = Now + (long)StartupSteamGrace.TotalSeconds;
+            foreach (var s in settings.Get<Source[]>(Key) ?? [])
+            {
+                // ephemeral Steam presence from before a crash/restart: hold briefly while Steam reconnects,
+                // then expire automatically if the account is offline, unlinked or has an invalid token
+                var restored = s.Id.StartsWith("steam:", StringComparison.Ordinal) && s.Until is null
+                    ? s with { Until = graceUntil }
+                    : s;
+                _sources[restored.Id] = restored;
+            }
         }
         catch (System.Text.Json.JsonException)
         {
@@ -47,14 +60,25 @@ public sealed class GameMode : IGameModeSignals, IGameModeState
     {
         get
         {
-            var now = Now;
-            var expired = _sources.Values.Where(s => s.Until is { } u && u <= now).ToList();
-            if (expired.Count > 0)
+            List<Source> list;
+            var changed = false;
+            lock (_lock)
             {
-                foreach (var s in expired) _sources.TryRemove(s.Id, out _);
-                Save();
+                var now = Now;
+                List<string>? expired = null;
+                foreach (var (id, s) in _sources)
+                    if (s.Until is { } u && u <= now)
+                        (expired ??= []).Add(id);
+                if (expired is not null)
+                {
+                    foreach (var id in expired) _sources.Remove(id);
+                    SaveLocked();
+                    changed = true;
+                }
+                list = _sources.Values.OrderBy(s => s.Since).ToList();
             }
-            return _sources.Values.OrderBy(s => s.Since).ToList();
+            if (changed) Changed?.Invoke();
+            return list;
         }
     }
 
@@ -63,24 +87,30 @@ public sealed class GameMode : IGameModeSignals, IGameModeState
 
     public void Set(string id, string label, bool active, string? reason, TimeSpan? duration, string? gameId = null)
     {
-        var changed = active
-            ? Put(id, label, reason, duration, gameId)
-            : _sources.TryRemove(id, out _);
-        if (!changed) return;
-        Save();
-        Changed?.Invoke();
+        bool changed;
+        lock (_lock)
+        {
+            changed = active
+                ? PutLocked(id, label, reason, duration, gameId)
+                : _sources.Remove(id);
+            if (changed) SaveLocked();
+        }
+        if (changed) Changed?.Invoke();
     }
 
     /// <summary>Ends game mode for every source.</summary>
     public void Clear()
     {
-        if (_sources.IsEmpty) return;
-        _sources.Clear();
-        Save();
+        lock (_lock)
+        {
+            if (_sources.Count == 0) return;
+            _sources.Clear();
+            SaveLocked();
+        }
         Changed?.Invoke();
     }
 
-    private bool Put(string id, string label, string? reason, TimeSpan? duration, string? gameId)
+    private bool PutLocked(string id, string label, string? reason, TimeSpan? duration, string? gameId)
     {
         reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim()[..Math.Min(reason.Trim().Length, 120)];
         gameId = string.IsNullOrWhiteSpace(gameId) ? null : gameId.Trim();
@@ -93,7 +123,7 @@ public sealed class GameMode : IGameModeSignals, IGameModeState
         return true;
     }
 
-    private void Save() => _settings.Set(Key, _sources.Values.ToArray());
+    private void SaveLocked() => _settings.Set(Key, _sources.Values.ToArray());
 
     /// <summary>"steam:7656…" → "Steam": what a feature's source id says about who it is.</summary>
     private static string LabelOf(string source)

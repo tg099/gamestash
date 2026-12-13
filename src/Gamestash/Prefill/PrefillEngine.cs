@@ -50,27 +50,35 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private readonly Dictionary<long, long> _cursor = [];
     private readonly HashSet<long> _inflight = [];
     private readonly Dictionary<long, int> _inflightPerJob = [];
-    private readonly Dictionary<long, DateTimeOffset> _retryAt = [];
+    private readonly Dictionary<long, (long JobId, DateTimeOffset At)> _retryAt = [];
+    private readonly Dictionary<long, DateTimeOffset> _jobRetryUntil = [];
     private readonly ConcurrentDictionary<long, long> _partial = new();
     private readonly ConcurrentDictionary<long, long> _partialFetched = new();
     private readonly ConcurrentDictionary<long, IReadOnlyList<KeyValuePair<string, string[]>>> _headers = new();
     private readonly Dictionary<string, IUrlSigner> _signers;
+    private readonly Dictionary<string, ICdnHostPool> _hostPools;
+    private readonly CancellationToken _appStopping;
     // signed addresses per job: asked for in batches just before they're needed, and only used for a while
-    private readonly ConcurrentDictionary<long, ConcurrentDictionary<string, (string Path, DateTimeOffset At)>> _signed = new();
+    private readonly ConcurrentDictionary<long, ConcurrentDictionary<string, (SignedUrl Url, DateTimeOffset At)>> _signed = new();
     private readonly ConcurrentDictionary<long, SemaphoreSlim> _signing = new();
     private static readonly TimeSpan SignedFor = TimeSpan.FromMinutes(15);
     private const int SignBatch = 256;
     private const int MaxResign = 3;
-    private readonly ConcurrentDictionary<long, int> _resigned = new();
+    private const int MaxHostFailovers = 5;
+    private const double MinLearnedSpeed = 256 * 1024;
     private volatile HashSet<long> _runnable = [];
     private int _workers;
     private int _desired = 3;
     private double _speed;
     private long _lastBytes;
-    private int _failStreak;
+    private sealed class ServiceBackoff
+    {
+        public int Streak;
+        public long OfflineUntilTicks = DateTimeOffset.MinValue.UtcTicks;
+    }
+    private readonly ConcurrentDictionary<string, ServiceBackoff> _serviceBackoff = new(StringComparer.Ordinal);
     private readonly Lock _evalLock = new();
     private DateTimeOffset _liveUntil = DateTimeOffset.MinValue;
-    private long _offlineUntilTicks = DateTimeOffset.MinValue.UtcTicks;
     private long _storageUntilTicks = DateTimeOffset.MinValue.UtcTicks;
     private (DateTimeOffset At, List<Segment> List)? _segments;
     // the plan per kind of download and platform (windows can be limited to some), a minute at a time
@@ -90,11 +98,14 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
 
     public PrefillEngine(PrefillStore store, CacheStore cache, SliceFetcher fetcher, Traffic traffic, GameMode gameMode,
         PrefillSettingsStore settings, LatencyController latency, IRttProbe probe, PrefillThrottle throttle, INotifier notifier,
-        QueueOrder order, TimeProvider time, ILogger<PrefillEngine> log, IEnumerable<IUrlSigner>? signers = null, PlayLog? plays = null)
+        QueueOrder order, TimeProvider time, ILogger<PrefillEngine> log, IEnumerable<IUrlSigner>? signers = null, PlayLog? plays = null,
+        IEnumerable<ICdnHostPool>? hostPools = null, IHostApplicationLifetime? lifetime = null)
     {
         _plays = plays;
         _today = settings.LoadToday();
         _signers = (signers ?? []).ToDictionary(x => x.Service, StringComparer.Ordinal);
+        _hostPools = (hostPools ?? []).ToDictionary(x => x.Service, StringComparer.Ordinal);
+        _appStopping = lifetime?.ApplicationStopping ?? CancellationToken.None;
         _store = store;
         _cache = cache;
         _fetcher = fetcher;
@@ -224,12 +235,27 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     /// <summary>A job that ended outside the loop (cancelled): its bookkeeping goes.</summary>
     internal void Forget(long jobId)
     {
-        lock (_lock) _cursor.Remove(jobId);
+        lock (_lock)
+        {
+            _cursor.Remove(jobId);
+            ClearJobRetryLocked(jobId);
+        }
         _partial.TryRemove(jobId, out _);
         _partialFetched.TryRemove(jobId, out _);
         _headers.TryRemove(jobId, out _);
         _signed.TryRemove(jobId, out _);
         _signing.TryRemove(jobId, out _);
+    }
+
+    private void ClearJobRetryLocked(long jobId)
+    {
+        _jobRetryUntil.Remove(jobId);
+        List<long>? stale = null;
+        foreach (var (itemId, entry) in _retryAt)
+            if (entry.JobId == jobId)
+                (stale ??= []).Add(itemId);
+        if (stale is not null)
+            foreach (var itemId in stale) _retryAt.Remove(itemId);
     }
 
     public DateTimeOffset? EstimateFinish(long bytes) => EstimateFinish(bytes, _time.GetUtcNow());
@@ -275,8 +301,8 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         return rule.CapBytesPerSecond is { } cap ? Math.Min(cap, usable ?? cap) : usable;
     }
 
-    /// <summary>The line's speed as learned from downloads, else what prefill itself managed.</summary>
-    private double LineSpeed() => _traffic.LineBytesPerSecond > 0 ? _traffic.LineBytesPerSecond : _speed;
+    /// <summary>The line's speed as learned from downloads, else what prefill itself managed (ignoring decayed idle noise).</summary>
+    private double LineSpeed() => _traffic.LineBytesPerSecond > 0 ? _traffic.LineBytesPerSecond : (_speed >= MinLearnedSpeed ? _speed : 0);
 
     private List<Segment> Segments(DateTimeOffset now)
     {
@@ -344,6 +370,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                     var delta = bytes - _lastBytes;
                     _lastBytes = bytes;
                     _speed = _speed * 0.5 + delta * 0.5;
+                    if (delta == 0 && _speed < 1024) _speed = 0;
                     CountToday(delta);
                     Evaluate(delta);
                     if (++tick % 5 == 0) Adapt();
@@ -392,13 +419,52 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         }
     }
 
+    private long OfflineUntilTicks(string service) =>
+        _serviceBackoff.TryGetValue(service, out var b) ? Interlocked.Read(ref b.OfflineUntilTicks) : DateTimeOffset.MinValue.UtcTicks;
+
+    private DateTimeOffset OfflineUntil(string service) =>
+        new(OfflineUntilTicks(service), TimeSpan.Zero);
+
     private void Evaluate(long? bytesLastSecond)
     {
         lock (_evalLock)
         {
             var now = _time.GetUtcNow();
+            var nowTicks = now.UtcTicks;
             var s = _settings.Current;
             var open = _store.Open().Where(j => j.State != JobStates.Paused).ToList();
+
+            // Clear backoff for services that no longer have any active (non-paused) open jobs,
+            // and reset streak once an offline cooldown has elapsed so one glitch doesn't immediately re-trigger 10 min.
+            var openServices = open.Select(j => j.Service).ToHashSet(StringComparer.Ordinal);
+            foreach (var (svc, b) in _serviceBackoff)
+            {
+                if (!openServices.Contains(svc))
+                {
+                    _serviceBackoff.TryRemove(svc, out _);
+                    continue;
+                }
+                var ticks = Interlocked.Read(ref b.OfflineUntilTicks);
+                if (ticks > DateTimeOffset.MinValue.UtcTicks && nowTicks >= ticks
+                    && Interlocked.CompareExchange(ref b.OfflineUntilTicks, DateTimeOffset.MinValue.UtcTicks, ticks) == ticks)
+                {
+                    Volatile.Write(ref b.Streak, 0);
+                }
+            }
+
+            // Snapshot jobs whose pending items are all in future retry backoff so they don't starve other runnable jobs
+            HashSet<long>? retryWaiting = null;
+            lock (_lock)
+            {
+                List<long>? expiredJobs = null;
+                foreach (var (jobId, until) in _jobRetryUntil)
+                {
+                    if (now < until) (retryWaiting ??= []).Add(jobId);
+                    else (expiredJobs ??= []).Add(jobId);
+                }
+                if (expiredJobs is not null)
+                    foreach (var jobId in expiredJobs) _jobRetryUntil.Remove(jobId);
+            }
 
             // each download's own rule: windows can be limited to some downloads, some have priority. Those
             // with the most generous rule load (with priority: alone, at full speed); the others wait.
@@ -407,15 +473,23 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 : new HashSet<(string, string)>();
             var rules = open.Select(j => (Job: j, R: RuleOf(j, now, s, played))).ToList();
             var allowed = rules.Where(x => x.R.Rule.Mode != Modes.Off).ToList();
-            var best = allowed.Count > 0 ? allowed.MaxBy(x => x.R.Rule.Strictness).R : default;
-            var active = allowed.Where(x => x.R.Rule.Strictness == best.Rule.Strictness).Select(x => x.Job.Id).ToHashSet();
+            var notOffline = allowed.Where(x => nowTicks >= OfflineUntilTicks(x.Job.Service)).ToList();
+            var ready = retryWaiting is null
+                ? notOffline
+                : notOffline.Where(x => !retryWaiting.Contains(x.Job.Id)).ToList();
+
+            var best = ready.Count > 0
+                ? ready.MaxBy(x => x.R.Rule.Strictness).R
+                : allowed.Count > 0 ? allowed.MaxBy(x => x.R.Rule.Strictness).R : default;
+            var active = ready.Count > 0
+                ? ready.Where(x => x.R.Rule.Strictness == best.Rule.Strictness).Select(x => x.Job.Id).ToHashSet()
+                : [];
             _runnable = active;
-            var rule = allowed.Count > 0 ? best.Rule : rules.Count > 0 ? rules[0].R.Rule : Segments(now)[0].Rule;
+            var rule = ready.Count > 0 ? best.Rule : allowed.Count > 0 ? best.Rule : rules.Count > 0 ? rules[0].R.Rule : Segments(now)[0].Rule;
 
             if (s.LiveFirst && _traffic.Current.Sessions.Any(x => x.Client != Client && x.Active && x.MissSpeed > LiveMissSpeed))
                 _liveUntil = now + LiveHold;
 
-            var offlineUntil = new DateTimeOffset(Interlocked.Read(ref _offlineUntilTicks), TimeSpan.Zero);
             var storageUntil = new DateTimeOffset(Interlocked.Read(ref _storageUntilTicks), TimeSpan.Zero);
 
             Gate gate;
@@ -430,15 +504,23 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 gate = new Gate(false, why, until, PausedRate, rule);
             }
             else if (s.LiveFirst && now < _liveUntil) gate = new Gate(false, "live", null, PausedRate, rule);
-            else if (now < offlineUntil) gate = new Gate(false, "offline", offlineUntil, PausedRate, rule);
+            else if (notOffline.Count == 0)
+            {
+                var earliestOffline = allowed.Select(x => OfflineUntil(x.Job.Service)).Min();
+                gate = new Gate(false, "offline", earliestOffline, PausedRate, rule);
+            }
             else if (now < storageUntil) gate = new Gate(false, "storage", storageUntil, PausedRate, rule);
+            else if (_cache.LimitBytes <= 0) gate = new Gate(false, "storage", null, PausedRate, rule);
             else gate = new Gate(true, null, best.Until, rule.CapBytesPerSecond ?? double.PositiveInfinity, rule);
 
             if (bytesLastSecond is { } achieved)
             {
-                var line = LineSpeed();
-                var ceiling = rule.CapBytesPerSecond ?? (line > 0 ? line * 1.5 : 125_000_000);
-                _latency.Update(now, achieved, ceiling, gate.Open && Connections > 0);
+                // Never feed prefill's own throttled _speed back as a hard ceiling; in Full mode run uncapped
+                // so a stale low LineBytesPerSecond cannot trap the latency controller.
+                var knownLine = _traffic.LineBytesPerSecond;
+                var ceiling = rule.CapBytesPerSecond ?? (knownLine > 0 ? knownLine * 1.5 : 125_000_000);
+                var uncapped = rule.CapBytesPerSecond is null;
+                _latency.Update(now, achieved, ceiling, gate.Open && Connections > 0, uncapped);
             }
             if (gate.Open && s.LatencyControl)
                 gate = gate with { Rate = _latency.Quiet(now) ? 1 : Math.Min(gate.Rate, _latency.Rate) };
@@ -455,6 +537,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     private void Adapt()
     {
         if (!_gate.Open || Connections == 0) return;
+        if (_settings.Current.LatencyControl && _latency.Quiet(_time.GetUtcNow())) return;
         if (_throttle.Limiting) _desired = Math.Max(2, _desired - 1);
         else if (Connections >= _desired && (_latency.QueueMs is not { } q || q < LatencyController.TargetMs / 2 || !_settings.Current.LatencyControl))
             _desired = Math.Min(MaxConnections, _desired + 1);
@@ -477,8 +560,8 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             {
                 // once a second while loading, else now and then to keep the quiet baseline fresh
                 var busy = Connections > 0 && _settings.Current.LatencyControl;
-                var rtt = await _probe.MeasureAsync(ct);
-                _latency.Sample(rtt, _time.GetUtcNow());
+                var (server, rtt) = await _probe.MeasureSampleAsync(ct);
+                _latency.Sample(server, rtt, _time.GetUtcNow());
                 await Task.Delay(busy ? TimeSpan.FromSeconds(1) : TimeSpan.FromSeconds(10), _time, ct);
             }
             catch (OperationCanceledException)
@@ -499,7 +582,8 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         try
         {
             // the disk just refused a slice: stop at once, not only when the gate closes with the next second
-            while (!ct.IsCancellationRequested && _gate.Open && Volatile.Read(ref _workers) <= _desired && _time.GetUtcNow().UtcTicks >= Interlocked.Read(ref _storageUntilTicks))
+            while (!ct.IsCancellationRequested && !_appStopping.IsCancellationRequested && _gate.Open
+                   && Volatile.Read(ref _workers) <= _desired && _time.GetUtcNow().UtcTicks >= Interlocked.Read(ref _storageUntilTicks))
             {
                 var work = Take();
                 if (work is null) break;
@@ -525,31 +609,60 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     {
         List<(JobRow Job, string State)>? completed = null;
         (JobRow Job, ItemRow Item)? picked = null;
+        var needsWake = false;
         lock (_lock)
         {
             var now = _time.GetUtcNow();
+            var nowTicks = now.UtcTicks;
             var runnable = _runnable;
             foreach (var job in _store.Open())
             {
                 if (job.State == JobStates.Paused) continue;
                 // another download has the more generous rule right now (priority, or a window for it)
                 if (!runnable.Contains(job.Id)) continue;
+                // this service just entered offline backoff: stop taking items for it at once
+                if (nowTicks < OfflineUntilTicks(job.Service))
+                {
+                    needsWake = true;
+                    continue;
+                }
                 if (TakeFrom(job, now) is { } item)
                 {
+                    _jobRetryUntil.Remove(job.Id);
                     if (job.State == JobStates.Waiting) _store.Started(job.Id);
                     _inflight.Add(item.Id);
                     _inflightPerJob[job.Id] = _inflightPerJob.GetValueOrDefault(job.Id) + 1;
                     picked = (job, item);
                     break;
                 }
-                if (_inflightPerJob.GetValueOrDefault(job.Id) == 0 && _store.NextItems(job.Id, 0, 1).Count == 0
-                    && CompleteJobLocked(job) is { } state)
-                    (completed ??= []).Add((job, state));
+                if (_inflightPerJob.GetValueOrDefault(job.Id) == 0)
+                {
+                    if (_store.NextItems(job.Id, 0, 1).Count == 0)
+                    {
+                        if (CompleteJobLocked(job) is { } state)
+                            (completed ??= []).Add((job, state));
+                    }
+                    else
+                    {
+                        // Pending items exist, but all of them are waiting in _retryAt: record the earliest
+                        // retry time so Evaluate stops spinning workers and lets other ready jobs run.
+                        DateTimeOffset? earliest = null;
+                        foreach (var (_, entry) in _retryAt)
+                            if (entry.JobId == job.Id && entry.At > now && (earliest is null || entry.At < earliest))
+                                earliest = entry.At;
+                        if (earliest is { } until)
+                        {
+                            _jobRetryUntil[job.Id] = until;
+                            needsWake = true;
+                        }
+                    }
+                }
             }
         }
         if (completed is not null)
             foreach (var (job, state) in completed)
                 AnnounceCompleted(job, state);
+        if (needsWake) Wake();
         return picked;
     }
 
@@ -572,7 +685,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             {
                 cursor = item.Id;
                 if (_inflight.Contains(item.Id)) continue;
-                if (_retryAt.TryGetValue(item.Id, out var at) && at > now) continue;
+                if (_retryAt.TryGetValue(item.Id, out var entry) && entry.At > now) continue;
                 _retryAt.Remove(item.Id);
                 _cursor[job.Id] = cursor;
                 return item;
@@ -596,6 +709,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     {
         var state = _store.Complete(job.Id);
         _cursor.Remove(job.Id);
+        ClearJobRetryLocked(job.Id);
         _partial.TryRemove(job.Id, out _);
         _partialFetched.TryRemove(job.Id, out _);
         _headers.TryRemove(job.Id, out _);
@@ -612,7 +726,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
         _log.LogInformation("Prefill of {Title} {State}: {Gb:F2} GB from the internet", job.Title, state, done.BytesFetched / 1e9);
         try
         {
-            JobFinished?.Invoke(new FinishedJob(job.Id, job.Service, job.GameId, state, job.Reason));
+            JobFinished?.Invoke(new FinishedJob(job.Id, job.Service, job.GameId, state, job.Reason, (int)done.ItemsFailed));
         }
         catch (Exception e)
         {
@@ -626,19 +740,124 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             _notifier.Notify(NoticeKind.Problem, t => t.JobFailed(job.Title, done.ItemsTotal));
     }
 
-    private enum Outcome { Done, Failed, Retry, Interrupted, Resign, Unstorable }
+    private enum Outcome { Done, Failed, Retry, Interrupted, Unstorable }
 
     private async Task ProcessAsync(JobRow job, ItemRow item, CancellationToken ct)
     {
         var outcome = Outcome.Interrupted;
         long partial = 0, fetched = 0;
         int? status = null;
+        var hasSigner = _signers.TryGetValue(job.Service, out var signer);
+        var hasHostPool = _hostPools.TryGetValue(job.Service, out var hostPool);
+        var failedHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        UpstreamRequest req = null!;
+        string usedHost = item.Host;
+        DateTimeOffset? usedSignedAt = null;
+
+        async Task PrepareRequestAsync()
+        {
+            var (signedUrl, signedAt) = await PathOfAsync(job, item, ct);
+            var picked = hasHostPool ? (hostPool!.PickHost(job.GameId, item.Host, failedHosts) ?? item.Host) : item.Host;
+            var hostFromSigner = !string.IsNullOrEmpty(signedUrl.Host) ? signedUrl.Host.ToLowerInvariant() : null;
+            usedHost = hostFromSigner is not null && !failedHosts.Contains(hostFromSigner) ? hostFromSigner : picked;
+            usedSignedAt = signedAt;
+            // Cache key stays (job.Ident, item.Uri); only the upstream request host changes on failover/signing
+            var key = new ObjectKey(job.Ident, item.Uri, job.Service, usedHost);
+            req = new UpstreamRequest(key, signedUrl.PathAndQuery, _headers.GetOrAdd(job.Id, _ => job.HeaderList()));
+        }
+
+        void InvalidateSignedBatch(DateTimeOffset? signedAt)
+        {
+            if (signedAt is not { } at) return;
+            // Only remove entries as old as (or older than) the signature THIS worker actually used,
+            // so a late 403 never wipes a fresher batch already signed by another worker.
+            if (_signed.TryGetValue(job.Id, out var map))
+                foreach (var (uri, s) in map)
+                    if (s.At <= at) map.TryRemove(uri, out _);
+        }
+
+        async Task<SliceResult> FetchSliceAsync(ObjectMeta? currentMeta, long idx)
+        {
+            var resigns = 0;
+            var failovers = 0;
+            while (true)
+            {
+                if (hasSigner && usedSignedAt is { } sa && _time.GetUtcNow() - sa >= SignedFor)
+                    await PrepareRequestAsync();
+
+                SliceResult res;
+                try
+                {
+                    res = await _fetcher.GetAsync(req, currentMeta, idx, _throttle);
+                }
+                catch (Exception e) when (e is IOException or HttpRequestException or UpstreamException or TimeoutException
+                                          && !ct.IsCancellationRequested && !_appStopping.IsCancellationRequested)
+                {
+                    if (hasSigner) signer!.ReportHostFailure(usedHost, null);
+                    if (hasHostPool && failovers < MaxHostFailovers)
+                    {
+                        hostPool!.ReportFailure(usedHost, null);
+                        failedHosts.Add(usedHost);
+                        var nextHost = hostPool.PickHost(job.GameId, item.Host, failedHosts);
+                        if (nextHost is not null && !failedHosts.Contains(nextHost))
+                        {
+                            failovers++;
+                            await PrepareRequestAsync();
+                            currentMeta = _cache.Find(job.Ident, item.Uri);
+                            continue;
+                        }
+                    }
+                    throw;
+                }
+
+                if (res is StoredSlice or UncacheableSlice or UnstorableSlice) return res;
+
+                if (res is FailedSlice f)
+                {
+                    // Expired signed address (401/403): invalidate only <= usedSignedAt, re-sign and retry this slice.
+                    // Resets per slice so long multi-slice files survive arbitrary expiry cycles.
+                    if (f.Status is 401 or 403 && hasSigner)
+                    {
+                        signer!.ReportHostFailure(usedHost, f.Status);
+                        InvalidateSignedBatch(usedSignedAt);
+                        if (resigns < MaxResign)
+                        {
+                            resigns++;
+                            await PrepareRequestAsync();
+                            currentMeta = _cache.Find(job.Ident, item.Uri);
+                            continue;
+                        }
+                    }
+
+                    // CDN host pool failover on host-specific HTTP errors (401/403/404/408/429/5xx)
+                    if (hasHostPool && failovers < MaxHostFailovers && f.Status is 401 or 403 or 404 or 408 or 429 or >= 500)
+                    {
+                        hostPool!.ReportFailure(usedHost, f.Status);
+                        failedHosts.Add(usedHost);
+                        var nextHost = hostPool.PickHost(job.GameId, item.Host, failedHosts);
+                        if (nextHost is not null && !failedHosts.Contains(nextHost))
+                        {
+                            failovers++;
+                            await PrepareRequestAsync();
+                            currentMeta = _cache.Find(job.Ident, item.Uri);
+                            continue;
+                        }
+                    }
+                    else if (hasSigner && f.Status is 408 or 429 or >= 500)
+                    {
+                        signer!.ReportHostFailure(usedHost, f.Status);
+                    }
+                }
+
+                return res;
+            }
+        }
+
         try
         {
-            var key = new ObjectKey(job.Ident, item.Uri, job.Service, item.Host);
-            var req = new UpstreamRequest(key, await PathOfAsync(job, item, ct), _headers.GetOrAdd(job.Id, _ => job.HeaderList()));
-            using var scope = _traffic.Begin(Client, job.Service, item.Host, item.Uri, daily: false);
-            var meta = _cache.Find(key.Ident, key.Uri);
+            await PrepareRequestAsync();
+            using var scope = _traffic.Begin(Client, job.Service, usedHost, item.Uri, daily: false);
+            var meta = _cache.Find(job.Ident, item.Uri);
             var have = meta is null ? new Dictionary<long, long>() : _store.CachedSlices(meta.Id);
             var total = meta?.Total;
             // parts of the file only (Battle.net archives): the rest is never asked for by a PC
@@ -665,7 +884,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             if (total is null)
             {
                 // size unknown: the first slice tells (the first one wanted, for parts of a file)
-                var first = await _fetcher.GetAsync(req, meta, probe, _throttle);
+                var first = await FetchSliceAsync(meta, probe);
                 if (first is not StoredSlice s0)
                 {
                     (outcome, status) = Judge(first);
@@ -673,7 +892,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 }
                 Got(s0);
                 have[probe] = s0.Location.Size;
-                total = s0.Total ?? _cache.Find(key.Ident, key.Uri)?.Total;
+                total = s0.Total ?? _cache.Find(job.Ident, item.Uri)?.Total;
                 if (total is null)
                 {
                     outcome = Outcome.Retry;
@@ -700,7 +919,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 // paused meanwhile (game mode, a PC, the window closed, the job paused): this file waits
                 if (!fetchedWhole && (!_gate.Open || !_runnable.Contains(job.Id))) return;
                 // looked up again: a PC may have loaded this slice a moment ago, then it isn't fetched twice
-                var r = await _fetcher.GetAsync(req, _cache.Find(key.Ident, key.Uri), idx, _throttle);
+                var r = await FetchSliceAsync(_cache.Find(job.Ident, item.Uri), idx);
                 if (r is not StoredSlice s)
                 {
                     (outcome, status) = Judge(r);
@@ -712,47 +931,38 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             _store.FinishItem(item, ok: true, size, fetched, null);
             outcome = Outcome.Done;
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested || _appStopping.IsCancellationRequested)
         {
             outcome = Outcome.Interrupted;
         }
         catch (Exception e) when (e is IOException or HttpRequestException or UpstreamException or Microsoft.Data.Sqlite.SqliteException
                                        or InvalidDataException or TimeoutException)
         {
-            _log.LogDebug(e, "Prefill of {Host}{Path} failed", item.Host, item.Path);
+            _log.LogDebug(e, "Prefill of {Host}{Path} failed", usedHost, item.Path);
             outcome = Outcome.Retry;
         }
-        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        catch (Exception e) when (e is not OperationCanceledException || (!ct.IsCancellationRequested && !_appStopping.IsCancellationRequested))
         {
             // something nobody expected: this file waits and is tried again, the queue goes on
-            _log.LogWarning(e, "Prefill of {Host}{Path} failed", item.Host, item.Path);
+            _log.LogWarning(e, "Prefill of {Host}{Path} failed", usedHost, item.Path);
             outcome = Outcome.Retry;
         }
         finally
         {
-            // a signed address the CDN refused has expired: signed again and tried at once, a few times,
-            // without counting as a failure (a whole batch expiring isn't the internet being away)
-            if (outcome == Outcome.Failed && status is 401 or 403 && _signers.ContainsKey(job.Service))
-            {
-                // the whole batch it was signed with has expired too: signed again together, not one file at a time
-                if (_signed.TryGetValue(job.Id, out var map) && map.TryGetValue(item.Uri, out var refused))
-                    foreach (var (uri, s) in map)
-                        if (s.At <= refused.At) map.TryRemove(uri, out _);
-                if (_resigned.AddOrUpdate(item.Id, 1, (_, n) => n + 1) <= MaxResign) outcome = Outcome.Resign;
-            }
             _partial.AddOrUpdate(job.Id, 0, (_, v) => Math.Max(0, v - partial));
             _partialFetched.AddOrUpdate(job.Id, 0, (_, v) => Math.Max(0, v - fetched));
+            var itemFinished = outcome == Outcome.Done;
             try
             {
-                After(job, item, outcome, status);
+                itemFinished = After(job, item, outcome, status);
             }
             catch (Exception e)
             {
                 // the database busy at that very moment: the file is let go of all the same, so it is tried again
-                _log.LogWarning(e, "Recording the prefill of {Host}{Path} failed", item.Host, item.Path);
+                _log.LogWarning(e, "Recording the prefill of {Host}{Path} failed", usedHost, item.Path);
             }
             Release(job, item);
-            if (outcome is Outcome.Done or Outcome.Failed) CompleteIfLast(job);
+            if (itemFinished) CompleteIfLast(job);
         }
     }
 
@@ -778,38 +988,39 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     /// The address to download an item from. Platforms whose CDN wants signed addresses (Ubisoft) sign
     /// them just before the download, a batch of the job's next items at a time.
     /// </summary>
-    private async Task<string> PathOfAsync(JobRow job, ItemRow item, CancellationToken ct)
+    private async Task<(SignedUrl Url, DateTimeOffset? SignedAt)> PathOfAsync(JobRow job, ItemRow item, CancellationToken ct)
     {
-        if (!_signers.TryGetValue(job.Service, out var signer)) return item.Path;
+        if (!_signers.TryGetValue(job.Service, out var signer)) return (new SignedUrl(item.Path), null);
         var map = _signed.GetOrAdd(job.Id, _ => new());
-        bool Fresh(string uri, out string path)
+        bool Fresh(string uri, out SignedUrl url, out DateTimeOffset at)
         {
             var ok = map.TryGetValue(uri, out var s) && _time.GetUtcNow() - s.At < SignedFor;
-            path = ok ? s.Path : "";
+            url = ok ? s.Url : null!;
+            at = ok ? s.At : default;
             return ok;
         }
-        if (Fresh(item.Uri, out var known)) return known;
+        if (Fresh(item.Uri, out var known, out var knownAt)) return (known, knownAt);
         var gate = _signing.GetOrAdd(job.Id, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct);
         try
         {
-            if (Fresh(item.Uri, out known)) return known;
+            if (Fresh(item.Uri, out known, out knownAt)) return (known, knownAt);
             var batch = new List<string> { item.Uri };
             // from a little before this item: the other workers are on its neighbours right now
-            batch.AddRange(_store.NextItems(job.Id, Math.Max(0, item.Id - 64), SignBatch).Select(i => i.Uri).Where(u => !Fresh(u, out _)));
-            IReadOnlyDictionary<string, string> signed;
+            batch.AddRange(_store.NextItems(job.Id, Math.Max(0, item.Id - 64), SignBatch).Select(i => i.Uri).Where(u => !Fresh(u, out _, out _)));
+            IReadOnlyDictionary<string, SignedUrl> signed;
             try
             {
-                signed = await signer.SignAsync(job.GameId, batch.Distinct(StringComparer.Ordinal).Take(SignBatch).ToList(), ct);
+                signed = await signer.SignUrlsAsync(job.GameId, batch.Distinct(StringComparer.Ordinal).Take(SignBatch).ToList(), ct);
             }
-            catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+            catch (Exception e) when (e is not OperationCanceledException || (!ct.IsCancellationRequested && !_appStopping.IsCancellationRequested))
             {
                 // whatever the platform answers (no account signed in, its service not reached): the file waits and is tried again
                 throw new IOException($"{item.Uri} could not be signed: {e.Message}", e);
             }
             var at = _time.GetUtcNow();
-            foreach (var (uri, path) in signed) map[uri] = (path, at);
-            return Fresh(item.Uri, out known) ? known : throw new IOException($"{item.Uri} could not be signed");
+            foreach (var (uri, url) in signed) map[uri] = (url, at);
+            return Fresh(item.Uri, out known, out knownAt) ? (known, knownAt) : throw new IOException($"{item.Uri} could not be signed");
         }
         finally
         {
@@ -832,45 +1043,60 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     /// <summary>How long prefill waits when the cache can't store what it loads (disk full or read-only).</summary>
     private static readonly TimeSpan StorageWait = TimeSpan.FromMinutes(2);
 
-    private void After(JobRow job, ItemRow item, Outcome outcome, int? status)
+    /// <summary>Records an item's outcome; returns true when the item reached a final state (done or failed).</summary>
+    private bool After(JobRow job, ItemRow item, Outcome outcome, int? status)
     {
         var now = _time.GetUtcNow();
-        if (outcome is not Outcome.Resign) _resigned.TryRemove(item.Id, out _);
         switch (outcome)
         {
             case Outcome.Done:
-                _failStreak = 0;
-                break;
+                if (_serviceBackoff.TryGetValue(job.Service, out var okBackoff))
+                    Volatile.Write(ref okBackoff.Streak, 0);
+                return true;
             case Outcome.Failed:
                 _store.FinishItem(item, ok: false, item.Size, 0, status);
                 _log.LogInformation("Prefill gave up on {Host}{Path}: {Status}", item.Host, item.Path, status?.ToString() ?? "uncacheable");
-                break;
+                return true;
             case Outcome.Retry:
-                if (_store.Attempted(item.Id) is not { } attempts) break;
-                if (attempts >= MaxAttempts)
+                if (_store.Attempted(item.Id) is not { } attempts) return false;
+                var exhausted = attempts >= MaxAttempts;
+                if (exhausted)
                     _store.FinishItem(item, ok: false, item.Size, 0, status);
                 else
-                    lock (_lock) _retryAt[item.Id] = now + TimeSpan.FromSeconds(30 * attempts);
-                // several failures in a row: the internet or the CDN is away, wait a little before trying again
-                var streak = Interlocked.Increment(ref _failStreak);
+                    lock (_lock) _retryAt[item.Id] = (job.Id, now + TimeSpan.FromSeconds(30 * attempts));
+                // several failures in a row on this service: wait a little for it without blocking other platforms
+                var b = _serviceBackoff.GetOrAdd(job.Service, _ => new ServiceBackoff());
+                var streak = Interlocked.Increment(ref b.Streak);
                 if (streak >= 4)
                 {
-                    var until = now + TimeSpan.FromMinutes(Math.Min(10, streak - 3));
-                    Interlocked.Exchange(ref _offlineUntilTicks, until.UtcTicks);
-                    _log.LogInformation("Prefill pauses until {Until}: downloads keep failing", until.ToLocalTime());
+                    var prevOffline = Interlocked.Read(ref b.OfflineUntilTicks);
+                    if (prevOffline < now.UtcTicks)
+                    {
+                        var until = now + TimeSpan.FromMinutes(Math.Min(10, streak - 3));
+                        if (Interlocked.CompareExchange(ref b.OfflineUntilTicks, until.UtcTicks, prevOffline) == prevOffline)
+                        {
+                            _log.LogInformation("Prefill for {Service} pauses until {Until}: downloads keep failing", job.Service, until.ToLocalTime());
+                            Wake();
+                        }
+                    }
                 }
-                break;
+                return exhausted;
             case Outcome.Unstorable:
                 // no attempt counted: the file is fine, the disk isn't. Everything waits a little, then tries again
-                lock (_lock) _retryAt[item.Id] = now + StorageWait;
+                lock (_lock) _retryAt[item.Id] = (job.Id, now + StorageWait);
                 var prev = Interlocked.Read(ref _storageUntilTicks);
                 if (prev < now.UtcTicks)
                 {
                     var until = now + StorageWait;
                     if (Interlocked.CompareExchange(ref _storageUntilTicks, until.UtcTicks, prev) == prev)
+                    {
                         _log.LogInformation("Prefill pauses until {Until}: the cache can't store downloads ({Problem})", until.ToLocalTime(), _cache.WriteProblem);
+                        Wake();
+                    }
                 }
-                break;
+                return false;
+            default:
+                return false;
         }
     }
 

@@ -31,6 +31,8 @@ public sealed class SpeedCheck(Db db, CacheStore store, StorageIndex index, Disk
 
     private static readonly TimeSpan MaxPerGroup = TimeSpan.FromSeconds(20);
     private const long RecentSeconds = 3600;
+    private const int ReadChunk = 256 * 1024;
+    private const int GateCheckInterval = 4;
 
     private long Now => time.GetUtcNow().ToUnixTimeSeconds();
 
@@ -56,7 +58,7 @@ public sealed class SpeedCheck(Db db, CacheStore store, StorageIndex index, Disk
             while (true)
             {
                 await gate.WaitIdleAsync(job, ct);
-                r = Measure(g, job, ct);
+                r = await MeasureAsync(g, job, ct);
                 if (r is not null) break;
                 Interlocked.Exchange(ref job.Done, before);
             }
@@ -77,8 +79,8 @@ public sealed class SpeedCheck(Db db, CacheStore store, StorageIndex index, Disk
 
     private sealed record Part(long Id, long Idx, long Size, string? File, long DataOffset, long LastAccess, string Service);
 
-    /// <summary>Reads the sample; null if PCs started downloading meanwhile.</summary>
-    internal SpeedResult? Measure(GroupStat g, StorageJob? job, CancellationToken ct)
+    /// <summary>Reads the sample asynchronously; null if PCs started downloading meanwhile.</summary>
+    internal async Task<SpeedResult?> MeasureAsync(GroupStat g, StorageJob? job, CancellationToken ct)
     {
         var now = Now;
         List<Part> parts;
@@ -112,7 +114,7 @@ public sealed class SpeedCheck(Db db, CacheStore store, StorageIndex index, Disk
             while (start < pick.Count && acc + pick[start].Size <= skip) acc += pick[start++].Size;
         }
 
-        var buffer = ArrayPool<byte>.Shared.Rent(CacheStore.SliceSize);
+        var buffer = ArrayPool<byte>.Shared.Rent(ReadChunk);
         try
         {
             long read = 0;
@@ -120,9 +122,9 @@ public sealed class SpeedCheck(Db db, CacheStore store, StorageIndex index, Disk
             for (var i = start; i < pick.Count && read < want && watch.Elapsed < MaxPerGroup; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                if (i % 32 == 0 && gate.Busy) return null;
+                if ((i - start) % GateCheckInterval == 0 && gate.Busy) return null;
                 var p = pick[i];
-                var n = ReadSlice(p.File ?? store.PathOf(p.Service, p.Id, p.Idx), p.DataOffset, p.Size, buffer);
+                var n = await ReadSliceAsync(p.File ?? store.PathOf(p.Service, p.Id, p.Idx), p.DataOffset, p.Size, buffer, ct);
                 read += n;
                 if (job is not null) Interlocked.Add(ref job.Done, n);
             }
@@ -135,23 +137,23 @@ public sealed class SpeedCheck(Db db, CacheStore store, StorageIndex index, Disk
         }
     }
 
-    private static long ReadSlice(string path, long offset, long size, byte[] buffer)
+    private static async Task<long> ReadSliceAsync(string path, long offset, long size, byte[] buffer, CancellationToken ct)
     {
         try
         {
-            using var fs = new FileStream(path, new FileStreamOptions
+            await using var fs = new FileStream(path, new FileStreamOptions
             {
                 Mode = FileMode.Open,
                 Access = FileAccess.Read,
                 Share = FileShare.ReadWrite | FileShare.Delete,
                 BufferSize = 0,
-                Options = FileOptions.SequentialScan,
+                Options = FileOptions.SequentialScan | FileOptions.Asynchronous,
             });
             if (offset > 0) fs.Position = offset;
             long done = 0;
             while (done < size)
             {
-                var n = fs.Read(buffer, 0, (int)Math.Min(buffer.Length, size - done));
+                var n = await fs.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, size - done)), ct);
                 if (n == 0) break;
                 done += n;
             }

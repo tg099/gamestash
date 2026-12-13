@@ -1,3 +1,4 @@
+using Gamestash.Prefill;
 using Gamestash.Proxy;
 
 namespace Gamestash.Manage;
@@ -11,7 +12,11 @@ public class DiskGate(Traffic traffic)
     /// <summary>More than this per second going out to PCs counts as "someone is downloading".</summary>
     public const double BusyBytesPerSecond = 2_000_000;
 
-    public virtual bool Busy => traffic.Current.ServedSpeed > BusyBytesPerSecond;
+    /// <summary>Only real PC sessions count: Gamestash's own prefill writes must not starve disk checks.</summary>
+    public virtual bool Busy =>
+        traffic.Current.Sessions
+            .Where(s => !string.Equals(s.Client, PrefillEngine.Client, StringComparison.Ordinal))
+            .Sum(s => s.HitSpeed + s.MissSpeed) > BusyBytesPerSecond;
 
     /// <summary>Waits until nobody downloads; tells the job it is waiting meanwhile.</summary>
     public async Task WaitIdleAsync(StorageJob job, CancellationToken ct)
