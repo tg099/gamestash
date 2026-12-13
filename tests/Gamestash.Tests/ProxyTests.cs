@@ -203,9 +203,121 @@ public sealed class ProxyTests : IAsyncLifetime
         Assert.Equal(1, _cdn.Requests["/norange/400000"]); // fits one slice: cached
 
         var big = await _app.Get(Blizzard, "/norange/2000000");
+        Assert.Equal(200, big.Status);
         Assert.Equal(FakeCdn.Content(0, 2_000_000), big.Body);
         var again = await _app.Get(Blizzard, "/norange/2000000");
+        Assert.Equal(200, again.Status);
         Assert.Equal(FakeCdn.Content(0, 2_000_000), again.Body);
+        Assert.Equal(1, _cdn.Requests["/norange/2000000"]); // split into slices and cached
+        Assert.Equal(2_400_000, _app.Service<CacheStore>().UsedBytes);
+
+        // missing slice 1 on a no-range server recovers cleanly instead of returning 416
+        foreach (var f in Directory.EnumerateFiles(_app.Service<CacheStore>().Root, "*.1", SearchOption.AllDirectories)) File.Delete(f);
+        var recovered = await _app.Get(Blizzard, "/norange/2000000");
+        Assert.Equal(200, recovered.Status);
+        Assert.Equal(FakeCdn.Content(0, 2_000_000), recovered.Body);
+        Assert.Equal(2, _cdn.Requests["/norange/2000000"]);
+        await _app.Get(Blizzard, "/norange/2000000");
+        Assert.Equal(2, _cdn.Requests["/norange/2000000"]);
+    }
+
+    [Theory]
+    [InlineData(1_061_168)]
+    [InlineData(1_048_864)]
+    public async Task Steam_chunks_slightly_over_1_MiB_without_ranges_are_cached_and_counted_accurately(int size)
+    {
+        var path = $"/norange/{size}";
+        var traffic = _app.Service<Traffic>();
+        var store = _app.Service<CacheStore>();
+
+        // cold download: 1 upstream request, all bytes counted as Miss (not Hit for slice 1)
+        var first = await _app.Get("cache3-fra1.steamcontent.com", path, agent: SteamAgent);
+        Assert.Equal(200, first.Status);
+        Assert.Equal(FakeCdn.Content(0, size), first.Body);
+        Assert.Equal(1, _cdn.Requests[path]);
+        Assert.Equal(size, store.UsedBytes);
+        Assert.Equal((0L, (long)size), traffic.Totals());
+
+        // warm hit from another Steam CDN host: 0 extra CDN requests, all bytes counted as Hit
+        var second = await _app.Get("cache9-ams1.steamcontent.com", path, agent: SteamAgent);
+        Assert.Equal(200, second.Status);
+        Assert.Equal(FakeCdn.Content(0, size), second.Body);
+        Assert.Equal(1, _cdn.Requests[path]);
+        Assert.Equal(((long)size, (long)size), traffic.Totals());
+
+        // range across the 1 MiB slice boundary served straight from cache
+        var part = await _app.Get("cache9-ams1.steamcontent.com", path, range: "bytes=1048000-1048863", agent: SteamAgent);
+        Assert.Equal(206, part.Status);
+        Assert.Equal($"bytes 1048000-1048863/{size}", part.Headers.ContentRange.ToString());
+        Assert.Equal(FakeCdn.Content(1_048_000, 864), part.Body);
+        Assert.Equal(1, _cdn.Requests[path]);
+    }
+
+    [Theory]
+    [InlineData("norange-broken")]
+    [InlineData("norange-truncated")]
+    public async Task Broken_or_truncated_multi_slice_no_range_responses_retry_cleanly_without_leaking_temps(string mode)
+    {
+        const int size = 1_500_000;
+        var path = $"/{mode}/{size}";
+        var store = _app.Service<CacheStore>();
+
+        var first = await _app.Get(Blizzard, path);
+        Assert.Equal(200, first.Status);
+        Assert.Equal(FakeCdn.Content(0, size), first.Body);
+        Assert.Equal(2, _cdn.Requests[path]);
+        Assert.Equal(size, store.UsedBytes);
+        Assert.Empty(Directory.EnumerateFiles(store.TempDir));
+
+        var second = await _app.Get(Blizzard, path);
+        Assert.Equal(200, second.Status);
+        Assert.Equal(FakeCdn.Content(0, size), second.Body);
+        Assert.Equal(2, _cdn.Requests[path]);
+    }
+
+    [Fact]
+    public async Task Concurrent_requests_for_a_multi_slice_no_range_file_share_one_download()
+    {
+        const int size = 1_500_000;
+        var all = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => _app.Get(Blizzard, $"/norange-slow/{size}")));
+        Assert.All(all, r =>
+        {
+            Assert.Equal(200, r.Status);
+            Assert.Equal(FakeCdn.Content(0, size), r.Body);
+        });
+        Assert.Equal(1, _cdn.Requests[$"/norange-slow/{size}"]);
+        Assert.Equal(size, _app.Service<CacheStore>().UsedBytes);
+    }
+
+    [Fact]
+    public async Task Oversized_and_unknown_length_no_range_files_pass_through_uncached()
+    {
+        var store = _app.Service<CacheStore>();
+        var fetcher = _app.Service<SliceFetcher>();
+
+        const int oversized = 17_000_000; // > SliceFetcher.MaxWholeFile (16 MiB)
+        var bigPath = $"/norange/{oversized}";
+        var bigKey = new ObjectKey("blizzard", bigPath, "blizzard", Blizzard);
+        var big = await _app.Get(Blizzard, bigPath);
+        Assert.Equal(200, big.Status);
+        Assert.Equal(FakeCdn.Content(0, oversized), big.Body);
+        Assert.True(fetcher.KnownUncacheable(bigKey));
+        Assert.Equal(0, store.UsedBytes);
+        var bigReqsAfterFirst = _cdn.Requests[bigPath];
+        var bigAgain = await _app.Get(Blizzard, bigPath);
+        Assert.Equal(200, bigAgain.Status);
+        Assert.Equal(FakeCdn.Content(0, oversized), bigAgain.Body);
+        // known uncacheable: goes straight to passthrough (1 extra CDN request, not 2)
+        Assert.Equal(bigReqsAfterFirst + 1, _cdn.Requests[bigPath]);
+
+        const int unknownSize = 1_500_000;
+        var unknownPath = $"/norange-unknown/{unknownSize}";
+        var unknownKey = new ObjectKey("blizzard", unknownPath, "blizzard", Blizzard);
+        var unknown = await _app.Get(Blizzard, unknownPath);
+        Assert.Equal(200, unknown.Status);
+        Assert.Equal(FakeCdn.Content(0, unknownSize), unknown.Body);
+        Assert.True(fetcher.KnownUncacheable(unknownKey));
+        Assert.Equal(0, store.UsedBytes);
     }
 
     [Fact]
@@ -393,6 +505,27 @@ public sealed class StorageFailureTests : IAsyncLifetime
         Assert.Equal(500_000, store.UsedBytes);
         Assert.Null(store.WriteProblem);
         Assert.Equal(1, _cdn.Requests["/file/500000"]);
+    }
+
+    [Fact]
+    public async Task Multi_slice_no_range_passes_through_when_disk_fails_mid_download()
+    {
+        var store = _app.Service<CacheStore>();
+        const int size = 1_500_000;
+        var path = $"/norange/{size}";
+        var deleted = 0;
+        // delete cache root when upstream is contacted, so OpenTemp(temp) passes and DownloadWholeAsync hits CacheWriteException
+        _cdn.OnRequest = p =>
+        {
+            if (p == path && Interlocked.Exchange(ref deleted, 1) == 0 && Directory.Exists(store.Root))
+                Directory.Delete(store.Root, recursive: true);
+        };
+
+        var r = await _app.Get(Blizzard, path);
+        Assert.Equal(200, r.Status);
+        Assert.Equal(FakeCdn.Content(0, size), r.Body);
+        Assert.NotNull(store.WriteProblem);
+        Assert.Equal(0, store.UsedBytes);
     }
 }
 

@@ -98,6 +98,53 @@ public sealed class PrefillEngineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Steam_chunks_slightly_over_1_MiB_without_ranges_succeed_in_prefill_and_serve_PCs_from_cache()
+    {
+        const int chunkA = 1_061_168;
+        const int chunkB = 1_048_864;
+        const int total = chunkA + chunkB;
+        var job = new PrefillJob("steam", "steam", "730", "Counter-Strike 2", PrefillReason.Update, 10, null,
+            [new("User-Agent", SteamAgent)],
+            [
+                new PrefillItem(SteamHost, $"/norange/{chunkA}", chunkA),
+                new PrefillItem(SteamHost, $"/norange/{chunkB}", chunkB),
+            ]);
+        var id = await Enqueue(job);
+        var done = await _app.WaitFor(id, j => !JobStates.Open(j.State));
+        Assert.Equal(JobStates.Done, done.State);
+        Assert.Equal(2, done.ItemsDone);
+        Assert.Equal(0, done.ItemsFailed);
+        Assert.Equal(total, done.BytesDone);
+        Assert.Equal(total, done.BytesFetched);
+        Assert.Equal(total, _app.Service<CacheStore>().UsedBytes);
+        Assert.Equal(1, _cdn.Requests[$"/norange/{chunkA}"]);
+        Assert.Equal(1, _cdn.Requests[$"/norange/{chunkB}"]);
+        Assert.Equal((0L, 0L), _app.Service<Traffic>().Totals());
+
+        // PC downloads from another Steam CDN host hit cache with 0 extra upstream requests
+        var pcA = await _app.Get("cache9-ams1.steamcontent.com", $"/norange/{chunkA}", SteamAgent);
+        var pcB = await _app.Get("cache9-ams1.steamcontent.com", $"/norange/{chunkB}", SteamAgent);
+        Assert.Equal(200, pcA.Status);
+        Assert.Equal(200, pcB.Status);
+        Assert.Equal(FakeCdn.Content(0, chunkA), pcA.Body);
+        Assert.Equal(FakeCdn.Content(0, chunkB), pcB.Body);
+        Assert.Equal(1, _cdn.Requests[$"/norange/{chunkA}"]);
+        Assert.Equal(1, _cdn.Requests[$"/norange/{chunkB}"]);
+        Assert.Equal(((long)total, 0L), _app.Service<Traffic>().Totals());
+    }
+
+    [Fact]
+    public async Task Oversized_and_unknown_length_no_range_files_still_fail_as_uncacheable_in_prefill()
+    {
+        var id = await Enqueue(Job("Uncacheable", 0, ("/norange/17000000", 17_000_000), ("/norange-unknown/1500000", 1_500_000)));
+        var done = await _app.WaitFor(id, j => !JobStates.Open(j.State));
+        Assert.Equal(JobStates.Failed, done.State);
+        Assert.Equal(0, done.ItemsDone);
+        Assert.Equal(2, done.ItemsFailed);
+        Assert.Equal(0, _app.Service<CacheStore>().UsedBytes);
+    }
+
+    [Fact]
     public async Task A_Steam_sized_job_of_100000_files_is_queued_in_seconds()
     {
         _app.Service<GameMode>().Set("test", "Test", true, null, null);

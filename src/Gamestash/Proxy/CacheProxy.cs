@@ -224,6 +224,7 @@ public sealed partial class CacheProxy(
     {
         var firstSlice = from / CacheStore.SliceSize;
         var lastSlice = to / CacheStore.SliceSize;
+        var wholeFetched = first is StoredSlice { FromCache: false, WholeObject: true };
         var window = new Queue<(long Idx, Task<SliceResult> Task)>();
         var next = firstSlice;
         void Fill()
@@ -269,7 +270,7 @@ public sealed partial class CacheProxy(
                 }
                 stored = retry;
             }
-            if (stored.FromCache) scope.Hit(count);
+            if (stored.FromCache && !wholeFetched) scope.Hit(count);
             else scope.Miss(count);
         }
         return true;

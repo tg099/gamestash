@@ -648,12 +648,15 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                     if (!wanted.Contains(idx)) have.Remove(idx);
             var probe = wanted is { Count: > 0 } ? wanted.Min() : 0;
 
+            var fetchedWhole = false;
+
             // a slice that is there or arrived: count it for the job's progress
             void Got(StoredSlice s)
             {
+                if (!s.FromCache && s.WholeObject) fetchedWhole = true;
                 partial += s.Location.Size;
                 _partial.AddOrUpdate(job.Id, s.Location.Size, (_, v) => v + s.Location.Size);
-                if (s.FromCache) return;
+                if (s.FromCache && !fetchedWhole) return;
                 fetched += s.Location.Size;
                 _partialFetched.AddOrUpdate(job.Id, s.Location.Size, (_, v) => v + s.Location.Size);
                 scope.Miss(s.Location.Size);
@@ -695,7 +698,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             {
                 if (have.ContainsKey(idx) || (wanted is not null && !wanted.Contains(idx))) continue;
                 // paused meanwhile (game mode, a PC, the window closed, the job paused): this file waits
-                if (!_gate.Open || !_runnable.Contains(job.Id)) return;
+                if (!fetchedWhole && (!_gate.Open || !_runnable.Contains(job.Id))) return;
                 // looked up again: a PC may have loaded this slice a moment ago, then it isn't fetched twice
                 var r = await _fetcher.GetAsync(req, _cache.Find(key.Ident, key.Uri), idx, _throttle);
                 if (r is not StoredSlice s)

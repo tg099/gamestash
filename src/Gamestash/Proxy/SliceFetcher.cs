@@ -9,13 +9,16 @@ public sealed record UpstreamRequest(ObjectKey Key, string PathAndQuery, IReadOn
 
 public abstract record SliceResult;
 
-/// <summary>The slice is on disk. <see cref="FromCache"/>: it already was, nothing came from the internet.</summary>
-public sealed record StoredSlice(long ObjectId, SliceLocation Location, long? Total, bool FromCache) : SliceResult;
+/// <summary>
+/// The slice is on disk. <see cref="FromCache"/>: it already was, nothing came from the internet.
+/// <see cref="WholeObject"/>: the server ignored Range and returned the entire multi-slice file, which was committed atomically.
+/// </summary>
+public sealed record StoredSlice(long ObjectId, SliceLocation Location, long? Total, bool FromCache, bool WholeObject = false) : SliceResult;
 
 /// <summary>The server answered with an error; passed on to the client as it is.</summary>
 public sealed record FailedSlice(int Status, byte[] Body, string? ContentType) : SliceResult;
 
-/// <summary>The server doesn't do ranges for a file larger than one slice: such URLs are passed through uncached.</summary>
+/// <summary>The server doesn't do ranges for a file with unknown length or larger than <see cref="SliceFetcher.MaxWholeFile"/>: such URLs are passed through uncached.</summary>
 public sealed record UncacheableSlice : SliceResult;
 
 /// <summary>
@@ -44,6 +47,8 @@ public interface IByteThrottle
 public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientFactory http, IHostApplicationLifetime lifetime, ILogger<SliceFetcher> log)
 {
     public const string ClientName = "upstream-cache";
+    /// <summary>Maximum size of a no-range 200 OK response that will be downloaded whole and split into cache slices.</summary>
+    public const long MaxWholeFile = 16L << 20;
     private const int MaxAttempts = 4;
     private const int ErrorBodyLimit = 256 * 1024;
     /// <summary>How long a server may stay silent before the connection counts as broken (shorter in tests).</summary>
@@ -201,8 +206,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         long? expected = null;
         SliceMeta? meta = null;
         var client = http.CreateClient(ClientName);
-        var file = OpenTemp(temp);
-        var closed = false;
+        FileStream? file = OpenTemp(temp);
         try
         {
             for (var attempt = 1; ; attempt++)
@@ -220,6 +224,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
                     continue;
                 }
 
+                var retry = false;
                 using (res)
                 {
                     if (res.StatusCode == HttpStatusCode.PartialContent)
@@ -234,6 +239,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
                         {
                             // the file changed upstream mid-slice: restart cleanly from the beginning of the slice
                             if (attempt >= MaxAttempts) return new FailedSlice(502, [], null);
+                            file ??= OpenTemp(temp);
                             try
                             {
                                 file.SetLength(0);
@@ -255,29 +261,49 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
                     {
                         // the server ignores ranges and sends the whole file
                         var length = res.Content.Headers.ContentLength;
-                        if (length is null || length > CacheStore.SliceSize)
+                        if (length is null or < 0 || length > MaxWholeFile)
                         {
                             _noRanges.TryAdd((req.Key.Ident, req.Key.Uri), 0);
                             return new UncacheableSlice();
                         }
-                        if (idx > 0) return new FailedSlice(416, [], null);
-                        if (got > 0)
+                        if (length == 0 ? idx > 0 : start >= length) return new FailedSlice(416, [], null);
+                        if (length > CacheStore.SliceSize)
                         {
-                            // a resume answered with the whole (small) file: start the slice over instead of
-                            // marking a file that fits in one slice as uncacheable
-                            try
+                            if (file is not null)
                             {
-                                file.SetLength(0);
-                                file.Position = 0;
-                            }
-                            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                            {
-                                throw new CacheWriteException(e);
+                                try { await file.DisposeAsync(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                                file = null;
                             }
                             got = 0;
+                            meta = null;
+                            expected = null;
+
+                            var (whole, error) = await DownloadWholeAsync(req, idx, res, length.Value, flight, ct);
+                            if (whole is not null) return whole;
+                            if (attempt >= MaxAttempts) return Bad(req, error);
+                            retry = true;
                         }
-                        meta = MetaOf(res, length);
-                        expected = length;
+                        else
+                        {
+                            file ??= OpenTemp(temp);
+                            if (got > 0)
+                            {
+                                // a resume answered with the whole (small) file: start the slice over instead of
+                                // marking a file that fits in one slice as uncacheable
+                                try
+                                {
+                                    file.SetLength(0);
+                                    file.Position = 0;
+                                }
+                                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                                {
+                                    throw new CacheWriteException(e);
+                                }
+                                got = 0;
+                            }
+                            meta = MetaOf(res, length);
+                            expected = length;
+                        }
                     }
                     else if (res.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && got == 0)
                     {
@@ -291,28 +317,39 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
                     {
                         if ((int)res.StatusCode >= 500 && attempt < MaxAttempts)
                         {
-                            await Backoff(attempt, ct);
-                            continue;
+                            retry = true;
                         }
-                        return new FailedSlice((int)res.StatusCode, await ReadLimited(res, ct), res.Content.Headers.ContentType?.ToString());
+                        else
+                        {
+                            return new FailedSlice((int)res.StatusCode, await ReadLimited(res, ct), res.Content.Headers.ContentType?.ToString());
+                        }
                     }
 
-                    var progress = new Progress();
-                    try
+                    if (!retry)
                     {
-                        await using var body = await res.Content.ReadAsStreamAsync(ct);
-                        await CopyAsync(body, file, expected.Value - got, progress, flight, ct);
-                        got += progress.Bytes;
+                        file ??= OpenTemp(temp);
+                        var progress = new Progress();
+                        try
+                        {
+                            await using var body = await res.Content.ReadAsStreamAsync(ct);
+                            await CopyAsync(body, file, expected!.Value - got, progress, flight, ct);
+                            got += progress.Bytes;
+                        }
+                        catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
+                        {
+                            // what arrived before the break is on disk: continue right after it
+                            got += progress.Bytes;
+                            if (attempt >= MaxAttempts) return Bad(req, e);
+                            log.LogDebug("Resuming {Host}{Uri} slice {Idx} at {Got}", req.Key.Host, req.Key.Uri, idx, got);
+                            retry = true;
+                        }
                     }
-                    catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
-                    {
-                        // what arrived before the break is on disk: continue right after it
-                        got += progress.Bytes;
-                        if (attempt >= MaxAttempts) return Bad(req, e);
-                        log.LogDebug("Resuming {Host}{Uri} slice {Idx} at {Got}", req.Key.Host, req.Key.Uri, idx, got);
-                        await Backoff(attempt, ct);
-                        continue;
-                    }
+                }
+
+                if (retry)
+                {
+                    await Backoff(attempt, ct);
+                    continue;
                 }
 
                 if (got >= expected) break;
@@ -322,9 +359,9 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
 
             try
             {
-                await file.FlushAsync(ct);
+                await file!.FlushAsync(ct);
                 await file.DisposeAsync();
-                closed = true;
+                file = null;
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -334,7 +371,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         finally
         {
             // given up or failed: the file is only closed, never committed, so a failing close doesn't matter
-            if (!closed)
+            if (file is not null)
                 try { await file.DisposeAsync(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
 
@@ -346,6 +383,80 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
         {
             throw new CacheWriteException(e);
+        }
+    }
+
+    /// <summary>
+    /// Streams a no-range 200 OK response (larger than one slice, up to <see cref="MaxWholeFile"/>) into
+    /// slice-sized temp files and commits them all atomically so callers never see a partial object.
+    /// Returns <c>(null, error)</c> on network break or premature EOF after cleaning up all temp files.
+    /// </summary>
+    private async Task<(StoredSlice? Slice, Exception? Error)> DownloadWholeAsync(
+        UpstreamRequest req, long idx, HttpResponseMessage res, long length, Flight flight, CancellationToken ct)
+    {
+        var parts = new List<(long Idx, string TempFile, int Size)>();
+        var committed = false;
+        try
+        {
+            try
+            {
+                await using var body = await res.Content.ReadAsStreamAsync(ct);
+                for (long sliceIdx = 0; sliceIdx * CacheStore.SliceSize < length; sliceIdx++)
+                {
+                    var sliceLen = (int)Math.Min(CacheStore.SliceSize, length - sliceIdx * CacheStore.SliceSize);
+                    var partPath = store.NewTempFile();
+                    parts.Add((sliceIdx, partPath, sliceLen));
+                    var partFile = OpenTemp(partPath);
+                    var partClosed = false;
+                    try
+                    {
+                        var progress = new Progress();
+                        await CopyAsync(body, partFile, sliceLen, progress, flight, ct);
+                        if (progress.Bytes < sliceLen)
+                        {
+                            log.LogDebug("Truncated whole response for {Host}{Uri} at slice {Idx} ({Got}/{Expected})",
+                                req.Key.Host, req.Key.Uri, sliceIdx, progress.Bytes, sliceLen);
+                            return (null, null);
+                        }
+                        try
+                        {
+                            await partFile.FlushAsync(ct);
+                            await partFile.DisposeAsync();
+                            partClosed = true;
+                        }
+                        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                        {
+                            throw new CacheWriteException(e);
+                        }
+                    }
+                    finally
+                    {
+                        if (!partClosed)
+                            try { await partFile.DisposeAsync(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                    }
+                }
+            }
+            catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
+            {
+                log.LogDebug("Retrying whole response for {Host}{Uri}: {Message}", req.Key.Host, req.Key.Uri, e.Message);
+                return (null, e);
+            }
+
+            try
+            {
+                var (objectId, locations) = store.CommitMany(req.Key, MetaOf(res, length), parts);
+                committed = true;
+                return (new StoredSlice(objectId, locations[(int)idx], length, FromCache: false, WholeObject: true), null);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+            {
+                throw new CacheWriteException(e);
+            }
+        }
+        finally
+        {
+            if (!committed)
+                foreach (var (_, p, _) in parts) TryDelete(p);
         }
     }
 

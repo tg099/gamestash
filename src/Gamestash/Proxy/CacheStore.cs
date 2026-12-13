@@ -259,6 +259,19 @@ public sealed class CacheStore : BackgroundService
     /// </summary>
     public (long ObjectId, SliceLocation Location) Commit(ObjectKey key, SliceMeta meta, long idx, string tempFile, int size)
     {
+        var (id, locations) = CommitMany(key, meta, [(idx, tempFile, size)]);
+        return (id, locations[0]);
+    }
+
+    /// <summary>
+    /// Moves one or more finished slices of the same URL into the cache in one transaction, so readers never
+    /// observe a partially committed multi-slice object. If the server now reports a different total size,
+    /// the URL's old slices are dropped first.
+    /// </summary>
+    public (long ObjectId, IReadOnlyList<SliceLocation> Locations) CommitMany(
+        ObjectKey key, SliceMeta meta, IReadOnlyList<(long Idx, string TempFile, int Size)> slices)
+    {
+        if (slices.Count == 0) throw new ArgumentException("At least one slice is required.", nameof(slices));
         var now = Now;
         lock (_commit)
         {
@@ -295,27 +308,39 @@ public sealed class CacheStore : BackgroundService
                     new { id, total = meta.Total, ct = meta.ContentType, ce = meta.ContentEncoding, lm = meta.LastModified, now }, tx);
             }
 
-            var path = PathOf(key.Service, id, idx);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.Move(tempFile, path, overwrite: true);
-            var old = c.QuerySingleOrDefault<(long Size, string? File)>("SELECT size, file FROM cache_slices WHERE object_id = @id AND idx = @idx", new { id, idx }, tx);
-            var replaced = old.Size;
-            // an imported slice replaced by a fresh download: its LanCache file would stay behind unseen
-            if (old.File is { } foreign && OwnsForeignFile(foreign)) toDelete.Add(foreign);
-            c.Execute(
-                "INSERT OR REPLACE INTO cache_slices (object_id, idx, size) VALUES (@id, @idx, @size)",
-                new { id, idx, size }, tx);
+            Directory.CreateDirectory(Path.GetDirectoryName(PathOf(key.Service, id, slices[0].Idx))!);
+            var writtenPaths = new HashSet<string>(StringComparer.Ordinal);
+            var locations = new List<SliceLocation>(slices.Count);
+            long addedTotal = 0;
+            long replacedTotal = 0;
+
+            foreach (var (idx, tempFile, size) in slices)
+            {
+                var path = PathOf(key.Service, id, idx);
+                File.Move(tempFile, path, overwrite: true);
+                var old = c.QuerySingleOrDefault<(long Size, string? File)>("SELECT size, file FROM cache_slices WHERE object_id = @id AND idx = @idx", new { id, idx }, tx);
+                replacedTotal += old.Size;
+                addedTotal += size;
+                // an imported slice replaced by a fresh download: its LanCache file would stay behind unseen
+                if (old.File is { } foreign && OwnsForeignFile(foreign)) toDelete.Add(foreign);
+                c.Execute(
+                    "INSERT OR REPLACE INTO cache_slices (object_id, idx, size) VALUES (@id, @idx, @size)",
+                    new { id, idx, size }, tx);
+                writtenPaths.Add(path);
+                locations.Add(new SliceLocation(path, 0, size));
+            }
+
             c.Execute(
                 """
                 UPDATE cache_objects SET stored_bytes = stored_bytes + @delta,
                     slice_count = (SELECT COUNT(*) FROM cache_slices WHERE object_id = @id) WHERE id = @id
                 """,
-                new { id, delta = size - replaced }, tx);
+                new { id, delta = addedTotal - replacedTotal }, tx);
             tx.Commit();
-            Interlocked.Add(ref _used, size - replaced - dropped);
+            Interlocked.Add(ref _used, addedTotal - replacedTotal - dropped);
             foreach (var f in toDelete)
-                if (!string.Equals(f, path, StringComparison.Ordinal)) TryDelete(f);
-            return (id, new SliceLocation(path, 0, size));
+                if (!writtenPaths.Contains(f)) TryDelete(f);
+            return (id, locations);
         }
     }
 
