@@ -139,4 +139,123 @@ public sealed class LatencyControllerTests
         Assert.Equal(first, c.Update(now.AddSeconds(30), 0, Line, loading: false));
         Assert.True(first >= LatencyController.MinRate);
     }
+
+    [Fact]
+    public void Uncapped_mode_climbs_past_a_stale_low_ceiling()
+    {
+        var c = new LatencyController();
+        var now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        c.Sample("1.1.1.1", 10, now);
+        const double staleCeiling = 2_000_000;
+        const double realLine = 50_000_000;
+        for (var i = 0; i < 150; i++)
+        {
+            now = now.AddSeconds(1);
+            c.Sample("1.1.1.1", 10, now);
+            var achieved = c.Quiet(now) ? 0 : Math.Min(c.Rate, realLine);
+            c.Update(now, achieved, staleCeiling, loading: true, uncapped: true);
+        }
+        Assert.True(c.Rate > 30_000_000, $"rate stayed trapped at {c.Rate}");
+    }
+
+    [Fact]
+    public void Multiple_dns_servers_with_different_latencies_keep_separate_baselines()
+    {
+        var c = new LatencyController();
+        var now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        // Server A is 5 ms (local/near), Server B is 40 ms (farther, > TargetMs apart)
+        for (var i = 0; i < 60; i++)
+        {
+            now = now.AddSeconds(1);
+            var (server, rtt) = i % 2 == 0 ? ("1.1.1.1", 5.0) : ("9.9.9.9", 40.0);
+            c.Sample(server, rtt, now);
+            c.Update(now, c.Rate, Line, loading: true);
+            Assert.Equal(0, c.QueueMs);
+            Assert.NotEqual(LatencyController.Phase.Backing, c.State);
+        }
+        Assert.True(c.Rate > Line * 0.7, $"rate was falsely throttled to {c.Rate}");
+
+        // Real congestion (+40 ms on both) still triggers backing off
+        now = now.AddSeconds(1);
+        c.Sample("9.9.9.9", 80.0, now);
+        Assert.Equal(40.0, c.QueueMs);
+        c.Update(now, Line * 0.5, Line, loading: true);
+        Assert.Equal(LatencyController.Phase.Backing, c.State);
+    }
+
+    [Fact]
+    public void Blocked_probes_without_any_baseline_stay_unthrottled()
+    {
+        var c = new LatencyController();
+        var now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        for (var i = 0; i < 20; i++)
+        {
+            now = now.AddSeconds(1);
+            c.Sample("1.1.1.1", null, now);
+            var rate = c.Update(now, 10_000_000, Line, loading: true, uncapped: true);
+            Assert.True(double.IsPositiveInfinity(rate), $"expected unthrottled without baseline, got {rate}");
+            Assert.Equal(LatencyController.Phase.Learning, c.State);
+            Assert.False(c.Quiet(now));
+        }
+
+        // Once a valid probe finally arrives, control initializes smoothly around achieved speed
+        now = now.AddSeconds(1);
+        c.Sample("1.1.1.1", 12, now);
+        var active = c.Update(now, 4_000_000, Line, loading: true);
+        Assert.True(active >= 3_500_000 && double.IsFinite(active), $"got {active}");
+    }
+
+    [Fact]
+    public void Stale_lost_probes_expire_in_Update_even_without_new_samples()
+    {
+        var c = new LatencyController();
+        var now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        c.Sample(10, now);
+        for (var i = 0; i < 40; i++)
+        {
+            now = now.AddSeconds(1);
+            c.Sample(10, now);
+            c.Update(now, c.Rate, Line, loading: true);
+        }
+        // Two lost probes trigger backing off
+        now = now.AddSeconds(1);
+        c.Sample(null, now);
+        now = now.AddSeconds(1);
+        c.Sample(null, now);
+        c.Update(now, c.Rate, Line, loading: true);
+        Assert.Equal(LatencyController.Phase.Backing, c.State);
+        var afterCut = c.Rate;
+
+        // 6 seconds later with no new Sample(): stale nulls must be pruned so Update does NOT cut again
+        now = now.AddSeconds(6);
+        c.Update(now, afterCut, Line, loading: true);
+        Assert.NotEqual(LatencyController.Phase.Backing, c.State);
+        Assert.True(c.Rate >= afterCut, $"rate kept dropping from {afterCut} to {c.Rate}");
+    }
+
+    [Fact]
+    public void Quiet_pause_preserves_rate_right_after_resuming()
+    {
+        var sim = new Sim();
+        sim.C.Sample(BaseRtt, sim.Now);
+        double rateBeforeQuiet = 0;
+        double rateRightAfterQuiet = 0;
+        var sawQuiet = false;
+        sim.Run(6 * 60, _ =>
+        {
+            if (sim.C.Quiet(sim.Now))
+            {
+                if (!sawQuiet) rateBeforeQuiet = sim.C.Rate;
+                sawQuiet = true;
+            }
+            else if (sawQuiet && rateRightAfterQuiet == 0)
+            {
+                rateRightAfterQuiet = sim.C.Rate;
+            }
+        });
+        Assert.True(sawQuiet);
+        Assert.True(rateBeforeQuiet > Line * 0.7, $"rate before quiet was only {rateBeforeQuiet}");
+        Assert.True(rateRightAfterQuiet >= rateBeforeQuiet * 0.85,
+            $"rate crashed after quiet from {rateBeforeQuiet} to {rateRightAfterQuiet}");
+    }
 }

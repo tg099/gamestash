@@ -25,26 +25,31 @@ public sealed class LatencyController
     /// <summary>Extra delay at which it halves at once (ms).</summary>
     public const double HardMs = 150;
     public const double MinRate = 32 * 1024;
+    /// <summary>Safety upper bound when running uncapped (1 GiB/s).</summary>
+    public const double MaxUncappedRate = 1L << 30;
     private const int BaseMinutes = 30;
     private const double DrainSeconds = 2;
     private static readonly TimeSpan QuietEvery = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan QuietFor = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan QuietGrace = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan CutEvery = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan LossWindow = TimeSpan.FromSeconds(4);
 
     private readonly Lock _lock = new();
-    private readonly LinkedList<(long Minute, double Min)> _base = new();
+    // per-server 30-minute rolling minimum RTT so multiple DNS servers with different latencies don't fight each other
+    private readonly Dictionary<string, LinkedList<(long Minute, double Min)>> _bases = new(StringComparer.Ordinal);
     private readonly Queue<(DateTimeOffset At, double? Ms)> _recent = new();
     private DateTimeOffset _lastCut = DateTimeOffset.MinValue;
     private DateTimeOffset _loadedSince = DateTimeOffset.MinValue;
     private DateTimeOffset _quietUntil = DateTimeOffset.MinValue;
+    private DateTimeOffset _quietGraceUntil = DateTimeOffset.MinValue;
     private double _rate = -1;
     /// <summary>What got through when the line last filled up; ramping near it goes slowly.</summary>
     private double _knee = -1;
 
     public enum Phase { Learning, Rising, Holding, Backing, Quiet }
 
-    /// <summary>The round-trip time of the quiet line (ms), null until measured.</summary>
+    /// <summary>The round-trip time of the quiet line for the most recently probed server (ms), null until measured.</summary>
     public double? BaseMs { get; private set; }
 
     /// <summary>The round-trip time now (the latest answer, ms).</summary>
@@ -52,57 +57,88 @@ public sealed class LatencyController
 
     public Phase State { get; private set; } = Phase.Learning;
 
-    /// <summary>The rate prefill may use now (bytes per second).</summary>
-    public double Rate => Math.Max(_rate, 0);
+    /// <summary>The rate prefill may use now (bytes per second); infinity while no baseline has ever been measured.</summary>
+    public double Rate => BaseMs is null ? double.PositiveInfinity : Math.Max(_rate, 0);
 
     public double? QueueMs => BaseMs is { } b && CurrentMs is { } c ? Math.Max(0, c - b) : null;
 
     /// <summary>One probe: its round-trip time, or null when the answer never came (lost: the line is full).</summary>
-    public void Sample(double? rttMs, DateTimeOffset now)
+    public void Sample(double? rttMs, DateTimeOffset now) => Sample("default", rttMs, now);
+
+    /// <summary>One probe against a named server, keeping per-server baselines separate.</summary>
+    public void Sample(string server, double? rttMs, DateTimeOffset now)
     {
         lock (_lock)
         {
-            _recent.Enqueue((now, rttMs));
-            while (_recent.Count > 0 && now - _recent.Peek().At > LossWindow) _recent.Dequeue();
             if (rttMs is { } ms)
             {
+                // First valid baseline ever: discard pre-baseline failed probes so startup/blocked-UDP
+                // losses don't immediately halve the rate the moment probes begin succeeding.
+                if (BaseMs is null) _recent.Clear();
+                if (!_bases.TryGetValue(server, out var list)) _bases[server] = list = new();
                 var minute = now.ToUnixTimeSeconds() / 60;
-                if (_base.Last is { } last && last.Value.Minute == minute)
+                if (list.Last is { } last && last.Value.Minute == minute)
                     last.Value = (minute, Math.Min(last.Value.Min, ms));
                 else
-                    _base.AddLast((minute, ms));
-                while (_base.First is { } first && first.Value.Minute <= minute - BaseMinutes) _base.RemoveFirst();
-                BaseMs = _base.Min(b => b.Min);
+                    list.AddLast((minute, ms));
+                while (list.First is { } first && first.Value.Minute <= minute - BaseMinutes) list.RemoveFirst();
+                BaseMs = list.Min(b => b.Min);
+                CurrentMs = ms;
             }
-            if (rttMs is not null) CurrentMs = rttMs;
+            _recent.Enqueue((now, rttMs));
+            PruneRecentLocked(now);
         }
+    }
+
+    private void PruneRecentLocked(DateTimeOffset now)
+    {
+        while (_recent.Count > 0 && now - _recent.Peek().At > LossWindow) _recent.Dequeue();
     }
 
     /// <summary>A moment without loading is due (or going on), to see the quiet line.</summary>
     public bool Quiet(DateTimeOffset now)
     {
-        lock (_lock) return now < _quietUntil;
+        lock (_lock) return BaseMs is not null && now < _quietUntil;
     }
 
     /// <summary>
     /// Once a second: the new rate. <paramref name="achieved"/> is what prefill actually loaded in the last
-    /// second, <paramref name="ceiling"/> the most it could use (a cap or the line), <paramref name="loading"/>
-    /// whether prefill was allowed to run at all.
+    /// second, <paramref name="ceiling"/> the configured cap or initial scale estimate, <paramref name="loading"/>
+    /// whether prefill was allowed to run at all, and <paramref name="uncapped"/> true in Full mode so a stale
+    /// line-speed estimate cannot trap the rate below actual link capacity.
     /// </summary>
-    public double Update(DateTimeOffset now, double achieved, double ceiling, bool loading)
+    public double Update(DateTimeOffset now, double achieved, double ceiling, bool loading, bool uncapped = false)
     {
         lock (_lock)
         {
+            PruneRecentLocked(now);
             ceiling = Math.Max(ceiling, MinRate);
+            var upper = uncapped ? Math.Max(ceiling, MaxUncappedRate) : ceiling;
+            var scale = uncapped
+                ? Math.Max(ceiling, Math.Max(_rate > 0 ? _rate * 1.5 : 0, achieved * 1.5))
+                : ceiling;
             // a step of 2 % of what the line can do, per second: from nothing to full in under a minute,
             // and an overshoot that the modem's buffer absorbs in a few milliseconds
-            var step = Math.Max(ceiling * 0.02, 32 * 1024);
-            if (_rate < 0) _rate = Math.Min(ceiling, Math.Max(step * 8, MinRate));
+            var step = Math.Max(scale * 0.02, 32 * 1024);
+
+            // Never measured a baseline (e.g. UDP/53 blocked or resolver refuses . SOA):
+            // do not cut to MinRate or pause for quiet probes; stay unthrottled until a probe works.
+            if (BaseMs is null || CurrentMs is null)
+            {
+                if (!loading) _loadedSince = DateTimeOffset.MinValue;
+                State = Phase.Learning;
+                return double.PositiveInfinity;
+            }
+
+            if (_rate < 0)
+                _rate = achieved > MinRate
+                    ? Math.Clamp(achieved, MinRate, upper)
+                    : Math.Min(upper, Math.Max(step * 8, MinRate));
 
             if (!loading)
             {
                 _loadedSince = DateTimeOffset.MinValue;
-                State = BaseMs is null ? Phase.Learning : Phase.Holding;
+                State = Phase.Holding;
                 return Rate;
             }
             if (_loadedSince == DateTimeOffset.MinValue) _loadedSince = now;
@@ -117,19 +153,31 @@ public sealed class LatencyController
                 // the line has been busy with prefill for a while: look at it quiet once more
                 _loadedSince = now + QuietFor;
                 _quietUntil = now + QuietFor;
+                _quietGraceUntil = now + QuietFor + QuietGrace;
                 State = Phase.Quiet;
                 return Rate;
             }
 
             var lost = _recent.Count(r => r.Ms is null) >= 2;
-            if (BaseMs is null || CurrentMs is null)
+            var queue = Math.Max(0, CurrentMs.Value - BaseMs.Value);
+
+            // Right after a quiet pause, achieved reflects the quiet second (≈0): preserve _rate
+            // instead of letting anti-windup or _knee crush it to 8 % of ceiling.
+            if (now < _quietGraceUntil)
             {
-                State = lost ? Phase.Backing : Phase.Learning;
-                if (lost) Cut(now);
+                if (lost || queue > HardMs)
+                {
+                    State = Phase.Backing;
+                    Cut(now);
+                }
+                else
+                {
+                    State = Phase.Holding;
+                }
+                _rate = Math.Clamp(_rate, MinRate, upper);
                 return Rate;
             }
 
-            var queue = Math.Max(0, CurrentMs.Value - BaseMs.Value);
             if (lost || queue > HardMs)
             {
                 State = Phase.Backing;
@@ -158,7 +206,7 @@ public sealed class LatencyController
 
             // no wind-up: never far above what actually got through (servers or the cap may be the limit)
             _rate = Math.Min(_rate, achieved * 1.25 + step * 4);
-            _rate = Math.Clamp(_rate, MinRate, ceiling);
+            _rate = Math.Clamp(_rate, MinRate, upper);
             return Rate;
         }
     }

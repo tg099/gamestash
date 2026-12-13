@@ -131,6 +131,9 @@ namespace Gamestash.Prefill
         IReadOnlyList<KeyValuePair<string, string>> Headers,
         IReadOnlyList<PrefillItem> Items);
 
+    /// <summary>A signed download address, optionally on a different CDN host than the manifest listed.</summary>
+    public sealed record SignedUrl(string PathAndQuery, string? Host = null);
+
     /// <summary>
     /// A platform whose CDN only hands out files under signed, short-lived addresses (Ubisoft). Its plans
     /// list the plain paths; the prefill engine asks for signatures right before downloading.
@@ -142,6 +145,24 @@ namespace Gamestash.Prefill
 
         /// <summary>For each given path (without query), the path and query to download it from now.</summary>
         Task<IReadOnlyDictionary<string, string>> SignAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct);
+
+        /// <summary>For each given path (without query), the signed path/query and optional host to download it from now.</summary>
+        async Task<IReadOnlyDictionary<string, SignedUrl>> SignUrlsAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct)
+        {
+            var plain = await SignAsync(gameId, uris, ct);
+            return plain.ToDictionary(kv => kv.Key, kv => new SignedUrl(kv.Value));
+        }
+
+        /// <summary>Tells the signer that a signed host failed (e.g. 401/403/5xx), so it may switch hosts.</summary>
+        void ReportHostFailure(string host, int? statusCode) { }
+    }
+
+    /// <summary>A platform's pool of CDN hosts for failover when a single edge server fails.</summary>
+    public interface ICdnHostPool
+    {
+        string Service { get; }
+        string? PickHost(string gameId, string defaultHost, IReadOnlySet<string> failedHosts);
+        void ReportFailure(string host, int? statusCode);
     }
 
     public interface IPrefillQueue
@@ -167,7 +188,7 @@ namespace Gamestash.Prefill
     }
 
     /// <summary>A job that went through: which game, and how it ended.</summary>
-    public sealed record FinishedJob(long Id, string Service, string GameId, string State, string Reason);
+    public sealed record FinishedJob(long Id, string Service, string GameId, string State, string Reason, int ItemsFailed = 0);
 
     public sealed class NoPrefillQueue : IPrefillQueue
     {
