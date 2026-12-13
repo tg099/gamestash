@@ -400,7 +400,9 @@ public sealed partial class CacheProxy(
         catch (IOException) when (!ctx.RequestAborted.IsCancellationRequested && !SliceFileValid(slice.Location, offset, count))
         {
             store.Forget(objectId, idx);
-            return false;
+            // SendFileAsync may already have flushed partial bytes before throwing IOException: only retry if nothing was sent yet
+            if (!ctx.Response.HasStarted) return false;
+            throw;
         }
     }
 
