@@ -60,6 +60,11 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
     /// <summary>How long a server may stay silent before the connection counts as broken (shorter in tests).</summary>
     internal static TimeSpan Stall { get; set; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>Optional per-instance stall timeout override (avoids mutating static <see cref="Stall"/> in parallel tests).</summary>
+    internal TimeSpan? StallOverride { get; set; }
+
+    private TimeSpan EffectiveStall => StallOverride ?? Stall;
+
     /// <summary>After the cache's disk refused a write, new downloads go past the cache this long before storing is tried again.</summary>
     internal static TimeSpan StorageRetry { get; set; } = TimeSpan.FromSeconds(30);
 
@@ -235,8 +240,9 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         }
         finally
         {
-            whole.Completion.TrySetResult(null);
+            // remove from _wholeInflight BEFORE completing the TCS so waking waiters in JoinWholeAsync never re-read this completed entry
             _wholeInflight.TryRemove(new KeyValuePair<(string, string), WholeFlight>(objKey, whole));
+            whole.Completion.TrySetResult(null);
         }
     }
 
@@ -361,7 +367,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
                 try
                 {
                     using var headerCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                    headerCts.CancelAfter(Stall);
+                    headerCts.CancelAfter(EffectiveStall);
                     res = await client.SendAsync(msg, HttpCompletionOption.ResponseHeadersRead, headerCts.Token);
                 }
                 catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
@@ -463,7 +469,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
                         // an empty file: one empty slice
                         var total = res.Content.Headers.ContentRange?.Length;
                         if (idx > 0 || total is not 0)
-                            return new FailedSlice(416, await ReadLimited(res, ct), res.Content.Headers.ContentType?.ToString(), CaptureHeaders(res));
+                            return new FailedSlice(416, await ReadLimited(res, EffectiveStall, ct), res.Content.Headers.ContentType?.ToString(), CaptureHeaders(res));
                         meta = MetaOf(res, 0);
                         expected = 0;
                     }
@@ -475,7 +481,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
                         }
                         else
                         {
-                            return new FailedSlice((int)res.StatusCode, await ReadLimited(res, ct), res.Content.Headers.ContentType?.ToString(), CaptureHeaders(res));
+                            return new FailedSlice((int)res.StatusCode, await ReadLimited(res, EffectiveStall, ct), res.Content.Headers.ContentType?.ToString(), CaptureHeaders(res));
                         }
                     }
 
@@ -583,24 +589,36 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
             var (commit, error) = await DownloadWholeAsync(req, res, length, flight, ct);
             if (commit is not null)
             {
+                _wholeInflight.TryRemove(new KeyValuePair<(string, string), WholeFlight>(objKey, mine));
                 mine.Completion.TrySetResult(commit);
                 if (idx >= 0 && idx < commit.Locations.Count)
                     return (new StoredSlice(commit.ObjectId, commit.Locations[(int)idx], commit.Total, FromCache: false, WholeObject: true), null);
                 return (null, null);
             }
-            if (registeredHere) mine.Completion.TrySetResult(null);
+            if (registeredHere)
+            {
+                _wholeInflight.TryRemove(new KeyValuePair<(string, string), WholeFlight>(objKey, mine));
+                mine.Completion.TrySetResult(null);
+            }
             return (null, error);
         }
         catch (Exception e)
         {
-            if (registeredHere) mine.Completion.TrySetResult(null);
+            if (registeredHere)
+            {
+                _wholeInflight.TryRemove(new KeyValuePair<(string, string), WholeFlight>(objKey, mine));
+                mine.Completion.TrySetResult(null);
+            }
             if (e is CacheWriteException or CacheBusyException or OperationCanceledException) throw;
             return (null, e);
         }
         finally
         {
             if (registeredHere)
+            {
                 _wholeInflight.TryRemove(new KeyValuePair<(string, string), WholeFlight>(objKey, mine));
+                mine.Completion.TrySetResult(null);
+            }
         }
     }
 
@@ -736,7 +754,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
         {
             while (progress.Bytes < max)
             {
-                stall.CancelAfter(Stall);
+                stall.CancelAfter(EffectiveStall);
                 var n = await from.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, max - progress.Bytes)), stall.Token);
                 // disarm immediately so slow disk writes or prefill pacing never trigger a false server-stall timeout
                 stall.CancelAfter(Timeout.InfiniteTimeSpan);
@@ -780,18 +798,18 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
     }
 
     /// <summary>The start of an error answer, passed on to the client; what doesn't arrive is left out.</summary>
-    private static async Task<byte[]> ReadLimited(HttpResponseMessage res, CancellationToken ct)
+    private static async Task<byte[]> ReadLimited(HttpResponseMessage res, TimeSpan stallTimeout, CancellationToken ct)
     {
         using var ms = new MemoryStream();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         try
         {
-            timeout.CancelAfter(Stall);
+            timeout.CancelAfter(stallTimeout);
             await using var s = await res.Content.ReadAsStreamAsync(timeout.Token);
             var buffer = new byte[16 * 1024];
             while (ms.Length < ErrorBodyLimit)
             {
-                timeout.CancelAfter(Stall);
+                timeout.CancelAfter(stallTimeout);
                 var n = await s.ReadAsync(buffer, timeout.Token);
                 if (n == 0) break;
                 ms.Write(buffer, 0, n);

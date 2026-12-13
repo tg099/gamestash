@@ -16,6 +16,8 @@ public sealed class SniProxy(GamestashConfig config, IUpstreamResolver resolver,
     private const int MaxTlsRecord = 16 * 1024;
     private static readonly TimeSpan HelloTimeout = TimeSpan.FromSeconds(10);
     internal static TimeSpan IdleTimeout { get; set; } = TimeSpan.FromMinutes(5);
+    internal TimeSpan? IdleTimeoutOverride { get; set; }
+    private TimeSpan EffectiveIdleTimeout => IdleTimeoutOverride ?? IdleTimeout;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -122,7 +124,7 @@ public sealed class SniProxy(GamestashConfig config, IUpstreamResolver resolver,
             var up = Pump(a, b, server, Touch, done.Token);
             var down = Pump(b, a, client, Touch, done.Token);
             var both = Task.WhenAll(up, down);
-            var watchdog = WatchIdleAsync(both, () => Volatile.Read(ref lastActivity), done);
+            var watchdog = WatchIdleAsync(both, () => Volatile.Read(ref lastActivity), EffectiveIdleTimeout, done);
 
             await both;
             await done.CancelAsync();
@@ -179,9 +181,9 @@ public sealed class SniProxy(GamestashConfig config, IUpstreamResolver resolver,
         return null;
     }
 
-    private static async Task WatchIdleAsync(Task both, Func<long> lastActivity, CancellationTokenSource done)
+    private static async Task WatchIdleAsync(Task both, Func<long> lastActivity, TimeSpan idleTimeout, CancellationTokenSource done)
     {
-        var timeoutMs = (long)Math.Max(1, IdleTimeout.TotalMilliseconds);
+        var timeoutMs = (long)Math.Max(1, idleTimeout.TotalMilliseconds);
         var checkInterval = TimeSpan.FromMilliseconds(Math.Clamp(timeoutMs / 4, 50, 10_000));
         while (!both.IsCompleted && !done.IsCancellationRequested)
         {

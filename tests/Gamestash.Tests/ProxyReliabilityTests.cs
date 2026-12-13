@@ -13,16 +13,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamestash.Tests;
 
-[CollectionDefinition("ProxyTiming", DisableParallelization = true)]
-public sealed class ProxyTimingCollection;
-
 /// <summary>
 /// Targeted tests for proxy/cache reliability fixes: upstream header timeouts, stall-timer disarming
 /// during pacing, RFC 9110 range/If-Range/Cache-Control/HEAD semantics, atomic commits &amp; AUTOINCREMENT
 /// ID protection, eviction/disk-A isolation, CacheFiles recovery, SniProxy half-close/fragmented ClientHello,
 /// multi-IP failover, loopback blocking, and Wave-2 APIs.
 /// </summary>
-[Collection("ProxyTiming")]
 public sealed class ProxyReliabilityTests : IAsyncLifetime
 {
     private const string Blizzard = "level3.blizzard.com";
@@ -31,16 +27,13 @@ public sealed class ProxyReliabilityTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        SliceFetcher.Stall = TimeSpan.FromSeconds(2);
-        SniProxy.IdleTimeout = TimeSpan.FromMinutes(5);
         _cdn = await FakeCdn.StartAsync();
         _app = new ProxyApp(_cdn.Port);
+        _app.Service<SliceFetcher>().StallOverride = TimeSpan.FromSeconds(2);
     }
 
     public async Task DisposeAsync()
     {
-        SliceFetcher.Stall = TimeSpan.FromSeconds(30);
-        SniProxy.IdleTimeout = TimeSpan.FromMinutes(5);
         _app.Dispose();
         await _cdn.DisposeAsync();
     }
@@ -48,7 +41,7 @@ public sealed class ProxyReliabilityTests : IAsyncLifetime
     [Fact]
     public async Task Upstream_header_stall_times_out_and_recovers_on_retry()
     {
-        SliceFetcher.Stall = TimeSpan.FromMilliseconds(350);
+        _app.Service<SliceFetcher>().StallOverride = TimeSpan.FromMilliseconds(350);
         var attempts = 0;
         const int size = 200_000;
         _cdn.CustomHandler = async ctx =>
@@ -81,8 +74,8 @@ public sealed class ProxyReliabilityTests : IAsyncLifetime
     [Fact]
     public async Task Stall_timer_is_disarmed_during_slow_prefill_pacing()
     {
-        SliceFetcher.Stall = TimeSpan.FromMilliseconds(250);
         var fetcher = _app.Service<SliceFetcher>();
+        fetcher.StallOverride = TimeSpan.FromMilliseconds(250);
         var key = new ObjectKey("blizzard", "/file/200000", "blizzard", Blizzard);
         var req = new UpstreamRequest(key, "/file/200000", []);
         // pause longer than Stall (250 ms) after each 64 KiB read -> must NOT trigger false stall timeout
@@ -671,7 +664,6 @@ public sealed class ProxyReliabilityTests : IAsyncLifetime
         await Task.WhenAll(upstreamTask, handleTask);
 
         // Idle timeout closes hung connections promptly
-        SniProxy.IdleTimeout = TimeSpan.FromMilliseconds(200);
         using var idleUpstream = new TcpListener(IPAddress.Loopback, 0);
         idleUpstream.Start();
         var idlePort = ((IPEndPoint)idleUpstream.LocalEndpoint).Port;
@@ -682,7 +674,10 @@ public sealed class ProxyReliabilityTests : IAsyncLifetime
             heldServer = await idleUpstream.AcceptSocketAsync();
             idleAccepted.Set();
         });
-        var idleProxy = new SniProxy(cfg, new FixedResolver(idlePort), NullLogger<SniProxy>.Instance);
+        var idleProxy = new SniProxy(cfg, new FixedResolver(idlePort), NullLogger<SniProxy>.Instance)
+        {
+            IdleTimeoutOverride = TimeSpan.FromMilliseconds(200),
+        };
         using var idleClient = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         var acceptIdleProxy = proxyListener.AcceptSocketAsync();
         await idleClient.ConnectAsync(IPAddress.Loopback, proxyPort);
