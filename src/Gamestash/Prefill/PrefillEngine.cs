@@ -766,20 +766,22 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             req = new UpstreamRequest(key, signedUrl.PathAndQuery, _headers.GetOrAdd(job.Id, _ => job.HeaderList()));
         }
 
-        void InvalidateSignedBatch(DateTimeOffset? signedAt)
+        void InvalidateSignedBatch(DateTimeOffset? signedAt, string? onlyHost = null)
         {
             if (signedAt is not { } at) return;
             // Only remove entries as old as (or older than) the signature THIS worker actually used,
-            // so a late 403 never wipes a fresher batch already signed by another worker.
+            // atomically by key+value so a late failure never wipes a fresher batch already signed by another worker.
             if (_signed.TryGetValue(job.Id, out var map))
                 foreach (var (uri, s) in map)
-                    if (s.At <= at) map.TryRemove(uri, out _);
+                    if (s.At <= at && (onlyHost is null || string.Equals(s.Url.Host ?? item.Host, onlyHost, StringComparison.OrdinalIgnoreCase)))
+                        map.TryRemove(KeyValuePair.Create(uri, s));
         }
 
         async Task<SliceResult> FetchSliceAsync(ObjectMeta? currentMeta, long idx)
         {
             var resigns = 0;
             var failovers = 0;
+            var signerFailovers = 0;
             while (true)
             {
                 if (hasSigner && usedSignedAt is { } sa && _time.GetUtcNow() - sa >= SignedFor)
@@ -793,7 +795,11 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 catch (Exception e) when (e is IOException or HttpRequestException or UpstreamException or TimeoutException
                                           && !ct.IsCancellationRequested && !_appStopping.IsCancellationRequested)
                 {
-                    if (hasSigner) signer!.ReportHostFailure(usedHost, null);
+                    if (hasSigner)
+                    {
+                        signer!.ReportHostFailure(usedHost, null);
+                        InvalidateSignedBatch(usedSignedAt, onlyHost: usedHost);
+                    }
                     if (hasHostPool && failovers < MaxHostFailovers)
                     {
                         hostPool!.ReportFailure(usedHost, null);
@@ -803,6 +809,17 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                         {
                             failovers++;
                             await PrepareRequestAsync();
+                            currentMeta = _cache.Find(job.Ident, item.Uri);
+                            continue;
+                        }
+                    }
+                    else if (hasSigner && signerFailovers < MaxHostFailovers)
+                    {
+                        var prevHost = usedHost;
+                        signerFailovers++;
+                        await PrepareRequestAsync();
+                        if (!string.Equals(usedHost, prevHost, StringComparison.OrdinalIgnoreCase))
+                        {
                             currentMeta = _cache.Find(job.Ident, item.Uri);
                             continue;
                         }
@@ -845,7 +862,20 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                     }
                     else if (hasSigner && f.Status is 408 or 429 or >= 500)
                     {
-                        signer!.ReportHostFailure(usedHost, f.Status);
+                        // Report host failure, evict cached signed entries pointing at the bad host, and retry immediately if the signer switches hosts.
+                        var prevHost = usedHost;
+                        signer!.ReportHostFailure(prevHost, f.Status);
+                        InvalidateSignedBatch(usedSignedAt, onlyHost: prevHost);
+                        if (signerFailovers < MaxHostFailovers)
+                        {
+                            signerFailovers++;
+                            await PrepareRequestAsync();
+                            if (!string.Equals(usedHost, prevHost, StringComparison.OrdinalIgnoreCase))
+                            {
+                                currentMeta = _cache.Find(job.Ident, item.Uri);
+                                continue;
+                            }
+                        }
                     }
                 }
 

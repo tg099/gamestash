@@ -470,4 +470,65 @@ public sealed class PrefillResilienceTests
         Assert.True(app.Service<PrefillEngine>().Latency.Rate > 1_000_000,
             $"latency rate got trapped at {app.Service<PrefillEngine>().Latency.Rate}");
     }
+
+    private sealed class FailoverSigner(string service, string badHost, string goodHost) : IUrlSigner
+    {
+        public string Service => service;
+        private volatile bool _badReported;
+        public int SignCalls;
+
+        public Task<IReadOnlyDictionary<string, string>> SignAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct) =>
+            throw new NotSupportedException("PrefillEngine should call SignUrlsAsync");
+
+        public Task<IReadOnlyDictionary<string, SignedUrl>> SignUrlsAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct)
+        {
+            Interlocked.Increment(ref SignCalls);
+            var host = _badReported ? goodHost : badHost;
+            IReadOnlyDictionary<string, SignedUrl> map = uris.ToDictionary(u => u, u => new SignedUrl($"{u}?sig=ok", host));
+            return Task.FromResult(map);
+        }
+
+        public void ReportHostFailure(string host, int? statusCode)
+        {
+            if (string.Equals(host, badHost, StringComparison.OrdinalIgnoreCase)) _badReported = true;
+        }
+    }
+
+    [Fact]
+    public async Task SignedUrl_5xx_failure_invalidates_bad_host_batch_and_fails_over_immediately()
+    {
+        var requestsByHost = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        await using var cdn = await CustomCdn.StartAsync(async ctx =>
+        {
+            var host = ctx.Request.Host.Host;
+            requestsByHost.AddOrUpdate(host, 1, (_, n) => n + 1);
+            if (host == "bad-signed.cdn.test")
+            {
+                ctx.Response.StatusCode = 502;
+                return;
+            }
+            var data = FakeCdn.Content(0, 2048);
+            ctx.Response.StatusCode = 200;
+            ctx.Response.ContentLength = data.Length;
+            await ctx.Response.Body.WriteAsync(data);
+        });
+
+        var signer = new FailoverSigner("other", "bad-signed.cdn.test", "good-signed.cdn.test");
+        using var app = new PrefillApp(cdn.Port, extra: s => s.AddSingleton<IUrlSigner>(signer));
+        app.Unleash();
+        await app.CacheUnknown(Host);
+
+        var files = Enumerable.Range(1, 4).Select(i => new PrefillItem(Host, $"/signed502/{i}", 2048)).ToList();
+        var id = await app.Service<IPrefillQueue>().EnqueueAsync(
+            new PrefillJob("other", Host, "s502", "Signed 502 Failover", PrefillReason.Install, 0, null, [], files),
+            CancellationToken.None);
+
+        // Must complete fast via immediate host failover (NOT waiting 30s retry backoff)
+        var done = await app.WaitFor(id, j => !JobStates.Open(j.State), 15);
+        Assert.Equal(JobStates.Done, done.State);
+        Assert.Equal(4, done.ItemsDone);
+        Assert.Equal(0, done.ItemsFailed);
+        Assert.True(requestsByHost.GetValueOrDefault("good-signed.cdn.test") >= 4);
+        Assert.True(Volatile.Read(ref signer.SignCalls) >= 2);
+    }
 }

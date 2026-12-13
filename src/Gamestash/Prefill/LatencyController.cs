@@ -57,10 +57,22 @@ public sealed class LatencyController
 
     public Phase State { get; private set; } = Phase.Learning;
 
-    /// <summary>The rate prefill may use now (bytes per second); infinity while no baseline has ever been measured.</summary>
-    public double Rate => BaseMs is null ? double.PositiveInfinity : Math.Max(_rate, 0);
+    /// <summary>The rate prefill may use now (bytes per second); infinity while no baseline or initial rate is established.</summary>
+    public double Rate
+    {
+        get
+        {
+            lock (_lock) return BaseMs is null || _rate < 0 ? double.PositiveInfinity : _rate;
+        }
+    }
 
-    public double? QueueMs => BaseMs is { } b && CurrentMs is { } c ? Math.Max(0, c - b) : null;
+    public double? QueueMs
+    {
+        get
+        {
+            lock (_lock) return BaseMs is { } b && CurrentMs is { } c ? Math.Max(0, c - b) : null;
+        }
+    }
 
     /// <summary>One probe: its round-trip time, or null when the answer never came (lost: the line is full).</summary>
     public void Sample(double? rttMs, DateTimeOffset now) => Sample("default", rttMs, now);
@@ -111,6 +123,7 @@ public sealed class LatencyController
     {
         lock (_lock)
         {
+            if (!double.IsFinite(achieved) || achieved < 0) achieved = 0;
             PruneRecentLocked(now);
             ceiling = Math.Max(ceiling, MinRate);
             var upper = uncapped ? Math.Max(ceiling, MaxUncappedRate) : ceiling;

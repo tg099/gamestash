@@ -27,7 +27,7 @@ public sealed class LatencyControllerTests
         {
             for (var i = 0; i < seconds; i++)
             {
-                var send = C.Quiet(Now) ? 0 : C.Rate;
+                var send = C.Quiet(Now) || !double.IsFinite(C.Rate) ? 0 : C.Rate;
                 var offered = send + Other;
                 var through = Math.Min(Line, offered + Queue);
                 // everyone gets their share of what goes through
@@ -257,5 +257,18 @@ public sealed class LatencyControllerTests
         Assert.True(rateBeforeQuiet > Line * 0.7, $"rate before quiet was only {rateBeforeQuiet}");
         Assert.True(rateRightAfterQuiet >= rateBeforeQuiet * 0.85,
             $"rate crashed after quiet from {rateBeforeQuiet} to {rateRightAfterQuiet}");
+    }
+
+    [Fact]
+    public void Rate_stays_unthrottled_between_first_sample_and_first_update()
+    {
+        var c = new LatencyController();
+        var now = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        Assert.True(double.IsPositiveInfinity(c.Rate));
+        // After first Sample() and before first Update(), Rate must NOT drop to 0 B/s
+        c.Sample("1.1.1.1", 12, now);
+        Assert.True(double.IsPositiveInfinity(c.Rate));
+        var initialized = c.Update(now, 0, Line, loading: true);
+        Assert.True(double.IsFinite(initialized) && initialized >= LatencyController.MinRate);
     }
 }
