@@ -531,4 +531,158 @@ public sealed class PrefillResilienceTests
         Assert.True(requestsByHost.GetValueOrDefault("good-signed.cdn.test") >= 4);
         Assert.True(Volatile.Read(ref signer.SignCalls) >= 2);
     }
+
+    private sealed class ComboHostPoolSigner(
+        string service,
+        string badHost,
+        string goodHost,
+        bool hostlessInitial = false) : IUrlSigner, ICdnHostPool
+    {
+        public string Service => service;
+        private volatile bool _badFailed;
+        public int SignCalls;
+        public ConcurrentQueue<(string Host, int? Status)> HostFailures { get; } = new();
+        public ConcurrentQueue<(string Host, int? Status)> PoolFailures { get; } = new();
+
+        public string? PickHost(string gameId, string defaultHost, IReadOnlySet<string> failedHosts) =>
+            new[] { badHost, goodHost }.FirstOrDefault(h => !failedHosts.Contains(h));
+
+        public void ReportFailure(string host, int? statusCode) => PoolFailures.Enqueue((host, statusCode));
+
+        public void ReportHostFailure(string host, int? statusCode)
+        {
+            HostFailures.Enqueue((host, statusCode));
+            if (string.Equals(host, badHost, StringComparison.OrdinalIgnoreCase))
+                _badFailed = true;
+        }
+
+        public Task<IReadOnlyDictionary<string, string>> SignAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct) =>
+            throw new NotSupportedException("PrefillEngine should call SignUrlsAsync");
+
+        public Task<IReadOnlyDictionary<string, SignedUrl>> SignUrlsAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct)
+        {
+            Interlocked.Increment(ref SignCalls);
+            IReadOnlyDictionary<string, SignedUrl> map;
+            if (!_badFailed)
+            {
+                map = hostlessInitial
+                    ? uris.ToDictionary(u => u, u => new SignedUrl(u, null))
+                    : uris.ToDictionary(u => u, u => new SignedUrl($"{u}?for={badHost}", badHost));
+            }
+            else
+            {
+                map = uris.ToDictionary(u => u, u => new SignedUrl($"{u}?for={goodHost}", goodHost));
+            }
+            return Task.FromResult(map);
+        }
+    }
+
+    [Fact]
+    public async Task Signer_and_HostPool_502_invalidates_signed_batch_and_resigns_for_next_host()
+    {
+        const string badHost = "bad-combo-a.cdn.test";
+        const string goodHost = "good-combo-b.cdn.test";
+        var goodHostRequests = new ConcurrentQueue<string>();
+
+        await using var cdn = await CustomCdn.StartAsync(async ctx =>
+        {
+            var host = ctx.Request.Host.Host;
+            if (string.Equals(host, badHost, StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Response.StatusCode = 502;
+                return;
+            }
+            var target = ctx.Request.Query["for"].ToString();
+            goodHostRequests.Enqueue(target);
+            // Reject stale signatures issued for badHost with 400 (not 403, so PrefillEngine cannot recover via 403-resign)
+            if (!string.Equals(target, goodHost, StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Response.StatusCode = 400;
+                return;
+            }
+            var data = FakeCdn.Content(0, 2048);
+            ctx.Response.StatusCode = 200;
+            ctx.Response.ContentLength = data.Length;
+            await ctx.Response.Body.WriteAsync(data);
+        });
+
+        var combo = new ComboHostPoolSigner("other", badHost, goodHost, hostlessInitial: false);
+        using var app = new PrefillApp(cdn.Port, extra: s =>
+        {
+            s.AddSingleton<IUrlSigner>(combo);
+            s.AddSingleton<ICdnHostPool>(combo);
+        });
+        app.Unleash();
+        await app.CacheUnknown(Host);
+
+        var files = Enumerable.Range(1, 6).Select(i => new PrefillItem(Host, $"/combo502/{i}", 2048)).ToList();
+        var id = await app.Service<IPrefillQueue>().EnqueueAsync(
+            new PrefillJob("other", Host, "c502", "Combo 502 Failover", PrefillReason.Install, 0, null, [], files),
+            CancellationToken.None);
+
+        var done = await app.WaitFor(id, j => !JobStates.Open(j.State), 15);
+        Assert.Equal(JobStates.Done, done.State);
+        Assert.Equal(6, done.ItemsDone);
+        Assert.Equal(0, done.ItemsFailed);
+        Assert.Contains(combo.PoolFailures, f => f.Host == badHost && f.Status == 502);
+        Assert.Contains(combo.HostFailures, f => f.Host == badHost && f.Status == 502);
+        Assert.True(Volatile.Read(ref combo.SignCalls) >= 2);
+        Assert.True(goodHostRequests.Count >= 6);
+        Assert.All(goodHostRequests, q => Assert.Equal(goodHost, q));
+    }
+
+    [Fact]
+    public async Task Signer_and_HostPool_404_invalidates_hostless_signed_batch_and_resigns_for_cdn_host()
+    {
+        const string badCacheHost = "cache-combo-a.cdn.test";
+        const string goodCdnHost = "cdn-combo-b.cdn.test";
+        var goodHostTokens = new ConcurrentQueue<string>();
+
+        await using var cdn = await CustomCdn.StartAsync(async ctx =>
+        {
+            var host = ctx.Request.Host.Host;
+            if (string.Equals(host, badCacheHost, StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Response.StatusCode = 404;
+                return;
+            }
+            var target = ctx.Request.Query["for"].ToString();
+            goodHostTokens.Enqueue(target);
+            // Require CDN-signed query param with 400 (not 403) so un-invalidated hostless cache entries fail immediately
+            if (!string.Equals(target, goodCdnHost, StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Response.StatusCode = 400;
+                return;
+            }
+            var data = FakeCdn.Content(0, 2048);
+            ctx.Response.StatusCode = 200;
+            ctx.Response.ContentLength = data.Length;
+            await ctx.Response.Body.WriteAsync(data);
+        });
+
+        var combo = new ComboHostPoolSigner("other", badCacheHost, goodCdnHost, hostlessInitial: true);
+        using var app = new PrefillApp(cdn.Port, extra: s =>
+        {
+            s.AddSingleton<IUrlSigner>(combo);
+            s.AddSingleton<ICdnHostPool>(combo);
+        });
+        app.Unleash();
+        await app.CacheUnknown(Host);
+
+        // item.Host intentionally differs from badCacheHost (picked by pool) to verify hostless SignedUrl(uri, null) invalidation
+        var files = Enumerable.Range(1, 6).Select(i => new PrefillItem(Host, $"/combo404/{i}", 2048)).ToList();
+        var id = await app.Service<IPrefillQueue>().EnqueueAsync(
+            new PrefillJob("other", Host, "c404", "Combo 404 Failover", PrefillReason.Install, 0, null, [], files),
+            CancellationToken.None);
+
+        var done = await app.WaitFor(id, j => !JobStates.Open(j.State), 15);
+        Assert.Equal(JobStates.Done, done.State);
+        Assert.Equal(6, done.ItemsDone);
+        Assert.Equal(0, done.ItemsFailed);
+        Assert.Contains(combo.PoolFailures, f => f.Host == badCacheHost && f.Status == 404);
+        Assert.Contains(combo.HostFailures, f => f.Host == badCacheHost && f.Status == 404);
+        Assert.True(Volatile.Read(ref combo.SignCalls) >= 2);
+        Assert.True(goodHostTokens.Count >= 6);
+        Assert.All(goodHostTokens, q => Assert.Equal(goodCdnHost, q));
+    }
 }
