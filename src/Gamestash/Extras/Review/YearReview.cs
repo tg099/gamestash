@@ -46,7 +46,7 @@ public static class YearReview
         long NewBytes,
         int? Devices);
 
-    public static Result Build(int year, IReadOnlyList<int> years, IReadOnlyList<DayRow> rows, IReadOnlyList<GroupRow> groups, double line, IGameCatalog catalog)
+    public static Result Build(int year, IReadOnlyList<int> years, IReadOnlyList<DayRow> rows, IReadOnlyList<GroupRow> groups, double line, IGameCatalog catalog, long? newBytes = null)
     {
         var mine = rows.Where(r => r.Day.StartsWith($"{year:0000}-", StringComparison.Ordinal) && r.Hit + r.Miss > 0).ToArray();
         var hit = mine.Sum(r => r.Hit);
@@ -116,7 +116,7 @@ public static class YearReview
             days.FirstOrDefault()?.Date,
             platforms,
             games,
-            groups.Sum(g => g.Bytes),
+            newBytes ?? groups.Sum(g => g.Bytes),
             // clients aren't recorded beyond the live view, so the number of PCs isn't known
             null);
     }
@@ -149,7 +149,10 @@ public static class YearReview
                 WHERE created_at >= @from AND created_at < @to AND stored_bytes > 0
                 GROUP BY service, grp ORDER BY 3 DESC LIMIT 400
                 """, new { from, to }).Select(g => new GroupRow(g.Item1, g.Item2, g.Item3)).ToArray();
-            return Build(y, years, rows, groups, traffic.LineBytesPerSecond, catalog);
+            var newBytes = c.ExecuteScalar<long>(
+                "SELECT COALESCE(SUM(stored_bytes), 0) FROM cache_objects WHERE created_at >= @from AND created_at < @to AND stored_bytes > 0",
+                new { from, to });
+            return Build(y, years, rows, groups, traffic.LineBytesPerSecond, catalog, newBytes);
         }).RequireAccount();
     }
 }

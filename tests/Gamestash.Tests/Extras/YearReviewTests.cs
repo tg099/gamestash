@@ -1,5 +1,9 @@
+using System.Text.Json;
+using Dapper;
+using Gamestash.Data;
 using Gamestash.Extras.Review;
 using Gamestash.Games;
+using Microsoft.Extensions.DependencyInjection;
 using static Gamestash.Extras.Review.YearReview;
 
 namespace Gamestash.Tests.Extras;
@@ -93,5 +97,34 @@ public sealed class YearReviewTests
         Assert.Equal(2025, DefaultYear(new DateTimeOffset(2026, 1, 12, 0, 0, 0, TimeSpan.Zero), [2025]));
         Assert.Equal(2026, DefaultYear(new DateTimeOffset(2026, 1, 12, 0, 0, 0, TimeSpan.Zero), []));
         Assert.Equal(2026, DefaultYear(new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero), [2025, 2026]));
+    }
+
+    [Fact]
+    public async Task New_bytes_counts_all_objects_beyond_the_400_group_limit()
+    {
+        using var app = new AppFactory();
+        var c = app.Browser();
+        await (await c.Post("/api/auth/setup", new { username = "sam", display_name = "Sam", password = "geheim123", setup_code = TestSetup.Code })).Json();
+
+        var db = app.Services.GetRequiredService<Db>();
+        var createdAt = new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        using (var conn = db.Open())
+        using (var tx = conn.BeginTransaction())
+        {
+            for (var i = 0; i < 410; i++)
+            {
+                conn.Execute(
+                    """
+                    INSERT INTO cache_objects (ident, uri, service, host, total, stored_bytes, slice_count, created_at, last_access, grp)
+                    VALUES (@ident, @uri, 'steam', 'lancache.steamcontent.com', 1000000, 1000000, 1, @at, @at, @grp)
+                    """,
+                    new { ident = $"steam-{i}", uri = $"/depot/{1000 + i}/chunk/1", at = createdAt, grp = $"{1000 + i}" },
+                    tx);
+            }
+            tx.Commit();
+        }
+
+        var review = await (await c.GetAsync("/api/review?year=2026")).Json();
+        Assert.Equal(410_000_000L, review.GetProperty("new_bytes").GetInt64());
     }
 }

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
+using System.Text.Json;
 using System.Threading.Channels;
 using Gamestash.Data;
 using Gamestash.Notify;
@@ -24,13 +26,15 @@ public sealed class Notifier : BackgroundService, INotifier
     private readonly IHttpClientFactory _http;
     private readonly TimeProvider _time;
     private readonly ILogger<Notifier> _log;
-    private readonly Channel<Notice> _queue;
+    private readonly Dictionary<string, Channel<Notice>> _queues;
     private readonly NoticeGate _gate;
     private readonly ConcurrentDictionary<string, ChannelStatus> _status = new();
     private volatile NotifySettings _current;
     private long _suppressed;
     private int _pending;
     private readonly ServerLanguage? _language;
+
+    internal static readonly TimeSpan MaxRetryAfter = TimeSpan.FromMinutes(10);
 
     public sealed record ChannelStatus(long? LastSentAt, long? LastErrorAt, string? LastError);
 
@@ -41,12 +45,15 @@ public sealed class Notifier : BackgroundService, INotifier
         _http = http;
         _time = time;
         _log = log;
+        // each channel has its own bounded queue so a rate-limited or slow channel never delays the others;
         // a full queue drops its oldest notice: that one is no longer pending either
-        _queue = Channel.CreateBounded<Notice>(new BoundedChannelOptions(100)
-        {
-            FullMode = BoundedChannelFullMode.DropOldest,
-            SingleReader = true,
-        }, _ => Interlocked.Decrement(ref _pending));
+        _queues = Channels.All.ToDictionary(
+            ch => ch,
+            _ => Channel.CreateBounded<Notice>(new BoundedChannelOptions(100)
+            {
+                FullMode = BoundedChannelFullMode.DropOldest,
+                SingleReader = true,
+            }, _ => Interlocked.Decrement(ref _pending)));
         _current = settings.Get<NotifySettings>(NotifySettings.Key) ?? NotifySettings.Default;
         _gate = new NoticeGate(settings.Get<Dictionary<NoticeKind, DateTimeOffset>>(CooldownKey), time.GetUtcNow());
     }
@@ -90,7 +97,8 @@ public sealed class Notifier : BackgroundService, INotifier
         try
         {
             var s = _current;
-            if (!s.Wants(kind) || !s.ActiveChannels().Any()) return;
+            var active = s.ActiveChannels().ToArray();
+            if (!s.Wants(kind) || active.Length == 0) return;
             var verdict = _gate.Admit(kind, title, message, _time.GetUtcNow());
             if (verdict != NoticeGate.Verdict.Send)
             {
@@ -99,8 +107,12 @@ public sealed class Notifier : BackgroundService, INotifier
                 return;
             }
             if (NoticeGate.Cooldown.ContainsKey(kind)) _settings.Set(CooldownKey, _gate.LastOfKind());
-            Interlocked.Increment(ref _pending);
-            if (!_queue.Writer.TryWrite(new Notice(kind, title, message))) Interlocked.Decrement(ref _pending);
+            var notice = new Notice(kind, title, message);
+            foreach (var ch in active)
+            {
+                Interlocked.Increment(ref _pending);
+                if (!_queues[ch].Writer.TryWrite(notice)) Interlocked.Decrement(ref _pending);
+            }
         }
         catch (Exception e)
         {
@@ -109,15 +121,18 @@ public sealed class Notifier : BackgroundService, INotifier
         }
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(_queues.Select(kv => RunChannelAsync(kv.Key, kv.Value.Reader, stoppingToken)));
+
+    private async Task RunChannelAsync(string channel, ChannelReader<Notice> reader, CancellationToken stoppingToken)
     {
-        await foreach (var notice in _queue.Reader.ReadAllAsync(stoppingToken))
+        await foreach (var notice in reader.ReadAllAsync(stoppingToken))
         {
             try
             {
                 var s = _current;
-                // each channel on its own: a slow or retrying one doesn't hold up the others
-                await Task.WhenAll(s.ActiveChannels().Select(ch => DeliverAsync(ch, s, notice, stoppingToken)));
+                if (s.ActiveChannels().Contains(channel))
+                    await DeliverAsync(channel, s, notice, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -125,7 +140,7 @@ public sealed class Notifier : BackgroundService, INotifier
             }
             catch (Exception e)
             {
-                _log.LogWarning(e, "Notice {Kind} not delivered", notice.Kind);
+                _log.LogWarning(e, "Notice {Kind} to {Channel} not delivered", notice.Kind, channel);
             }
             finally
             {
@@ -146,7 +161,7 @@ public sealed class Notifier : BackgroundService, INotifier
                 return;
             }
             var wait = RetryDelays[attempt];
-            if (r.RetryAfter is { } ra && ra > wait) wait = ra < TimeSpan.FromMinutes(10) ? ra : TimeSpan.FromMinutes(10);
+            if (r.RetryAfter is { } ra && ra > wait) wait = ra < MaxRetryAfter ? ra : MaxRetryAfter;
             await Task.Delay(wait, _time, ct);
         }
     }
@@ -172,9 +187,7 @@ public sealed class Notifier : BackgroundService, INotifier
                 var body = await res.Content.ReadAsStringAsync(cts.Token);
                 var code = (int)res.StatusCode;
                 var retry = res.StatusCode == HttpStatusCode.TooManyRequests || code >= 500;
-                var after = res.Headers.RetryAfter is { } rh
-                    ? rh.Delta ?? (rh.Date is { } d && d > _time.GetUtcNow() ? d - _time.GetUtcNow() : null)
-                    : null;
+                var after = ParseRetryAfter(res, body);
                 result = new SendResult(false, code, $"HTTP {code}{(NoticeMessages.Reason(body) is { } why ? ": " + why : "")}", retry, after);
             }
         }
@@ -189,5 +202,64 @@ public sealed class Notifier : BackgroundService, INotifier
             _ => result.Ok ? new ChannelStatus(now, null, null) : new ChannelStatus(null, now, result.Detail),
             (_, old) => result.Ok ? old with { LastSentAt = now } : old with { LastErrorAt = now, LastError = result.Detail });
         return result;
+    }
+
+    private TimeSpan? ParseRetryAfter(HttpResponseMessage res, string body)
+    {
+        TimeSpan? after = res.Headers.RetryAfter is { } rh
+            ? rh.Delta ?? (rh.Date is { } d && d > _time.GetUtcNow() ? d - _time.GetUtcNow() : null)
+            : null;
+
+        if (after is null && res.StatusCode == HttpStatusCode.TooManyRequests)
+            after = ParseRetryAfterBody(body) ?? ParseRetryAfterHeaderSeconds(res);
+
+        if (after is not { } v || v <= TimeSpan.Zero) return null;
+        return v < MaxRetryAfter ? v : MaxRetryAfter;
+    }
+
+    internal static TimeSpan? ParseRetryAfterBody(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+            if (doc.RootElement.TryGetProperty("parameters", out var p)
+                && p.ValueKind == JsonValueKind.Object
+                && p.TryGetProperty("retry_after", out var tg))
+            {
+                return SecondsToTimeSpan(tg);
+            }
+            if (doc.RootElement.TryGetProperty("retry_after", out var dc))
+            {
+                return SecondsToTimeSpan(dc);
+            }
+        }
+        catch (JsonException)
+        {
+            // not JSON: ignore
+        }
+        return null;
+    }
+
+    private static TimeSpan? ParseRetryAfterHeaderSeconds(HttpResponseMessage res)
+    {
+        if (!res.Headers.TryGetValues("Retry-After", out var vals)) return null;
+        foreach (var raw in vals)
+        {
+            if (double.TryParse(raw.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var sec)
+                && double.IsFinite(sec) && sec > 0)
+            {
+                return sec >= MaxRetryAfter.TotalSeconds ? MaxRetryAfter : TimeSpan.FromSeconds(sec);
+            }
+        }
+        return null;
+    }
+
+    private static TimeSpan? SecondsToTimeSpan(JsonElement val)
+    {
+        if (val.ValueKind != JsonValueKind.Number || !val.TryGetDouble(out var sec) || !double.IsFinite(sec) || sec <= 0)
+            return null;
+        return sec >= MaxRetryAfter.TotalSeconds ? MaxRetryAfter : TimeSpan.FromSeconds(sec);
     }
 }

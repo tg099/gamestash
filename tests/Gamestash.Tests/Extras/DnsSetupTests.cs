@@ -1,6 +1,9 @@
 using System.Buffers.Binary;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using DnsClient;
@@ -10,6 +13,7 @@ using Gamestash.Proxy;
 using Gamestash.Steam;
 using Gamestash.Web;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -321,8 +325,8 @@ public sealed class DnsSetupTests : IDisposable
     }
 
     // ------------------------------------------------------------------ automatic setup
-    private DnsApply Apply(FakeHttp http) =>
-        new(Domains(), http, _data.Settings, new TokenVault(new byte[32]), TimeProvider.System, NullLogger<DnsApply>.Instance);
+    private DnsApply Apply(FakeHttp http, GamestashConfig? config = null) =>
+        new(Domains(), http, _data.Settings, new TokenVault(new byte[32]), TimeProvider.System, NullLogger<DnsApply>.Instance, config ?? _data.Config);
 
     [Fact]
     public async Task Pihole_is_not_automatic_and_rejects_apply_and_remove()
@@ -639,6 +643,131 @@ public sealed class DnsSetupTests : IDisposable
         var err = await proxyErr.ApplyAsync(DnsKinds.Technitium, false, default);
         Assert.False(err.Ok);
         Assert.Equal(new ApplyStep("request", "failed", "HTTP 502"), err.Steps.Single());
+    }
+
+    [Fact]
+    public async Task Technitium_failover_uses_configured_cache_port_and_clears_stale_failover_name()
+    {
+        var configs = new Dictionary<string, string>
+        {
+            ["LanCache"] = """{ "lanCacheEnabled": false, "globalCacheAddresses": [] }""",
+            ["Failover"] = """{ "healthChecks": [] }""",
+        };
+        var http = new FakeHttp((req, body) =>
+        {
+            var q = System.Web.HttpUtility.ParseQueryString(req.RequestUri!.Query);
+            string Ok(object response) => JsonSerializer.Serialize(new { status = "ok", response });
+            return req.RequestUri.AbsolutePath switch
+            {
+                "/api/apps/list" => FakeHttp.Ok(Ok(new { apps = new[] { new { name = "LanCache" }, new { name = "Failover" } } })),
+                "/api/apps/config/get" => FakeHttp.Ok(Ok(new { config = configs[q["name"]!] })),
+                "/api/apps/config/set" => SetCfg(q["name"]!, body, Ok),
+                "/api/zones/list" => FakeHttp.Ok(Ok(new { zones = new[] { new { name = "gamestash.internal" } } })),
+                "/api/zones/records/get" => FakeHttp.Ok(Ok(new { records = Array.Empty<object>() })),
+                "/api/zones/records/add" => FakeHttp.Ok(Ok(new { })),
+                _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+            };
+        });
+        HttpResponseMessage SetCfg(string name, string body, Func<object, string> ok)
+        {
+            configs[name] = System.Web.HttpUtility.ParseQueryString(body)["config"]!;
+            return FakeHttp.Ok(ok(new { }));
+        }
+
+        var cfg9080 = _data.Config with { CachePort = 9080 };
+        var apply = Apply(http, cfg9080);
+        _data.Settings.Set(DnsCheckSettings.Key, new DnsCheckSettings("192.168.1.2", "192.168.1.20", TechnitiumToken: "tok", Kind: DnsKinds.Technitium));
+
+        var withFo = await apply.ApplyAsync(DnsKinds.Technitium, failover: true, default);
+        Assert.True(withFo.Ok);
+        Assert.True(apply.State.Failover);
+        Assert.Equal("cache.gamestash.internal", _data.Settings.Get<DnsCheckSettings>(DnsCheckSettings.Key)!.FailoverName);
+        using (var health = JsonDocument.Parse(configs["Failover"]))
+        {
+            var url = health.RootElement.GetProperty("healthChecks")[0].GetProperty("url").GetString();
+            Assert.Equal("http://192.168.1.20:9080/lancache-heartbeat", url);
+        }
+
+        // Re-applying Technitium with failover=false clears DnsApply.FailoverName
+        var withoutFo = await apply.ApplyAsync(DnsKinds.Technitium, failover: false, default);
+        Assert.True(withoutFo.Ok);
+        Assert.False(apply.State.Failover);
+        Assert.Equal("", _data.Settings.Get<DnsCheckSettings>(DnsCheckSettings.Key)!.FailoverName);
+
+        // CachePort <= 0 rejects failover healthcheck cleanly
+        var applyPortZero = Apply(http, _data.Config with { CachePort = 0 });
+        var rejected = await applyPortZero.ApplyAsync(DnsKinds.Technitium, failover: true, default);
+        Assert.False(rejected.Ok);
+        Assert.Equal("t_health", rejected.Steps.Last().Id);
+        Assert.Equal("failed", rejected.Steps.Last().Status);
+    }
+
+    [Fact]
+    public async Task Adguard_apply_forces_failover_false_and_preserves_custom_failover_name()
+    {
+        var http = new FakeHttp((req, _) => req.RequestUri!.AbsolutePath switch
+        {
+            "/control/status" => FakeHttp.Ok("""{"version":"v0.107.60"}"""),
+            "/control/filtering/status" => FakeHttp.Ok("""{"enabled":true,"interval":24,"user_rules":[]}"""),
+            "/control/filtering/set_rules" => FakeHttp.Ok(""),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+        });
+        var apply = Apply(http);
+        _data.Settings.Set(DnsCheckSettings.Key, new DnsCheckSettings(
+            GamestashIp: "192.168.1.20",
+            FailoverName: "custom.home.arpa",
+            Kind: DnsKinds.Adguard,
+            AdguardUrl: "http://192.168.1.4:3000",
+            AdguardUser: "admin",
+            AdguardPassword: apply.Protect("pw")));
+
+        var r = await apply.ApplyAsync(DnsKinds.Adguard, failover: true, default);
+        Assert.True(r.Ok);
+        Assert.False(apply.State.Failover);
+        Assert.Equal("custom.home.arpa", _data.Settings.Get<DnsCheckSettings>(DnsCheckSettings.Key)!.FailoverName);
+    }
+
+    [Fact]
+    public async Task Dns_check_accepts_self_signed_technitium_https_certificates()
+    {
+        using var rsa = RSA.Create(2048);
+        var req = new CertificateRequest("CN=localhost", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var cert = req.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
+
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var server = Task.Run(async () =>
+        {
+            for (var i = 0; i < 2 && !cts.IsCancellationRequested; i++)
+            {
+                using var tcp = await listener.AcceptTcpClientAsync(cts.Token);
+                using var ssl = new SslStream(tcp.GetStream(), false);
+                await ssl.AuthenticateAsServerAsync(cert, clientCertificateRequired: false, checkCertificateRevocation: false);
+                var buf = new byte[4096];
+                var read = await ssl.ReadAsync(buf, cts.Token);
+                var head = Encoding.ASCII.GetString(buf, 0, read);
+                var json = head.Contains("/api/apps/list", StringComparison.Ordinal)
+                    ? """{"status":"ok","response":{"apps":[{"name":"LanCache"}]}}"""
+                    : """{"status":"ok","response":{"config":"{\"lanCacheEnabled\":true}"}}""";
+                var payload = Encoding.UTF8.GetBytes(json);
+                var resp = $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {payload.Length}\r\nConnection: close\r\n\r\n";
+                await ssl.WriteAsync(Encoding.ASCII.GetBytes(resp), cts.Token);
+                await ssl.WriteAsync(payload, cts.Token);
+                await ssl.FlushAsync(cts.Token);
+            }
+        }, cts.Token);
+
+        var probe = new FakeDns { Default = _ => FakeDns.A(Ours.ToString()) };
+        using var app = new AppFactory().WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IDnsProbe>(probe)));
+        var check = app.Services.GetRequiredService<DnsCheck>();
+        var res = await check.RunAsync(new DnsCheckSettings("192.168.1.2", Ours.ToString(), "", $"https://127.0.0.1:{port}", "tok"), cts.Token);
+
+        Assert.NotNull(res.Technitium);
+        Assert.Null(res.Technitium!.Error);
+        Assert.True(res.Technitium.LanCacheEnabled);
+        await server;
     }
 
     [Fact]

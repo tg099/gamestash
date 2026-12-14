@@ -22,7 +22,7 @@ public sealed record NotifySettings(NtfyChannel Ntfy, DiscordChannel Discord, Te
 
     public IEnumerable<string> ActiveChannels()
     {
-        if (Ntfy is { Enabled: true, Topic.Length: > 0 }) yield return Channels.Ntfy;
+        if (Ntfy is { Enabled: true, Server.Length: > 0, Topic.Length: > 0 }) yield return Channels.Ntfy;
         if (Discord is { Enabled: true, Webhook.Length: > 0 }) yield return Channels.Discord;
         if (Telegram is { Enabled: true, Token.Length: > 0, ChatId.Length: > 0 }) yield return Channels.Telegram;
     }
@@ -83,7 +83,7 @@ public static partial class NotifyForm
 
         if (ntfy.Server.Length > 0 && !IsHttpUrl(ntfy.Server)) throw ApiException.BadRequest("extras_ntfy_server");
         if (ntfy.Topic.Length > 0 && !NtfyTopic().IsMatch(ntfy.Topic)) throw ApiException.BadRequest("extras_ntfy_topic");
-        if (ntfy.Enabled && (ntfy.Server.Length == 0 || ntfy.Topic.Length == 0)) throw ApiException.BadRequest("extras_ntfy_topic");
+        if (ntfy.Enabled && (ntfy.Server.Length == 0 || ntfy.Topic.Length == 0)) throw ApiException.BadRequest(ntfy.Server.Length == 0 ? "extras_ntfy_server" : "extras_ntfy_topic");
         if (discord.Webhook is { } hook && !DiscordHook().IsMatch(hook)) throw ApiException.BadRequest("extras_discord_webhook");
         if (discord.Enabled && discord.Webhook is null) throw ApiException.BadRequest("extras_discord_webhook");
         if (telegram.Token is { } tok && !TelegramToken().IsMatch(tok)) throw ApiException.BadRequest("extras_telegram_token");

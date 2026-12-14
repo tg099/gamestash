@@ -51,7 +51,7 @@ public static class HaDiscovery
         new("cache_used_percent", "sensor", "%", null, "measurement", "mdi:gauge", 0),
         new("today_from_cache", "sensor", "GB", "data_size", "total_increasing", "mdi:download-network", 2),
         new("today_from_internet", "sensor", "GB", "data_size", "total_increasing", "mdi:web", 2),
-        new("saved_time", "sensor", "h", "duration", "total_increasing", "mdi:timer-sand-complete", 1),
+        new("saved_time", "sensor", "h", "duration", "measurement", "mdi:timer-sand-complete", 1),
         new("speed_from_cache", "sensor", "MB/s", "data_rate", "measurement", "mdi:speedometer", 1),
         new("speed_from_internet", "sensor", "MB/s", "data_rate", "measurement", "mdi:speedometer-slow", 1),
         new("line_speed", "sensor", "Mbit/s", "data_rate", "measurement", "mdi:wan", 0),

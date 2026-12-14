@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Gamestash.Notify;
 
@@ -50,16 +52,23 @@ public static class NoticeMessages
         }, options: Json),
     };
 
-    public static HttpRequestMessage Telegram(TelegramChannel c, Notice n) => new(HttpMethod.Post, $"https://api.telegram.org/bot{c.Token}/sendMessage")
+    public static HttpRequestMessage Telegram(TelegramChannel c, Notice n)
     {
-        Content = JsonContent.Create(new
+        const int maxTotal = 4000;
+        var titleHtml = Html(Cut(n.Title, 256));
+        var msgBudget = Math.Max(0, maxTotal - "<b></b>\n".Length - titleHtml.Length);
+        var msgHtml = CutHtml(n.Message, msgBudget);
+        return new(HttpMethod.Post, $"https://api.telegram.org/bot{c.Token}/sendMessage")
         {
-            chat_id = c.ChatId,
-            text = Cut($"<b>{Html(n.Title)}</b>\n{Html(n.Message)}", 4000),
-            parse_mode = "HTML",
-            disable_web_page_preview = true,
-        }, options: Json),
-    };
+            Content = JsonContent.Create(new
+            {
+                chat_id = c.ChatId,
+                text = $"<b>{titleHtml}</b>\n{msgHtml}",
+                parse_mode = "HTML",
+                disable_web_page_preview = true,
+            }, options: Json),
+        };
+    }
 
     // Telegram's HTML mode only needs these three escaped; umlauts stay as they are
     private static string Html(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
@@ -84,7 +93,40 @@ public static class NoticeMessages
         _ => 0x6A5AE0,
     };
 
-    private static string Cut(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
+    private static string Cut(string s, int max)
+    {
+        if (s.Length <= max) return s;
+        if (max <= 0) return "";
+        var limit = max - 1;
+        var end = 0;
+        var e = StringInfo.GetTextElementEnumerator(s);
+        while (e.MoveNext())
+        {
+            var next = e.ElementIndex + e.GetTextElement().Length;
+            if (next > limit) break;
+            end = next;
+        }
+        return s[..end] + "…";
+    }
+
+    private static string CutHtml(string s, int maxEncodedLength)
+    {
+        if (maxEncodedLength <= 0) return "";
+        var full = Html(s);
+        if (full.Length <= maxEncodedLength) return full;
+
+        var limit = maxEncodedLength - 1;
+        var sb = new StringBuilder(Math.Min(full.Length, maxEncodedLength));
+        var e = StringInfo.GetTextElementEnumerator(s);
+        while (e.MoveNext())
+        {
+            var escaped = Html(e.GetTextElement());
+            if (sb.Length + escaped.Length > limit) break;
+            sb.Append(escaped);
+        }
+        sb.Append('…');
+        return sb.ToString();
+    }
 
     /// <summary>A short reason from an error response: Telegram says "description", Discord "message", ntfy "error".</summary>
     public static string? Reason(string body)

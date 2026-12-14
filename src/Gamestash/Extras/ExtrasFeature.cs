@@ -35,16 +35,22 @@ public static class ExtrasFeature
         services.AddSingleton<HaBridge>();
         services.AddHostedService(sp => sp.GetRequiredService<HaBridge>());
 
-        // DNS check; the Technitium API token travels in the query string, so no request logging either
+        // DNS check & DNS setup: DNS servers in the home network often only have a self-made certificate:
+        // accepted here, the admin typed the address in themselves. No request logging because tokens travel in the query string.
+        static HttpClientHandler LocalDnsHttpHandler() => new()
+        {
+            ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator,
+            UseProxy = false,
+        };
+
         services.AddSingleton<IDnsProbe, DnsClientProbe>();
         services.AddSingleton<DnsCheck>();
-        services.AddHttpClient(DnsCheck.ClientName, c => c.Timeout = TimeSpan.FromSeconds(10)).RemoveAllLoggers();
+        services.AddHttpClient(DnsCheck.ClientName, c => c.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(LocalDnsHttpHandler)
+            .RemoveAllLoggers();
 
-        // DNS setup: exports, the automatic setup (Technitium, AdGuard Home) and Gamestash's own DNS.
-        // DNS servers in the home network often only have a self-made certificate: accepted here, the
-        // admin typed the address in themselves
         services.AddHttpClient(DnsApply.ClientName, c => c.Timeout = TimeSpan.FromSeconds(70))
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator, UseProxy = false })
+            .ConfigurePrimaryHttpMessageHandler(LocalDnsHttpHandler)
             .RemoveAllLoggers();
         services.AddSingleton<DnsApply>();
         services.AddHostedService(sp => sp.GetRequiredService<DnsApply>());

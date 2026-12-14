@@ -103,6 +103,50 @@ public sealed class NoticeMessageTests
         Assert.Equal("unauthorized", NoticeMessages.Reason("""{"code":40101,"http":401,"error":"unauthorized"}"""));
         Assert.Equal("Bad Gateway", NoticeMessages.Reason("Bad Gateway\n"));
     }
+
+    [Fact]
+    public async Task Telegram_truncates_safely_without_breaking_tags_entities_or_surrogates()
+    {
+        var title = new string('&', 150) + string.Concat(Enumerable.Repeat("🚀", 120)) + "<end>";
+        var message = string.Concat(Enumerable.Repeat("🎮<&>", 1500));
+        using var req = NoticeMessages.Telegram(new TelegramChannel(true, "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ", "-100200"),
+            new Notice(NoticeKind.Problem, title, message));
+        var json = JsonDocument.Parse(await req.Content!.ReadAsStringAsync()).RootElement;
+        var text = json.GetProperty("text").GetString()!;
+
+        Assert.True(text.Length <= 4000, $"Expected <= 4000 chars, got {text.Length}");
+        Assert.StartsWith("<b>", text);
+        var closeIdx = text.IndexOf("</b>\n", StringComparison.Ordinal);
+        Assert.True(closeIdx > 3);
+        Assert.EndsWith("…", text);
+        // every UTF-16 code unit must form valid Unicode scalar values (no split surrogates)
+        Assert.All(text.EnumerateRunes(), r => Assert.NotEqual(System.Text.Rune.ReplacementChar, r));
+        // no dangling HTML entities at truncation boundary (every '&' is '&amp;', '&lt;', or '&gt;')
+        var body = text[(closeIdx + 5)..];
+        for (var i = 0; i < body.Length; i++)
+        {
+            if (body[i] != '&') continue;
+            Assert.True(
+                body.AsSpan(i).StartsWith("&amp;") || body.AsSpan(i).StartsWith("&lt;") || body.AsSpan(i).StartsWith("&gt;"),
+                $"Dangling entity at {i}: {body[i..Math.Min(body.Length, i + 10)]}");
+        }
+    }
+
+    [Fact]
+    public async Task Discord_truncates_on_surrogate_boundaries()
+    {
+        var title = string.Concat(Enumerable.Repeat("🚀", 200));
+        var message = string.Concat(Enumerable.Repeat("🎮", 2500));
+        using var req = NoticeMessages.Discord(new DiscordChannel(true, "https://discord.com/api/webhooks/1/abc"),
+            new Notice(NoticeKind.Problem, title, message));
+        var embed = JsonDocument.Parse(await req.Content!.ReadAsStringAsync()).RootElement.GetProperty("embeds")[0];
+        var t = embed.GetProperty("title").GetString()!;
+        var d = embed.GetProperty("description").GetString()!;
+        Assert.True(t.Length <= 256);
+        Assert.True(d.Length <= 4000);
+        Assert.All(t.EnumerateRunes(), r => Assert.NotEqual(System.Text.Rune.ReplacementChar, r));
+        Assert.All(d.EnumerateRunes(), r => Assert.NotEqual(System.Text.Rune.ReplacementChar, r));
+    }
 }
 
 public sealed class NotifySettingsTests
@@ -138,8 +182,13 @@ public sealed class NotifySettingsTests
         Assert.False(again.Wants(NoticeKind.CacheFull));
 
         Assert.Equal("extras_ntfy_topic", Assert.Throws<ApiException>(() => NotifyForm.Apply(s, new NotifyForm.In(new NotifyForm.NtfyIn(true, null, "a b", null), null, null, null))).Code);
+        Assert.Equal("extras_ntfy_server", Assert.Throws<ApiException>(() => NotifyForm.Apply(s, new NotifyForm.In(new NotifyForm.NtfyIn(true, "", "home", null), null, null, null))).Code);
         Assert.Equal("extras_discord_webhook", Assert.Throws<ApiException>(() => NotifyForm.Apply(s, new NotifyForm.In(null, new NotifyForm.DiscordIn(true, "https://evil.example/hook"), null, null))).Code);
         Assert.Equal("extras_telegram_chat", Assert.Throws<ApiException>(() => NotifyForm.Apply(s, new NotifyForm.In(null, null, new NotifyForm.TelegramIn(true, "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ", "nope"), null))).Code);
+
+        // empty ntfy.server is never considered an active channel
+        var emptyServer = new NotifySettings(new NtfyChannel(true, "", "home"), new(), new(), []);
+        Assert.Empty(emptyServer.ActiveChannels());
     }
 }
 
@@ -225,6 +274,73 @@ public sealed class NotifierQueueTests : IDisposable
         n.Notify(NoticeKind.Problem, "Problem", "a");
         await Wait.Until(() => n.Pending == 0);
         Assert.Equal("network down", n.Status[Channels.Telegram].LastError);
+        await n.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task Too_many_requests_reads_telegram_and_discord_json_retry_after_and_caps_it()
+    {
+        var tgHttp = new FakeHttp((_, _) => new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+        {
+            Content = new StringContent("""{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 42","parameters":{"retry_after":42}}"""),
+        });
+        using var tgNotifier = Make(tgHttp);
+        var tg = await tgNotifier.SendAsync(Channels.Telegram, AllChannels, new Notice(NoticeKind.Problem, "T", "M"), default);
+        Assert.False(tg.Ok);
+        Assert.True(tg.Retry);
+        Assert.Equal(TimeSpan.FromSeconds(42), tg.RetryAfter);
+
+        var dcHttp = new FakeHttp((_, _) => new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+        {
+            Content = new StringContent("""{"message":"You are being rate limited.","retry_after":1.25,"global":false}"""),
+        });
+        using var dcNotifier = Make(dcHttp);
+        var dc = await dcNotifier.SendAsync(Channels.Discord, AllChannels, new Notice(NoticeKind.Problem, "T", "M"), default);
+        Assert.Equal(TimeSpan.FromSeconds(1.25), dc.RetryAfter);
+
+        var capHttp = new FakeHttp((_, _) => new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+        {
+            Content = new StringContent("""{"retry_after":999999}"""),
+        });
+        using var capNotifier = Make(capHttp);
+        var capped = await capNotifier.SendAsync(Channels.Discord, AllChannels, new Notice(NoticeKind.Problem, "T", "M"), default);
+        Assert.Equal(TimeSpan.FromMinutes(10), capped.RetryAfter);
+
+        var hdrHttp = new FakeHttp((_, _) =>
+        {
+            var r = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            r.Headers.TryAddWithoutValidation("Retry-After", "2.5");
+            return r;
+        });
+        using var hdrNotifier = Make(hdrHttp);
+        var hdr = await hdrNotifier.SendAsync(Channels.Discord, AllChannels, new Notice(NoticeKind.Problem, "T", "M"), default);
+        Assert.Equal(TimeSpan.FromSeconds(2.5), hdr.RetryAfter);
+    }
+
+    [Fact]
+    public async Task Slow_or_rate_limited_channel_does_not_block_other_channels()
+    {
+        var http = new FakeHttp((req, _) =>
+        {
+            if (req.RequestUri!.Host == "api.telegram.org")
+            {
+                return new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+                {
+                    Content = new StringContent("""{"parameters":{"retry_after":30}}"""),
+                };
+            }
+            return FakeHttp.Ok();
+        });
+        using var n = Make(http);
+        await n.StartAsync(default);
+        n.Notify(NoticeKind.Problem, "Notice 1", "First");
+        n.Notify(NoticeKind.DownloadFinished, "Notice 2", "Second");
+
+        await Wait.Until(() =>
+            http.Requests.Count(r => r.Uri.Host == "ntfy.example.org") == 2 &&
+            http.Requests.Count(r => r.Uri.Host == "discord.com") == 2 &&
+            http.Requests.Count(r => r.Uri.Host == "api.telegram.org") == 1);
+
         await n.StopAsync(default);
     }
 }

@@ -54,7 +54,7 @@ public sealed record ApplyResult(string Kind, bool Ok, IReadOnlyList<ApplyStep> 
 /// and keeps them current: when the domain list or Gamestash's address changes, it writes them again.
 /// Entries of its own sit between marker comments; everything else there stays untouched.
 /// </summary>
-public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Settings settings, TokenVault vault, TimeProvider time, ILogger<DnsApply> log) : BackgroundService
+public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Settings settings, TokenVault vault, TimeProvider time, ILogger<DnsApply> log, GamestashConfig config) : BackgroundService
 {
     public const string ClientName = "extras.dnsapply";
     public const string FailoverZone = "gamestash.internal";
@@ -78,7 +78,8 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
     public string? Reveal(string? stored) => stored is { Length: > 0 } ? vault.Unprotect(stored) : null;
     public string? Protect(string? plain) => plain is { Length: > 0 } ? vault.Protect(plain) : null;
 
-    private static string HashOf(string kind, IPAddress ip, DnsNames names, bool failover) => $"{kind}|{ip}|{names.Hash}|{failover}";
+    private static string HashOf(string kind, IPAddress ip, DnsNames names, bool failover, int cachePort) =>
+        $"{kind}|{ip}|{names.Hash}|{failover}|{cachePort}";
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -109,7 +110,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         var s = Saved;
         if (!state.Auto || state.Kind != s.Kind || !IPAddress.TryParse(s.GamestashIp.Trim(), out var ip)) return null;
         var failover = state.Kind == DnsKinds.Technitium && state.Failover;
-        if (state.Hash == HashOf(state.Kind, ip, DnsNames.From(domains), failover) && state.Error is null) return null;
+        if (state.Hash == HashOf(state.Kind, ip, DnsNames.From(domains), failover, config.CachePort) && state.Error is null) return null;
         var r = await ApplyAsync(state.Kind, failover, ct);
         if (!r.Ok) log.LogWarning("DNS entries in {Kind} not updated: {Step}", r.Kind, r.Steps.LastOrDefault(x => x.Status == "failed")?.Detail);
         return r;
@@ -119,6 +120,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
     public async Task<ApplyResult> ApplyAsync(string kind, bool failover, CancellationToken ct)
     {
         if (!DnsKinds.Automatic.Contains(kind)) throw Web.ApiException.BadRequest("extras_dns_kind");
+        var fo = kind == DnsKinds.Technitium && failover;
         await _gate.WaitAsync(ct);
         try
         {
@@ -130,7 +132,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
             {
                 switch (kind)
                 {
-                    case DnsKinds.Technitium: await TechnitiumAsync(s, ip, failover, steps, ct); break;
+                    case DnsKinds.Technitium: await TechnitiumAsync(s, ip, fo, steps, ct); break;
                     case DnsKinds.Adguard: await AdguardAsync(s, DnsExports.AdguardRules(names, new DnsExports.Options(ip)).ToArray(), steps, ct); break;
                     default: throw Web.ApiException.BadRequest("extras_dns_kind");
                 }
@@ -146,14 +148,16 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
             var prev = State;
             var sameKind = prev.Kind == kind;
             var auto = ok || (prev.Auto && sameKind);
+            if (ok && !fo && s.FailoverName == FailoverName)
+                settings.Set(DnsCheckSettings.Key, s with { FailoverName = "" });
             settings.Set(DnsApplyState.Key, new DnsApplyState(
                 kind,
                 auto,
-                ok ? HashOf(kind, ip, names, failover) : sameKind ? prev.Hash : null,
+                ok ? HashOf(kind, ip, names, fo, config.CachePort) : sameKind ? prev.Hash : null,
                 ok ? at : sameKind ? prev.AppliedAt : null,
                 ok ? null : failed?.Id,
                 ok ? null : failed?.Detail,
-                failover));
+                fo));
             return new ApplyResult(kind, ok, steps, at);
         }
         finally
@@ -264,6 +268,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         string target = ip.ToString();
         if (failover)
         {
+            if (config.CachePort <= 0) throw Fail(steps, "t_health", "cache_port");
             var fo = await Ensure("failover", "t_failover_app");
 
             // the health check: Technitium asks Gamestash's heartbeat every 15 seconds
@@ -278,7 +283,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
                 ["interval"] = 15,
                 ["retries"] = 2,
                 ["timeout"] = 5,
-                ["url"] = $"http://{(ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"[{ip}]" : ip)}/lancache-heartbeat",
+                ["url"] = HeartbeatUrl(ip, config.CachePort),
             };
             var have = checks.OfType<JsonObject>().FirstOrDefault(c => (string?)c["name"] == HealthCheck);
             if (have is not null && JsonNode.DeepEquals(have, want)) steps.Add(new ApplyStep("t_health", "unchanged"));
@@ -334,6 +339,16 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         }
         if (failover && s.FailoverName != FailoverName)
             settings.Set(DnsCheckSettings.Key, s with { FailoverName = FailoverName });
+        else if (!failover && s.FailoverName == FailoverName)
+            settings.Set(DnsCheckSettings.Key, s with { FailoverName = "" });
+    }
+
+    internal static string HeartbeatUrl(IPAddress ip, int cachePort)
+    {
+        var host = ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"[{ip}]" : ip.ToString();
+        return cachePort == 80
+            ? $"http://{host}/lancache-heartbeat"
+            : $"http://{host}:{cachePort}/lancache-heartbeat";
     }
 
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
