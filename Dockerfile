@@ -37,7 +37,7 @@ ENV GAMESTASH_VERSION=${VERSION} \
 # ports 80 and 443 without running as root: the runtime may bind low ports, nothing else.
 # Ubuntu's own servers are sometimes out of reach from the build machines: then Azure's mirror.
 RUN ( (apt-get update && apt-get install -y --no-install-recommends libcap2-bin) \
-   || (sed -i 's|http://archive.ubuntu.com|http://azure.archive.ubuntu.com|g; s|http://security.ubuntu.com|http://azure.archive.ubuntu.com|g' /etc/apt/sources.list.d/ubuntu.sources \
+   || (sed -i 's|http://archive.ubuntu.com|http://azure.archive.ubuntu.com|g; s|http://security.ubuntu.com|http://azure.archive.ubuntu.com|g; s|http://ports.ubuntu.com|http://azure.ports.ubuntu.com|g' /etc/apt/sources.list.d/ubuntu.sources \
        && apt-get update && apt-get install -y --no-install-recommends libcap2-bin) ) \
  && setcap 'cap_net_bind_service=+ep' "$(readlink -f /usr/bin/dotnet)" \
  && apt-get purge -y libcap2-bin && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*

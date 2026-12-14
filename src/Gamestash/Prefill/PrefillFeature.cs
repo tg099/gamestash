@@ -79,6 +79,7 @@ public static class PrefillFeature
         services.AddSingleton<GameMode>();
         services.AddSingleton<IGameModeSignals>(sp => sp.GetRequiredService<GameMode>());
         services.AddSingleton<IGameModeState>(sp => sp.GetRequiredService<GameMode>());
+        services.AddSingleton<Users.IUserCleanup, PrefillUserCleanup>();
         services.AddSingleton<ApiKeys>();
         services.AddSingleton<LatencyController>();
         services.AddSingleton<IRttProbe, DnsRttProbe>();
@@ -93,5 +94,15 @@ public static class PrefillFeature
     {
         app.MapPrefillApi();
         return app;
+    }
+}
+
+/// <summary>Clears any active game mode held by a deleted user.</summary>
+internal sealed class PrefillUserCleanup(GameMode gameMode) : Users.IUserCleanup
+{
+    public Task UserDeletedAsync(long userId)
+    {
+        gameMode.Set($"user:{userId}", "", false, null, null);
+        return Task.CompletedTask;
     }
 }

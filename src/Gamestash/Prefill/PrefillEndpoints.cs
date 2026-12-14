@@ -145,7 +145,12 @@ public static class PrefillEndpoints
         {
             var (id, label) = Caller(ctx, keys);
             if (req.Minutes is < 1 or > 24 * 60) throw ApiException.BadRequest("input_invalid");
-            if (!req.Active && req.All) gameMode.Clear();
+            if (!req.Active && req.All)
+            {
+                if (ctx.Request.Headers.ContainsKey(ApiKeys.Header) || ctx.Account()?.IsAdmin != true)
+                    throw ApiException.Forbidden();
+                gameMode.Clear();
+            }
             else gameMode.Set(id, label, req.Active, req.Reason, req.Minutes is { } m ? TimeSpan.FromMinutes(m) : null);
             return GameModeView(gameMode);
         });

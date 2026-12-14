@@ -1,4 +1,8 @@
 using System.Net;
+using System.Net.Http.Json;
+using Dapper;
+using Gamestash.Users;
+using Microsoft.Data.Sqlite;
 
 namespace Gamestash.Tests;
 
@@ -90,5 +94,94 @@ public sealed class UserAdminTests : IDisposable
     {
         var c = _app.Browser();
         Assert.Equal("not_found", await (await c.GetAsync("/api/does-not-exist")).Error(HttpStatusCode.NotFound));
+    }
+
+    [Fact]
+    public async Task Only_admins_can_clear_all_game_modes_and_deleting_a_user_clears_theirs()
+    {
+        var (admin, adminId) = await Admin();
+        var (maxId, startPw) = await Create(admin, "max");
+        var max = _app.Browser();
+        await (await max.Post("/api/auth/login", new { username = "max", password = startPw })).Json();
+        await (await max.Put("/api/auth/me/password", new { current = startPw, @new = "maxPasswort1" })).Json();
+
+        await (await admin.Post("/api/gamemode", new { active = true, reason = "Admin" })).Json();
+        await (await max.Post("/api/gamemode", new { active = true, reason = "Max" })).Json();
+
+        // non-admin user cannot clear all game modes
+        Assert.Equal("forbidden", await (await max.Post("/api/gamemode", new { active = false, all = true })).Error(HttpStatusCode.Forbidden));
+
+        // API key cannot clear all game modes either
+        var keyRes = await (await admin.Post("/api/prefill/keys", new { name = "HA" })).Json();
+        var apiKey = keyRes.GetProperty("key").GetString()!;
+        var ha = _app.CreateClient();
+        var haReq = new HttpRequestMessage(HttpMethod.Post, "/api/gamemode")
+        {
+            Content = JsonContent.Create(new { active = false, all = true }),
+        };
+        haReq.Headers.Add("X-Api-Key", apiKey);
+        Assert.Equal("forbidden", await (await ha.SendAsync(haReq)).Error(HttpStatusCode.Forbidden));
+
+        var view = await (await admin.GetAsync("/api/gamemode")).Json();
+        Assert.Equal(2, view.GetProperty("sources").GetArrayLength());
+
+        // deleting max removes user:{maxId} from game mode via PrefillUserCleanup
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/users/{maxId}")).StatusCode);
+        view = await (await admin.GetAsync("/api/gamemode")).Json();
+        var source = Assert.Single(view.GetProperty("sources").EnumerateArray());
+        Assert.Equal($"user:{adminId}", source.GetProperty("id").GetString());
+
+        // admin can clear all game modes
+        var cleared = await (await admin.Post("/api/gamemode", new { active = false, all = true })).Json();
+        Assert.False(cleared.GetProperty("active").GetBoolean());
+        Assert.Empty(cleared.GetProperty("sources").EnumerateArray());
+    }
+
+    [Fact]
+    public void UserCli_migrates_older_database_before_reading_users()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "gamestash-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var dbPath = Path.Combine(dir, "gamestash.db");
+            using (var conn = new SqliteConnection($"Data Source={dbPath}"))
+            {
+                conn.Open();
+                // core-001 schema without accent/look columns added in core-005
+                conn.Execute(
+                    """
+                    CREATE TABLE schema_migrations (id TEXT PRIMARY KEY, applied_at INTEGER NOT NULL);
+                    INSERT INTO schema_migrations (id, applied_at) VALUES ('core-001', 1);
+                    CREATE TABLE users (
+                        id                   INTEGER PRIMARY KEY,
+                        username             TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+                        display_name         TEXT    NOT NULL,
+                        password_hash        TEXT    NOT NULL,
+                        is_admin             INTEGER NOT NULL DEFAULT 0,
+                        must_change_password INTEGER NOT NULL DEFAULT 0,
+                        theme                TEXT    NOT NULL DEFAULT 'system',
+                        lang                 TEXT    NOT NULL DEFAULT 'system',
+                        created_at           INTEGER NOT NULL,
+                        last_seen_at         INTEGER
+                    );
+                    INSERT INTO users (username, display_name, password_hash, is_admin, created_at)
+                    VALUES ('legacy', 'Legacy Admin', 'hash', 1, 1700000000);
+                    """);
+            }
+
+            var cfg = new GamestashConfig(dir, dir, 8080, "dev", "x/y", false, "", 0, 80, 443, []);
+            var output = new StringWriter();
+            var error = new StringWriter();
+            var code = UserCli.Run(["list-users"], cfg, output, error);
+
+            Assert.Equal(0, code);
+            Assert.Equal("", error.ToString());
+            Assert.Contains("legacy", output.ToString());
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch (IOException) { }
+        }
     }
 }
