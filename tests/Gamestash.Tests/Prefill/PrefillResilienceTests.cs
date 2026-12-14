@@ -288,9 +288,9 @@ public sealed class PrefillResilienceTests
         app.Unleash();
         await app.CacheUnknown(Host);
 
-        FinishedJob? finishedEvent = null;
+        var finishedEvent = new TaskCompletionSource<FinishedJob>(TaskCreationOptions.RunContinuationsAsynchronously);
         var queue = app.Service<IPrefillQueue>();
-        queue.JobFinished += f => finishedEvent = f;
+        queue.JobFinished += f => { if (f.Service == "other" && f.GameId == "g1") finishedEvent.TrySetResult(f); };
 
         var id = await queue.EnqueueAsync(
             new PrefillJob("other", Host, "g1", "Failover Test", PrefillReason.Install, 0, null, [],
@@ -301,8 +301,8 @@ public sealed class PrefillResilienceTests
         Assert.Equal(JobStates.Done, done.State);
         Assert.Equal(1, done.ItemsDone);
         Assert.Equal(0, done.ItemsFailed);
-        Assert.NotNull(finishedEvent);
-        Assert.Equal(0, finishedEvent!.ItemsFailed);
+        var evt = await finishedEvent.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(0, evt.ItemsFailed);
         Assert.Contains(pool.Failures, f => f.Host == "bad404.cdn.test" && f.Status == 404);
         Assert.Contains(pool.Failures, f => f.Host == "bad502.cdn.test" && f.Status == 502);
         Assert.Contains("good.cdn.test", seenHosts);
@@ -428,9 +428,9 @@ public sealed class PrefillResilienceTests
         app.Unleash();
         await app.CacheUnknown(Host);
 
-        FinishedJob? finished = null;
+        var finished = new TaskCompletionSource<FinishedJob>(TaskCreationOptions.RunContinuationsAsynchronously);
         var queue = app.Service<IPrefillQueue>();
-        queue.JobFinished += f => finished = f;
+        queue.JobFinished += f => { if (f.Service == "other" && f.GameId == "partial") finished.TrySetResult(f); };
 
         var id = await queue.EnqueueAsync(
             new PrefillJob("other", Host, "partial", "Partial Fail", PrefillReason.Update, 0, null, [],
@@ -439,8 +439,8 @@ public sealed class PrefillResilienceTests
 
         var done = await app.WaitFor(id, j => !JobStates.Open(j.State));
         Assert.Equal(JobStates.Done, done.State);
-        Assert.NotNull(finished);
-        Assert.Equal(1, finished!.ItemsFailed);
+        var evt = await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, evt.ItemsFailed);
     }
 
     [Fact]

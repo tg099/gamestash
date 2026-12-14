@@ -27,6 +27,19 @@ public sealed class GameLoader(
     public static readonly KeyValuePair<string, string>[] Headers = [new("User-Agent", "Valve/Steam HTTP Client 1.0")];
     private readonly ConcurrentDictionary<uint, IReadOnlyDictionary<uint, ulong>> _activeVersions = new();
     private readonly ConcurrentDictionary<long, (uint AppId, IReadOnlyDictionary<uint, ulong> Version)> _queuedByJob = new();
+    private readonly Lock _finishLock = new();
+    private readonly HashSet<long> _handledJobs = [];
+    private readonly Queue<long> _handledJobOrder = [];
+
+    internal enum FinishOutcome { AlreadyHandled, Superseded, Succeeded, Failed }
+
+    private void MarkJobHandledLocked(long jobId)
+    {
+        if (!_handledJobs.Add(jobId)) return;
+        _handledJobOrder.Enqueue(jobId);
+        while (_handledJobOrder.Count > 1024)
+            _handledJobs.Remove(_handledJobOrder.Dequeue());
+    }
     private long Now => time.GetUtcNow().ToUnixTimeSeconds();
 
     public GameSettings SettingsOf(uint appId) => GameSettings.Of(store.Defaults(), SteamStore.OverrideOf(store.Game(appId)));
@@ -44,31 +57,46 @@ public sealed class GameLoader(
 
     internal bool HasQueuedPriorVersion(uint appId) => _activeVersions.ContainsKey(appId);
 
-    internal bool OnJobFinished(FinishedJob job)
+    internal bool OnJobFinished(FinishedJob job) => FinishJob(job, requireQueued: false) == FinishOutcome.Succeeded;
+
+    internal FinishOutcome FinishJob(FinishedJob job, bool requireQueued)
     {
-        if (job.Service != "steam" || !uint.TryParse(job.GameId, out var appId)) return false;
-        _queuedByJob.TryRemove(job.Id, out var queued);
-        _activeVersions.TryRemove(appId, out _);
-
-        if (job.State == "done" && job.ItemsFailed == 0)
+        if (job.Service != "steam" || !uint.TryParse(job.GameId, out var appId)) return FinishOutcome.Failed;
+        lock (_finishLock)
         {
+            if (_handledJobs.Contains(job.Id)) return FinishOutcome.AlreadyHandled;
             var row = store.Game(appId);
-            if (row is { Follow: true })
+            if (row?.LastJob is { } last && last != job.Id)
             {
-                var version = queued.Version;
-                if (version is null && library.Current.App(appId) is { } app)
-                {
-                    var sel = Selection(app);
-                    if (sel.Count > 0) version = VersionMap(sel);
-                }
-                if (version is not null) store.SetLoaded(appId, version);
+                _queuedByJob.TryRemove(job.Id, out _);
+                return FinishOutcome.Superseded;
             }
-            return true;
-        }
+            var hasQueued = _queuedByJob.TryGetValue(job.Id, out var queued);
+            if (requireQueued && !hasQueued) return FinishOutcome.AlreadyHandled;
+            MarkJobHandledLocked(job.Id);
+            _queuedByJob.TryRemove(job.Id, out _);
+            if (_activeVersions.TryGetValue(appId, out var active) && (queued.Version is null || SameVersion(active, queued.Version)))
+                _activeVersions.TryRemove(appId, out _);
 
-        log.LogWarning("Prefill job {JobId} for Steam app {App} ended with state={State}, items_failed={Failed}; keeping unloaded for retry",
-            job.Id, appId, job.State, job.ItemsFailed);
-        return false;
+            if (job.State == "done" && job.ItemsFailed == 0)
+            {
+                if (row is { Follow: true })
+                {
+                    var version = queued.Version;
+                    if (version is null && library.Current.App(appId) is { } app)
+                    {
+                        var sel = Selection(app);
+                        if (sel.Count > 0) version = VersionMap(sel);
+                    }
+                    if (version is not null) store.SetLoaded(appId, version);
+                }
+                return FinishOutcome.Succeeded;
+            }
+
+            log.LogWarning("Prefill job {JobId} for Steam app {App} ended with state={State}, items_failed={Failed}; keeping unloaded for retry",
+                job.Id, appId, job.State, job.ItemsFailed);
+            return FinishOutcome.Failed;
+        }
     }
 
     private static bool SameVersion(IReadOnlyDictionary<uint, ulong> a, IReadOnlyDictionary<uint, ulong> b) =>
@@ -214,10 +242,16 @@ public sealed class GameLoader(
             throw ApiException.Conflict("steam_no_engine");
         }
         // Only clear pending and record the job; Loaded is updated once JobFinished confirms success with 0 failures.
-        _activeVersions[appId] = version;
-        _queuedByJob[id] = (appId, version);
-        store.SetPending(appId, null);
-        store.SetJob(appId, id);
+        lock (_finishLock)
+        {
+            if (!_handledJobs.Contains(id))
+            {
+                _activeVersions[appId] = version;
+                _queuedByJob[id] = (appId, version);
+            }
+            store.SetPending(appId, null);
+            store.SetJob(appId, id);
+        }
         log.LogInformation("Queued {Name}: {Chunks} chunks, {Gb:F2} GB ({Reason})", app.Name, missing.Count, job.Items.Sum(i => i.Size) / 1e9, reason);
         return id;
     }

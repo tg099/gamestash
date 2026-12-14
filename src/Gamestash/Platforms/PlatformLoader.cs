@@ -26,6 +26,7 @@ public sealed class PlatformLoader(
     private readonly Dictionary<string, IGamePlatform> _platforms = platforms.ToDictionary(p => p.Service);
     private readonly ConcurrentDictionary<(string, string), (DateTimeOffset At, string Key, PlatformPlan Plan)> _plans = new();
     private readonly ConcurrentDictionary<long, string> _jobVersions = new();
+    private readonly ConcurrentDictionary<(string, string), int> _staging = new();
     private readonly SemaphoreSlim _loading = new(1, 1);
     private (long At, Dictionary<(string, string), long> Bytes) _groupBytes = (0, []);
     private readonly Lock _gate = new();
@@ -208,6 +209,8 @@ public sealed class PlatformLoader(
 
     internal string? TakeJobVersion(long jobId) => _jobVersions.TryRemove(jobId, out var version) ? version : null;
 
+    internal bool IsStaging(string service, string id) => _staging.GetValueOrDefault((service, id)) > 0;
+
     private long? Finish(long bytes) => bytes <= 0 ? Now : queue.EstimateFinish(bytes)?.ToUnixTimeSeconds();
 
     /// <summary>
@@ -231,24 +234,33 @@ public sealed class PlatformLoader(
             var lastPlayed = row.LastPlayed is { } lp ? DateTimeOffset.FromUnixTimeSeconds(lp) : (DateTimeOffset?)null;
             var job = new PrefillJob(service, service, id, plan.Complete ? row.Name : $"{row.Name} · Verzeichnisse", reason,
                 Rules.Priority(reason, lastPlayed, time.GetUtcNow()), requestedBy, platform.Headers, missing);
+            if (!plan.Complete) _staging.AddOrUpdate((service, id), 1, (_, n) => n + 1);
             long jobId;
             try
             {
-                jobId = await queue.EnqueueAsync(job, ct);
+                try
+                {
+                    jobId = await queue.EnqueueAsync(job, ct);
+                }
+                catch (NotSupportedException)
+                {
+                    throw ApiException.Conflict("platform_no_engine");
+                }
+                if (plan.Complete)
+                {
+                    // Loaded is recorded only once the job actually completes without failed items (JobFinished).
+                    _jobVersions[jobId] = plan.Version;
+                    store.SetPending(service, id, null);
+                    store.SetStage(service, id, null);
+                }
+                else store.SetStage(service, id, jobId);
+                store.SetJob(service, id, jobId);
             }
-            catch (NotSupportedException)
+            finally
             {
-                throw ApiException.Conflict("platform_no_engine");
+                if (!plan.Complete)
+                    _staging.AddOrUpdate((service, id), 0, (_, n) => Math.Max(0, n - 1));
             }
-            store.SetJob(service, id, jobId);
-            if (plan.Complete)
-            {
-                // Loaded is recorded only once the job actually completes without failed items (JobFinished).
-                _jobVersions[jobId] = plan.Version;
-                store.SetPending(service, id, null);
-                store.SetStage(service, id, null);
-            }
-            else store.SetStage(service, id, jobId);
             log.LogInformation("Queued {Service} {Name}: {Files} files, {Gb:F2} GB ({Reason}{Stage})", service, row.Name, missing.Count,
                 missing.Sum(m => m.Size) / 1e9, reason, plan.Complete ? "" : ", index files first");
             return (jobId, !plan.Complete);

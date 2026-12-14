@@ -24,6 +24,17 @@ public sealed class PlatformWatcher : BackgroundService
     private readonly TimeProvider time;
     private readonly ILogger<PlatformWatcher> log;
     private readonly ConcurrentDictionary<(string, string), (long Bytes, DateTimeOffset At)> _counted = new();
+    private readonly Lock _finishLock = new();
+    private readonly HashSet<long> _handledJobs = [];
+    private readonly Queue<long> _handledJobOrder = [];
+
+    private void MarkJobHandledLocked(long jobId)
+    {
+        if (!_handledJobs.Add(jobId)) return;
+        _handledJobOrder.Enqueue(jobId);
+        while (_handledJobOrder.Count > 1024)
+            _handledJobs.Remove(_handledJobOrder.Dequeue());
+    }
 
     public PlatformWatcher(PlatformLoader loader, PlatformStore store, PrefillStore jobs, IPrefillQueue queue, TimeProvider time, ILogger<PlatformWatcher> log)
     {
@@ -45,11 +56,20 @@ public sealed class PlatformWatcher : BackgroundService
 
     internal void HandleJobFinished(FinishedJob job)
     {
+        lock (_finishLock)
+            HandleJobFinishedLocked(job, requireKnownVersion: false);
+    }
+
+    private void HandleJobFinishedLocked(FinishedJob job, bool requireKnownVersion)
+    {
+        if (_handledJobs.Contains(job.Id)) return;
         var row = store.Game(job.Service, job.GameId);
         if (row is null) return;
-        if (row.StageJob == job.Id) return;
-        var version = loader.TakeJobVersion(job.Id);
+        if (row.StageJob == job.Id || loader.IsStaging(job.Service, job.GameId)) return;
         if (row.LastJob is { } last && last != job.Id) return;
+        if (requireKnownVersion && string.IsNullOrEmpty(loader.JobVersion(job.Id))) return;
+        MarkJobHandledLocked(job.Id);
+        var version = loader.TakeJobVersion(job.Id);
         var key = (job.Service, job.GameId);
         if (job.State == JobStates.Done && job.ItemsFailed == 0)
         {
@@ -61,6 +81,19 @@ public sealed class PlatformWatcher : BackgroundService
         }
         if (row.Follow && !row.Gone && row.StageJob is null)
             ScheduleRetry(job.Service, job.GameId, row.Version ?? "", ParseReason(job.Reason));
+    }
+
+    private PlatformGameRow? ReconcileFinishedLastJob(PlatformGameRow row)
+    {
+        if (row.LastJob is not { } lj || jobs.Get(lj) is not { } lastJob) return row;
+        if (lastJob.State is not (JobStates.Done or JobStates.Failed)) return row;
+        lock (_finishLock)
+        {
+            HandleJobFinishedLocked(
+                new FinishedJob(lastJob.Id, lastJob.Service, lastJob.GameId, lastJob.State, lastJob.Reason, (int)lastJob.ItemsFailed),
+                requireKnownVersion: true);
+        }
+        return store.Game(row.Service, row.GameId);
     }
 
     private void ScheduleRetry(string service, string gameId, string version, PrefillReason reason)
@@ -202,18 +235,20 @@ public sealed class PlatformWatcher : BackgroundService
 
         foreach (var row in store.Games(p.Service).Where(g => g.Follow && !g.Gone && g.StageJob is null))
         {
-            if (string.IsNullOrEmpty(row.Version) || row.Version == row.Loaded) continue;
-            if (PlatformStore.PendingOf(row) is { } pending && pending.Version == row.Version) continue;
-            var key = (p.Service, row.GameId);
+            var current = ReconcileFinishedLastJob(row);
+            if (current is null || !current.Follow || current.Gone || current.StageJob is not null) continue;
+            if (string.IsNullOrEmpty(current.Version) || current.Version == current.Loaded) continue;
+            if (PlatformStore.PendingOf(current) is { } pending && pending.Version == current.Version) continue;
+            var key = (p.Service, current.GameId);
             if (_retries.TryGetValue(key, out var retry))
             {
-                if (retry.Version == row.Version) continue;
+                if (retry.Version == current.Version) continue;
                 _retries.TryRemove(key, out _);
                 _retryCounts.TryRemove(key, out _);
             }
-            if (row.LastJob is { } lj && jobs.Get(lj) is { } lastJob && JobStates.Open(lastJob.State)
-                && loader.JobVersion(lj) == row.Version) continue;
-            await ApplyRuleAsync(row, ct);
+            if (current.LastJob is { } lj && jobs.Get(lj) is { } lastJob && JobStates.Open(lastJob.State)
+                && loader.JobVersion(lj) == current.Version) continue;
+            await ApplyRuleAsync(current, ct);
         }
     }
 
@@ -281,6 +316,8 @@ public sealed class PlatformWatcher : BackgroundService
             if (key.Item1 != service || now < entry.RetryAt) continue;
             if (!_retries.TryRemove(KeyValuePair.Create(key, entry))) continue;
             var row = store.Game(service, key.Item2);
+            if (row is null || !row.Follow || row.Gone || row.StageJob is not null) continue;
+            row = ReconcileFinishedLastJob(row);
             if (row is null || !row.Follow || row.Gone || row.StageJob is not null) continue;
             if (string.IsNullOrEmpty(row.Version) || row.Version == row.Loaded) continue;
             if (row.LastJob is { } lj && jobs.Get(lj) is { } lastJob && JobStates.Open(lastJob.State)) continue;

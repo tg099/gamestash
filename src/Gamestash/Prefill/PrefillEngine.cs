@@ -720,8 +720,6 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
 
     private void AnnounceCompleted(JobRow job, string state)
     {
-        // the list of finished jobs doesn't grow for ever: after a month they go on their own
-        _store.PruneFinished(_time.GetUtcNow().ToUnixTimeSeconds() - FinishedKeptDays * 86400L);
         var done = _store.Get(job.Id) ?? job;
         _log.LogInformation("Prefill of {Title} {State}: {Gb:F2} GB from the internet", job.Title, state, done.BytesFetched / 1e9);
         try
@@ -738,6 +736,8 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 t => t.JobDone(job.Title, job.Reason == "update", done.BytesDone, done.ItemsFailed));
         else
             _notifier.Notify(NoticeKind.Problem, t => t.JobFailed(job.Title, done.ItemsTotal));
+        // the list of finished jobs doesn't grow for ever: after a month they go on their own
+        _store.PruneFinished(_time.GetUtcNow().ToUnixTimeSeconds() - FinishedKeptDays * 86400L);
     }
 
     private enum Outcome { Done, Failed, Retry, Interrupted, Unstorable }

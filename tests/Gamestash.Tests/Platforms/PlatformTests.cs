@@ -429,4 +429,78 @@ public sealed class PlatformTests : IAsyncLifetime
         Assert.Equal(0, result.Freed);
         Assert.True(Cached("/Builds/Org/o-2/pc1/default/Chunks/pc.chunk"));
     }
+
+    [Fact]
+    public async Task Sync_reconciles_completed_last_job_before_JobFinished_event_fires()
+    {
+        var jobs = _app.Service<PrefillStore>();
+        var store = _app.Service<PlatformStore>();
+        var queue = new StoreBackedQueue(jobs);
+        var loader = new PlatformLoader(
+            [_platform], store, _app.Service<PlanHistory>(), _app.Service<Gamestash.Data.Db>(),
+            _app.Service<CacheStore>(), queue, TimeProvider.System,
+            _app.Service<Microsoft.Extensions.Logging.ILogger<PlatformLoader>>());
+        var watcher = new PlatformWatcher(
+            loader, store, jobs, queue, TimeProvider.System,
+            _app.Service<Microsoft.Extensions.Logging.ILogger<PlatformWatcher>>());
+
+        // 1. Auto mode: v1 completes in PrefillStore before JobFinished event runs, then v2 appears.
+        await watcher.SyncAsync(_platform, CancellationToken.None);
+        store.SetFollow("wargaming", "game1", true);
+        await watcher.SyncAsync(_platform, CancellationToken.None);
+
+        var job1 = Assert.Single(queue.Enqueued);
+        Assert.Equal("install", jobs.Get(job1)!.Reason);
+        Assert.Null(store.Game("wargaming", "game1")!.Loaded);
+
+        // Simulate PrefillEngine.CompleteJobLocked completing job1 in SQLite before AnnounceCompleted invokes JobFinished.
+        Assert.Equal(JobStates.Done, jobs.Complete(job1));
+
+        _platform.Version = "v2";
+        _platform.Files = [new(FakePlatform.Host, "/file/3000", 3000), new(FakePlatform.Host, "/file/4000", 4000)];
+        await watcher.SyncAsync(_platform, CancellationToken.None);
+
+        Assert.Equal(2, queue.Enqueued.Count);
+        var job2 = queue.Enqueued[1];
+        Assert.Equal("update", jobs.Get(job2)!.Reason);
+        Assert.Equal("v1", store.Game("wargaming", "game1")!.Loaded);
+
+        // Late JobFinished for job1 must be idempotent and never overwrite Loaded to "v2".
+        queue.FireFinished(new FinishedJob(job1, "wargaming", "game1", JobStates.Done, "install", 0));
+        Assert.Equal("v1", store.Game("wargaming", "game1")!.Loaded);
+
+        // 2. Ask mode: job2 completes in PrefillStore before JobFinished event runs, then v3 appears.
+        Assert.Equal(JobStates.Done, jobs.Complete(job2));
+        store.SetOverride("wargaming", "game1", new PlatformOverride { UpdateMode = Gamestash.Steam.UpdateModes.Ask });
+        _platform.Version = "v3";
+        _platform.Files = [.. _platform.Files, new(FakePlatform.Host, "/file/5000", 5000)];
+        await watcher.SyncAsync(_platform, CancellationToken.None);
+
+        Assert.Equal(2, queue.Enqueued.Count);
+        var row = store.Game("wargaming", "game1")!;
+        Assert.Equal("v2", row.Loaded);
+        Assert.Equal("v3", PlatformStore.PendingOf(row)?.Version);
+
+        queue.FireFinished(new FinishedJob(job2, "wargaming", "game1", JobStates.Done, "update", 0));
+        row = store.Game("wargaming", "game1")!;
+        Assert.Equal("v2", row.Loaded);
+        Assert.Equal("v3", PlatformStore.PendingOf(row)?.Version);
+    }
+
+    private sealed class StoreBackedQueue(PrefillStore store) : IPrefillQueue
+    {
+        public List<long> Enqueued { get; } = [];
+        public event Action<FinishedJob>? JobFinished;
+        public DateTimeOffset? EstimateFinish(long bytes) => null;
+        public int Cancel(string? service, string? gameId) => 0;
+
+        public Task<long> EnqueueAsync(PrefillJob job, CancellationToken ct)
+        {
+            var id = store.Insert(job);
+            Enqueued.Add(id);
+            return Task.FromResult(id);
+        }
+
+        public void FireFinished(FinishedJob job) => JobFinished?.Invoke(job);
+    }
 }

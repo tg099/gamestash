@@ -625,6 +625,92 @@ public sealed class SteamResilienceTests
     }
 
     [Fact]
+    public async Task SteamWatcher_reconciles_completed_last_job_before_HandleJobFinishedAsync_runs()
+    {
+        using var data = new TempData();
+        var clock = new ManualTime(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
+        var store = new SteamStore(data.Db, data.Settings, clock, new Changes(), new NoPlayLog());
+        var library = new SteamLibrary(store);
+        var vault = new TokenVault(RandomNumberGenerator.GetBytes(32));
+        var acc = store.Link(1, 76561198000000022, "sam", vault.Protect("tok"));
+        store.ReplaceLicenses(acc.Id, [new LicenseInfo(100, 0, 0, DateTimeOffset.UtcNow)]);
+        store.SavePackages([new PackageInfo(100, 1, [440], [])]);
+        store.SaveApps([MakeApp(440, MakeDepot(441, ["windows"]))]);
+        library.Rebuild();
+
+        var session = new StubSession
+        {
+            SteamId = (ulong)acc.SteamId,
+            Hosts = [new("cache1.example", "SteamCache", 10)],
+        };
+        var accounts = new SteamAccounts(store, vault, new StubConnector((_, _) => Task.FromResult<ISteamSession>(session)), new NoGameModeSignals(), library, clock, NullLogger<SteamAccounts>.Instance);
+        accounts.Start(acc);
+        for (var i = 0; i < 100 && accounts.Sessions().Count == 0; i++) await Task.Delay(20);
+        try
+        {
+            var sync = new LibrarySync(store, library, clock, NullLogger<LibrarySync>.Instance);
+            var manifests = new ManifestStore(data.Config, store, NullLogger<ManifestStore>.Instance);
+            var cache = new CacheStore(data.Config, data.Db, data.Settings, clock, new NoNotifier(), new Changes(), NullLogger<CacheStore>.Instance);
+            var cdn = new CdnRanking(data.Settings, new ProbeStub(_ => 5e6), manifests, clock, NullLogger<CdnRanking>.Instance);
+            var jobs = new PrefillStore(data.Db, clock, new Changes());
+            var queue = new StoreBackedSteamQueue(jobs);
+            var loader = new GameLoader(library, store, accounts, manifests, new CacheCheck(data.Db, clock), cdn, cache, queue, clock, NullLogger<GameLoader>.Instance);
+            var watcher = new SteamWatcher(store, library, accounts, sync, loader, cdn, data.Db, queue, clock, NullLogger<SteamWatcher>.Instance, jobs);
+
+            store.SetFollow(440, true);
+            await watcher.ReconcileAsync(440, default);
+            var job1 = Assert.Single(queue.Enqueued);
+            Assert.Equal("install", jobs.Get(job1)!.Reason);
+            Assert.Null(store.Game(440)!.Loaded);
+
+            // Simulate PrefillEngine.CompleteJobLocked finishing job1 before Task.Run(HandleJobFinishedAsync) runs.
+            Assert.Equal(JobStates.Done, jobs.Complete(job1));
+
+            // Bump depot 441 manifest to v2 and reconcile immediately.
+            var v2Depot = new DepotInfo(441, null, ["windows"], null, null, false, null, null, null, false,
+                new Dictionary<string, ManifestRef> { ["public"] = new(44101UL, 1000, 500) });
+            store.SaveApps([MakeApp(440, v2Depot)]);
+            library.Rebuild();
+            await watcher.ReconcileAsync(440, default);
+
+            Assert.Equal(2, queue.Enqueued.Count);
+            var job2 = queue.Enqueued[1];
+            Assert.Equal("update", jobs.Get(job2)!.Reason);
+            var loadedAfterV1 = SteamStore.LoadedOf(store.Game(440));
+            Assert.NotNull(loadedAfterV1);
+            Assert.Equal(44100UL, loadedAfterV1![441]);
+            var v2Map = new Dictionary<uint, ulong> { [441] = 44101UL };
+            Assert.True(loader.IsVersionActive(440, v2Map));
+
+            // Late HandleJobFinishedAsync for job1 must neither overwrite Loaded to v2 nor wipe active v2 tracking.
+            await watcher.HandleJobFinishedAsync(new FinishedJob(job1, "steam", "440", JobStates.Done, "install", ItemsFailed: 0), 440);
+            var loadedAfterLateEvent = SteamStore.LoadedOf(store.Game(440));
+            Assert.NotNull(loadedAfterLateEvent);
+            Assert.Equal(44100UL, loadedAfterLateEvent![441]);
+            Assert.True(loader.IsVersionActive(440, v2Map));
+        }
+        finally
+        {
+            await accounts.Stop(acc.Id);
+        }
+    }
+
+    private sealed class StoreBackedSteamQueue(PrefillStore store) : IPrefillQueue
+    {
+        public List<long> Enqueued { get; } = [];
+        public event Action<FinishedJob>? JobFinished { add { } remove { } }
+        public DateTimeOffset? EstimateFinish(long bytes) => null;
+        public int Cancel(string? service, string? gameId) => 0;
+
+        public Task<long> EnqueueAsync(PrefillJob job, CancellationToken ct)
+        {
+            var id = store.Insert(job);
+            Enqueued.Add(id);
+            return Task.FromResult(id);
+        }
+    }
+
+    [Fact]
     public async Task GameLoader_ManifestAsync_uses_dlc_owner_fails_over_hosts_and_rejects_non_owner()
     {
         using var data = new TempData();

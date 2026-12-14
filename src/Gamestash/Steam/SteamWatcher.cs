@@ -21,6 +21,8 @@ public sealed class SteamWatcher : BackgroundService
     private readonly Db _db;
     private readonly TimeProvider _time;
     private readonly ILogger<SteamWatcher> _log;
+    private readonly PrefillStore? _jobs;
+    private readonly Lock _finishLock = new();
     private readonly SemaphoreSlim _reconcile = new(1, 1);
     private readonly SemaphoreSlim _sweeper = new(1, 1);
     private readonly ConcurrentDictionary<uint, (int Failures, DateTimeOffset RetryAt)> _retryState = new();
@@ -30,7 +32,7 @@ public sealed class SteamWatcher : BackgroundService
     private DateTimeOffset _lastSweep = DateTimeOffset.MinValue, _lastPlayed = DateTimeOffset.MinValue;
 
     public SteamWatcher(SteamStore store, SteamLibrary library, SteamAccounts accounts, LibrarySync sync, GameLoader loader, CdnRanking cdn, Db db,
-        IPrefillQueue queue, TimeProvider time, ILogger<SteamWatcher> log)
+        IPrefillQueue queue, TimeProvider time, ILogger<SteamWatcher> log, PrefillStore? jobs = null)
     {
         _store = store;
         _library = library;
@@ -41,6 +43,7 @@ public sealed class SteamWatcher : BackgroundService
         _db = db;
         _time = time;
         _log = log;
+        _jobs = jobs;
         accounts.SessionReady += OnSession;
         sync.Purchased += (account, apps) => _ = Task.Run(() => OnPurchasedAsync(apps, _stopping));
         // a download went through: mark loaded only on clean completion, otherwise schedule backoff retry
@@ -51,22 +54,31 @@ public sealed class SteamWatcher : BackgroundService
         };
     }
 
-    internal Task HandleJobFinishedAsync(FinishedJob job, uint appId)
-    {
-        if (_loader.OnJobFinished(job))
-        {
-            _retryState.TryRemove(appId, out _);
-            return RecountAsync(appId);
-        }
+    internal Task HandleJobFinishedAsync(FinishedJob job, uint appId) =>
+        ApplyJobFinished(job, appId, requireQueued: false) ? RecountAsync(appId) : Task.CompletedTask;
 
-        if (_store.Game(appId) is { Follow: true })
+    private bool ApplyJobFinished(FinishedJob job, uint appId, bool requireQueued)
+    {
+        lock (_finishLock)
         {
-            _retryState.AddOrUpdate(
-                appId,
-                _ => (1, _time.GetUtcNow() + BackoffDelay(1)),
-                (_, prev) => (prev.Failures + 1, _time.GetUtcNow() + BackoffDelay(prev.Failures + 1)));
+            switch (_loader.FinishJob(job, requireQueued))
+            {
+                case GameLoader.FinishOutcome.Succeeded:
+                    _retryState.TryRemove(appId, out _);
+                    return true;
+                case GameLoader.FinishOutcome.Failed:
+                    if (_store.Game(appId) is { Follow: true })
+                    {
+                        _retryState.AddOrUpdate(
+                            appId,
+                            _ => (1, _time.GetUtcNow() + BackoffDelay(1)),
+                            (_, prev) => (prev.Failures + 1, _time.GetUtcNow() + BackoffDelay(prev.Failures + 1)));
+                    }
+                    return false;
+                default:
+                    return false;
+            }
         }
-        return Task.CompletedTask;
     }
 
     private static TimeSpan BackoffDelay(int failures) =>
@@ -412,6 +424,15 @@ public sealed class SteamWatcher : BackgroundService
         {
             var row = _store.Game(appId);
             if (row is not { Follow: true } || _library.Current.App(appId) is not { } app) return;
+            if (row.LastJob is { } lj && _jobs?.Get(lj) is { } lastJob && lastJob.State is JobStates.Done or JobStates.Failed)
+            {
+                // PrefillEngine persists State = Done/Failed in SQLite before Task.Run(HandleJobFinishedAsync) completes.
+                // Apply the finished-job outcome idempotently here so ReconcileAsync never treats a completed install
+                // as unloaded and re-queues PrefillReason.Install instead of Update.
+                ApplyJobFinished(new FinishedJob(lastJob.Id, lastJob.Service, lastJob.GameId, lastJob.State, lastJob.Reason, (int)lastJob.ItemsFailed), appId, requireQueued: true);
+                row = _store.Game(appId);
+                if (row is not { Follow: true }) return;
+            }
             var settings = _loader.SettingsOf(appId);
             var sel = _loader.Selection(app, settings);
             if (sel.Count == 0) return;
