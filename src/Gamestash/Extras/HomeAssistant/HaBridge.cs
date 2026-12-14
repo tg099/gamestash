@@ -57,14 +57,14 @@ public sealed class HaBridge : BackgroundService
     private readonly TimeProvider _time;
     private readonly ILogger<HaBridge> _log;
     private readonly ServerLanguage? _language;
-    private readonly SemaphoreSlim _kick = new(0);
+    private readonly SemaphoreSlim _kick = new(0, 1);
     private readonly Dictionary<string, string> _sent = [];
     private readonly Lock _lock = new();
     private readonly Action? _onLangChanged;
     private CancellationTokenSource _session = new();
     private bool _disposed;
     private volatile HaSettings _current;
-    private volatile bool _announce = true;
+    private int _announce = 1;
     private volatile bool _commanded;
     private volatile State _state = new("off", null, null, null, null, 0);
 
@@ -79,7 +79,7 @@ public sealed class HaBridge : BackgroundService
         {
             _onLangChanged = () =>
             {
-                _announce = true;
+                Interlocked.Exchange(ref _announce, 1);
                 ReleaseKick();
             };
             language.Changed += _onLangChanged;
@@ -106,17 +106,28 @@ public sealed class HaBridge : BackgroundService
     public void Save(HaSettings s)
     {
         _settings.Set(HaSettings.Key, s);
-        _current = s;
         lock (_lock)
         {
+            _current = s;
             if (!_disposed) _session.Cancel();
         }
-        ReleaseKick();
     }
 
     private void ReleaseKick()
     {
-        try { _kick.Release(); }
+        try
+        {
+            if (_kick.CurrentCount == 0) _kick.Release();
+        }
+        catch (Exception e) when (e is SemaphoreFullException or ObjectDisposedException) { }
+    }
+
+    private void DrainKick()
+    {
+        try
+        {
+            while (_kick.Wait(0)) { }
+        }
         catch (ObjectDisposedException) { }
     }
 
@@ -125,7 +136,7 @@ public sealed class HaBridge : BackgroundService
         var backoff = TimeSpan.FromSeconds(2);
         while (!stoppingToken.IsCancellationRequested)
         {
-            var s = _current;
+            HaSettings s;
             CancellationTokenSource session;
             lock (_lock)
             {
@@ -135,6 +146,7 @@ public sealed class HaBridge : BackgroundService
                     _session = new CancellationTokenSource();
                 }
                 session = _session;
+                s = _current;
             }
             if (!s.Enabled || s.Host.Length == 0)
             {
@@ -178,13 +190,14 @@ public sealed class HaBridge : BackgroundService
     /// <summary>One connection: announce, then report until it drops or is cancelled.</summary>
     internal async Task RunAsync(IMqttConnection conn, HaSettings s, Action connected, CancellationToken ct)
     {
+        DrainKick();
         conn.Received = (topic, payload) => OnMessageAsync(s, topic, payload);
         await conn.ConnectAsync(s, ClientId, (HaDiscovery.Availability, "offline"), ct);
         connected();
         _state = new State("connected", null, null, Now, _state.LastPublish, _state.Messages);
         _log.LogInformation("Home Assistant: connected to MQTT broker {Host}:{Port}", s.Host, s.Port);
         lock (_sent) _sent.Clear();
-        _announce = true;
+        Interlocked.Exchange(ref _announce, 1);
         await conn.SubscribeAsync(HaDiscovery.GameModeCommand, ct);
         // Home Assistant says "online" here after it restarted: then it needs the discovery again
         await conn.SubscribeAsync($"{s.Prefix.Trim('/')}/status", ct);
@@ -200,9 +213,8 @@ public sealed class HaBridge : BackgroundService
     internal async Task TickAsync(IMqttConnection conn, HaSettings s, CancellationToken ct)
     {
         var count = 0;
-        if (_announce)
+        if (Interlocked.Exchange(ref _announce, 0) != 0)
         {
-            _announce = false;
             lock (_sent) _sent.Clear();
             var texts = Texts;
             foreach (var e in HaDiscovery.Entities)
@@ -239,7 +251,7 @@ public sealed class HaBridge : BackgroundService
         }
         else if (topic == $"{s.Prefix.Trim('/')}/status" && text.Equals("online", StringComparison.OrdinalIgnoreCase))
         {
-            _announce = true;
+            Interlocked.Exchange(ref _announce, 1);
             ReleaseKick();
         }
         return Task.CompletedTask;

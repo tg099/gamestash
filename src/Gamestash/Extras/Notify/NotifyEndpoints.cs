@@ -43,6 +43,7 @@ public static class NotifyEndpoints
                 Discord = s.Discord with { Enabled = true },
                 Telegram = s.Telegram with { Enabled = true },
             };
+            if (req.Channel == Channels.Ntfy && on.Ntfy.Server.Length == 0) throw ApiException.BadRequest("extras_ntfy_server");
             if (!on.ActiveChannels().Contains(req.Channel)) throw ApiException.BadRequest($"extras_{req.Channel}_incomplete");
             var r = await n.SendAsync(req.Channel, on, Notice.From(NoticeKind.NewVersion, n.Texts.Test()), ct);
             return new { r.Ok, r.Status, r.Detail };

@@ -53,9 +53,11 @@ internal sealed class FakeReadings : IHaReadings
 {
     public HaReadings Value { get; set; } = new(812_400_000_000, 1_900_000_000_000, 34_560_000_000, 1_200_000_000, 5 * 3600, 245_000_000, 4_800_000, 4_900_000, 2, false, false);
     public bool LastCommanded { get; private set; }
+    public int Reads;
 
     public HaReadings Read(bool commandedGameMode)
     {
+        Interlocked.Increment(ref Reads);
         LastCommanded = commandedGameMode;
         return Value with { GameMode = commandedGameMode };
     }
@@ -104,6 +106,9 @@ public sealed class HomeAssistantTests : IDisposable
         Assert.Equal("GB", used.GetProperty("unit_of_measurement").GetString());
         Assert.Equal("data_size", used.GetProperty("device_class").GetString());
         Assert.Equal("measurement", used.GetProperty("state_class").GetString());
+        var savedTime = JsonDocument.Parse(HaDiscovery.Config(HaDiscovery.Entities.Single(e => e.Id == "saved_time"), "1", "x")).RootElement;
+        Assert.Equal("duration", savedTime.GetProperty("device_class").GetString());
+        Assert.Equal("measurement", savedTime.GetProperty("state_class").GetString());
         var line = JsonDocument.Parse(HaDiscovery.Config(HaDiscovery.Entities.Single(e => e.Id == "line_speed"), "1", "x")).RootElement;
         Assert.Equal("Mbit/s", line.GetProperty("unit_of_measurement").GetString());
         var sw = JsonDocument.Parse(HaDiscovery.Config(HaDiscovery.Entities.Single(e => e.Id == "game_mode"), "1", "x")).RootElement;
@@ -213,5 +218,25 @@ public sealed class HomeAssistantTests : IDisposable
         Assert.Equal("refused", HaBridge.Describe(new MqttRefusedException("ServerUnavailable", null)).Code);
         Assert.Equal("host", HaBridge.Describe(new Exception("x", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound))).Code);
         Assert.Equal("tls", HaBridge.Describe(new Exception("x", new System.Security.Authentication.AuthenticationException("bad cert"))).Code);
+    }
+
+    [Fact]
+    public async Task Repeated_saves_do_not_leak_kick_permits_into_spin_loop()
+    {
+        var mqtt = new FakeMqtt();
+        using var bridge = Make(() => mqtt);
+        for (var i = 0; i < 5; i++)
+            bridge.Save(_s with { Prefix = $"ha{i}" });
+
+        await bridge.StartAsync(default);
+        await Wait.Until(() => mqtt.Published.Any(p => p.Topic == "ha4/sensor/gamestash/cache_used/config")
+            && mqtt.Last().ContainsKey("gamestash/cache_used"));
+
+        var readsAfterConnect = Volatile.Read(ref _readings.Reads);
+        await Task.Delay(250);
+        // Must stay idle waiting for the 10-second Every interval (no spin-loop ticks from leaked _kick permits)
+        Assert.Equal(1, readsAfterConnect);
+        Assert.Equal(readsAfterConnect, Volatile.Read(ref _readings.Reads));
+        await bridge.StopAsync(default);
     }
 }

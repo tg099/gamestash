@@ -45,6 +45,11 @@ public sealed class ExtrasApiTests : IDisposable
         Assert.DoesNotContain("ABCDEFGH", get.ToString());
 
         Assert.Equal("extras_ntfy_incomplete", await (await c.Post("/api/admin/notify/test", new { channel = "ntfy" })).Error(HttpStatusCode.BadRequest));
+        Assert.Equal("extras_ntfy_server", await (await c.Post("/api/admin/notify/test", new
+        {
+            channel = "ntfy",
+            form = new { ntfy = new { enabled = false, server = "", topic = "home" } },
+        })).Error(HttpStatusCode.BadRequest));
     }
 
     [Fact]
