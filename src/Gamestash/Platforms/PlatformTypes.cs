@@ -96,6 +96,12 @@ public interface IGamePlatform
     /// so they can be chosen before the size was ever worked out; null: none known yet.
     /// </summary>
     IReadOnlyList<string>? LanguagesOf(PlatformTitle title) => null;
+
+    /// <summary>
+    /// Cache groups this game's files fall into when known cheaply without reading the full file list
+    /// (used for tidying shared groups). Null if unknown without a full plan.
+    /// </summary>
+    Task<IReadOnlyList<string>?> GroupsOfAsync(PlatformTitle title, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>?>(null);
 }
 
 /// <summary>The admin's defaults for one platform's games.</summary>

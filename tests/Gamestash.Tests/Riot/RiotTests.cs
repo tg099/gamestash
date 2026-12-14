@@ -180,6 +180,44 @@ public sealed class RiotTests
         Assert.Equal("6006946", RiotPlatform.ParseVersion("6006946")!.Value.Text);
         Assert.True(RiotPlatform.ParseVersion("6006946")!.Value.Order > RiotPlatform.ParseVersion("5091297")!.Value.Order);
     }
+
+    [Fact]
+    public void NewestRelease_prefers_last_element_on_hotfix_tie_and_handles_invalid_value_kinds()
+    {
+        const string json = """
+        {"releases":[
+          {"release":{"labels":{"riot:artifact_version_id":{"values":[123]}}},"download":{"url":"https://h/releases/0000000000000001.manifest"}},
+          {"release":null,"download":{"url":"https://h/releases/0000000000000002.manifest"}},
+          {"release":{"labels":{"riot:artifact_version_id":{"values":["16.23.8418428+branch.a"]}}},"download":{"url":"https://h/releases/AAAAAAAAAAAAAAAA.manifest"}},
+          {"release":{"labels":{"riot:artifact_version_id":{"values":["16.23.8418428+branch.hotfix"]}}},"download":{"url":"https://h/releases/BBBBBBBBBBBBBBBB.manifest"}}
+        ]}
+        """;
+        using var doc = JsonDocument.Parse(json);
+        var (manifest, version) = RiotPlatform.NewestRelease(doc.RootElement);
+        Assert.EndsWith("BBBBBBBBBBBBBBBB.manifest", manifest);
+        Assert.Equal("16.23.8418428", version);
+    }
+
+    [Fact]
+    public void ManifestPath_preserves_validated_path_and_casing()
+    {
+        Assert.Equal("/channels/public/releases/c6d6240c704b9a8f.manifest",
+            RiotPlatform.ManifestPath("https://lol.secure.dyn.riotcdn.net/channels/public/releases/c6d6240c704b9a8f.manifest"));
+        Assert.Equal("/channels/custom/releases/C6D6240C704B9A8F.manifest",
+            RiotPlatform.ManifestPath("https://lol.secure.dyn.riotcdn.net/channels/custom/releases/C6D6240C704B9A8F.manifest"));
+        Assert.Throws<InvalidDataException>(() => RiotPlatform.ManifestPath("not-a-url"));
+    }
+
+    [Fact]
+    public void Plan_matches_tags_case_insensitively()
+    {
+        var manifest = RmanManifest.Parse(Rman.Build(10,
+            bundles: [(0xA, [(1, 100u, 0u), (2, 200u, 0u)])],
+            languages: [(1, "windows"), (2, "mature")],
+            files: [(1, "Win.wad", 1UL, [1]), (2, "Mature.wad", 2UL, [2])]));
+        var plan = RiotPlatform.Plan("1.0", [new("Game", manifest, "valorant.dyn.riotcdn.net", ["WINDOWS", "MaTuRe"])], null);
+        Assert.Equal(300, plan.Size);
+    }
 }
 
 /// <summary>Writes small RMAN files: header, zstd, and a FlatBuffer laid out the way the reader expects.</summary>

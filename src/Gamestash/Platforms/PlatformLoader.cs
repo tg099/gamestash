@@ -25,6 +25,7 @@ public sealed class PlatformLoader(
     private static readonly TimeSpan PlanFresh = TimeSpan.FromMinutes(10);
     private readonly Dictionary<string, IGamePlatform> _platforms = platforms.ToDictionary(p => p.Service);
     private readonly ConcurrentDictionary<(string, string), (DateTimeOffset At, string Key, PlatformPlan Plan)> _plans = new();
+    private readonly ConcurrentDictionary<long, string> _jobVersions = new();
     private readonly SemaphoreSlim _loading = new(1, 1);
     private (long At, Dictionary<(string, string), long> Bytes) _groupBytes = (0, []);
     private readonly Lock _gate = new();
@@ -61,7 +62,7 @@ public sealed class PlatformLoader(
         {
             plan = await platform.PlanAsync(PlatformStore.TitleOf(row), SettingsOf(row.Service, row).Choices, ct);
         }
-        catch (Exception e) when (e is HttpRequestException or CacheFileException or InvalidDataException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
+        catch (Exception e) when (e is HttpRequestException or CacheFileException or InvalidDataException or System.Text.Json.JsonException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
         {
             log.LogInformation("Plan for {Service} {Game} failed: {Message}", row.Service, row.GameId, e.Message);
             throw ApiException.Conflict("platform_unreachable");
@@ -114,9 +115,14 @@ public sealed class PlatformLoader(
             if (wanted.Count == 0) continue;
             var have = found ? c.Query<long>("SELECT idx FROM cache_slices WHERE object_id = @Id", new { o.Id }).ToHashSet() : [];
             var lacking = wanted.Where(i => !have.Contains(i)).ToList();
-            var per = (double)item.Size / wanted.Count;
-            cached += (long)(per * (wanted.Count - lacking.Count));
-            if (lacking.Count > 0) missing.Add(item with { Slices = SliceSpec.Format(lacking), Size = (long)(per * lacking.Count) });
+            if (lacking.Count == 0)
+            {
+                cached += item.Size;
+                continue;
+            }
+            var done = (long)((double)item.Size / wanted.Count * (wanted.Count - lacking.Count));
+            cached += done;
+            missing.Add(item with { Slices = SliceSpec.Format(lacking), Size = Math.Max(0, item.Size - done) });
         }
         return (new PlatformState(plan.Version, total, Math.Min(cached, total), true, Now), missing);
     }
@@ -198,6 +204,10 @@ public sealed class PlatformLoader(
         return new PlatformPreview(bytes, state.Total, state.Cached, missing.Count, Finish(bytes), cache.LimitBytes - cache.UsedBytes - bytes, state.Exact, !plan.Complete);
     }
 
+    internal string? JobVersion(long jobId) => _jobVersions.GetValueOrDefault(jobId);
+
+    internal string? TakeJobVersion(long jobId) => _jobVersions.TryRemove(jobId, out var version) ? version : null;
+
     private long? Finish(long bytes) => bytes <= 0 ? Now : queue.EstimateFinish(bytes)?.ToUnixTimeSeconds();
 
     /// <summary>
@@ -233,7 +243,9 @@ public sealed class PlatformLoader(
             store.SetJob(service, id, jobId);
             if (plan.Complete)
             {
-                store.SetLoaded(service, id, plan.Version);
+                // Loaded is recorded only once the job actually completes without failed items (JobFinished).
+                _jobVersions[jobId] = plan.Version;
+                store.SetPending(service, id, null);
                 store.SetStage(service, id, null);
             }
             else store.SetStage(service, id, jobId);

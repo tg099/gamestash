@@ -1,6 +1,7 @@
 using Gamestash.Auth;
 using Gamestash.Data;
 using Gamestash.Platforms;
+using Gamestash.Prefill;
 using Gamestash.Users;
 using Gamestash.Web;
 
@@ -49,6 +50,8 @@ public static class EpicFeature
         services.AddSingleton<EpicAccounts>();
         services.AddSingleton<IUserCleanup, EpicUserCleanup>();
         services.AddPlatform<EpicPlatform>(EpicPlatform.Key);
+        services.AddSingleton<IUrlSigner>(sp => sp.GetRequiredService<EpicPlatform>());
+        services.AddSingleton<ICdnHostPool>(sp => sp.GetRequiredService<EpicPlatform>());
         return services;
     }
 
