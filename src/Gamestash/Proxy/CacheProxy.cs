@@ -41,7 +41,7 @@ public sealed partial class CacheProxy(
     public async Task HandleAsync(HttpContext ctx)
     {
         var req = ctx.Request;
-        var host = req.Host.Host.ToLowerInvariant();
+        var host = req.Host.Host.TrimEnd('.').ToLowerInvariant();
         var port = req.Host.Port is > 0 ? req.Host.Port.Value : 80;
         ctx.Response.Headers[LoopHeader] = Name;
 

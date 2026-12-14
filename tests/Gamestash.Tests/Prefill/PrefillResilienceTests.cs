@@ -685,4 +685,96 @@ public sealed class PrefillResilienceTests
         Assert.True(goodHostTokens.Count >= 6);
         Assert.All(goodHostTokens, q => Assert.Equal(goodCdnHost, q));
     }
+
+    [Fact]
+    public async Task SignedUrl_404_failure_without_host_pool_fails_over_when_signer_switches_hosts()
+    {
+        var requestsByHost = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        await using var cdn = await CustomCdn.StartAsync(async ctx =>
+        {
+            var host = ctx.Request.Host.Host;
+            requestsByHost.AddOrUpdate(host, 1, (_, n) => n + 1);
+            if (string.Equals(host, "bad404-signed.cdn.test", StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Response.StatusCode = 404;
+                return;
+            }
+            var data = FakeCdn.Content(0, 2048);
+            ctx.Response.StatusCode = 200;
+            ctx.Response.ContentLength = data.Length;
+            await ctx.Response.Body.WriteAsync(data);
+        });
+
+        var signer = new FailoverSigner("other", "bad404-signed.cdn.test", "good404-signed.cdn.test");
+        using var app = new PrefillApp(cdn.Port, extra: s => s.AddSingleton<IUrlSigner>(signer));
+        app.Unleash();
+        await app.CacheUnknown(Host);
+
+        var files = Enumerable.Range(1, 4).Select(i => new PrefillItem(Host, $"/signed404/{i}", 2048)).ToList();
+        var id = await app.Service<IPrefillQueue>().EnqueueAsync(
+            new PrefillJob("other", Host, "s404", "Signed 404 Failover", PrefillReason.Install, 0, null, [], files),
+            CancellationToken.None);
+
+        var done = await app.WaitFor(id, j => !JobStates.Open(j.State), 15);
+        Assert.Equal(JobStates.Done, done.State);
+        Assert.Equal(4, done.ItemsDone);
+        Assert.Equal(0, done.ItemsFailed);
+        Assert.True(requestsByHost.GetValueOrDefault("good404-signed.cdn.test") >= 4);
+        Assert.True(Volatile.Read(ref signer.SignCalls) >= 2);
+    }
+
+    private sealed class StubbornSigner(string service, string badHost, string goodHost) : IUrlSigner, ICdnHostPool
+    {
+        public string Service => service;
+        public string? PickHost(string gameId, string defaultHost, IReadOnlySet<string> failedHosts) =>
+            new[] { badHost, goodHost }.FirstOrDefault(h => !failedHosts.Contains(h));
+        public void ReportFailure(string host, int? statusCode) { }
+        public Task<IReadOnlyDictionary<string, string>> SignAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct) =>
+            throw new NotSupportedException();
+        // Intentionally ignores ReportHostFailure and keeps returning badHost + ?for=badHost
+        public Task<IReadOnlyDictionary<string, SignedUrl>> SignUrlsAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyDictionary<string, SignedUrl>>(
+                uris.ToDictionary(u => u, u => new SignedUrl($"{u}?for={badHost}", badHost), StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task PrefillEngine_never_forwards_failed_host_query_to_picked_failover_host()
+    {
+        const string badHost = "stubborn-bad.cdn.test";
+        const string goodHost = "stubborn-good.cdn.test";
+        var goodQueries = new ConcurrentQueue<string>();
+
+        await using var cdn = await CustomCdn.StartAsync(async ctx =>
+        {
+            var host = ctx.Request.Host.Host;
+            if (string.Equals(host, badHost, StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Response.StatusCode = 404;
+                return;
+            }
+            goodQueries.Enqueue(ctx.Request.QueryString.Value ?? "");
+            var data = FakeCdn.Content(0, 2048);
+            ctx.Response.StatusCode = 200;
+            ctx.Response.ContentLength = data.Length;
+            await ctx.Response.Body.WriteAsync(data);
+        });
+
+        var poolSigner = new StubbornSigner("other", badHost, goodHost);
+        using var app = new PrefillApp(cdn.Port, extra: s =>
+        {
+            s.AddSingleton<IUrlSigner>(poolSigner);
+            s.AddSingleton<ICdnHostPool>(poolSigner);
+        });
+        app.Unleash();
+        await app.CacheUnknown(Host);
+
+        var id = await app.Service<IPrefillQueue>().EnqueueAsync(
+            new PrefillJob("other", Host, "stubborn", "Stubborn", PrefillReason.Install, 0, null, [], [new PrefillItem(Host, "/stubborn/1", 2048)]),
+            CancellationToken.None);
+
+        var done = await app.WaitFor(id, j => !JobStates.Open(j.State), 15);
+        Assert.Equal(JobStates.Done, done.State);
+        Assert.NotEmpty(goodQueries);
+        Assert.All(goodQueries, q => Assert.DoesNotContain(badHost, q, StringComparison.OrdinalIgnoreCase));
+    }
 }

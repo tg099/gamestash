@@ -10,6 +10,7 @@
 "blzddist1-a.akamaihd.net",
 "blzddist2-a.akamaihd.net",
 "blzddist3-a.akamaihd.net",
+"blzddistkr1-a.akamaihd.net",
 "cdn.blizzard.com",
 "dist.blizzard.com",
 "dist.blizzard.com.edgesuite.net",
@@ -38,6 +39,7 @@
 "pls.patch.daybreakgames.com"
 ],
 "epicgames": [
+"*.epicgamescdn.com",
 "cdn.unrealengine.com",
 "cdn1.epicgames.com",
 "cdn1.unrealengine.com",
@@ -97,7 +99,9 @@
 ],
 "riot": [
 "*.dyn.riotcdn.net",
+"*.pbe.riotcdn.net",
 "l3cdn.riotgames.com",
+"pbe.riotcdn.net",
 "riotgamespatcher-a.akamaihd.net",
 "riotgamespatcher-a.akamaihd.net.edgesuite.net",
 "worldwide.l3cdn.riotgames.com"

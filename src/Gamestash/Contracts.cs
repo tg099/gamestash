@@ -153,6 +153,13 @@ namespace Gamestash.Prefill
             return plain.ToDictionary(kv => kv.Key, kv => new SignedUrl(kv.Value));
         }
 
+        /// <summary>
+        /// Host-aware signing: prefers <paramref name="preferredHost"/> when usable and avoids <paramref name="failedHosts"/>.
+        /// </summary>
+        Task<IReadOnlyDictionary<string, SignedUrl>> SignUrlsAsync(
+            string gameId, IReadOnlyList<string> uris, string? preferredHost, IReadOnlySet<string>? failedHosts, CancellationToken ct) =>
+            SignUrlsAsync(gameId, uris, ct);
+
         /// <summary>Tells the signer that a signed host failed (e.g. 401/403/5xx), so it may switch hosts.</summary>
         void ReportHostFailure(string host, int? statusCode) { }
     }

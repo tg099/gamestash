@@ -20,16 +20,25 @@ public sealed class FakePlatform : IGamePlatform
     public List<PrefillItem> First = [];
     public int Plans;
 
+    public List<string>? Groups { get; set; }
+    public bool ThrowOnPlan { get; set; }
+    public Func<PlatformTitle, IReadOnlyList<string>?>? OnGroupsOf { get; set; }
+
     public Task<IReadOnlyList<PlatformTitle>> TitlesAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<PlatformTitle>>([new PlatformTitle("game1", "Game One", null, null, Version, ["Sam"], null)]);
 
     public Task<PlatformPlan> PlanAsync(PlatformTitle title, IReadOnlyList<string>? choices, CancellationToken ct)
     {
         Interlocked.Increment(ref Plans);
+        if (ThrowOnPlan) throw new HttpRequestException("simulated outage");
+        var groups = Groups ?? [Host];
         if (First.Count > 0 && First.Any(f => !Cached(f.Path)))
-            return Task.FromResult(new PlatformPlan(Version, false, First, [Host], [], [], Files.Sum(f => f.Size)));
-        return Task.FromResult(new PlatformPlan(Version, true, Files, [Host], [new PlanOption("deDE", "deDE", 10, true)], [new PlanPart("Game One", Files.Sum(f => f.Size))], Files.Sum(f => f.Size)));
+            return Task.FromResult(new PlatformPlan(Version, false, First, groups, [], [], Files.Sum(f => f.Size)));
+        return Task.FromResult(new PlatformPlan(Version, true, Files, groups, [new PlanOption("deDE", "deDE", 10, true)], [new PlanPart("Game One", Files.Sum(f => f.Size))], Files.Sum(f => f.Size)));
     }
+
+    public Task<IReadOnlyList<string>?> GroupsOfAsync(PlatformTitle title, CancellationToken ct) =>
+        Task.FromResult(OnGroupsOf?.Invoke(title));
 
     public Func<string, bool> Cached = _ => true;
 
@@ -353,5 +362,71 @@ public sealed class PlatformTests : IAsyncLifetime
         Assert.NotEmpty(PlatformStore.GroupsOf(store.Game("wargaming", "game2")));
         Assert.True(Cached("/file/2500000"));
         Assert.True(Cached("/file/7000"));
+    }
+
+    [Fact]
+    public async Task Orphaned_non_shared_build_groups_are_tidied_after_version_change()
+    {
+        _platform.SharedGroups = false;
+        const string oldBuildGroup = "/Builds/Org/o-1/v1/default";
+        const string newBuildGroup = "/Builds/Org/o-1/v2/default";
+        _platform.Groups = [oldBuildGroup];
+        await Sync();
+
+        // Cache v1 files under oldBuildGroup (simulating Epic build folder)
+        var store = _app.Service<PlatformStore>();
+        var cache = _app.Service<CacheStore>();
+        var tmp = cache.NewTempFile();
+        File.WriteAllBytes(tmp, FakeCdn.Content(0, 120_000));
+        cache.CommitMany(new ObjectKey("wargaming", "/Builds/Org/o-1/v1/default/Chunks/old.chunk", "wargaming", FakePlatform.Host),
+            new SliceMeta(120_000, null, null, null), [(0L, tmp, 120_000)]);
+        using (var c = _app.Service<Gamestash.Data.Db>().Open())
+        {
+            Dapper.SqlMapper.Execute(c, "UPDATE cache_objects SET grp = @grp, last_access = 0 WHERE uri = '/Builds/Org/o-1/v1/default/Chunks/old.chunk'",
+                new { grp = oldBuildGroup });
+        }
+        store.SetGroups("wargaming", "game1", [oldBuildGroup]);
+
+        // Game updates to v2 with newBuildGroup, overwriting platform_games.groups (so oldBuildGroup is orphaned in cache_objects)
+        _platform.Version = "v2";
+        _platform.Groups = [newBuildGroup];
+        _platform.Files = [new(FakePlatform.Host, "/Builds/Org/o-1/v2/default/Chunks/new.chunk", 4000)];
+        await Sync();
+        store.SetGroups("wargaming", "game1", [newBuildGroup]);
+
+        var result = await Tidied();
+        Assert.Equal(120_000, result.Freed);
+        Assert.False(Cached("/Builds/Org/o-1/v1/default/Chunks/old.chunk"));
+    }
+
+    [Fact]
+    public async Task Orphaned_non_shared_groups_are_kept_conservatively_when_unplanned_game_fails()
+    {
+        _platform.SharedGroups = false;
+        const string pcInstalledGroup = "/Builds/Org/o-2/pc1/default";
+        const string currentGroup = "/Builds/Org/o-1/v1/default";
+        _platform.Groups = [currentGroup];
+        await Sync();
+
+        var store = _app.Service<PlatformStore>();
+        var cache = _app.Service<CacheStore>();
+        var tmp = cache.NewTempFile();
+        File.WriteAllBytes(tmp, FakeCdn.Content(0, 80_000));
+        cache.CommitMany(new ObjectKey("wargaming", "/Builds/Org/o-2/pc1/default/Chunks/pc.chunk", "wargaming", FakePlatform.Host),
+            new SliceMeta(80_000, null, null, null), [(0L, tmp, 80_000)]);
+        using (var c = _app.Service<Gamestash.Data.Db>().Open())
+        {
+            Dapper.SqlMapper.Execute(c, "UPDATE cache_objects SET grp = @grp, last_access = 0 WHERE uri = '/Builds/Org/o-2/pc1/default/Chunks/pc.chunk'",
+                new { grp = pcInstalledGroup });
+        }
+        store.SetGroups("wargaming", "game1", [currentGroup]);
+
+        // Unplanned active game2 whose GroupsOfAsync throws -> must NOT delete orphaned pcInstalledGroup
+        store.Ensure("wargaming", new PlatformTitle("game2", "Game Two", null, null, "v1", [], null));
+        _platform.OnGroupsOf = t => t.Id == "game2" ? throw new HttpRequestException("api down") : [currentGroup];
+
+        var result = await Tidied();
+        Assert.Equal(0, result.Freed);
+        Assert.True(Cached("/Builds/Org/o-2/pc1/default/Chunks/pc.chunk"));
     }
 }

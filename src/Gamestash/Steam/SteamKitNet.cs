@@ -545,15 +545,12 @@ internal sealed class SteamKitSession : ISteamSession
                 && !s.UseAsProxy)
             .ToList();
 
-        var httpDirect = valid
+        // Only plain HTTP port-80 servers with matching VHost work with HTTP prefill/probe and PC port-80 cache keys.
+        var chosen = valid
             .Where(s => s.Protocol == Server.ConnectionProtocol.HTTP
                 && s.Port is 0 or 80
                 && (string.IsNullOrEmpty(s.VHost) || string.Equals(s.VHost, s.Host, StringComparison.OrdinalIgnoreCase)))
             .ToList();
-        var chosen = httpDirect.Count > 0
-            ? httpDirect
-            : valid.Where(s => s.Protocol == Server.ConnectionProtocol.HTTP && s.Port is 0 or 80).ToList();
-        if (chosen.Count == 0) chosen = valid;
 
         return chosen
             .OrderBy(s => s.Type == "SteamCache" ? 0 : 1)

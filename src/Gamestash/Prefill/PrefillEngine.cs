@@ -756,14 +756,40 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
 
         async Task PrepareRequestAsync()
         {
-            var (signedUrl, signedAt) = await PathOfAsync(job, item, ct);
             var picked = hasHostPool ? (hostPool!.PickHost(job.GameId, item.Host, failedHosts) ?? item.Host) : item.Host;
+            var (signedUrl, signedAt) = await PathOfAsync(job, item, hasHostPool ? picked : null, failedHosts, ct);
             var hostFromSigner = !string.IsNullOrEmpty(signedUrl.Host) ? signedUrl.Host.ToLowerInvariant() : null;
-            usedHost = hostFromSigner is not null && !failedHosts.Contains(hostFromSigner) ? hostFromSigner : picked;
+            string usedPathAndQuery;
+            if (hasHostPool)
+            {
+                if (hostFromSigner is not null && !failedHosts.Contains(hostFromSigner))
+                {
+                    usedHost = hostFromSigner;
+                    usedPathAndQuery = signedUrl.PathAndQuery;
+                }
+                else if (hostFromSigner is null)
+                {
+                    usedHost = picked;
+                    usedPathAndQuery = signedUrl.PathAndQuery;
+                }
+                else
+                {
+                    // Signer returned a host already in failedHosts: never forward hostA's signed query/tokens to hostB.
+                    usedHost = picked;
+                    usedPathAndQuery = string.Equals(picked, item.Host, StringComparison.OrdinalIgnoreCase)
+                        ? item.Path
+                        : CacheFiles.UriOf(item.Uri);
+                }
+            }
+            else
+            {
+                usedHost = hostFromSigner ?? item.Host;
+                usedPathAndQuery = signedUrl.PathAndQuery;
+            }
             usedSignedAt = signedAt;
             // Cache key stays (job.Ident, item.Uri); only the upstream request host changes on failover/signing
             var key = new ObjectKey(job.Ident, item.Uri, job.Service, usedHost);
-            req = new UpstreamRequest(key, signedUrl.PathAndQuery, _headers.GetOrAdd(job.Id, _ => job.HeaderList()));
+            req = new UpstreamRequest(key, usedPathAndQuery, _headers.GetOrAdd(job.Id, _ => job.HeaderList()));
         }
 
         void InvalidateSignedBatch(DateTimeOffset? signedAt, string? onlyHost = null)
@@ -816,6 +842,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                     else if (hasSigner && signerFailovers < MaxHostFailovers)
                     {
                         var prevHost = usedHost;
+                        failedHosts.Add(prevHost);
                         signerFailovers++;
                         await PrepareRequestAsync();
                         if (!string.Equals(usedHost, prevHost, StringComparison.OrdinalIgnoreCase))
@@ -865,10 +892,11 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                             continue;
                         }
                     }
-                    else if (hasSigner && f.Status is 408 or 429 or >= 500)
+                    else if (hasSigner && f.Status is 404 or 408 or 429 or >= 500)
                     {
                         // Report host failure, evict cached signed entries pointing at the bad host, and retry immediately if the signer switches hosts.
                         var prevHost = usedHost;
+                        failedHosts.Add(prevHost);
                         signer!.ReportHostFailure(prevHost, f.Status);
                         InvalidateSignedBatch(usedSignedAt, onlyHost: prevHost);
                         if (signerFailovers < MaxHostFailovers)
@@ -1023,13 +1051,16 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
     /// The address to download an item from. Platforms whose CDN wants signed addresses (Ubisoft) sign
     /// them just before the download, a batch of the job's next items at a time.
     /// </summary>
-    private async Task<(SignedUrl Url, DateTimeOffset? SignedAt)> PathOfAsync(JobRow job, ItemRow item, CancellationToken ct)
+    private async Task<(SignedUrl Url, DateTimeOffset? SignedAt)> PathOfAsync(
+        JobRow job, ItemRow item, string? preferredHost, IReadOnlySet<string>? failedHosts, CancellationToken ct)
     {
         if (!_signers.TryGetValue(job.Service, out var signer)) return (new SignedUrl(item.Path), null);
         var map = _signed.GetOrAdd(job.Id, _ => new());
+        var hasFailed = failedHosts is { Count: > 0 };
+        bool Usable(SignedUrl url) => !hasFailed || (!string.IsNullOrEmpty(url.Host) && !failedHosts!.Contains(url.Host));
         bool Fresh(string uri, out SignedUrl url, out DateTimeOffset at)
         {
-            var ok = map.TryGetValue(uri, out var s) && _time.GetUtcNow() - s.At < SignedFor;
+            var ok = map.TryGetValue(uri, out var s) && _time.GetUtcNow() - s.At < SignedFor && Usable(s.Url);
             url = ok ? s.Url : null!;
             at = ok ? s.At : default;
             return ok;
@@ -1046,7 +1077,10 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             IReadOnlyDictionary<string, SignedUrl> signed;
             try
             {
-                signed = await signer.SignUrlsAsync(job.GameId, batch.Distinct(StringComparer.Ordinal).Take(SignBatch).ToList(), ct);
+                var distinct = batch.Distinct(StringComparer.Ordinal).Take(SignBatch).ToList();
+                signed = hasFailed || preferredHost is not null
+                    ? await signer.SignUrlsAsync(job.GameId, distinct, preferredHost, failedHosts, ct)
+                    : await signer.SignUrlsAsync(job.GameId, distinct, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException || (!ct.IsCancellationRequested && !_appStopping.IsCancellationRequested))
             {
@@ -1054,8 +1088,10 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 throw new IOException($"{item.Uri} could not be signed: {e.Message}", e);
             }
             var at = _time.GetUtcNow();
-            foreach (var (uri, url) in signed) map[uri] = (url, at);
-            return Fresh(item.Uri, out known, out knownAt) ? (known, knownAt) : throw new IOException($"{item.Uri} could not be signed");
+            foreach (var (uri, url) in signed)
+                if (!hasFailed || string.IsNullOrEmpty(url.Host) || !failedHosts!.Contains(url.Host))
+                    map[uri] = (url, at);
+            return signed.TryGetValue(item.Uri, out var direct) ? (direct, at) : throw new IOException($"{item.Uri} could not be signed");
         }
         finally
         {
