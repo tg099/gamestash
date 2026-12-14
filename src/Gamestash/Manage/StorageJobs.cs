@@ -241,7 +241,7 @@ public sealed class StorageJobs(
     /// Deletes objects the platforms named as old (<see cref="Games.IOldVersions"/>), in the same small
     /// batches as a delete, and notes each group in the history with <paramref name="reason"/>.
     /// </summary>
-    internal async Task<(long Freed, long Objects)> DeleteObjectsAsync(StorageJob job, IEnumerable<Games.OldObjects> found, string reason, CancellationToken ct)
+    internal async Task<(long Freed, long Objects)> DeleteObjectsAsync(StorageJob job, IEnumerable<Games.OldObjects> found, string reason, CancellationToken ct, long? maxLastAccess = null)
     {
         long freedAll = 0, objectsAll = 0;
         try
@@ -252,7 +252,7 @@ public sealed class StorageJobs(
                 using (var c = db.Open())
                     foreach (var chunk in g.Ids.Chunk(500))
                         objects.AddRange(c.Query<(long, long)>("SELECT id, slice_count FROM cache_objects WHERE id IN @chunk", new { chunk }));
-                var (freed, count) = await DeleteGroupAsync(job, g.Service, g.Group, objects, reason, ct);
+                var (freed, count) = await DeleteGroupAsync(job, g.Service, g.Group, objects, reason, ct, maxLastAccess);
                 freedAll += freed;
                 objectsAll += count;
             }
@@ -268,7 +268,7 @@ public sealed class StorageJobs(
     /// Deletes objects of one group in small batches through <see cref="CacheStore.Delete"/>, pausing briefly
     /// in between, and notes what went in the history (groups that only lost empty index entries aren't worth a line).
     /// </summary>
-    private async Task<(long Freed, long Objects)> DeleteGroupAsync(StorageJob job, string service, string group, List<(long Id, long Slices)> objects, string reason, CancellationToken ct)
+    private async Task<(long Freed, long Objects)> DeleteGroupAsync(StorageJob job, string service, string group, List<(long Id, long Slices)> objects, string reason, CancellationToken ct, long? maxLastAccess = null)
     {
         long freed = 0, count = 0;
         try
@@ -281,7 +281,7 @@ public sealed class StorageJobs(
                 slices += n;
                 if (batch.Count < BatchObjects && slices < BatchSlices) continue;
                 ct.ThrowIfCancellationRequested();
-                freed += Flush(batch, job);
+                freed += Flush(batch, job, maxLastAccess, ct);
                 count += batch.Count;
                 batch.Clear();
                 slices = 0;
@@ -290,7 +290,7 @@ public sealed class StorageJobs(
             if (batch.Count > 0)
             {
                 ct.ThrowIfCancellationRequested();
-                freed += Flush(batch, job);
+                freed += Flush(batch, job, maxLastAccess, ct);
                 count += batch.Count;
             }
         }
@@ -302,9 +302,10 @@ public sealed class StorageJobs(
         return (freed, count);
     }
 
-    private long Flush(List<long> batch, StorageJob job)
+    private long Flush(List<long> batch, StorageJob job, long? maxLastAccess, CancellationToken ct)
     {
-        var freed = store.Delete(batch);
+        if (maxLastAccess is not null) store.FlushTouched();
+        var freed = store.Delete(batch, maxLastAccess, ct);
         Interlocked.Add(ref job.Done, freed);
         return freed;
     }

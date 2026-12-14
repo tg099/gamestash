@@ -4,9 +4,12 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using DnsClient;
+using Gamestash.Data;
 using Gamestash.Extras.Dns;
 using Gamestash.Proxy;
 using Gamestash.Steam;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamestash.Tests.Extras;
@@ -571,5 +574,40 @@ public sealed class DnsSetupTests : IDisposable
         Assert.Equal(DnsKinds.Unbound, DnsDetect.KindOfVersion("unbound 1.26.2"));
         Assert.Equal(DnsKinds.Bind, DnsDetect.KindOfVersion("9.20.31"));
         Assert.Null(DnsDetect.KindOfVersion("none of your business"));
+    }
+
+    [Fact]
+    public async Task Gamestash_dns_stops_routing_to_cache_when_store_has_write_problem()
+    {
+        var fwd = new FakeForwarder();
+        using var baseApp = new AppFactory(new Dictionary<string, string>
+        {
+            ["GAMESTASH_CACHE_PORT"] = "0",
+            ["GAMESTASH_HTTPS_PORT"] = "0",
+            ["GAMESTASH_DNS_PORT"] = "0",
+        });
+        using var app = baseApp.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IDnsForwarder>(fwd)));
+        app.Services.GetRequiredService<Settings>().Set(DnsCheckSettings.Key, new DnsCheckSettings("192.168.1.2", "192.168.1.20"));
+        var dns = app.Services.GetRequiredService<GamestashDns>();
+        var store = app.Services.GetRequiredService<CacheStore>();
+
+        Assert.True(dns.Current().Healthy);
+
+        store.WriteFailed(new IOException("Read-only file system"));
+        // Handle reacts immediately even before the 2-second setup cache expires
+        var query = Query("lancache.steamcontent.com", DnsWire.A);
+        var reply = await dns.Handle(query, IPAddress.Parse("192.168.1.50"), tcp: false, CancellationToken.None);
+        Assert.NotNull(reply);
+        Assert.Equal(0, dns.Now().Local);
+        Assert.Equal(1, dns.Now().Forwarded);
+        Assert.Equal(1, fwd.Calls);
+
+        // Fresh setup computation also marks Healthy = false while WriteProblem is set
+        await dns.ApplyAsync(CancellationToken.None);
+        Assert.False(dns.Current().Healthy);
+
+        store.WriteWorked();
+        await dns.ApplyAsync(CancellationToken.None);
+        Assert.True(dns.Current().Healthy);
     }
 }

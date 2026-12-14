@@ -2,6 +2,7 @@ using Dapper;
 using Gamestash.Data;
 using Gamestash.Games;
 using Gamestash.Prefill;
+using Gamestash.Proxy;
 
 namespace Gamestash.Manage;
 
@@ -34,6 +35,7 @@ public sealed class Tidy : BackgroundService
     private static readonly TimeSpan AfterStart = TimeSpan.FromMinutes(10);
 
     private readonly StorageJobs _jobs;
+    private readonly CacheStore _store;
     private readonly IEnumerable<IOldVersions> _sources;
     private readonly Settings _settings;
     private readonly Db _db;
@@ -41,9 +43,10 @@ public sealed class Tidy : BackgroundService
     private readonly ILogger<Tidy> _log;
     private long _dueAt;
 
-    public Tidy(StorageJobs jobs, IEnumerable<IOldVersions> sources, Settings settings, Db db, IPrefillQueue queue, TimeProvider time, ILogger<Tidy> log)
+    public Tidy(StorageJobs jobs, CacheStore store, IEnumerable<IOldVersions> sources, Settings settings, Db db, IPrefillQueue queue, TimeProvider time, ILogger<Tidy> log)
     {
         _jobs = jobs;
+        _store = store;
         _sources = sources;
         _settings = settings;
         _db = db;
@@ -99,6 +102,7 @@ public sealed class Tidy : BackgroundService
 
     internal async Task<object?> RunAsync(StorageJob job, bool auto, CancellationToken ct)
     {
+        _store.FlushTouched();
         var now = Now;
         var unusedSince = now - GraceDays * 86400L;
         var found = new List<OldObjects>();
@@ -116,7 +120,7 @@ public sealed class Tidy : BackgroundService
         found.AddRange(EmptyEntries(unusedSince, found));
         Interlocked.Exchange(ref job.Total, found.Sum(f => f.Bytes));
 
-        var (freed, objects) = await _jobs.DeleteObjectsAsync(job, found, "old", ct);
+        var (freed, objects) = await _jobs.DeleteObjectsAsync(job, found, "old", ct, maxLastAccess: unusedSince - 1);
 
         long other = 0;
         foreach (var source in _sources)

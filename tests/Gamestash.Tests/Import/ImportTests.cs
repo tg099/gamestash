@@ -14,7 +14,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Gamestash.Tests.Import;
 
 /// <summary>Gamestash with an old LanCache cache mounted and its upstream pointed at a fake CDN.</summary>
-public sealed class ImportApp(int cdnPort, string importDir, string dir) : WebApplicationFactory<Program>
+public sealed class ImportApp(int cdnPort, string? importDir, string dir) : WebApplicationFactory<Program>
 {
     public const int CachePort = 9080;
 
@@ -26,7 +26,7 @@ public sealed class ImportApp(int cdnPort, string importDir, string dir) : WebAp
         builder.UseSetting("GAMESTASH_UPDATE_CHECK", "false");
         builder.UseSetting("GAMESTASH_CACHE_PORT", CachePort.ToString());
         builder.UseSetting("GAMESTASH_HTTPS_PORT", "0");
-        builder.UseSetting("GAMESTASH_IMPORT_DIR", importDir);
+        if (importDir is not null) builder.UseSetting("GAMESTASH_IMPORT_DIR", importDir);
         builder.ConfigureTestServices(s => s.AddSingleton<IUpstreamResolver>(new ToCdn(cdnPort)));
     }
 
@@ -35,7 +35,7 @@ public sealed class ImportApp(int cdnPort, string importDir, string dir) : WebAp
         public Task<IPEndPoint> ResolveAsync(string host, int _, CancellationToken ct) => Task.FromResult(new IPEndPoint(IPAddress.Loopback, port));
     }
 
-    public async Task<(int Status, IHeaderDictionary Headers, byte[] Body)> Get(string host, string path, string? range = null, string? agent = null)
+    public async Task<(int Status, IHeaderDictionary Headers, byte[] Body)> Get(string host, string path, string? range = null, string? agent = null, string? rawTarget = null)
     {
         var ctx = await Server.SendAsync(c =>
         {
@@ -45,6 +45,8 @@ public sealed class ImportApp(int cdnPort, string importDir, string dir) : WebAp
             c.Request.Scheme = "http";
             c.Request.Host = new HostString(host);
             c.Request.Path = path;
+            if (rawTarget is not null)
+                c.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpRequestFeature>()!.RawTarget = rawTarget;
             if (range is not null) c.Request.Headers.Range = range;
             if (agent is not null) c.Request.Headers.UserAgent = agent;
         });
@@ -289,6 +291,83 @@ public sealed class ImportTests : IAsyncLifetime
         Assert.True(s.GetProperty("dir_exists").GetBoolean());
         Assert.True(s.GetProperty("writable").GetBoolean());
         Assert.False(s.GetProperty("running").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Percent_encoded_urls_imported_from_nginx_hit_the_cache()
+    {
+        var cache = Path.Combine(Lan, "cache");
+        const long size = 6000;
+        NginxFixture.WriteSlice(cache, "blizzard", "/content/My Game/patch (1).bin", size, 0, FakeCdn.Content);
+        await Run("start");
+
+        var hit = await _app.Get("level3.blizzard.com", "/content/My Game/patch (1).bin", rawTarget: "/content/My%20Game/patch%20(1).bin");
+        Assert.Equal(200, hit.Status);
+        Assert.Equal(FakeCdn.Content(0, size), hit.Body);
+        Assert.Empty(_cdn.Requests);
+    }
+
+    [Fact]
+    public async Task Readonly_cache_subdir_is_detected_even_when_top_level_dir_has_writable_files()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        await File.WriteAllTextAsync(Path.Combine(Lan, "readme.txt"), "top-level writable file");
+        var path = NginxFixture.WriteSlice(Path.Combine(Lan, "cache"), "steam", Chunk, SteamTotal, 0, FakeCdn.Content);
+        var leaf = Path.GetDirectoryName(path)!;
+        File.SetUnixFileMode(leaf, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            Assert.True((await Run("check")).GetProperty("check").GetProperty("read_only").GetBoolean());
+            var result = (await Run("start")).GetProperty("result");
+            Assert.Equal("readonly", result.GetProperty("error").GetString());
+            Assert.Equal(0, Objects());
+        }
+        finally
+        {
+            File.SetUnixFileMode(leaf, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
+    public async Task Imported_files_stay_owned_after_partial_import_and_after_removing_import_dir()
+    {
+        var cache = Path.Combine(Lan, "cache");
+        var fileA = NginxFixture.WriteSlice(cache, "steam", "/depot/228990/chunk/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 2000, 0, FakeCdn.Content);
+        var fileB = NginxFixture.WriteSlice(cache, "steam", "/depot/228990/chunk/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 3000, 0, FakeCdn.Content);
+        await Run("start");
+
+        // Simulate partial/interrupted state (completed_at removed) + restart without GAMESTASH_IMPORT_DIR
+        using (var c = _app.Service<Db>().Open())
+            c.Execute("DELETE FROM settings WHERE key = 'import.completed_at'");
+        _web.Dispose();
+        _app.Dispose();
+
+        _app = new ImportApp(_cdn.Port, importDir: null, _dir);
+        _web = _app.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        var importer = _app.Service<LanCacheImporter>();
+        var store = _app.Service<CacheStore>();
+        Assert.True(importer.OwnsFile(fileA));
+        Assert.True(importer.OwnsFile(fileB));
+
+        long[] ids;
+        using (var c = _app.Service<Db>().Open())
+            ids = c.Query<long>("SELECT id FROM cache_objects").ToArray();
+        store.Delete(ids);
+        Assert.False(File.Exists(fileA));
+        Assert.False(File.Exists(fileB));
+        Assert.Equal(0, store.UsedBytes);
+    }
+
+    [Fact]
+    public async Task Import_handles_multiple_small_batches_cleanly()
+    {
+        Assert.InRange(LanCacheImporter.BatchFiles, 250, 500);
+        var cache = Path.Combine(Lan, "cache");
+        for (var i = 0; i < 550; i++)
+            NginxFixture.WriteSlice(cache, "steam", $"/depot/228990/chunk/{i:x40}", 200, 0, FakeCdn.Content);
+        var res = (await Run("start")).GetProperty("result");
+        Assert.Equal(550, res.GetProperty("imported").GetInt64());
+        Assert.Equal(550 * 200, _app.Service<CacheStore>().UsedBytes);
     }
 }
 

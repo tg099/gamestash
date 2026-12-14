@@ -86,8 +86,8 @@ public sealed class ImportReport
 public sealed class LanCacheImporter : BackgroundService
 {
     public const string SteamHost = "lancache.steamcontent.com";
-    private const string CheckKey = "import.check", ResultKey = "import.result", CompletedKey = "import.completed_at", CheckpointKey = "import.checkpoint";
-    private const int BatchFiles = 2000;
+    private const string CheckKey = "import.check", ResultKey = "import.result", CompletedKey = "import.completed_at", CheckpointKey = "import.checkpoint", DirsKey = "import.dirs";
+    internal const int BatchFiles = 400;
     private static readonly TimeSpan RecentWindow = TimeSpan.FromMinutes(10);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -102,8 +102,7 @@ public sealed class LanCacheImporter : BackgroundService
     private readonly TimeProvider _time;
     private readonly ILogger<LanCacheImporter> _log;
     private readonly Lock _gate = new();
-    private readonly string? _inside;
-    private volatile bool _completed;
+    private volatile string[] _ownedPrefixes;
     private ImportReport? _live;
     private CancellationTokenSource? _cancel;
     private Task _job = Task.CompletedTask;
@@ -122,10 +121,16 @@ public sealed class LanCacheImporter : BackgroundService
         _notifier = notifier;
         _time = time;
         _log = log;
-        _inside = options.Dir is null ? null : options.Dir + Path.DirectorySeparatorChar;
-        _completed = settings.Get<long?>(CompletedKey) is not null;
-        // after a completed import the files are Gamestash's: evicting a slice deletes its file, but only
-        // inside the import folder, never anything else a stored path might point at
+        var completed = settings.Get<long?>(CompletedKey) is not null;
+        var savedDirs = settings.Get<string[]>(DirsKey) ?? [];
+        var prefixes = savedDirs.Select(NormalizePrefix).Distinct(StringComparer.Ordinal).ToList();
+        if (completed && options.Dir is not null)
+        {
+            var p = NormalizePrefix(options.Dir);
+            if (!prefixes.Contains(p, StringComparer.Ordinal)) prefixes.Add(p);
+        }
+        _ownedPrefixes = [.. prefixes];
+        // once slices from an import folder are indexed, evicting/deleting them removes their files too
         store.OwnsForeignFile = OwnsFile;
     }
 
@@ -136,9 +141,16 @@ public sealed class LanCacheImporter : BackgroundService
         get { lock (_gate) return _live is not null; }
     }
 
+    private static string NormalizePrefix(string dir)
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir));
+        return full.EndsWith(Path.DirectorySeparatorChar) ? full : full + Path.DirectorySeparatorChar;
+    }
+
     internal bool OwnsFile(string path)
     {
-        if (!_completed || _inside is null) return false;
+        var prefixes = _ownedPrefixes;
+        if (prefixes.Length == 0) return false;
         string full;
         try
         {
@@ -148,7 +160,9 @@ public sealed class LanCacheImporter : BackgroundService
         {
             return false;
         }
-        return full.StartsWith(_inside, StringComparison.Ordinal);
+        foreach (var prefix in prefixes)
+            if (full.StartsWith(prefix, StringComparison.Ordinal)) return true;
+        return false;
     }
 
     // ------------------------------------------------------------------ status, start, cancel
@@ -305,29 +319,14 @@ public sealed class LanCacheImporter : BackgroundService
             var probed = false;
             foreach (var dir in Walk(root, [], resume, report, ct))
             {
-                // nginx makes its folders for its own user: being allowed into the top folder doesn't mean
-                // Gamestash may delete files further down, which it must once the cache is full
-                if (!probed && dir.Files.Count > 0)
-                {
-                    probed = true;
-                    if (!Writable(Path.GetDirectoryName(dir.Files[0].Path)!))
-                    {
-                        lock (_gate) report.ReadOnly = true;
-                        if (import)
-                        {
-                            Finish(report, import, cancelled: false, error: "readonly");
-                            return;
-                        }
-                    }
-                }
                 batch.Add(dir);
                 inBatch += dir.Files.Count;
                 if (inBatch < BatchFiles) continue;
-                Process(batch, import, report, services, ct);
+                if (!Process(root, batch, import, report, services, ref probed, ct)) return;
                 batch.Clear();
                 inBatch = 0;
             }
-            if (batch.Count > 0) Process(batch, import, report, services, ct);
+            if (batch.Count > 0 && !Process(root, batch, import, report, services, ref probed, ct)) return;
             Finish(report, import, cancelled: false, error: null);
         }
         catch (OperationCanceledException)
@@ -362,7 +361,6 @@ public sealed class LanCacheImporter : BackgroundService
                 {
                     _settings.Set<long?>(CompletedKey, final.FinishedAt);
                     using (var c = _db.Open()) c.Execute("DELETE FROM settings WHERE key = @k", new { k = CheckpointKey });
-                    _completed = true;
                     notifyFinal = final;
                 }
             }
@@ -451,7 +449,7 @@ public sealed class LanCacheImporter : BackgroundService
     // ------------------------------------------------------------------ one batch
     private sealed record Item(FileItem File, NginxCacheEntry Entry, string Ident, string Service, string Host);
 
-    private void Process(List<DirWork> batch, bool import, ImportReport report, HashSet<string> services, CancellationToken ct)
+    private bool Process(string root, List<DirWork> batch, bool import, ImportReport report, HashSet<string> services, ref bool probed, CancellationToken ct)
     {
         var files = batch.SelectMany(d => d.Files).ToArray();
         var results = new NginxParse[files.Length];
@@ -473,9 +471,26 @@ public sealed class LanCacheImporter : BackgroundService
             else skipped.Add((results[i].Reason, files[i].Length));
         }
 
-        var outcome = import ? Write(items, batch[^1].Rel, files, skipped, report) : [.. items.Select(x => (x, (SkipReason?)null))];
+        // nginx makes its folders for its own user: probe the folder of the first valid nginx cache file
+        // rather than an unrelated top-level file like readme.txt
+        if (!probed && items.Count > 0)
+        {
+            probed = true;
+            if (!Writable(Path.GetDirectoryName(items[0].File.Path)!))
+            {
+                lock (_gate) report.ReadOnly = true;
+                if (import)
+                {
+                    Finish(report, import, cancelled: false, error: "readonly");
+                    return false;
+                }
+            }
+        }
+
+        var outcome = import ? Write(root, items, batch[^1].Rel, files, skipped, report) : [.. items.Select(x => (x, (SkipReason?)null))];
         lock (_gate) Apply(report, files, skipped, outcome, import);
         if (busy) Thread.Sleep(200);
+        return true;
     }
 
     private static void Apply(ImportReport r, FileItem[] files, List<(SkipReason Reason, long Bytes)> skipped, List<(Item Item, SkipReason? Skip)> outcome, bool import)
@@ -513,96 +528,120 @@ public sealed class LanCacheImporter : BackgroundService
     /// </summary>
     internal (string Ident, string Service, string Host) Classify(string ident, HashSet<string> services)
     {
-        if (ident == "steam") return ("steam", "steam", SteamHost);
-        if (services.Contains(ident)) return (ident, ident, ident);
+        var lower = ident.ToLowerInvariant();
+        if (lower == "steam") return ("steam", "steam", SteamHost);
+        if (services.Contains(lower)) return (lower, lower, lower);
         // $http_host may carry a port; the proxy keys by the bare host
-        var host = ident.ToLowerInvariant();
+        var host = lower;
         if (host.LastIndexOf(':') is var colon and > 0 && !host.Contains(']')) host = host[..colon];
         return _domains.ServiceOf(host) is { } svc ? (svc, svc, host) : (host, "other", host);
     }
 
     /// <summary>
-    /// One transaction for the batch: objects upserted (one statement each, no lookups), slices inserted
-    /// unless already there, totals added up, and the checkpoint moved, all or nothing.
+    /// Writes in small transactions under <see cref="CacheStore.Import"/> so live downloads never hit SQLITE_BUSY:
+    /// objects upserted, slices inserted unless already there, totals added up, import folder ownership persisted
+    /// from the first imported batch, and the checkpoint moved on the final chunk.
     /// </summary>
-    private List<(Item Item, SkipReason? Skip)> Write(List<Item> items, string lastDir, FileItem[] files, List<(SkipReason Reason, long Bytes)> skipped, ImportReport report)
+    private List<(Item Item, SkipReason? Skip)> Write(string root, List<Item> items, string lastDir, FileItem[] files, List<(SkipReason Reason, long Bytes)> skipped, ImportReport report)
     {
         var outcome = new List<(Item Item, SkipReason? Skip)>(items.Count);
         var now = Now;
-        _store.Import((c, tx) =>
+        var prefix = NormalizePrefix(root);
+        var chunks = items.Count > 0 ? items.Chunk(BatchFiles).ToArray() : [[]];
+
+        for (var chunkIdx = 0; chunkIdx < chunks.Length; chunkIdx++)
         {
-            var sqlTx = (SqliteTransaction)tx;
-            using var upsert = Command(c, sqlTx, """
-                INSERT INTO cache_objects (ident, uri, service, host, grp, total, content_type, content_encoding, last_modified, created_at, last_access)
-                VALUES ($ident, $uri, $service, $host, $grp, $total, $ct, $ce, $lm, $now, $access)
-                ON CONFLICT (ident, uri) DO UPDATE SET
-                    content_type = CASE WHEN cache_objects.total IS NULL THEN excluded.content_type ELSE cache_objects.content_type END,
-                    content_encoding = CASE WHEN cache_objects.total IS NULL THEN excluded.content_encoding ELSE cache_objects.content_encoding END,
-                    last_modified = CASE WHEN cache_objects.total IS NULL THEN excluded.last_modified ELSE cache_objects.last_modified END,
-                    total = COALESCE(cache_objects.total, excluded.total),
-                    last_access = MAX(cache_objects.last_access, excluded.last_access)
-                RETURNING id, total
-                """, "$ident", "$uri", "$service", "$host", "$grp", "$total", "$ct", "$ce", "$lm", "$now", "$access");
-            using var slice = Command(c, sqlTx,
-                "INSERT OR IGNORE INTO cache_slices (object_id, idx, size, file, data_offset) VALUES ($id, $idx, $size, $file, $offset)",
-                "$id", "$idx", "$size", "$file", "$offset");
-            using var sums = Command(c, sqlTx,
-                "UPDATE cache_objects SET stored_bytes = stored_bytes + $bytes, slice_count = slice_count + $n WHERE id = $id",
-                "$bytes", "$n", "$id");
-            using var mark = Command(c, sqlTx,
-                "INSERT INTO settings (key, value) VALUES ($key, $value) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-                "$key", "$value");
+            var chunk = chunks[chunkIdx];
+            var isLast = chunkIdx == chunks.Length - 1;
+            string[]? nextDirs = null;
 
-            long added = 0;
-            foreach (var group in items.GroupBy(x => (x.Ident, x.Entry.Uri)))
+            _store.Import((c, tx) =>
             {
-                var first = group.First();
-                var e = first.Entry;
-                // LanCache's last use of the file carries over, so the longest unused imports make room first
-                Set(upsert, first.Ident, e.Uri, first.Service, first.Host, CacheGroups.Of(first.Service, first.Host, e.Uri), e.Total,
-                    e.ContentType, e.ContentEncoding, e.LastModified, now, group.Max(x => x.File.Mtime));
-                long id, total;
-                using (var r = upsert.ExecuteReader())
-                {
-                    r.Read();
-                    id = r.GetInt64(0);
-                    total = r.IsDBNull(1) ? -1 : r.GetInt64(1);
-                }
-                long bytes = 0, n = 0;
-                foreach (var it in group)
-                {
-                    // another version of the file is cached already: these bytes don't belong to it
-                    if (it.Entry.Total != total)
-                    {
-                        outcome.Add((it, SkipReason.Changed));
-                        continue;
-                    }
-                    Set(slice, id, it.Entry.Index, it.Entry.Size, it.File.Path, it.Entry.DataOffset);
-                    if (slice.ExecuteNonQuery() == 0)
-                    {
-                        outcome.Add((it, SkipReason.Known));
-                        continue;
-                    }
-                    bytes += it.Entry.Size;
-                    n++;
-                    outcome.Add((it, null));
-                }
-                if (n > 0)
-                {
-                    Set(sums, bytes, n, id);
-                    sums.ExecuteNonQuery();
-                    added += bytes;
-                }
-            }
+                var sqlTx = (SqliteTransaction)tx;
+                using var upsert = Command(c, sqlTx, """
+                    INSERT INTO cache_objects (ident, uri, service, host, grp, total, content_type, content_encoding, last_modified, created_at, last_access)
+                    VALUES ($ident, $uri, $service, $host, $grp, $total, $ct, $ce, $lm, $now, $access)
+                    ON CONFLICT (ident, uri) DO UPDATE SET
+                        content_type = CASE WHEN cache_objects.total IS NULL THEN excluded.content_type ELSE cache_objects.content_type END,
+                        content_encoding = CASE WHEN cache_objects.total IS NULL THEN excluded.content_encoding ELSE cache_objects.content_encoding END,
+                        last_modified = CASE WHEN cache_objects.total IS NULL THEN excluded.last_modified ELSE cache_objects.last_modified END,
+                        total = COALESCE(cache_objects.total, excluded.total),
+                        last_access = MAX(cache_objects.last_access, excluded.last_access)
+                    RETURNING id, total
+                    """, "$ident", "$uri", "$service", "$host", "$grp", "$total", "$ct", "$ce", "$lm", "$now", "$access");
+                using var slice = Command(c, sqlTx,
+                    "INSERT OR IGNORE INTO cache_slices (object_id, idx, size, file, data_offset) VALUES ($id, $idx, $size, $file, $offset)",
+                    "$id", "$idx", "$size", "$file", "$offset");
+                using var sums = Command(c, sqlTx,
+                    "UPDATE cache_objects SET stored_bytes = stored_bytes + $bytes, slice_count = slice_count + $n WHERE id = $id",
+                    "$bytes", "$n", "$id");
+                using var mark = Command(c, sqlTx,
+                    "INSERT INTO settings (key, value) VALUES ($key, $value) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                    "$key", "$value");
 
-            // where to continue after an interruption, with the counts as they are once this batch is in
-            ImportReport after;
-            lock (_gate) after = report.Copy();
-            Apply(after, files, skipped, outcome, import: true);
-            Set(mark, CheckpointKey, JsonSerializer.Serialize(new Checkpoint(lastDir, after), Json));
-            mark.ExecuteNonQuery();
-            return added;
-        });
+                long added = 0;
+                foreach (var group in chunk.GroupBy(x => (x.Ident, x.Entry.Uri)))
+                {
+                    var first = group.First();
+                    var e = first.Entry;
+                    // LanCache's last use of the file carries over, so the longest unused imports make room first
+                    Set(upsert, first.Ident, e.Uri, first.Service, first.Host, CacheGroups.Of(first.Service, first.Host, e.Uri), e.Total,
+                        e.ContentType, e.ContentEncoding, e.LastModified, now, group.Max(x => x.File.Mtime));
+                    long id, total;
+                    using (var r = upsert.ExecuteReader())
+                    {
+                        r.Read();
+                        id = r.GetInt64(0);
+                        total = r.IsDBNull(1) ? -1 : r.GetInt64(1);
+                    }
+                    long bytes = 0, n = 0;
+                    foreach (var it in group)
+                    {
+                        // another version of the file is cached already: these bytes don't belong to it
+                        if (it.Entry.Total != total)
+                        {
+                            outcome.Add((it, SkipReason.Changed));
+                            continue;
+                        }
+                        Set(slice, id, it.Entry.Index, it.Entry.Size, it.File.Path, it.Entry.DataOffset);
+                        if (slice.ExecuteNonQuery() == 0)
+                        {
+                            outcome.Add((it, SkipReason.Known));
+                            continue;
+                        }
+                        bytes += it.Entry.Size;
+                        n++;
+                        outcome.Add((it, null));
+                    }
+                    if (n > 0)
+                    {
+                        Set(sums, bytes, n, id);
+                        sums.ExecuteNonQuery();
+                        added += bytes;
+                    }
+                }
+
+                if (added > 0 && !_ownedPrefixes.Contains(prefix, StringComparer.Ordinal))
+                {
+                    nextDirs = [.. _ownedPrefixes, prefix];
+                    Set(mark, DirsKey, JsonSerializer.Serialize(nextDirs, Json));
+                    mark.ExecuteNonQuery();
+                }
+
+                if (isLast)
+                {
+                    // where to continue after an interruption, with the counts as they are once this batch is in
+                    ImportReport after;
+                    lock (_gate) after = report.Copy();
+                    Apply(after, files, skipped, outcome, import: true);
+                    Set(mark, CheckpointKey, JsonSerializer.Serialize(new Checkpoint(lastDir, after), Json));
+                    mark.ExecuteNonQuery();
+                }
+                return added;
+            });
+
+            if (nextDirs is not null) _ownedPrefixes = nextDirs;
+        }
         return outcome;
     }
 

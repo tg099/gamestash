@@ -129,4 +129,13 @@ public sealed class NginxCacheFileTests : IDisposable
         // ngx_crc32 is the usual IEEE CRC-32
         Assert.Equal(0xCBF43926u, NginxCacheFile.Crc32("123456789"u8));
     }
+
+    [Fact]
+    public void Decoded_nginx_uri_is_percent_encoded_consistently_with_cache_proxy()
+    {
+        var decoded = "/Builds/My Game/patch_(1.0)+café#1?v=2.bin";
+        var path = NginxFixture.WriteSlice(_root, "epicgames", decoded, 5000, 0, Data, new() { Status = 200 });
+        var e = NginxCacheFile.Parse(path).Entry!;
+        Assert.Equal("/Builds/My%20Game/patch_(1.0)+caf%C3%A9%231%3Fv=2.bin", e.Uri);
+    }
 }

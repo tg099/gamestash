@@ -200,8 +200,10 @@ public static partial class NginxCacheFile
             keyFrom = kf;
             rest = rest[..kr.Index];
         }
-        var uri = rest;
-        if (uri.Length == 0 || uri[0] != '/') return Skip(SkipReason.Key);
+        var rawUri = rest;
+        if (rawUri.Length == 0 || rawUri[0] != '/') return Skip(SkipReason.Key);
+        // nginx stores $uri URL-decoded, whereas CacheProxy keys by RawTarget (percent-encoded path)
+        var uri = new Microsoft.AspNetCore.Http.PathString(rawUri).ToUriComponent();
 
         // the stored response: status line and headers, ending exactly where the body starts
         var stored = head[headerStart..bodyStart];

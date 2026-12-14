@@ -371,7 +371,7 @@ public sealed class GamestashDns(
     /// What the answers go by, read again every two seconds rather than for every query. If reading fails
     /// (the database busy for a moment), the last setup keeps answering: the home network's names must not.
     /// </summary>
-    private DnsResponder.Setup Current()
+    internal DnsResponder.Setup Current()
     {
         var now = Environment.TickCount64;
         if (_setup is { } cached && now - cached.At < 2000) return cached.Setup;
@@ -390,7 +390,7 @@ public sealed class GamestashDns(
                 names = new DnsNames(lists);
                 _cachedNames = new CachedNames(lists, names);
             }
-            var setup = new DnsResponder.Setup(names, OurAddress(), Directory.Exists(store.Root), Forwarders(Saved));
+            var setup = new DnsResponder.Setup(names, OurAddress(), Directory.Exists(store.Root) && store.WriteProblem is null, Forwarders(Saved));
             _setup = new CachedSetup(now, setup);
             return setup;
         }
@@ -401,9 +401,11 @@ public sealed class GamestashDns(
         }
     }
 
-    private async Task<byte[]?> Handle(ReadOnlyMemory<byte> query, IPAddress client, bool tcp, CancellationToken ct)
+    internal async Task<byte[]?> Handle(ReadOnlyMemory<byte> query, IPAddress client, bool tcp, CancellationToken ct)
     {
-        var (answer, outcome, _) = await responder.HandleAsync(query, client, tcp, Current(), ct);
+        var setup = Current();
+        if (setup.Healthy && store.WriteProblem is not null) setup = setup with { Healthy = false };
+        var (answer, outcome, _) = await responder.HandleAsync(query, client, tcp, setup, ct);
         var c = client.IsIPv4MappedToIPv6 ? client.MapToIPv4() : client;
         var seen = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         _clients[c.ToString()] = seen;

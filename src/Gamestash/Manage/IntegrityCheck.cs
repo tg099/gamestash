@@ -74,11 +74,20 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
         {
             foreach (var r in lost.Pending)
             {
-                store.Forget(r.ObjectId, r.Idx);
-                missing++;
-                missingBytes += r.Size;
+                if (store.CheckAndForgetSlice(r.ObjectId, r.Idx, r.Size, deleteFile: false))
+                {
+                    missing++;
+                    missingBytes += r.Size;
+                }
             }
             lost.Pending.Clear();
+        }
+        void RecordMissing(Lost lost, Row r)
+        {
+            lost.Pending.Add(r);
+            if (lost.Pending.Count < MissingRun) return;
+            PruneDeletedFromDb(lost);
+            if (lost.Pending.Count >= MissingRun) throw Unreachable(lost.Pending.Count);
         }
         try
         {
@@ -105,16 +114,14 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
                         var fi = new FileInfo(path);
                         if (!fi.Exists)
                         {
-                            lost.Pending.Add(r);
-                            if (lost.Pending.Count >= MissingRun) throw Unreachable(lost.Pending.Count);
+                            RecordMissing(lost, r);
                             continue;
                         }
                         fileLength = fi.Length;
                     }
                     catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
                     {
-                        lost.Pending.Add(r);
-                        if (lost.Pending.Count >= MissingRun) throw Unreachable(lost.Pending.Count);
+                        RecordMissing(lost, r);
                         continue;
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -125,11 +132,12 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
                     Drop(lost);
                     if (mine ? fileLength != r.Size : fileLength < r.DataOffset + r.Size)
                     {
-                        store.Forget(r.ObjectId, r.Idx);
                         // a broken file of our own would otherwise linger as an orphan; imported files aren't ours to delete
-                        if (mine) TryDelete(path);
-                        wrong++;
-                        wrongBytes += r.Size;
+                        if (store.CheckAndForgetSlice(r.ObjectId, r.Idx, r.Size, deleteFile: mine))
+                        {
+                            wrong++;
+                            wrongBytes += r.Size;
+                        }
                     }
                 }
                 checkedSlices += rows.Count;
@@ -139,7 +147,10 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
             }
             // not one file of a kind there (a small cache whose disk isn't mounted): out of reach, not lost
             foreach (var lost in new[] { own, foreign })
+            {
+                PruneDeletedFromDb(lost);
                 if (lost.Pending.Count >= 10 && lost.Pending.Count == lost.Checked) throw Unreachable(lost.Pending.Count);
+            }
             Drop(own);
             Drop(foreign);
         }
@@ -159,6 +170,27 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
             time.GetUtcNow().ToUnixTimeSeconds());
         settings.Set(ReportKey, report);
         return report;
+    }
+
+    /// <summary>
+    /// Drops rows from <paramref name="lost"/> that no longer exist in <c>cache_slices</c> (removed concurrently
+    /// by a delete job or eviction) so they don't masquerade as a missing disk.
+    /// </summary>
+    private void PruneDeletedFromDb(Lost lost)
+    {
+        if (lost.Pending.Count == 0) return;
+        var present = new HashSet<(long ObjectId, long Idx, long Size, string? File)>();
+        using (var c = db.Open())
+        {
+            foreach (var chunk in lost.Pending.Select(r => r.ObjectId).Distinct().Chunk(500))
+            {
+                foreach (var row in c.Query<(long ObjectId, long Idx, long Size, string? File)>(
+                    "SELECT object_id, idx, size, file FROM cache_slices WHERE object_id IN @chunk", new { chunk }))
+                    present.Add(row);
+            }
+        }
+        var removed = lost.Pending.RemoveAll(r => !present.Contains((r.ObjectId, r.Idx, r.Size, r.File)));
+        lost.Checked = Math.Max(0, lost.Checked - removed);
     }
 
     private ApiException Unreachable(int run)
@@ -233,6 +265,7 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
         var stale = time.GetUtcNow().UtcDateTime - StaleTemp;
         foreach (var path in SafeFiles(store.TempDir))
         {
+            if (store.IsTempActive(path)) continue;
             long len;
             try
             {
@@ -246,7 +279,7 @@ public sealed partial class IntegrityCheck(Db db, CacheStore store, StorageIndex
             }
             count++;
             bytes += len;
-            if (clean) TryDelete(path);
+            if (clean && !store.IsTempActive(path)) TryDelete(path);
         }
         return (count, bytes);
     }
