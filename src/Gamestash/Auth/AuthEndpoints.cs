@@ -38,6 +38,8 @@ public static class AuthEndpoints
                 UserRules.Username(req.Username),
                 UserRules.DisplayName(req.DisplayName),
                 Passwords.Hash(UserRules.Password(req.Password)));
+            throttle.Succeeded(key);
+            throttle.Succeeded("setup");
             ctx.SetSessionCookie(sessions.Create(user.Id));
             return Results.Ok(new { User = user.ToSelf() });
         });
@@ -55,10 +57,12 @@ public static class AuthEndpoints
             if (!Passwords.Verify(req.Password ?? "", user?.PasswordHash) || user is null)
             {
                 throttle.Failed(key);
-                if (account is not null) throttle.Failed(account);
+                if (account is not null && user is not null) throttle.Failed(account);
                 return ApiException.Result(StatusCodes.Status401Unauthorized, "invalid_credentials");
             }
             throttle.Succeeded(key);
+            if (account is not null) throttle.Succeeded(account);
+            if (ctx.SessionToken() is { Length: > 0 } oldToken) sessions.Delete(oldToken);
             ctx.SetSessionCookie(sessions.Create(user.Id));
             return Results.Ok(new { User = user.ToSelf() });
         });

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using Dapper;
 using Gamestash.Data;
@@ -479,5 +480,64 @@ public sealed class SteamApiTests : IDisposable
         (await admin.DeleteAsync($"/api/steam/accounts/{id}")).EnsureSuccessStatusCode();
         Assert.Empty((await (await admin.GetAsync("/api/steam/accounts")).Json()).EnumerateArray());
         Assert.Empty((await (await admin.GetAsync("/api/steam/games")).Json()).GetProperty("games").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Game_detail_hides_other_users_requests()
+    {
+        var (admin, _) = await Linked();
+        var lena = await User(admin, "lena");
+        var max = await User(admin, "max");
+
+        (await lena.Post("/api/steam/games/730/request")).EnsureSuccessStatusCode();
+
+        // max must not see lena's request in game details
+        var maxDetail = await (await max.GetAsync("/api/steam/games/730")).Json();
+        Assert.Empty(maxDetail.GetProperty("requests").EnumerateArray());
+
+        // lena sees her own request and admin sees it too
+        var lenaDetail = await (await lena.GetAsync("/api/steam/games/730")).Json();
+        Assert.Equal("lena", Assert.Single(lenaDetail.GetProperty("requests").EnumerateArray()).GetProperty("user_name").GetString());
+        var adminDetail = await (await admin.GetAsync("/api/steam/games/730")).Json();
+        Assert.Equal("lena", Assert.Single(adminDetail.GetProperty("requests").EnumerateArray()).GetProperty("user_name").GetString());
+    }
+
+    [Fact]
+    public async Task Deleting_a_user_cancels_their_pending_steam_login_flow()
+    {
+        var admin = await Admin();
+        var lena = await User(admin, "lena");
+        var lenaId = (await (await lena.GetAsync("/api/auth/state")).Json()).GetProperty("user").GetProperty("id").GetInt64();
+
+        var qr = await (await lena.Post("/api/steam/login/qr")).Json();
+        Assert.Equal("qr", qr.GetProperty("state").GetString());
+        Assert.NotNull(_app.Get<SteamLogins>().Get(lenaId));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/admin/users/{lenaId}")).StatusCode);
+        Assert.Null(_app.Get<SteamLogins>().Get(lenaId));
+    }
+
+    [Fact]
+    public async Task Null_lists_and_null_elements_return_bad_request_instead_of_500()
+    {
+        var (admin, _) = await Linked();
+
+        Task<HttpResponseMessage> PutJson(string url, string json) =>
+            admin.PutAsync(url, new StringContent(json, Encoding.UTF8, "application/json"));
+        Task<HttpResponseMessage> PostJson(string url, string json) =>
+            admin.PostAsync(url, new StringContent(json, Encoding.UTF8, "application/json"));
+
+        Assert.Equal("input_invalid", await (await PutJson("/api/steam/settings", """{"update_mode":"auto","played_days":30,"languages":null,"os":["windows"]}""")).Error(HttpStatusCode.BadRequest));
+        Assert.Equal("input_invalid", await (await PutJson("/api/steam/settings", """{"update_mode":"auto","played_days":30,"languages":["english",null],"os":["windows"]}""")).Error(HttpStatusCode.BadRequest));
+        Assert.Equal("input_invalid", await (await PutJson("/api/steam/settings", """{"update_mode":"auto","played_days":30,"languages":["english"],"os":null}""")).Error(HttpStatusCode.BadRequest));
+        Assert.Equal("input_invalid", await (await PutJson("/api/steam/settings", """{"update_mode":"auto","played_days":30,"languages":["english"],"os":["windows",null]}""")).Error(HttpStatusCode.BadRequest));
+        Assert.Equal("input_invalid", await (await PutJson("/api/steam/games/440/settings", """{"languages":[null]}""")).Error(HttpStatusCode.BadRequest));
+        Assert.Equal("input_invalid", await (await PutJson("/api/steam/games/440/settings", """{"os":["windows",null]}""")).Error(HttpStatusCode.BadRequest));
+        Assert.Equal("input_invalid", await (await PostJson("/api/steam/reverse/survey", """{"apps":[null]}""")).Error(HttpStatusCode.BadRequest));
+        Assert.Equal("input_invalid", await (await PutJson("/api/platforms/epicgames/settings", """{"update_mode":"auto","played_days":30,"choices":["en-US",null]}""")).Error(HttpStatusCode.BadRequest));
+
+        using (var c = _app.Get<Db>().Open())
+            c.Execute("INSERT INTO platform_games (service, game_id, name, seen_at) VALUES ('epicgames', 'g1', 'Test Game', 0)");
+        Assert.Equal("input_invalid", await (await PutJson("/api/platforms/epicgames/games/g1/settings", """{"choices":[null]}""")).Error(HttpStatusCode.BadRequest));
     }
 }

@@ -1,5 +1,3 @@
-using System.Collections.Concurrent;
-
 namespace Gamestash.Auth;
 
 /// <summary>
@@ -7,30 +5,106 @@ namespace Gamestash.Auth;
 /// has to wait until the window has passed. A successful sign-in clears the count. Accounts are counted too
 /// (with a higher limit), because the address can be spoofed through X-Forwarded-For from inside the LAN.
 /// </summary>
-public sealed class LoginThrottle(TimeProvider time)
+public sealed class LoginThrottle
 {
     private const int MaxFailures = 10;
 
     /// <summary>Failures per account from all addresses together before that account is held back.</summary>
     public const int MaxAccountFailures = 50;
-    private static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
-    private readonly ConcurrentDictionary<string, (int Count, DateTimeOffset Since)> _failures = new();
 
-    public bool Blocked(string key, int max = MaxFailures) =>
-        _failures.TryGetValue(key, out var f) && f.Count >= max && time.GetUtcNow() - f.Since < Window;
+    internal const int DefaultMaxEntries = 10_000;
+    private static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan PruneInterval = TimeSpan.FromMinutes(1);
+
+    private sealed record Entry(string Key, int Count, DateTimeOffset Since);
+
+    private readonly TimeProvider _time;
+    private readonly int _maxEntries;
+    private readonly Lock _lock = new();
+    private readonly Dictionary<string, LinkedListNode<Entry>> _map = new();
+    private readonly LinkedList<Entry> _order = new();
+    private DateTimeOffset _lastPrune = DateTimeOffset.MinValue;
+
+    public LoginThrottle(TimeProvider time) : this(time, DefaultMaxEntries) { }
+
+    internal LoginThrottle(TimeProvider time, int maxEntries)
+    {
+        _time = time;
+        _maxEntries = maxEntries;
+    }
+
+    internal int Count
+    {
+        get { lock (_lock) return _map.Count; }
+    }
+
+    public bool Blocked(string key, int max = MaxFailures)
+    {
+        var now = _time.GetUtcNow();
+        lock (_lock)
+        {
+            if (!_map.TryGetValue(key, out var node)) return false;
+            var f = node.Value;
+            if (now - f.Since >= Window)
+            {
+                _order.Remove(node);
+                _map.Remove(key);
+                return false;
+            }
+            return f.Count >= max;
+        }
+    }
 
     public void Failed(string key)
     {
-        var now = time.GetUtcNow();
-        _failures.AddOrUpdate(key, _ => (1, now), (_, f) => now - f.Since >= Window ? (1, now) : (f.Count + 1, f.Since));
-        if (_failures.Count > 10_000) Prune(now);
+        var now = _time.GetUtcNow();
+        lock (_lock)
+        {
+            if (_map.TryGetValue(key, out var node))
+            {
+                var f = node.Value;
+                node.Value = now - f.Since >= Window
+                    ? new Entry(key, 1, now)
+                    : new Entry(key, f.Count + 1, f.Since);
+                _order.Remove(node);
+                _order.AddLast(node);
+                return;
+            }
+            if (_map.Count >= _maxEntries) Evict(now);
+            _map[key] = _order.AddLast(new Entry(key, 1, now));
+        }
     }
 
-    public void Succeeded(string key) => _failures.TryRemove(key, out _);
-
-    private void Prune(DateTimeOffset now)
+    public void Succeeded(string key)
     {
-        foreach (var (k, f) in _failures)
-            if (now - f.Since >= Window) _failures.TryRemove(k, out _);
+        lock (_lock)
+        {
+            if (_map.Remove(key, out var node))
+                _order.Remove(node);
+        }
+    }
+
+    private void Evict(DateTimeOffset now)
+    {
+        if (now - _lastPrune >= PruneInterval)
+        {
+            _lastPrune = now;
+            var cur = _order.First;
+            while (cur is not null)
+            {
+                var next = cur.Next;
+                if (now - cur.Value.Since >= Window)
+                {
+                    _order.Remove(cur);
+                    _map.Remove(cur.Value.Key);
+                }
+                cur = next;
+            }
+        }
+        while (_map.Count >= _maxEntries && _order.First is { } oldest)
+        {
+            _order.RemoveFirst();
+            _map.Remove(oldest.Value.Key);
+        }
     }
 }

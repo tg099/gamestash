@@ -304,6 +304,28 @@ public sealed partial class MetricsTests : IAsyncLifetime
     [InlineData("Basic abc", false)]
     [InlineData("", false)]
     public void Bearer_token_is_compared_exactly(string header, bool ok) => Assert.Equal(ok, MetricsFeature.Authorized(header, "abc"));
+
+    [Fact]
+    public async Task Live_client_metrics_exclude_prefill_traffic()
+    {
+        var app = App();
+        var c = app.CreateClient();
+        var traffic = app.Service<Traffic>();
+
+        using var prefill = traffic.Begin(PrefillEngine.Client, "steam", "cdn.example", "/depot/1/chunk/a", daily: false);
+        prefill.Miss(200_000);
+        prefill.Hit(50_000);
+        using var pc = traffic.Begin("192.168.1.50", "steam", "cdn.example", "/depot/2/chunk/b");
+        pc.Hit(40_000);
+
+        for (var i = 0; i < 60 && traffic.Current.Sessions.Count < 2; i++) await Task.Delay(50);
+        Assert.Equal(2, traffic.Current.Sessions.Count);
+
+        var m = await Scrape(c);
+        Assert.Equal(1, m["gamestash_active_downloads"]);
+        Assert.True(m["gamestash_client_bytes_per_second{source=\"cache\"}"] > 0);
+        Assert.Equal(0, m["gamestash_client_bytes_per_second{source=\"internet\"}"]);
+    }
 }
 
 public sealed class DamageTests

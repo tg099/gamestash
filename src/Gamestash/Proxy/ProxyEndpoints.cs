@@ -7,6 +7,8 @@ namespace Gamestash.Proxy;
 /// <summary>What the web UI shows about the cache: totals, platforms, and the live view.</summary>
 public static class ProxyEndpoints
 {
+    private static readonly TimeSpan SessionCheckInterval = TimeSpan.FromSeconds(30);
+
     public sealed record Bytes(long Hit, long Miss);
 
     public static void MapProxyApi(this IEndpointRouteBuilder app)
@@ -42,7 +44,7 @@ public static class ProxyEndpoints
 
         // live view: one snapshot per second as server-sent events, and an event "changes" whenever games,
         // storage or the download queue changed (pages reload what they show)
-        g.MapGet("/live", async (HttpContext ctx, Traffic traffic, Web.Changes changes, IHostApplicationLifetime lifetime, IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> json) =>
+        g.MapGet("/live", async (HttpContext ctx, Traffic traffic, Web.Changes changes, Sessions sessions, TimeProvider time, IHostApplicationLifetime lifetime, IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> json) =>
         {
             ctx.Response.ContentType = "text/event-stream";
             ctx.Response.Headers.CacheControl = "no-cache";
@@ -50,11 +52,19 @@ public static class ProxyEndpoints
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, lifetime.ApplicationStopping);
             var ct = linked.Token;
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            var token = ctx.SessionToken();
+            var lastChecked = time.GetUtcNow();
             Web.Revisions? sent = null;
             try
             {
                 do
                 {
+                    if (token is { Length: > 0 } && time.GetUtcNow() - lastChecked >= SessionCheckInterval)
+                    {
+                        lastChecked = time.GetUtcNow();
+                        var user = sessions.Resolve(token);
+                        if (user is null || user.MustChangePassword) break;
+                    }
                     var now = changes.Current;
                     if (now != sent)
                     {

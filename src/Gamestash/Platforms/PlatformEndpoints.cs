@@ -162,6 +162,7 @@ public static class PlatformFeature
             loader.Row(service, id);
             if (body.UpdateMode is { } m && !UpdateModes.Valid(m)) throw ApiException.BadRequest("input_invalid");
             if (body.PlayedDays is < 1 or > 365) throw ApiException.BadRequest("input_invalid");
+            if (body.Choices?.Any(c => c is null) == true) throw ApiException.BadRequest("input_invalid");
             var empty = body.UpdateMode is null && body.PlayedDays is null && body.Choices is null;
             store.SetOverride(service, id, empty ? null : body);
             // loading right now: it goes on with the new choice (a language taken out stops loading)
@@ -190,6 +191,7 @@ public static class PlatformFeature
         {
             loader.Platform(service);
             if (!UpdateModes.Valid(body.UpdateMode) || body.PlayedDays is < 1 or > 365) throw ApiException.BadRequest("input_invalid");
+            if (body.Choices?.Any(c => c is null) == true) throw ApiException.BadRequest("input_invalid");
             store.SetDefaults(service, body);
             watcher.Poke(service);
             return Results.NoContent();
@@ -210,7 +212,7 @@ public static class PlatformFeature
     internal static IEnumerable<object>? Selection(IReadOnlyList<PlanOption>? options, IReadOnlyList<string>? choices)
     {
         if (options is null) return null;
-        bool Chosen(PlanOption o) => choices!.Any(c => c == o.Id || LanguageCodes.Same(c, o.Id));
+        bool Chosen(PlanOption o) => choices!.Any(c => c is not null && (c == o.Id || LanguageCodes.Same(c, o.Id)));
         var any = choices is { Count: > 0 } && options.Any(Chosen);
         return options.Select(o => new
         {

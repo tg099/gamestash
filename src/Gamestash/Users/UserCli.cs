@@ -26,6 +26,7 @@ public static class UserCli
             return 1;
         }
         var db = new Db(config);
+        db.Migrate();
         var users = new UserStore(db, time);
         try
         {

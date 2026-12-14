@@ -194,6 +194,7 @@ public static class SteamFeature
     internal static IReadOnlyList<SurveyResult> Survey(SurveyRequest req, SteamLibrary library, SteamStore store, GameLoader loader)
     {
         if (req.Apps is not { Length: > 0 }) throw Web.ApiException.BadRequest("steam_survey_empty");
+        if (req.Apps.Any(a => a is null)) throw Web.ApiException.BadRequest("input_invalid");
         var snap = library.Current;
         var rows = store.Games().ToDictionary(r => (uint)r.AppId);
         var result = new List<SurveyResult>();
@@ -265,11 +266,12 @@ public sealed record SurveyRequest(SurveyApp[]? Apps);
 /// </summary>
 public sealed record SurveyResult(uint AppId, string? Name, bool Known, long Size, long Missing, bool? SameVersion);
 
-/// <summary>A deleted user's Steam accounts (deleted with them by the database) stop and leave the library.</summary>
-internal sealed class SteamUserCleanup(SteamAccounts accounts, SteamLibrary library) : Users.IUserCleanup
+/// <summary>A deleted user's Steam accounts and pending sign-in flows stop and leave the library.</summary>
+internal sealed class SteamUserCleanup(SteamAccounts accounts, SteamLibrary library, SteamLogins logins) : Users.IUserCleanup
 {
     public async Task UserDeletedAsync(long userId)
     {
+        await logins.CancelAsync(userId);
         await accounts.StopUser(userId);
         library.Rebuild();
     }

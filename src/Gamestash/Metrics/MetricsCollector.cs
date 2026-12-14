@@ -95,12 +95,13 @@ public sealed class MetricsCollector(
     private void Live(Exposition m)
     {
         var now = traffic.Current;
+        var clients = now.Sessions.Where(s => !string.Equals(s.Client, PrefillEngine.Client, StringComparison.OrdinalIgnoreCase)).ToList();
         m.Gauge("gamestash_client_bytes_per_second", "What PCs are receiving right now, by source.")
-            .Sample(now.Sessions.Sum(s => s.HitSpeed), ("source", "cache"))
-            .Sample(now.Sessions.Sum(s => s.MissSpeed), ("source", "internet"));
+            .Sample(clients.Sum(s => s.HitSpeed), ("source", "cache"))
+            .Sample(clients.Sum(s => s.MissSpeed), ("source", "internet"));
         m.Gauge("gamestash_internet_bytes_per_second", "Download from the internet right now, prefill included.").Sample(now.InternetSpeed);
         m.Gauge("gamestash_internet_line_bytes_per_second", "Learned speed of the internet line (0 until measured).").Sample(traffic.LineBytesPerSecond);
-        m.Gauge("gamestash_active_downloads", "Downloads by PCs running right now (one per PC, platform and depot).").Sample(now.Sessions.Count(s => s.Active));
+        m.Gauge("gamestash_active_downloads", "Downloads by PCs running right now (one per PC, platform and depot).").Sample(clients.Count(s => s.Active));
     }
 
     private void Prefill(Exposition m)

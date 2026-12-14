@@ -228,7 +228,7 @@ public static class SteamEndpoints
                 }).OrderByDescending(d => d.Owned).ThenBy(d => d.Name),
                 Settings = settings,
                 Override = SteamStore.OverrideOf(row),
-                Requests = reqs.Select(requests.View),
+                Requests = reqs.Where(r => me.IsAdmin || r.UserId == me.Id).Select(requests.View),
             };
         });
 
@@ -239,6 +239,7 @@ public static class SteamEndpoints
             if (library.Current.App(appId) is null) throw ApiException.NotFound();
             if (body.UpdateMode is { } m && !UpdateModes.Valid(m)) throw ApiException.BadRequest("input_invalid");
             if (body.PlayedDays is < 1 or > 3650) throw ApiException.BadRequest("input_invalid");
+            if (body.Languages?.Any(l => l is null) == true || body.Os?.Any(o => o is null) == true) throw ApiException.BadRequest("input_invalid");
             if (body.Os is { Count: 0 }) throw ApiException.BadRequest("steam_os_empty");
             var empty = body == new GameOverride();
             store.SetOverride(appId, empty ? null : body);
@@ -359,11 +360,14 @@ public static class SteamEndpoints
         admin.MapPut("/settings", (SteamDefaults body, SteamStore store, SteamWatcher watcher) =>
         {
             if (!UpdateModes.Valid(body.UpdateMode) || body.PlayedDays is < 1 or > 3650 || body.DefaultQuota < 0) throw ApiException.BadRequest("input_invalid");
-            if (body.Os.Count == 0) throw ApiException.BadRequest("steam_os_empty");
+            if (body.Languages is null || body.Languages.Any(l => l is null) || body.Os is null || body.Os.Any(o => o is null))
+                throw ApiException.BadRequest("input_invalid");
+            var os = body.Os.Select(o => o.Trim().ToLowerInvariant()).Where(o => o.Length > 0).Distinct().ToList();
+            if (os.Count == 0) throw ApiException.BadRequest("steam_os_empty");
             store.SetDefaults(body with
             {
                 Languages = body.Languages.Select(l => l.Trim().ToLowerInvariant()).Where(l => l.Length > 0).Distinct().ToList(),
-                Os = body.Os.Select(o => o.Trim().ToLowerInvariant()).Distinct().ToList(),
+                Os = os,
             });
             watcher.SweepSoon();
             return store.Defaults();
