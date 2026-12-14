@@ -142,12 +142,61 @@ public sealed class PlatformOldVersions(PlatformLoader loader, PlatformStore sto
             // the current versions: what to keep, and the groups where that can't be told
             var keep = new HashSet<string>(StringComparer.Ordinal);
             var unknown = new HashSet<string>(StringComparer.Ordinal);
+            var allGames = store.Games(p.Service);
+            var planned = new HashSet<string>(StringComparer.Ordinal);
             foreach (var row in byGroup.Values.SelectMany(x => x).DistinctBy(r => r.GameId))
             {
                 ct.ThrowIfCancellationRequested();
+                planned.Add(row.GameId);
                 var plan = await KeepPlanAsync(p, row, ct);
                 if (plan is null) unknown.UnionWith(PlatformStore.GroupsOf(row));
                 else keep.UnionWith(plan.Items.Select(i => CacheFiles.UriOf(i.Path)));
+            }
+
+            if (p.SharedGroups)
+            {
+                // Sibling games never planned yet (no stored Groups) may still share a cached folder
+                // (e.g. WoW Classic in /tpr/wow, TFT in lol.dyn.riotcdn.net): include them or stay conservative.
+                foreach (var row in allGames)
+                {
+                    if (planned.Contains(row.GameId) || row.Gone || string.IsNullOrEmpty(row.Version)) continue;
+                    if (PlatformStore.GroupsOf(row).Count > 0) continue;
+                    ct.ThrowIfCancellationRequested();
+                    IReadOnlyList<string>? guessed = null;
+                    var guessFailed = false;
+                    try
+                    {
+                        guessed = await p.GroupsOfAsync(PlatformStore.TitleOf(row), ct);
+                    }
+                    catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+                    {
+                        guessFailed = true;
+                        log.LogInformation("{Service} {Game} groups not read ({Message})", row.Service, row.GameId, e.Message);
+                    }
+                    if (guessFailed)
+                    {
+                        unknown.UnionWith(byGroup.Keys);
+                        continue;
+                    }
+                    if (guessed is { Count: > 0 })
+                    {
+                        store.SetGroups(p.Service, row.GameId, guessed);
+                        if (!guessed.Any(byGroup.ContainsKey)) continue;
+                    }
+                    var plan = await KeepPlanAsync(p, row, ct);
+                    if (plan is null)
+                    {
+                        unknown.UnionWith(byGroup.Keys);
+                        continue;
+                    }
+                    keep.UnionWith(plan.Items.Select(i => CacheFiles.UriOf(i.Path)));
+                    if (plan.Groups.Count > 0)
+                    {
+                        store.SetGroups(p.Service, row.GameId, plan.Groups);
+                        foreach (var g in plan.Groups)
+                            if (byGroup.TryGetValue(g, out var list)) list.Add(row);
+                    }
+                }
             }
 
             foreach (var (group, games) in byGroup)

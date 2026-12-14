@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Gamestash.Data;
 using Gamestash.Platforms;
 using Gamestash.Prefill;
 using Gamestash.Proxy;
@@ -18,15 +19,26 @@ public sealed record RiotProduct(string Id, string Name);
 /// (lol.dyn.riotcdn.net, valorant.dyn.riotcdn.net …); a PC fetches the chunks it needs from them with
 /// range requests, so Gamestash loads the 1 MiB slices of the bundles those chunks lie in.
 /// </summary>
-public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory http, PlatformStore store, ILogger<RiotPlatform> log) : IGamePlatform
+public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory http, PlatformStore store, ILogger<RiotPlatform> log,
+    Settings? settings = null, IConfiguration? env = null) : IGamePlatform
 {
     public const string Key = "riot";
     public const string League = "league_of_legends";
-    private const string Region = "EUW";
+    private const string RegionKey = "riot.region";
+    private const string CountryKey = "riot.country";
+    private const string DefaultRegion = "EUW";
     /// <summary>Where the PCs are, for tags Riot gives by country (Valorant's "mature").</summary>
-    private const string Country = "DEU";
+    private const string DefaultCountry = "DEU";
     private const string BundlePath = "/channels/public/bundles/";
-    private const string ReleasePath = "/channels/public/releases/";
+
+    internal string Region => ValidCode(settings?.Get<string>(RegionKey)) ?? ValidCode(env?["GAMESTASH_RIOT_REGION"]) ?? DefaultRegion;
+    internal string Country => ValidCode(settings?.Get<string>(CountryKey)) ?? ValidCode(env?["GAMESTASH_RIOT_COUNTRY"]) ?? DefaultCountry;
+
+    private static string? ValidCode(string? value)
+    {
+        var s = value?.Trim();
+        return !string.IsNullOrEmpty(s) && s.Length <= 16 && s.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? s : null;
+    }
 
     public static readonly RiotProduct[] Known =
     [
@@ -145,8 +157,13 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
     /// <summary>The library card of a theme manifest, as an absolute HTTPS URL.</summary>
     internal static string? CardOf(JsonElement theme, Uri themeUri)
     {
-        var rel = theme.TryGetProperty("game_library", out var gl) ? Str(gl, "game_card_image") ?? Str(gl, "product_card_image") : null;
-        rel ??= theme.TryGetProperty("product_details", out var pd) ? Str(pd, "background_image") : null;
+        if (theme.ValueKind != JsonValueKind.Object) return null;
+        var rel = theme.TryGetProperty("game_library", out var gl) && gl.ValueKind == JsonValueKind.Object
+            ? Str(gl, "game_card_image") ?? Str(gl, "product_card_image")
+            : null;
+        rel ??= theme.TryGetProperty("product_details", out var pd) && pd.ValueKind == JsonValueKind.Object
+            ? Str(pd, "background_image")
+            : null;
         if (string.IsNullOrEmpty(rel) || !Uri.TryCreate(themeUri, rel, out var url) || url.Scheme != Uri.UriSchemeHttps) return null;
         return url.ToString();
     }
@@ -154,13 +171,16 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
     /// <summary>From the client configuration: the game's name, theme, and manifests for this region.</summary>
     internal static ProductConfig ReadProduct(JsonElement root, string product, string region, string country)
     {
-        if (!root.TryGetProperty($"keystone.products.{product}.patchlines.live", out var live)
-            || !live.TryGetProperty("platforms", out var platforms) || !platforms.TryGetProperty("win", out var win)
+        if (root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty($"keystone.products.{product}.patchlines.live", out var live) || live.ValueKind != JsonValueKind.Object
+            || !live.TryGetProperty("platforms", out var platforms) || platforms.ValueKind != JsonValueKind.Object
+            || !platforms.TryGetProperty("win", out var win) || win.ValueKind != JsonValueKind.Object
             || !win.TryGetProperty("configurations", out var configs) || configs.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException($"Riot configuration has no Windows patchline for {product}");
         var cfg = PickRegion(configs.EnumerateArray().ToList(), region);
 
-        var md = live.TryGetProperty("metadata", out var m) && m.TryGetProperty("default", out var d) ? d : default;
+        var md = live.TryGetProperty("metadata", out var m) && m.ValueKind == JsonValueKind.Object
+                 && m.TryGetProperty("default", out var d) && d.ValueKind == JsonValueKind.Object ? d : default;
         var name = Str(md, "full_name") ?? product;
         var theme = Str(md, "theme_manifest") ?? Str(md, "default_theme_manifest");
 
@@ -170,21 +190,22 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
         if (cfg.TryGetProperty("dynamic_tags", out var dynamic) && dynamic.ValueKind == JsonValueKind.Array)
             foreach (var t in dynamic.EnumerateArray())
             {
-                if (!t.TryGetProperty("heuristics", out var h) || h.ValueKind != JsonValueKind.Object) continue;
+                if (t.ValueKind != JsonValueKind.Object || !t.TryGetProperty("heuristics", out var h) || h.ValueKind != JsonValueKind.Object) continue;
                 // only rules Gamestash understands: a list of countries
                 if (h.EnumerateObject().Any(p => p.Name != "countries")) continue;
-                if (Strings(h, "countries").Contains(country)) tags.AddRange(Strings(t, "tags"));
+                if (Strings(h, "countries").Contains(country, StringComparer.OrdinalIgnoreCase)) tags.AddRange(Strings(t, "tags"));
             }
 
         var artifacts = new List<ArtifactRef>();
         if (cfg.TryGetProperty("patch_artifacts", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach (var a in list.EnumerateArray())
             {
+                if (a.ValueKind != JsonValueKind.Object) continue;
                 var id = Str(a, "id") ?? product;
-                var own = tags.Concat(Strings(a, "tags")).Distinct().ToList();
+                var own = tags.Concat(Strings(a, "tags")).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 if (Str(a, "type") == "patch_url" && Str(a, "patch_url") is { Length: > 0 } url)
                     artifacts.Add(new ArtifactRef(id, url, null, own));
-                else if (Str(a, "type") == "patchsieve" && a.TryGetProperty("patchsieve", out var ps))
+                else if (Str(a, "type") == "patchsieve" && a.TryGetProperty("patchsieve", out var ps) && ps.ValueKind == JsonValueKind.Object)
                 {
                     var p = ps.TryGetProperty("parameters", out var pp) ? pp : default;
                     if (Str(ps, "product") is not { } sp || Str(ps, "version_set") is not { } vs) continue;
@@ -197,7 +218,7 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
                 }
             }
         if (artifacts.Count == 0 && Str(cfg, "patch_url") is { Length: > 0 } single)
-            artifacts.Add(new ArtifactRef(product, single, null, tags.Distinct().ToList()));
+            artifacts.Add(new ArtifactRef(product, single, null, tags.Distinct(StringComparer.OrdinalIgnoreCase).ToList()));
         if (artifacts.Count == 0) throw new InvalidDataException($"Riot configuration names no manifest for {product}");
         // the languages Riot's client offers for the game here (none for games without language files)
         var locales = Locales(cfg) ?? Locales(live);
@@ -212,6 +233,12 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
     public IReadOnlyList<string>? LanguagesOf(PlatformTitle title) =>
         _releases.TryGetValue(title.Id, out var r) ? r.Info.Locales ?? [] : null;
 
+    public async Task<IReadOnlyList<string>?> GroupsOfAsync(PlatformTitle title, CancellationToken ct)
+    {
+        var r = await ReleaseAsync(title.Id, fresh: false, ct);
+        return r.Artifacts.Select(a => CacheGroups.Of(Key, a.Host, ManifestPath(a.Manifest))).Distinct(StringComparer.Ordinal).ToList();
+    }
+
     /// <summary>The configuration for the region: "EUW", else what Riot calls Europe, else the default one.</summary>
     private static JsonElement PickRegion(List<JsonElement> configs, string region)
     {
@@ -225,20 +252,25 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
     /// <summary>The newest release in a version set: its manifest and version ("16.23.8418428").</summary>
     internal static (string Manifest, string Version) NewestRelease(JsonElement root)
     {
-        if (!root.TryGetProperty("releases", out var releases) || releases.ValueKind != JsonValueKind.Array)
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("releases", out var releases) || releases.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("Riot release list is empty");
         var best = releases.EnumerateArray()
-            .Select(r =>
+            .Select((r, index) =>
             {
+                if (r.ValueKind != JsonValueKind.Object) return (Url: (string?)null, Parsed: ((Version Order, string Text)?)null, Index: index);
                 var url = r.TryGetProperty("download", out var d) ? Str(d, "url") : null;
                 string? label = null;
-                if (r.TryGetProperty("release", out var rel) && rel.TryGetProperty("labels", out var labels)
-                    && labels.TryGetProperty("riot:artifact_version_id", out var v) && v.TryGetProperty("values", out var vs) && vs.GetArrayLength() > 0)
+                if (r.TryGetProperty("release", out var rel) && rel.ValueKind == JsonValueKind.Object
+                    && rel.TryGetProperty("labels", out var labels) && labels.ValueKind == JsonValueKind.Object
+                    && labels.TryGetProperty("riot:artifact_version_id", out var v) && v.ValueKind == JsonValueKind.Object
+                    && v.TryGetProperty("values", out var vs) && vs.ValueKind == JsonValueKind.Array
+                    && vs.GetArrayLength() > 0 && vs[0].ValueKind == JsonValueKind.String)
                     label = vs[0].GetString();
-                return (Url: url, Parsed: ParseVersion(label));
+                return (Url: url, Parsed: ParseVersion(label), Index: index);
             })
             .Where(r => !string.IsNullOrEmpty(r.Url) && r.Parsed is not null)
             .OrderByDescending(r => r.Parsed!.Value.Order)
+            .ThenByDescending(r => r.Index)
             .FirstOrDefault();
         if (best.Url is null) throw new InvalidDataException("Riot release list has no usable release");
         return (best.Url, best.Parsed!.Value.Text);
@@ -292,7 +324,9 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
         }
         var plan = Plan(r.Version, inputs, choices);
         // the manifests belong to the version too (PCs that go through the cache fetch them from there)
-        return plan with { Items = [.. manifests, .. plan.Items] };
+        var allItems = manifests.Concat(plan.Items).ToList();
+        var groups = allItems.Select(i => CacheGroups.Of(Key, i.Host, CacheFiles.UriOf(i.Path))).Distinct(StringComparer.Ordinal).ToList();
+        return plan with { Items = allItems, Groups = groups };
     }
 
     private static string PartName(Artifact a, Release r) => a.Id switch
@@ -334,7 +368,9 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
         }).ToList();
 
         var options = languages.Select(l => new PlanOption(l, l, inputs.Sum(i => LanguageSize(i.Manifest, l)), defaults.Contains(l))).ToList();
-        var groups = inputs.Select(i => i.Host).Distinct(StringComparer.Ordinal).ToList();
+        var groups = items.Select(i => CacheGroups.Of(Key, i.Host, CacheFiles.UriOf(i.Path)))
+            .Concat(inputs.Select(i => CacheGroups.Of(Key, i.Host, BundlePath)))
+            .Distinct(StringComparer.Ordinal).ToList();
         // parts in what loading costs (whole 1 MiB slices), so they add up to the game's size
         var download = items.Sum(i => i.Size);
         if (total > 0) parts = parts.Select(p => p with { Size = (long)Math.Round(p.Size * (double)download / total) }).ToList();
@@ -345,7 +381,7 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
     private static long Add(PlanInput input, IReadOnlyList<string> chosen, Dictionary<(string, ulong), (long Length, HashSet<long> Slices)> bundles)
     {
         var m = input.Manifest;
-        var mask = m.Languages.Where(l => input.Tags.Contains(l.Name) || chosen.Contains(l.Name))
+        var mask = m.Languages.Where(l => input.Tags.Contains(l.Name, StringComparer.OrdinalIgnoreCase) || chosen.Contains(l.Name, StringComparer.OrdinalIgnoreCase))
             .Aggregate(0UL, (acc, l) => acc | RmanManifest.FlagOf(l));
         var wanted = new HashSet<ulong>();
         foreach (var f in m.Files)
@@ -388,9 +424,13 @@ public sealed partial class RiotPlatform(CacheFiles files, IHttpClientFactory ht
     /// <summary>Where a release manifest lies on the plain host ("/channels/public/releases/C6D6240C704B9A8F.manifest").</summary>
     internal static string ManifestPath(string url)
     {
-        var id = IdOf(url);
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != Uri.UriSchemeHttp && u.Scheme != Uri.UriSchemeHttps))
+            throw new InvalidDataException($"Riot manifest URL is invalid: {url}");
+        if (u.AbsolutePath.Contains("..", StringComparison.Ordinal))
+            throw new InvalidDataException($"Riot manifest path is invalid: {u.AbsolutePath}");
+        var id = Path.GetFileNameWithoutExtension(u.AbsolutePath);
         if (id.Length != 16 || !id.All(char.IsAsciiHexDigit)) throw new InvalidDataException($"Riot manifest name {id} is unexpected");
-        return ReleasePath + id.ToUpperInvariant() + ".manifest";
+        return u.AbsolutePath;
     }
 
     /// <summary>A release manifest, read through the cache. A manifest never changes under its id.</summary>

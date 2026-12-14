@@ -123,12 +123,23 @@ public sealed class EpicApi(IHttpClientFactory http)
         using var doc = await GetAsync(
             $"{Launcher}/launcher/api/public/assets/v2/platform/Windows/namespace/{Uri.EscapeDataString(a.Namespace)}/catalogItem/{Uri.EscapeDataString(a.CatalogItemId)}/app/{Uri.EscapeDataString(a.AppName)}/label/Live",
             token, ct);
-        var el = doc.RootElement.GetProperty("elements")[0];
+        if (!doc.RootElement.TryGetProperty("elements", out var elements) || elements.ValueKind != JsonValueKind.Array || elements.GetArrayLength() == 0)
+            throw new InvalidDataException($"Epic returned no manifest elements for {a.AppName}");
+        var el = elements[0];
+        if (!el.TryGetProperty("manifests", out var manifests) || manifests.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException($"Epic returned no manifests for {a.AppName}");
         var urls = new List<EpicManifestUrl>();
-        foreach (var m in el.GetProperty("manifests").EnumerateArray())
+        foreach (var m in manifests.EnumerateArray())
         {
             if (!Uri.TryCreate(Str(m, "uri"), UriKind.Absolute, out var u)) continue;
-            var query = m.TryGetProperty("queryParams", out var qp) ? SignedQuery(qp) : "";
+            var existingQuery = u.Query.TrimStart('?');
+            var qpQuery = m.TryGetProperty("queryParams", out var qp) && qp.ValueKind == JsonValueKind.Array ? SignedQuery(qp) : "";
+            var query = (existingQuery.Length, qpQuery.Length) switch
+            {
+                (> 0, > 0) => $"{existingQuery}&{qpQuery}",
+                (> 0, 0) => existingQuery,
+                _ => qpQuery,
+            };
             urls.Add(new EpicManifestUrl(u.Host.ToLowerInvariant(), u.AbsolutePath, query));
         }
         return (Str(el, "buildVersion") ?? a.BuildVersion, urls);
@@ -139,7 +150,11 @@ public sealed class EpicApi(IHttpClientFactory http)
     /// these characters, so escaping them again ("=" → "%3D") makes it refuse the download (403).
     /// </summary>
     internal static string SignedQuery(JsonElement queryParams) =>
-        string.Join('&', queryParams.EnumerateArray().Select(p => $"{Str(p, "name") ?? ""}={Str(p, "value") ?? ""}"));
+        queryParams.ValueKind != JsonValueKind.Array
+            ? ""
+            : string.Join('&', queryParams.EnumerateArray()
+                .Where(p => p.ValueKind == JsonValueKind.Object && Str(p, "name") is { Length: > 0 })
+                .Select(p => $"{Str(p, "name")}={Str(p, "value") ?? ""}"));
 
     private static string? Str(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 

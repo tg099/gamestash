@@ -113,4 +113,42 @@ public sealed class EpicLanguageTests
         Assert.Equal("de", Sel(["ko-KR"]));
         Assert.Equal("", Sel([]));
     }
+
+    [Fact]
+    public void Sdl_falls_back_to_english_when_german_is_missing_and_falls_back_on_unmatched_choices()
+    {
+        var manifest = Manifest("OnlyEnFr",
+            ("game.exe", [], "A", 1000), ("en.archive", ["voice_en_us"], "B", 300), ("fr.archive", ["voice_fr_fr"], "C", 200));
+        List<SdlEntry> defs =
+        [
+            new("__required", "Core", [""], null),
+            new("fr", "français", ["voice_fr_fr"], "fr"),
+            new("en", "English", ["voice_en_us"], "en"),
+        ];
+
+        var (options, selectedOf) = EpicPlatform.Choices("OnlyEnFr", [("OnlyEnFr", manifest)], null, defs);
+        Assert.Equal(["en"], options.Where(o => o.Default).Select(o => o.Id));
+        Assert.Equal(["A", "B"], manifest.ChunksFor(selectedOf("OnlyEnFr")).Select(c => c.Guid).Order().ToList());
+
+        // Unmatched choices fall back to the default (en) rather than loading zero languages
+        var (_, unmatched) = EpicPlatform.Choices("OnlyEnFr", [("OnlyEnFr", manifest)], ["ko-KR"], defs);
+        Assert.Equal(["A", "B"], manifest.ChunksFor(unmatched("OnlyEnFr")).Select(c => c.Guid).Order().ToList());
+    }
+
+    [Fact]
+    public void Sdl_does_not_match_non_language_entries_with_language_codes()
+    {
+        var manifest = Manifest("Game",
+            ("game.exe", [], "A", 1000), ("de.archive", ["voice_de_de"], "B", 300), ("pack.archive", ["de_pack"], "C", 400));
+        List<SdlEntry> defs =
+        [
+            new("__required", "Core", [""], null),
+            new("de", "Deutsch", ["voice_de_de"], "de"),
+            new("de-pack", "Extra Pack", ["de_pack"], null),
+        ];
+
+        // "de-DE" matches "de" (Language != null), NOT "de-pack" (Language == null)
+        var (_, selectedOf) = EpicPlatform.Choices("Game", [("Game", manifest)], ["de-DE"], defs);
+        Assert.Equal(["A", "B"], manifest.ChunksFor(selectedOf("Game")).Select(c => c.Guid).Order().ToList());
+    }
 }

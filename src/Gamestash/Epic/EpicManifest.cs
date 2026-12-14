@@ -142,13 +142,13 @@ public sealed record EpicManifest(string AppName, string BuildVersion, int Featu
             var level = (int)Blob(root.GetProperty("ManifestFileVersion").GetString()!);
             var hashes = root.GetProperty("ChunkHashList");
             var groups = root.TryGetProperty("DataGroupList", out var dg) ? dg : default;
-            var sizes = root.GetProperty("ChunkFilesizeList");
+            var sizes = root.TryGetProperty("ChunkFilesizeList", out var cs) && cs.ValueKind == JsonValueKind.Object ? cs : default;
             var chunks = new Dictionary<string, EpicChunk>(StringComparer.Ordinal);
             foreach (var h in hashes.EnumerateObject())
             {
                 var guid = h.Name.ToUpperInvariant();
                 var group = groups.ValueKind == JsonValueKind.Object && groups.TryGetProperty(h.Name, out var gv) ? (byte)Blob(gv.GetString()!) : GroupOf(guid);
-                var size = sizes.TryGetProperty(h.Name, out var sv) ? (long)Blob(sv.GetString()!) : 0;
+                var size = sizes.ValueKind == JsonValueKind.Object && sizes.TryGetProperty(h.Name, out var sv) ? (long)Blob(sv.GetString()!) : 0;
                 chunks[guid] = new EpicChunk(guid, Blob(h.Value.GetString()!), group, size);
             }
             var files = new List<EpicFile>();
@@ -184,13 +184,38 @@ public sealed record EpicManifest(string AppName, string BuildVersion, int Featu
         return n;
     }
 
-    /// <summary>Old manifests have no group numbers: CRC-32 of the GUID (four little-endian ints), mod 100.</summary>
+    private static readonly uint[] UnrealCrcTable = BuildUnrealCrcTable();
+
+    private static uint[] BuildUnrealCrcTable()
+    {
+        const uint poly = 0x04C11DB7u;
+        var table = new uint[256];
+        for (uint i = 0; i < 256; i++)
+        {
+            var c = i << 24;
+            for (var j = 0; j < 8; j++)
+                c = (c & 0x80000000u) != 0 ? (c << 1) ^ poly : (c << 1);
+            table[i] = c;
+        }
+        return table;
+    }
+
+    /// <summary>Unreal Engine's non-reflected CRC-32 (<c>FCrc::MemCrc_DEPRECATED</c>).</summary>
+    internal static uint MemCrc32(ReadOnlySpan<byte> data)
+    {
+        var crc = 0xFFFFFFFFu;
+        foreach (var b in data)
+            crc = (crc << 8) ^ UnrealCrcTable[((crc >> 24) ^ b) & 0xFF];
+        return ~crc;
+    }
+
+    /// <summary>Old manifests have no group numbers: Unreal's CRC-32 of the GUID (four little-endian ints), mod 100.</summary>
     internal static byte GroupOf(string guid)
     {
         Span<byte> raw = stackalloc byte[16];
         for (var i = 0; i < 4; i++)
             BinaryPrimitives.WriteUInt32LittleEndian(raw[(i * 4)..], Convert.ToUInt32(guid.Substring(i * 8, 8), 16));
-        return (byte)(System.IO.Hashing.Crc32.HashToUInt32(raw) % 100);
+        return (byte)(MemCrc32(raw) % 100);
     }
 
     private sealed class Reader(byte[] data)

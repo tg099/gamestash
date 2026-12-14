@@ -75,19 +75,27 @@ public sealed partial class EpicAccounts(Db db, TokenVault vault, EpicApi api, T
         {
             throw ApiException.Conflict("epic_unreachable");
         }
-        using var c = db.Open();
-        var id = c.ExecuteScalar<long>(
-            """
-            INSERT INTO epic_accounts (user_id, account_id, display_name, token, refresh_expires, created_at)
-            VALUES (@userId, @AccountId, @DisplayName, @token, @exp, @now)
-            ON CONFLICT (account_id) DO UPDATE SET user_id = excluded.user_id, display_name = excluded.display_name,
-                token = excluded.token, refresh_expires = excluded.refresh_expires, token_invalid = 0
-            RETURNING id
-            """,
-            new { userId, t.AccountId, t.DisplayName, token = vault.Protect(t.RefreshToken), exp = t.RefreshExpiresAt?.ToUnixTimeSeconds(), now = Now });
-        _access[id] = (t.AccessToken, t.ExpiresAt);
-        log.LogInformation("Epic account {Name} linked", t.DisplayName);
-        return Get(id)!;
+        await _refresh.WaitAsync(ct);
+        try
+        {
+            using var c = db.Open();
+            var id = c.ExecuteScalar<long>(
+                """
+                INSERT INTO epic_accounts (user_id, account_id, display_name, token, refresh_expires, created_at)
+                VALUES (@userId, @AccountId, @DisplayName, @token, @exp, @now)
+                ON CONFLICT (account_id) DO UPDATE SET user_id = excluded.user_id, display_name = excluded.display_name,
+                    token = excluded.token, refresh_expires = excluded.refresh_expires, token_invalid = 0
+                RETURNING id
+                """,
+                new { userId, t.AccountId, t.DisplayName, token = vault.Protect(t.RefreshToken), exp = t.RefreshExpiresAt?.ToUnixTimeSeconds(), now = Now });
+            _access[id] = (t.AccessToken, t.ExpiresAt);
+            log.LogInformation("Epic account {Name} linked", t.DisplayName);
+            return Get(id)!;
+        }
+        finally
+        {
+            _refresh.Release();
+        }
     }
 
     public void Unlink(long id)
@@ -144,6 +152,18 @@ public sealed partial class EpicAccounts(Db db, TokenVault vault, EpicApi api, T
         {
             _refresh.Release();
         }
+    }
+
+    /// <summary>Drops the cached access token after a 401 so the next <see cref="AccessAsync"/> refreshes it.</summary>
+    public void Invalidate(long id, string? failedToken = null)
+    {
+        if (failedToken is null)
+        {
+            _access.TryRemove(id, out _);
+            return;
+        }
+        if (_access.TryGetValue(id, out var cur) && cur.Token == failedToken)
+            _access.TryRemove(KeyValuePair.Create(id, cur));
     }
 
     private string? Invalid(long id)

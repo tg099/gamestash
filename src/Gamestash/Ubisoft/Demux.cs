@@ -24,12 +24,14 @@ internal sealed class Demux : IAsyncDisposable
     private readonly SslStream _ssl;
     private readonly ILogger _log;
     private readonly SemaphoreSlim _write = new(1, 1);
-    private readonly ConcurrentDictionary<uint, TaskCompletionSource<ProtoMessage>> _pending = new();
+    private readonly Lock _pendingLock = new();
+    private readonly Dictionary<uint, TaskCompletionSource<ProtoMessage>> _pending = new();
     private readonly ConcurrentDictionary<uint, DemuxConnection> _connections = new();
     private readonly CancellationTokenSource _stop = new();
     private Task _reader = Task.CompletedTask;
     private int _nextId;
     private int _disposed;
+    private bool _closed;
 
     private Demux(TcpClient tcp, SslStream ssl, ILogger log)
     {
@@ -38,7 +40,7 @@ internal sealed class Demux : IAsyncDisposable
         _log = log;
     }
 
-    public bool Alive => !_stop.IsCancellationRequested && _tcp.Connected;
+    public bool Alive => !_stop.IsCancellationRequested && !Volatile.Read(ref _closed) && _tcp.Connected;
 
     /// <summary>Connects and signs in with a Ubisoft ticket.</summary>
     public static async Task<Demux> ConnectAsync(string ticket, ILogger log, CancellationToken ct)
@@ -94,7 +96,11 @@ internal sealed class Demux : IAsyncDisposable
     {
         var id = (uint)Interlocked.Increment(ref _nextId);
         var tcs = new TaskCompletionSource<ProtoMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pending[id] = tcs;
+        lock (_pendingLock)
+        {
+            if (_closed || _stop.IsCancellationRequested) throw new IOException("Demux connection is closed");
+            _pending[id] = tcs;
+        }
         try
         {
             await SendAsync(new ProtoWriter().Message(1, fill(new ProtoWriter().UInt(1, id))), ct);
@@ -102,8 +108,21 @@ internal sealed class Demux : IAsyncDisposable
         }
         finally
         {
-            _pending.TryRemove(id, out _);
+            lock (_pendingLock) _pending.Remove(id);
         }
+    }
+
+    private void ClosePending()
+    {
+        List<TaskCompletionSource<ProtoMessage>> pending;
+        lock (_pendingLock)
+        {
+            if (_closed) return;
+            _closed = true;
+            pending = [.. _pending.Values];
+            _pending.Clear();
+        }
+        foreach (var p in pending) p.TrySetException(new IOException("Demux connection closed"));
     }
 
     internal Task SendDataAsync(uint connection, byte[] framed, CancellationToken ct) =>
@@ -146,7 +165,7 @@ internal sealed class Demux : IAsyncDisposable
         finally
         {
             _stop.Cancel();
-            foreach (var p in _pending.Values) p.TrySetException(new IOException("Demux connection closed"));
+            ClosePending();
             foreach (var c in _connections.Values) c.Close();
         }
     }
@@ -155,7 +174,9 @@ internal sealed class Demux : IAsyncDisposable
     {
         if (downstream.Message(1) is { } rsp)
         {
-            if (_pending.TryGetValue((uint)rsp.UInt(1), out var tcs)) tcs.TrySetResult(rsp);
+            TaskCompletionSource<ProtoMessage>? tcs;
+            lock (_pendingLock) _pending.TryGetValue((uint)rsp.UInt(1), out tcs);
+            tcs?.TrySetResult(rsp);
             return;
         }
         if (downstream.Message(2) is not { } push) return;
@@ -182,6 +203,8 @@ internal sealed class Demux : IAsyncDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _stop.Cancel();
+        ClosePending();
+        foreach (var c in _connections.Values) c.Close();
         try
         {
             await _ssl.DisposeAsync();
@@ -209,16 +232,25 @@ internal sealed class Demux : IAsyncDisposable
 /// </summary>
 internal sealed class DemuxConnection
 {
-    private readonly Demux _demux;
-    private readonly ConcurrentDictionary<uint, TaskCompletionSource<ProtoMessage>> _pending = new();
+    private readonly Demux? _demux;
+    private readonly Func<uint, byte[], CancellationToken, Task>? _send;
+    private readonly Dictionary<uint, TaskCompletionSource<ProtoMessage>> _pending = new();
+    private readonly Lock _pendingLock = new();
     private readonly Lock _lock = new();
     private readonly MemoryStream _buffer = new();
     private int _nextId;
-    private volatile bool _closed;
+    private bool _closed;
 
     internal DemuxConnection(Demux demux, uint id, string service)
     {
         _demux = demux;
+        Id = id;
+        Service = service;
+    }
+
+    internal DemuxConnection(Func<uint, byte[], CancellationToken, Task> send, uint id, string service)
+    {
+        _send = send;
         Id = id;
         Service = service;
     }
@@ -229,18 +261,23 @@ internal sealed class DemuxConnection
     /// <summary>Sends a request; <paramref name="fill"/> adds its fields after request_id. Returns the Rsp.</summary>
     public async Task<ProtoMessage> RequestAsync(Func<ProtoWriter, ProtoWriter> fill, CancellationToken ct, TimeSpan? timeout = null)
     {
-        if (_closed) throw new IOException($"{Service} connection is closed");
         var id = (uint)Interlocked.Increment(ref _nextId);
         var tcs = new TaskCompletionSource<ProtoMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pending[id] = tcs;
+        lock (_pendingLock)
+        {
+            if (_closed) throw new IOException($"{Service} connection is closed");
+            _pending[id] = tcs;
+        }
         try
         {
-            await _demux.SendDataAsync(Id, new ProtoWriter().Message(1, fill(new ProtoWriter().UInt(1, id))).Framed(), ct);
+            var framed = new ProtoWriter().Message(1, fill(new ProtoWriter().UInt(1, id))).Framed();
+            if (_demux is not null) await _demux.SendDataAsync(Id, framed, ct);
+            else await _send!(Id, framed, ct);
             return await tcs.Task.WaitAsync(timeout ?? TimeSpan.FromSeconds(60), ct);
         }
         finally
         {
-            _pending.TryRemove(id, out _);
+            lock (_pendingLock) _pending.Remove(id);
         }
     }
 
@@ -272,14 +309,25 @@ internal sealed class DemuxConnection
             }
         }
         foreach (var m in done)
-            if (m.Message(1) is { } rsp && _pending.TryGetValue((uint)rsp.UInt(1), out var tcs))
-                tcs.TrySetResult(rsp);
+            if (m.Message(1) is { } rsp)
+            {
+                TaskCompletionSource<ProtoMessage>? tcs;
+                lock (_pendingLock) _pending.TryGetValue((uint)rsp.UInt(1), out tcs);
+                tcs?.TrySetResult(rsp);
+            }
         if (broken) Close();
     }
 
     internal void Close()
     {
-        _closed = true;
-        foreach (var p in _pending.Values) p.TrySetException(new IOException($"{Service} connection closed"));
+        List<TaskCompletionSource<ProtoMessage>> pending;
+        lock (_pendingLock)
+        {
+            if (_closed) return;
+            _closed = true;
+            pending = [.. _pending.Values];
+            _pending.Clear();
+        }
+        foreach (var p in pending) p.TrySetException(new IOException($"{Service} connection closed"));
     }
 }

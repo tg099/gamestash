@@ -163,4 +163,106 @@ public sealed class UbisoftTests
         Assert.Null(login.Session);
         Assert.Equal("2fa", login.TwoFactorTicket);
     }
+
+    [Fact]
+    public void Plan_includes_optional_language_chunks_when_language_is_chosen()
+    {
+        var optDe = Sha(0x50, 0x00);
+        var optPak = Sha(0x60, 0x00);
+        var manifest = UbisoftManifest.Parse(ManifestFile(new ProtoWriter()
+            .Message(4, Chunk(1, "", false, [], File("game.exe", Slice(Shared, 1000))))
+            .Message(4, Chunk(2, "de-DE", true, [], File("de_opt.forge", Slice(optDe, 250))))
+            .Message(4, Chunk(3, "", true, [], File("hd.forge", Slice(optPak, 5000))))
+            .String(20, "1.0").UInt(22, 3)
+            .Message(23, new ProtoWriter().String(1, "de-DE"))));
+
+        var title = new PlatformTitle("635", "Game", null, null, "ABC", [], null);
+        var plan = UbisoftPlatform.Plan(title, manifest, "h", "/uplaypc/downloads/635/manifests/ABC.manifest", new HashSet<uint> { 635 }, null);
+
+        // Optional language chunk IS included when its language is chosen, while non-language optional chunk stays excluded
+        Assert.Equal(1250, plan.Size);
+        Assert.Equal(2, plan.Items.Count);
+        Assert.Contains(plan.Items, i => i.Path.Contains("5000", StringComparison.Ordinal));
+        Assert.DoesNotContain(plan.Items, i => i.Path.Contains("6000", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SignUrlsAsync_preserves_host_batches_chunks_and_retries_after_drop()
+    {
+        // 1. ToSignedUrls keeps both PathAndQuery and Host
+        var rel = UbisoftPlatform.MapRelativeUris(635, [
+            "/uplaypc/downloads/635/slices_v3/d/4D6E0000",
+            "/uplaypc/downloads/635/slices_v3/i/92010000",
+        ]);
+        var signed = UbisoftPlatform.ToSignedUrls(rel, new Dictionary<string, string>
+        {
+            ["slices_v3/d/4D6E0000"] = "http://cdn-b.ubi.test/uplaypc/downloads/635/slices_v3/d/4D6E0000?sig=abc",
+            ["slices_v3/i/92010000"] = "https://cdn-c.ubi.test/uplaypc/downloads/635/slices_v3/i/92010000?sig=def",
+        });
+        Assert.Equal("cdn-b.ubi.test", signed["/uplaypc/downloads/635/slices_v3/d/4D6E0000"].Host);
+        Assert.Equal("/uplaypc/downloads/635/slices_v3/d/4D6E0000?sig=abc", signed["/uplaypc/downloads/635/slices_v3/d/4D6E0000"].PathAndQuery);
+        Assert.Equal("cdn-c.ubi.test", signed["/uplaypc/downloads/635/slices_v3/i/92010000"].Host);
+
+        // 2. SignChunkedAsync splits 90 paths into batches of <= 40 and retries once after UbiApiException / InvalidDataException / ObjectDisposedException
+        var paths = Enumerable.Range(0, 90).Select(i => $"slices_v3/a/{i:D4}").ToList();
+        var batchSizes = new List<int>();
+        var drops = 0;
+        var failedOnce = false;
+        var chunked = await UbisoftPlatform.SignChunkedAsync(paths, chunk =>
+        {
+            batchSizes.Add(chunk.Length);
+            if (!failedOnce && batchSizes.Count == 2)
+            {
+                failedOnce = true;
+                throw new InvalidDataException("stale connection");
+            }
+            return Task.FromResult(chunk.Select(p => (string?)$"http://cdn.test/{p}?ok=1").ToList());
+        }, _ =>
+        {
+            drops++;
+            return Task.CompletedTask;
+        }, CancellationToken.None);
+
+        Assert.Equal(90, chunked.Count);
+        Assert.Equal(1, drops);
+        Assert.Equal([40, 40, 40, 10], batchSizes);
+    }
+
+    [Fact]
+    public void PickBestUrl_prefers_healthy_http_urls_over_bad_hosts_and_https()
+    {
+        var bad = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "bad-http.cdn.test" };
+        var picked = UbisoftPlatform.PickBestUrl([
+            "https://good-https.cdn.test/a?1",
+            "http://bad-http.cdn.test/a?2",
+            "http://good-http.cdn.test/a?3",
+        ], bad.Contains);
+        Assert.Equal("http://good-http.cdn.test/a?3", picked);
+
+        // If only HTTPS healthy host exists while HTTP host is bad, healthy HTTPS wins
+        var pickedHttps = UbisoftPlatform.PickBestUrl([
+            "http://bad-http.cdn.test/a?2",
+            "https://good-https.cdn.test/a?1",
+        ], bad.Contains);
+        Assert.Equal("https://good-https.cdn.test/a?1", pickedHttps);
+    }
+
+    [Fact]
+    public async Task DemuxConnection_close_fails_concurrent_requests_without_hanging()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowSend = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var conn = new DemuxConnection(async (_, _, _) =>
+        {
+            started.TrySetResult();
+            await allowSend.Task;
+        }, 1, "download_service");
+
+        var reqTask = conn.RequestAsync(r => r.String(1, "test"), CancellationToken.None, TimeSpan.FromSeconds(30));
+        await started.Task;
+        conn.Close();
+        allowSend.TrySetResult();
+
+        await Assert.ThrowsAsync<IOException>(async () => await reqTask.WaitAsync(TimeSpan.FromSeconds(2)));
+    }
 }

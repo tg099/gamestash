@@ -226,4 +226,132 @@ public sealed class PlatformTests : IAsyncLifetime
         var missing = Assert.Single(diff.Missing);
         Assert.Equal("2", missing.Slices);
     }
+
+    [Fact]
+    public async Task Diff_adds_exact_item_size_without_floating_point_truncation()
+    {
+        // Make sure all slices 0..6 of a 7-slice item are cached and verify item.Size = 29 isn't truncated to 28 by (29.0 / 7 * 7)
+        var size = 7 * CacheStore.SliceSize;
+        var job = new PrefillJob("wargaming", "wargaming", "game1", "Exact", PrefillReason.Manual, 0, null, [],
+            [new PrefillItem(FakePlatform.Host, $"/file/{size}", size, "0-6")]);
+        var id = await _app.Service<IPrefillQueue>().EnqueueAsync(job, CancellationToken.None);
+        await _app.WaitFor(id, j => j.State == JobStates.Done);
+
+        var (state, missing) = _app.Service<PlatformLoader>().Diff("wargaming", new PlatformPlan("x", true,
+            [new PrefillItem(FakePlatform.Host, $"/file/{size}", 29, "0-6")], [FakePlatform.Host], [], [], 29));
+        Assert.Empty(missing);
+        Assert.Equal(29, state.Cached);
+        Assert.True(state.Complete);
+    }
+
+    [Fact]
+    public async Task Plan_catches_json_exception_as_platform_unreachable()
+    {
+        await Sync();
+        _platform.Files = [];
+        var store = _app.Service<PlatformStore>();
+        var loader = _app.Service<PlatformLoader>();
+        var row = store.Game("wargaming", "game1")!;
+
+        // Inject a platform that throws JsonException
+        var broken = new JsonThrowingPlatform();
+        var loaderWithBroken = new PlatformLoader(
+            [broken], store, _app.Service<PlanHistory>(), _app.Service<Gamestash.Data.Db>(),
+            _app.Service<CacheStore>(), _app.Service<IPrefillQueue>(), TimeProvider.System,
+            _app.Service<Microsoft.Extensions.Logging.ILogger<PlatformLoader>>());
+
+        var ex = await Assert.ThrowsAsync<Gamestash.Web.ApiException>(() => loaderWithBroken.PlanAsync(row, fresh: true, CancellationToken.None));
+        Assert.Equal("platform_unreachable", ex.Code);
+    }
+
+    private sealed class JsonThrowingPlatform : IGamePlatform
+    {
+        public string Service => "wargaming";
+        public IReadOnlyList<KeyValuePair<string, string>> Headers => [];
+        public Task<IReadOnlyList<PlatformTitle>> TitlesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<PlatformTitle>>([]);
+        public Task<PlatformPlan> PlanAsync(PlatformTitle title, IReadOnlyList<string>? choices, CancellationToken ct) =>
+            throw new System.Text.Json.JsonException("unexpected token");
+    }
+
+    [Fact]
+    public async Task Loaded_version_is_set_only_after_job_finishes_without_failures_else_schedules_backoff()
+    {
+        // Point to a missing file so the job fails (ItemsFailed > 0)
+        _platform.Files = [new(FakePlatform.Host, "/missing", 1000)];
+        await Sync();
+        var store = _app.Service<PlatformStore>();
+        store.SetFollow("wargaming", "game1", true);
+
+        var load = await (await _admin.Post("/api/platforms/wargaming/games/game1/load", new { follow = true })).Json();
+        var jobId = load.GetProperty("job").GetInt64();
+        // Immediately after enqueue, Loaded must NOT be set yet
+        Assert.Null(store.Game("wargaming", "game1")!.Loaded);
+
+        var finished = await _app.WaitFor(jobId, j => !JobStates.Open(j.State));
+        Assert.True(finished.ItemsFailed > 0 || finished.State == JobStates.Failed);
+        // Because ItemsFailed > 0 / Failed, Loaded must still be null and backoff retry must be scheduled
+        Assert.Null(store.Game("wargaming", "game1")!.Loaded);
+        Assert.True(_app.Service<PlatformWatcher>().HasPendingRetry("wargaming", "game1"));
+
+        // Now fix the file and load again: once Done with ItemsFailed == 0, Loaded IS set
+        _platform.Files = [new(FakePlatform.Host, "/file/2000", 2000)];
+        var okLoad = await (await _admin.Post("/api/platforms/wargaming/games/game1/load", new { follow = true })).Json();
+        var okJob = await _app.WaitFor(okLoad.GetProperty("job").GetInt64(), j => j.State == JobStates.Done);
+        Assert.Equal(0, okJob.ItemsFailed);
+        Assert.Equal("v1", store.Game("wargaming", "game1")!.Loaded);
+        Assert.False(_app.Service<PlatformWatcher>().HasPendingRetry("wargaming", "game1"));
+    }
+
+    [Fact]
+    public async Task Stages_preserve_install_reason_when_queuing_second_stage()
+    {
+        _platform.First = [new(FakePlatform.Host, "/file/1500", 1500)];
+        await Sync();
+        var store = _app.Service<PlatformStore>();
+        store.SetFollow("wargaming", "game1", true);
+        // Sync with Follow=true and Loaded=null queues Stage 1 with PrefillReason.Install
+        await Sync();
+        var queue = _app.Service<PrefillStore>();
+        var stage1 = queue.Open().Concat(queue.Finished(10)).Single(j => j.Reason == "install");
+        await _app.WaitFor(stage1.Id, j => j.State == JobStates.Done);
+
+        await _app.Service<PlatformWatcher>().RoundAsync(CancellationToken.None);
+        var stage2 = queue.Open().Concat(queue.Finished(10)).Single(j => j.Id != stage1.Id);
+        Assert.Equal("install", stage2.Reason);
+        await _app.WaitFor(stage2.Id, j => j.State == JobStates.Done);
+    }
+
+    [Fact]
+    public async Task Shared_groups_tidy_keeps_unplanned_sibling_games()
+    {
+        _platform.SharedGroups = true;
+        // Simulate game1 (planned, v1 -> v2) and sibling game2 (never planned, Groups == null) sharing Host
+        await Sync();
+        var store = _app.Service<PlatformStore>();
+        store.Ensure("wargaming", new PlatformTitle("game2", "Game Two", null, null, "v1", [], null));
+
+        // Cache /file/2500000 (v1 of game1) and /file/7000 (only PC-downloaded for game2)
+        await _app.Get(FakePlatform.Host, "/file/7000");
+        var first = await (await _admin.Post("/api/platforms/wargaming/games/game1/load", new { follow = true })).Json();
+        await _app.WaitFor(first.GetProperty("job").GetInt64(), j => j.State == JobStates.Done);
+
+        // Update game1 to v2 (drops /file/2500000, adds /file/4000). Re-ensure game2 so Sync didn't mark it gone;
+        // game2 was never planned (Groups == null), so Tidy must plan it, record its Groups, and protect /file/2500000!
+        _platform.Version = "v2";
+        _platform.Files = [new(FakePlatform.Host, "/file/3000", 3000), new(FakePlatform.Host, "/file/4000", 4000)];
+        await Sync();
+        var queue = _app.Service<PrefillStore>();
+        var update = queue.Finished(10).Concat(queue.Open()).Single(j => j.Reason == "update");
+        await _app.WaitFor(update.Id, j => j.State == JobStates.Done);
+        store.Ensure("wargaming", new PlatformTitle("game2", "Game Two", null, null, "v1", [], null));
+        _platform.Files = [new(FakePlatform.Host, "/file/2500000", 2_500_000), new(FakePlatform.Host, "/file/3000", 3000)];
+        using (var c = _app.Service<Gamestash.Data.Db>().Open())
+            Dapper.SqlMapper.Execute(c, "UPDATE cache_objects SET last_access = 0");
+
+        // Now Tidy plans unplanned game2, records its Groups, and keeps /file/2500000 (used by game2) and /file/7000
+        await Tidied();
+        Assert.NotEmpty(PlatformStore.GroupsOf(store.Game("wargaming", "game2")));
+        Assert.True(Cached("/file/2500000"));
+        Assert.True(Cached("/file/7000"));
+    }
 }

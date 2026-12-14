@@ -52,7 +52,7 @@ public sealed class UbisoftAccounts(Db db, TokenVault vault, UbisoftApi api, Tim
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password)) throw ApiException.BadRequest("input_invalid");
         var login = await Call(() => api.LoginAsync(email.Trim(), password, ct), ct);
-        if (login.Session is { } s) return new UbisoftLinkResult(Save(userId, s), null);
+        if (login.Session is { } s) return new UbisoftLinkResult(await SaveAsync(userId, s, ct), null);
         // the second factor: the ticket waits here (a few minutes) for the code
         foreach (var (k, v) in _pending)
             if (time.GetUtcNow() - v.At > TimeSpan.FromMinutes(10)) _pending.TryRemove(k, out _);
@@ -68,7 +68,7 @@ public sealed class UbisoftAccounts(Db db, TokenVault vault, UbisoftApi api, Tim
         if (digits.Length is < 4 or > 10) throw ApiException.BadRequest("ubisoft_code_invalid");
         var login = await Call(() => api.TwoFactorAsync(p.Ticket, digits, ct), ct, invalid: "ubisoft_code_invalid");
         _pending.TryRemove(pending, out _);
-        return Save(userId, login.Session ?? throw ApiException.BadRequest("ubisoft_code_invalid"));
+        return await SaveAsync(userId, login.Session ?? throw ApiException.BadRequest("ubisoft_code_invalid"), ct);
     }
 
     private static async Task<T> Call<T>(Func<Task<T>> f, CancellationToken ct, string invalid = "ubisoft_login_invalid")
@@ -87,22 +87,42 @@ public sealed class UbisoftAccounts(Db db, TokenVault vault, UbisoftApi api, Tim
         }
     }
 
-    private UbisoftAccount Save(long userId, UbiSession s)
+    private async Task<UbisoftAccount> SaveAsync(long userId, UbiSession s, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(s.RememberMe)) throw ApiException.Conflict("ubisoft_unreachable");
-        using var c = db.Open();
-        var id = c.ExecuteScalar<long>(
-            """
-            INSERT INTO ubisoft_accounts (user_id, profile_id, display_name, token, created_at)
-            VALUES (@userId, @ProfileId, @Name, @token, @now)
-            ON CONFLICT (profile_id) DO UPDATE SET user_id = excluded.user_id, display_name = excluded.display_name,
-                token = excluded.token, token_invalid = 0
-            RETURNING id
-            """,
-            new { userId, s.ProfileId, s.Name, token = vault.Protect(s.RememberMe), now = Now });
-        _sessions[id] = s;
-        log.LogInformation("Ubisoft account {Name} linked", s.Name);
-        return Get(id)!;
+        await _renew.WaitAsync(ct);
+        try
+        {
+            using var c = db.Open();
+            var id = c.ExecuteScalar<long>(
+                """
+                INSERT INTO ubisoft_accounts (user_id, profile_id, display_name, token, created_at)
+                VALUES (@userId, @ProfileId, @Name, @token, @now)
+                ON CONFLICT (profile_id) DO UPDATE SET user_id = excluded.user_id, display_name = excluded.display_name,
+                    token = excluded.token, token_invalid = 0
+                RETURNING id
+                """,
+                new { userId, s.ProfileId, s.Name, token = vault.Protect(s.RememberMe), now = Now });
+            _sessions[id] = s;
+            log.LogInformation("Ubisoft account {Name} linked", s.Name);
+            return Get(id)!;
+        }
+        finally
+        {
+            _renew.Release();
+        }
+    }
+
+    /// <summary>Drops the cached session ticket after a 401 so the next <see cref="SessionAsync"/> renews it.</summary>
+    public void Invalidate(long id, string? failedTicket = null)
+    {
+        if (failedTicket is null)
+        {
+            _sessions.TryRemove(id, out _);
+            return;
+        }
+        if (_sessions.TryGetValue(id, out var cur) && cur.Ticket == failedTicket)
+            _sessions.TryRemove(KeyValuePair.Create(id, cur));
     }
 
     public void Unlink(long id)

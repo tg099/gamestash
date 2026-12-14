@@ -1,5 +1,6 @@
 using Gamestash.Auth;
 using Gamestash.Platforms;
+using Gamestash.Prefill;
 using Gamestash.Web;
 
 namespace Gamestash.Blizzard;
@@ -10,6 +11,7 @@ public static class BlizzardFeature
     public static IServiceCollection AddBlizzard(this IServiceCollection services)
     {
         services.AddPlatform<BlizzardPlatform>(BlizzardPlatform.Key);
+        services.AddSingleton<ICdnHostPool>(sp => sp.GetRequiredService<BlizzardPlatform>());
         return services;
     }
 

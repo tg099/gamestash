@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using Dapper;
 using Gamestash.Data;
 using Gamestash.Platforms;
 using Gamestash.Prefill;
@@ -17,11 +18,15 @@ public sealed record BlizzardProduct(string Code, string Name, string? Page = nu
 /// and loads the byte ranges of the CDN archives a Battle.net client fetches for a fresh install, with
 /// the chosen languages, for Windows 64-bit.
 /// </summary>
-public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFactory http, CacheFiles files, PlatformStore store, ILogger<BlizzardPlatform> log) : IGamePlatform
+public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFactory http, CacheFiles files, PlatformStore store, Db db, ILogger<BlizzardPlatform> log,
+    IConfiguration? env = null, TimeProvider? time = null) : IGamePlatform, ICdnHostPool
 {
     public const string Key = "blizzard";
     private const string ProductsKey = "blizzard.products";
-    private const string Region = "eu";
+    private const string RegionKey = "blizzard.region";
+    private const string DefaultRegion = "eu";
+    private static readonly TimeSpan BadHostCooldown = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan MissingIndexTtl = TimeSpan.FromHours(6);
 
     public static readonly BlizzardProduct[] Known =
     [
@@ -45,6 +50,17 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
 
     private readonly ConcurrentDictionary<string, (DateTimeOffset At, VersionInfo Info)> _versions = new();
     private readonly ConcurrentDictionary<string, (DateTimeOffset At, string? Url)> _art = new();
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _badHosts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _missingIndexes = new(StringComparer.Ordinal);
+    private DateTimeOffset Now => (time ?? TimeProvider.System).GetUtcNow();
+
+    internal string Region => ValidRegion(settings.Get<string>(RegionKey)) ?? ValidRegion(env?["GAMESTASH_BLIZZARD_REGION"]) ?? DefaultRegion;
+
+    private static string? ValidRegion(string? value)
+    {
+        var r = value?.Trim().ToLowerInvariant();
+        return !string.IsNullOrEmpty(r) && r.Length <= 10 && r.All(char.IsAsciiLetterOrDigit) ? r : null;
+    }
 
     private sealed record VersionInfo(string BuildConfig, string CdnConfig, string? Name, string Path, IReadOnlyList<string> Hosts)
     {
@@ -151,49 +167,162 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
     /// <summary>The current build of a product and where its CDN files are.</summary>
     private async Task<VersionInfo> VersionAsync(string code, bool fresh, CancellationToken ct)
     {
-        if (!fresh && _versions.TryGetValue(code, out var known) && DateTimeOffset.UtcNow - known.At < TimeSpan.FromMinutes(10)) return known.Info;
-        var versions = Psv.Parse(await PatchAsync(code, "versions", ct));
-        var cdns = Psv.Parse(await PatchAsync(code, "cdns", ct));
-        var v = Pick(versions, "Region") ?? throw new InvalidDataException($"{code}: no versions");
-        var cdn = Pick(cdns, "Name") ?? throw new InvalidDataException($"{code}: no CDN");
-        var hosts = cdn.GetValueOrDefault("Hosts", "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var region = Region;
+        if (!fresh && _versions.TryGetValue(code, out var known) && Now - known.At < TimeSpan.FromMinutes(10)) return known.Info;
+        var versions = Psv.Parse(await PatchAsync(code, "versions", region, ct));
+        var cdns = Psv.Parse(await PatchAsync(code, "cdns", region, ct));
+        var v = Pick(versions, "Region", region, "BuildConfig", "CDNConfig") ?? throw new InvalidDataException($"{code}: no versions");
+        var cdn = Pick(cdns, "Name", region, "Path", "Hosts") ?? throw new InvalidDataException($"{code}: no CDN");
+        var hosts = cdn["Hosts"].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(h => h.ToLowerInvariant()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (hosts.Length == 0) throw new InvalidDataException($"{code}: no CDN hosts");
         var info = new VersionInfo(v["BuildConfig"], v["CDNConfig"], v.GetValueOrDefault("VersionsName"), cdn["Path"].Trim('/'), hosts);
-        _versions[code] = (DateTimeOffset.UtcNow, info);
+        _versions[code] = (Now, info);
         return info;
     }
 
-    private static Dictionary<string, string>? Pick(List<Dictionary<string, string>> rows, string column) =>
-        rows.FirstOrDefault(r => r.GetValueOrDefault(column) == Region) ?? rows.FirstOrDefault(r => r.GetValueOrDefault(column) == "us") ?? rows.FirstOrDefault();
+    internal static Dictionary<string, string>? Pick(List<Dictionary<string, string>> rows, string column, string region, params string[] required)
+    {
+        var valid = rows.Where(r => required.All(col => !string.IsNullOrWhiteSpace(r.GetValueOrDefault(col)))).ToList();
+        return valid.FirstOrDefault(r => string.Equals(r.GetValueOrDefault(column), region, StringComparison.OrdinalIgnoreCase))
+            ?? valid.FirstOrDefault(r => string.Equals(r.GetValueOrDefault(column), "us", StringComparison.OrdinalIgnoreCase))
+            ?? valid.FirstOrDefault();
+    }
 
     /// <summary>The version server's tables; the newer HTTPS one first, the classic one on port 1119 as fallback.</summary>
-    private async Task<string> PatchAsync(string code, string table, CancellationToken ct)
+    private async Task<string> PatchAsync(string code, string table, string region, CancellationToken ct)
     {
         var client = http.CreateClient(PlatformHttp.Name);
         try
         {
-            return await client.GetStringAsync($"https://{Region}.version.battle.net/v2/products/{code}/{table}", ct);
+            return await client.GetStringAsync($"https://{region}.version.battle.net/v2/products/{code}/{table}", ct);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UpstreamException && !ct.IsCancellationRequested)
         {
-            return await client.GetStringAsync($"http://{Region}.patch.battle.net:1119/{code}/{table}", ct);
+            return await client.GetStringAsync($"http://{region}.patch.battle.net:1119/{code}/{table}", ct);
         }
     }
 
     private static string DataPath(string path, string hash, string kind = "data") => $"/{path}/{kind}/{hash[..2]}/{hash[2..4]}/{hash}";
 
-    private Task<byte[]> GetAsync(VersionInfo v, string pathAndQuery, long max, CancellationToken ct) =>
-        files.GetAsync(Key, Key, v.Hosts[0], pathAndQuery, NoHeaders, max, ct);
+    public string? PickHost(string gameId, string defaultHost, IReadOnlySet<string> failedHosts)
+    {
+        var now = Now;
+        IEnumerable<string> candidates = _versions.TryGetValue(gameId, out var entry) ? [.. entry.Info.Hosts, defaultHost] : [defaultHost];
+        var available = candidates
+            .Where(h => !string.IsNullOrWhiteSpace(h))
+            .Select(h => h.ToLowerInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(h => !failedHosts.Contains(h))
+            .ToList();
+        if (available.Count == 0) return null;
+        return available.FirstOrDefault(h => !_badHosts.TryGetValue(h, out var until) || until <= now)
+            ?? available.OrderBy(h => _badHosts.TryGetValue(h, out var until) ? until : DateTimeOffset.MinValue).First();
+    }
+
+    public void ReportFailure(string host, int? statusCode)
+    {
+        if (string.IsNullOrWhiteSpace(host)) return;
+        // 404 may be file-specific; only deprioritize the host globally on connection/server/auth errors
+        if (statusCode is null or 401 or 403 or 408 or 429 or >= 500)
+            _badHosts[host.ToLowerInvariant()] = Now + BadHostCooldown;
+    }
+
+    private IEnumerable<string> OrderedHosts(VersionInfo v)
+    {
+        var now = Now;
+        var healthy = v.Hosts.Where(h => !_badHosts.TryGetValue(h, out var until) || until <= now);
+        var degraded = v.Hosts.Where(h => _badHosts.TryGetValue(h, out var until) && until > now)
+            .OrderBy(h => _badHosts.GetValueOrDefault(h));
+        return healthy.Concat(degraded);
+    }
+
+    private async Task<byte[]> GetAsync(VersionInfo v, string pathAndQuery, long max, CancellationToken ct)
+    {
+        Exception? last = null;
+        foreach (var host in OrderedHosts(v))
+        {
+            try
+            {
+                return await files.GetAsync(Key, Key, host, pathAndQuery, NoHeaders, max, ct);
+            }
+            catch (Exception e) when (e is CacheFileException or HttpRequestException or IOException or UpstreamException
+                                      || (e is TaskCanceledException && !ct.IsCancellationRequested))
+            {
+                last = e;
+                ReportFailure(host, (e as CacheFileException)?.Status);
+                log.LogDebug("Battle.net {Path} from {Host} failed: {Message}", pathAndQuery, host, e.Message);
+            }
+        }
+        throw last!;
+    }
+
+    private async Task<byte[]?> TryGetOptionalAsync(VersionInfo v, string pathAndQuery, long max, CancellationToken ct)
+    {
+        if (files.TryCached(Key, pathAndQuery, max) is { } cached) return cached;
+        try
+        {
+            return await GetAsync(v, pathAndQuery, max, ct);
+        }
+        catch (Exception e) when (e is CacheFileException or HttpRequestException or IOException or UpstreamException
+                                  || (e is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            log.LogDebug("Battle.net optional {Path} not read: {Message}", pathAndQuery, e.Message);
+            return null;
+        }
+    }
+
+    public async Task<IReadOnlyList<string>?> GroupsOfAsync(PlatformTitle title, CancellationToken ct)
+    {
+        var v = await VersionAsync(title.Id, fresh: false, ct);
+        return [CacheGroups.Of(Key, v.Hosts[0], DataPath(v.Path, v.BuildConfig, "config"))];
+    }
+
+    private bool IsKnownMissingIndex(string path) =>
+        _missingIndexes.TryGetValue(path, out var until) && until > Now;
+
+    private async Task<List<PrefillItem>> FilterMissingIndexesAsync(string gameId, VersionInfo v, List<PrefillItem> missingIndexes, CancellationToken ct)
+    {
+        if (missingIndexes.Count == 0 || missingIndexes.Count > 20) return missingIndexes;
+        if (store.Game(Key, gameId)?.StageJob is not { } stageJobId) return missingIndexes;
+        using var c = db.Open();
+        var job = c.QuerySingleOrDefault<(string State, long ItemsDone, long ItemsFailed)>(
+            "SELECT state, items_done, items_failed FROM prefill_jobs WHERE id = @stageJobId",
+            new { stageJobId });
+        if (job.State != JobStates.Done || job.ItemsFailed <= 0) return missingIndexes;
+
+        // Stage 1 finished with partial index failures: probe the few remaining indexes directly across CDN hosts.
+        // Indexes that return 404/410 on all mirrors are marked missing so Stage 2 isn't blocked forever;
+        // transient errors stay in stillMissing for Stage 1 retry.
+        var stillMissing = new List<PrefillItem>();
+        var now = Now;
+        foreach (var idx in missingIndexes)
+        {
+            if (files.TryCached(Key, idx.Path, 64 << 20) is not null) continue;
+            try
+            {
+                await GetAsync(v, idx.Path, 64 << 20, ct);
+            }
+            catch (CacheFileException e) when (e.Status is 404 or 410)
+            {
+                _missingIndexes[idx.Path] = now + MissingIndexTtl;
+            }
+            catch (Exception e) when (e is CacheFileException or HttpRequestException or IOException or UpstreamException
+                                      || (e is TaskCanceledException && !ct.IsCancellationRequested))
+            {
+                stillMissing.Add(idx);
+            }
+        }
+        return stillMissing;
+    }
 
     public async Task<PlatformPlan> PlanAsync(PlatformTitle title, IReadOnlyList<string>? choices, CancellationToken ct)
     {
         var v = await VersionAsync(title.Id, fresh: false, ct);
-        var host = v.Hosts[0];
-        var group = "/" + v.Path;
         var build = TactConfig.Parse(System.Text.Encoding.UTF8.GetString(await GetAsync(v, DataPath(v.Path, v.BuildConfig, "config"), 1 << 20, ct)));
         var cdn = TactConfig.Parse(System.Text.Encoding.UTF8.GetString(await GetAsync(v, DataPath(v.Path, v.CdnConfig, "config"), 8 << 20, ct)));
         var downloadKey = build.EKey("download") ?? throw new InvalidDataException($"{title.Id}: build has no download manifest");
         var manifest = DownloadManifest.Parse(Blte.Decode(await GetAsync(v, DataPath(v.Path, downloadKey), 1L << 30, ct)));
+        var host = PickHost(title.Id, v.Hosts[0], new HashSet<string>()) ?? v.Hosts[0];
 
         var locales = manifest.Locales();
         var available = locales.Select(l => l.Locale).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -203,7 +332,7 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
         var options = locales.OrderBy(l => l.Locale, StringComparer.Ordinal)
             .Select(l => new PlanOption(l.Locale, l.Locale, l.Size, defaults.Contains(l.Locale))).ToList();
 
-        var selected = manifest.Select(chosen);
+        var selected = manifest.Select(chosen, region: Region.ToUpperInvariant());
         var wanted = new Dictionary<UInt128, long>();
         foreach (var i in selected) wanted.TryAdd(manifest.Entries[i].EKey, manifest.Entries[i].Size);
         var size = wanted.Values.Sum();
@@ -221,17 +350,20 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
         var indexSizes = cdn["archives-index-size"];
         var indexes = archives.Select((a, i) => new PrefillItem(host, DataPath(v.Path, a) + ".index",
             i < indexSizes.Count && long.TryParse(indexSizes[i], out var s) ? s : 0)).ToList();
-        // the index of loose files: the client wants it, the plan doesn't need it
-        if (cdn.First("file-index") is { } fi)
-            meta.Add(new PrefillItem(host, DataPath(v.Path, fi) + ".index", long.TryParse(cdn.First("file-index-size"), out var fs) ? fs : 0));
+        var fileIndexPath = cdn.First("file-index") is { } fi ? DataPath(v.Path, fi) + ".index" : null;
+        if (fileIndexPath is not null)
+            meta.Add(new PrefillItem(host, fileIndexPath, long.TryParse(cdn.First("file-index-size"), out var fs) ? fs : 0));
 
-        var missingIndexes = indexes.Where(x => files.TryCached(Key, x.Path, 64 << 20) is null).ToList();
+        var missingIndexes = indexes.Where(x => files.TryCached(Key, x.Path, 64 << 20) is null && !IsKnownMissingIndex(x.Path)).ToList();
+        missingIndexes = await FilterMissingIndexesAsync(title.Id, v, missingIndexes, ct);
         var parts = new List<PlanPart> { new(title.Name, size) };
         if (missingIndexes.Count > 0)
         {
+            var stageItems = meta.Concat(missingIndexes).ToList();
+            var stageGroups = stageItems.Select(i => CacheGroups.Of(Key, i.Host, CacheFiles.UriOf(i.Path))).Distinct(StringComparer.Ordinal).ToList();
             // the ranges can only be worked out from the indexes: those come first
             log.LogInformation("Battle.net {Product}: {Count} archive indexes to load first", title.Id, missingIndexes.Count);
-            return new PlatformPlan(title.Version, false, [.. meta, .. missingIndexes], [group], options, parts, size);
+            return new PlatformPlan(title.Version, false, stageItems, stageGroups, options, parts, size);
         }
 
         // which archive holds each wanted file, and where
@@ -240,25 +372,74 @@ public sealed partial class BlizzardPlatform(Settings settings, IHttpClientFacto
         var keys = wanted.Keys.ToHashSet();
         for (var a = 0; a < archives.Count; a++)
         {
-            var data = files.TryCached(Key, DataPath(v.Path, archives[a]) + ".index", 64 << 20)!;
+            if (files.TryCached(Key, DataPath(v.Path, archives[a]) + ".index", 64 << 20) is not { } data) continue;
             var archive = a;
             ArchiveIndex.Find(data, keys, (key, offset, length) =>
             {
                 if (!inArchive.Add(key)) return;
                 if (!slices.TryGetValue(archive, out var set)) slices[archive] = set = [];
                 for (var idx = offset / CacheStore.SliceSize; idx <= (offset + Math.Max(1, length) - 1) / CacheStore.SliceSize; idx++) set.Add(idx);
-            });
+            }, manifest.KeySize);
         }
+
+        // For keySize < 16, loose unarchived files need their full 16-byte EKey from file-index (or encoding fallback).
+        Dictionary<UInt128, UInt128>? resolvedLoose = null;
+        if (manifest.KeySize < 16)
+        {
+            var unresolved = wanted.Keys.Where(k => !inArchive.Contains(k)).ToHashSet();
+            if (unresolved.Count > 0)
+            {
+                resolvedLoose = new Dictionary<UInt128, UInt128>();
+                if (fileIndexPath is not null && await TryGetOptionalAsync(v, fileIndexPath, 64 << 20, ct) is { } fiData)
+                {
+                    try
+                    {
+                        ArchiveIndex.Find(fiData, unresolved, (masked, full, _, _) => resolvedLoose.TryAdd(masked, full), manifest.KeySize);
+                    }
+                    catch (InvalidDataException e)
+                    {
+                        log.LogDebug("Battle.net file-index for {Product} unreadable: {Message}", title.Id, e.Message);
+                    }
+                }
+                if (resolvedLoose.Count < unresolved.Count && build.EKey("encoding") is { } encKey)
+                {
+                    var still = unresolved.Where(k => !resolvedLoose.ContainsKey(k)).ToHashSet();
+                    if (still.Count > 0 && await TryGetOptionalAsync(v, DataPath(v.Path, encKey), 512 << 20, ct) is { } encRaw)
+                    {
+                        try
+                        {
+                            var encDecoded = Blte.Decode(encRaw);
+                            foreach (var (masked, full) in EncodingTable.FindEKeys(encDecoded, still, manifest.KeySize))
+                                resolvedLoose.TryAdd(masked, full);
+                        }
+                        catch (InvalidDataException e)
+                        {
+                            log.LogDebug("Battle.net encoding table for {Product} unreadable: {Message}", title.Id, e.Message);
+                        }
+                    }
+                }
+            }
+        }
+
         var items = new List<PrefillItem>(meta.Count + indexes.Count + slices.Count);
         items.AddRange(meta);
-        items.AddRange(indexes);
+        items.AddRange(indexes.Where(x => !IsKnownMissingIndex(x.Path)));
         foreach (var (a, set) in slices)
             items.Add(new PrefillItem(host, DataPath(v.Path, archives[a]), set.Count * (long)CacheStore.SliceSize, SliceSpec.Format(set)));
-        // not in any archive: a loose file under its own key
+        // not in any archive: a loose file under its full 16-byte key
         foreach (var (key, length) in wanted)
-            if (!inArchive.Contains(key)) items.Add(new PrefillItem(host, DataPath(v.Path, Hex(key)), length));
+        {
+            if (inArchive.Contains(key)) continue;
+            if (manifest.KeySize >= 16)
+                items.Add(new PrefillItem(host, DataPath(v.Path, Hex(key)), length));
+            else if (resolvedLoose is not null && resolvedLoose.TryGetValue(key, out var fullKey))
+                items.Add(new PrefillItem(host, DataPath(v.Path, Hex(fullKey)), length));
+            else
+                log.LogDebug("Battle.net {Product}: loose key {Key} could not be resolved to 16 bytes", title.Id, Hex(key));
+        }
+        var groups = items.Select(i => CacheGroups.Of(Key, i.Host, CacheFiles.UriOf(i.Path))).Distinct(StringComparer.Ordinal).ToList();
         // the part shows what loading costs (whole slices of the archives), the same number as the game's size
-        return new PlatformPlan(title.Version, true, items, [group], options, [new PlanPart(title.Name, items.Sum(i => i.Size))], size);
+        return new PlatformPlan(title.Version, true, items, groups, options, [new PlanPart(title.Name, items.Sum(i => i.Size))], size);
     }
 
     private static string Hex(UInt128 key)

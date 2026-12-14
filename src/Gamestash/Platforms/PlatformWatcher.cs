@@ -32,12 +32,48 @@ public sealed class PlatformWatcher : BackgroundService
         this.jobs = jobs;
         this.time = time;
         this.log = log;
-        // a download went through: the game's numbers are counted again at once
-        queue.JobFinished += job =>
-        {
-            if (loader.All.Any(p => p.Service == job.Service)) _ = Task.Run(() => RecountAsync(job.Service, job.GameId));
-        };
+        // a download went through: update loaded state / retry backoff, and recount the game's numbers
+        queue.JobFinished += OnJobFinished;
     }
+
+    private void OnJobFinished(FinishedJob job)
+    {
+        if (!loader.All.Any(p => p.Service == job.Service)) return;
+        HandleJobFinished(job);
+        _ = Task.Run(() => RecountAsync(job.Service, job.GameId));
+    }
+
+    internal void HandleJobFinished(FinishedJob job)
+    {
+        var row = store.Game(job.Service, job.GameId);
+        if (row is null) return;
+        if (row.StageJob == job.Id) return;
+        var version = loader.TakeJobVersion(job.Id);
+        if (row.LastJob is { } last && last != job.Id) return;
+        var key = (job.Service, job.GameId);
+        if (job.State == JobStates.Done && job.ItemsFailed == 0)
+        {
+            var loadedVersion = !string.IsNullOrEmpty(version) ? version : row.Version;
+            if (!string.IsNullOrEmpty(loadedVersion)) store.SetLoaded(job.Service, job.GameId, loadedVersion);
+            _retries.TryRemove(key, out _);
+            _retryCounts.TryRemove(key, out _);
+            return;
+        }
+        if (row.Follow && !row.Gone && row.StageJob is null)
+            ScheduleRetry(job.Service, job.GameId, row.Version ?? "", ParseReason(job.Reason));
+    }
+
+    private void ScheduleRetry(string service, string gameId, string version, PrefillReason reason)
+    {
+        var key = (service, gameId);
+        var attempt = _retryCounts.AddOrUpdate(key, (version, 1), (_, prev) =>
+            prev.Version == version ? (version, prev.Attempts + 1) : (version, 1)).Attempts;
+        if (attempt > MaxRetries) return;
+        var delay = TimeSpan.FromMinutes(Math.Min(30, 1 << Math.Min(attempt - 1, 5)));
+        _retries[key] = new RetryEntry(version, time.GetUtcNow() + delay, reason);
+    }
+
+    internal bool HasPendingRetry(string service, string gameId) => _retries.ContainsKey((service, gameId));
 
     private async Task RecountAsync(string service, string id)
     {
@@ -70,9 +106,13 @@ public sealed class PlatformWatcher : BackgroundService
             if (loader.Recount(row)) _counted[key] = (bytes, now);
         }
     }
+    private const int MaxRetries = 5;
+    private sealed record RetryEntry(string Version, DateTimeOffset RetryAt, PrefillReason Reason);
     private readonly ConcurrentDictionary<string, PlatformStatus> _status = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _due = new();
     private readonly ConcurrentDictionary<(string, string), int> _stages = new();
+    private readonly ConcurrentDictionary<(string, string), RetryEntry> _retries = new();
+    private readonly ConcurrentDictionary<(string, string), (string Version, int Attempts)> _retryCounts = new();
     private readonly SemaphoreSlim _round = new(1, 1);
 
     public PlatformStatus StatusOf(string service) => _status.GetValueOrDefault(service) ?? new PlatformStatus(null, null);
@@ -126,6 +166,7 @@ public sealed class PlatformWatcher : BackgroundService
                         await SyncAsync(p, ct);
                     }
                     await StagesAsync(p.Service, ct);
+                    await RetryFailedAsync(p.Service, now, ct);
                     RecountGrown(p.Service);
                 }
                 catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -163,6 +204,15 @@ public sealed class PlatformWatcher : BackgroundService
         {
             if (string.IsNullOrEmpty(row.Version) || row.Version == row.Loaded) continue;
             if (PlatformStore.PendingOf(row) is { } pending && pending.Version == row.Version) continue;
+            var key = (p.Service, row.GameId);
+            if (_retries.TryGetValue(key, out var retry))
+            {
+                if (retry.Version == row.Version) continue;
+                _retries.TryRemove(key, out _);
+                _retryCounts.TryRemove(key, out _);
+            }
+            if (row.LastJob is { } lj && jobs.Get(lj) is { } lastJob && JobStates.Open(lastJob.State)
+                && loader.JobVersion(lj) == row.Version) continue;
             await ApplyRuleAsync(row, ct);
         }
     }
@@ -224,6 +274,38 @@ public sealed class PlatformWatcher : BackgroundService
         _ => UpdateAction.Skip,
     };
 
+    private async Task RetryFailedAsync(string service, DateTimeOffset now, CancellationToken ct)
+    {
+        foreach (var (key, entry) in _retries)
+        {
+            if (key.Item1 != service || now < entry.RetryAt) continue;
+            if (!_retries.TryRemove(KeyValuePair.Create(key, entry))) continue;
+            var row = store.Game(service, key.Item2);
+            if (row is null || !row.Follow || row.Gone || row.StageJob is not null) continue;
+            if (string.IsNullOrEmpty(row.Version) || row.Version == row.Loaded) continue;
+            if (row.LastJob is { } lj && jobs.Get(lj) is { } lastJob && JobStates.Open(lastJob.State)) continue;
+            try
+            {
+                await loader.LoadAsync(service, key.Item2, entry.Reason, null, ct);
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                log.LogInformation("{Service} {Game}: retry postponed: {Message}", service, key.Item2, e is ApiException a ? a.Code : e.Message);
+                ScheduleRetry(service, key.Item2, row.Version, entry.Reason);
+            }
+        }
+    }
+
+    private static PrefillReason ParseReason(string reason) => reason.ToLowerInvariant() switch
+    {
+        "update" => PrefillReason.Update,
+        "install" => PrefillReason.Install,
+        "preload" => PrefillReason.Preload,
+        "purchase" => PrefillReason.Purchase,
+        "request" => PrefillReason.Request,
+        _ => PrefillReason.Manual,
+    };
+
     /// <summary>Games whose index files were loaded first: once that job is through, plan again and load the rest.</summary>
     private async Task StagesAsync(string service, CancellationToken ct)
     {
@@ -233,16 +315,18 @@ public sealed class PlatformWatcher : BackgroundService
             if (job is not null && job.State is "waiting" or "running" or "paused") continue;
             var key = (service, row.GameId);
             var round = _stages.AddOrUpdate(key, 1, (_, n) => n + 1);
-            if (job is null || job.State == "cancelled" || round > 3)
+            if (job is null || job.State is JobStates.Cancelled or JobStates.Failed || round > 3)
             {
-                // cancelled by someone, or the index files keep failing: stop here
+                // cancelled by someone, failed completely, or the index files keep failing: stop here
                 store.SetStage(service, row.GameId, null);
                 _stages.TryRemove(key, out _);
+                if (job?.State == JobStates.Failed && row.Follow && !row.Gone && !string.IsNullOrEmpty(row.Version))
+                    ScheduleRetry(service, row.GameId, row.Version, ParseReason(job.Reason));
                 continue;
             }
             try
             {
-                var (_, staged) = await loader.LoadAsync(service, row.GameId, job.Reason == "update" ? PrefillReason.Update : PrefillReason.Manual, job.RequestedBy, ct);
+                var (_, staged) = await loader.LoadAsync(service, row.GameId, ParseReason(job.Reason), job.RequestedBy, ct);
                 if (!staged) _stages.TryRemove(key, out _);
             }
             catch (ApiException e)

@@ -160,6 +160,35 @@ public sealed class EpicManifestTests
     [InlineData(" 0123456789abcdef0123456789abcdef ", "0123456789abcdef0123456789abcdef")]
     [InlineData("nonsense", null)]
     public void The_code_is_found_in_what_people_paste(string input, string? code) => Assert.Equal(code, EpicAccounts.CodeFrom(input));
+
+    [Fact]
+    public void GroupOf_uses_unreals_non_reflected_crc32()
+    {
+        // Standard CRC-32/BZIP2 (Unreal FCrc::MemCrc_DEPRECATED) check value for "123456789"
+        Assert.Equal(0xFC891918u, EpicManifest.MemCrc32("123456789"u8));
+
+        const string guid = "112233445566778899AABBCCDDEEFF00";
+        Span<byte> raw = stackalloc byte[16];
+        for (var i = 0; i < 4; i++)
+            BinaryPrimitives.WriteUInt32LittleEndian(raw[(i * 4)..], Convert.ToUInt32(guid.Substring(i * 8, 8), 16));
+        var expected = (byte)(EpicManifest.MemCrc32(raw) % 100);
+        Assert.Equal(expected, EpicManifest.GroupOf(guid));
+    }
+
+    [Fact]
+    public void A_json_manifest_without_chunk_filesize_list_is_read()
+    {
+        const string guid = "0123456789ABCDEF0123456789ABCDEF";
+        var json = $$"""
+        {"ManifestFileVersion":"013000000000","AppNameString":"Old","BuildVersionString":"1.0",
+         "ChunkHashList":{"{{guid}}":"016000000000000000000000"},
+         "FileManifestList":[{"Filename":"a.bin","FileChunkParts":[{"Guid":"{{guid}}","Offset":"000000000000","Size":"232003000000"}],"InstallTags":[]}]}
+        """;
+        var m = EpicManifest.Parse(Encoding.UTF8.GetBytes(json));
+        var c = Assert.Single(m.ChunksFor(null));
+        Assert.Equal(0, c.FileSize);
+        Assert.Equal(EpicManifest.GroupOf(guid), c.Group);
+    }
 }
 
 public sealed class TactTests
@@ -251,6 +280,102 @@ public sealed class TactTests
         Assert.Equal(90, c.ESize("download-size"));
         var rows = Psv.Parse("Region!STRING:0|BuildConfig!HEX:16\n## seqn = 5\neu|abc\nus|def\n");
         Assert.Equal("abc", rows.Single(r => r["Region"] == "eu")["BuildConfig"]);
+    }
+
+    [Fact]
+    public void Nine_byte_ekeys_match_sixteen_byte_archive_indexes_via_masking()
+    {
+        var d = new MemoryStream();
+        d.Write("DL"u8);
+        d.Write([1, 9, 0, 0, 0, 0, 2, 0, 0]);
+        byte[] prefixA = [0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x11, 0x22, 0x33];
+        byte[] prefixB = [0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90];
+        d.Write(prefixA);
+        d.Write([0, 0, 0, 0, 100, 0]);
+        d.Write(prefixB);
+        d.Write([0, 0, 0, 0, 200, 0]);
+
+        var dl = DownloadManifest.Parse(d.ToArray());
+        Assert.Equal((byte)9, dl.KeySize);
+
+        var index = new byte[4096 + 16 + 8 + 28];
+        byte[] fullA = [.. prefixA, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA];
+        fullA.CopyTo(index, 0);
+        BinaryPrimitives.WriteUInt32BigEndian(index.AsSpan(16), 100);
+        BinaryPrimitives.WriteUInt32BigEndian(index.AsSpan(20), 4096);
+        var f = index.AsSpan(index.Length - 28 + 8);
+        f[0] = 1; f[3] = 4; f[4] = 4; f[5] = 4; f[6] = 16; f[7] = 8;
+        BinaryPrimitives.WriteUInt32LittleEndian(f[8..], 1);
+
+        var wanted = dl.Entries.Select(e => e.EKey).ToHashSet();
+        var archived = new List<(UInt128 Masked, UInt128 Full, long Offset, long Size)>();
+        ArchiveIndex.Find(index, wanted, (masked, full, off, sz) => archived.Add((masked, full, off, sz)), dl.KeySize);
+
+        var hit = Assert.Single(archived);
+        Assert.Equal(dl.Entries[0].EKey, hit.Masked);
+        Assert.Equal(BinaryPrimitives.ReadUInt128BigEndian(fullA), hit.Full);
+        Assert.Equal(4096, hit.Offset);
+        Assert.Equal(100, hit.Size);
+    }
+
+    [Fact]
+    public void Archive_index_supports_dynamic_key_size_and_checksum_size()
+    {
+        const int cs = 4;
+        const int keySize = 9;
+        var index = new byte[4096 + keySize + cs + (cs * 2 + 12)];
+        byte[] key9 = [0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0, 0x11];
+        key9.CopyTo(index, 0);
+        BinaryPrimitives.WriteUInt32BigEndian(index.AsSpan(keySize), 555);
+        var f = index.AsSpan(index.Length - (cs + 12));
+        f[0] = 1; f[3] = 4; f[4] = 0; f[5] = 4; f[6] = keySize; f[7] = cs;
+        BinaryPrimitives.WriteUInt32LittleEndian(f[8..], 1);
+
+        Span<byte> buf = stackalloc byte[16];
+        key9.CopyTo(buf);
+        var masked = BinaryPrimitives.ReadUInt128BigEndian(buf);
+        var hits = new List<(UInt128 Key, long Offset, long Size)>();
+        ArchiveIndex.Find(index, new HashSet<UInt128> { masked }, (k, o, s) => hits.Add((k, o, s)), keySize);
+
+        Assert.Equal([(masked, 0L, 555L)], hits);
+    }
+
+    [Fact]
+    public void Encoding_table_resolves_truncated_ekeys_to_full_sixteen_byte_keys()
+    {
+        var data = new byte[22 + 32 + 1024];
+        data[0] = (byte)'E';
+        data[1] = (byte)'N';
+        data[2] = 1;
+        data[3] = 16;
+        data[4] = 16;
+        BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(5), 1);
+        BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(7), 1);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(9), 1);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(13), 0);
+        BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(18), 0);
+
+        var page = data.AsSpan(22 + 32);
+        page[0] = 1;
+        byte[] fullEKey = [0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02, 0x03, 0x04, 0x05, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x99];
+        fullEKey.CopyTo(page.Slice(1 + 5 + 16));
+
+        Span<byte> maskedBuf = stackalloc byte[16];
+        fullEKey.AsSpan(0, 9).CopyTo(maskedBuf);
+        var masked = BinaryPrimitives.ReadUInt128BigEndian(maskedBuf);
+
+        var resolved = EncodingTable.FindEKeys(data, new HashSet<UInt128> { masked }, 9);
+        Assert.Equal(BinaryPrimitives.ReadUInt128BigEndian(fullEKey), resolved[masked]);
+    }
+
+    [Fact]
+    public void Blizzard_pick_skips_rows_with_empty_required_fields_and_respects_region()
+    {
+        var rows = Psv.Parse("Region!STRING:0|BuildConfig!HEX:16|CDNConfig!HEX:16\neu||\nus|aaa|bbb\nkr|ccc|ddd\n");
+        var pickedEu = BlizzardPlatform.Pick(rows, "Region", "eu", "BuildConfig", "CDNConfig");
+        Assert.Equal("us", pickedEu!["Region"]);
+        var pickedKr = BlizzardPlatform.Pick(rows, "Region", "kr", "BuildConfig", "CDNConfig");
+        Assert.Equal("kr", pickedKr!["Region"]);
     }
 }
 

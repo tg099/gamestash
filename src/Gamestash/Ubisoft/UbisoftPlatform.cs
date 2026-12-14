@@ -26,13 +26,17 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
     /// <param name="OwnedBy">per account, every product it owns (for DLC chunks)</param>
     private sealed record Owned(uint ProductId, string Manifest, List<UbisoftAccount> Accounts, Dictionary<long, HashSet<uint>> OwnedBy);
 
+    private const int SignBatchSize = 40;
+    private static readonly TimeSpan BadHostCooldown = TimeSpan.FromMinutes(2);
+
     private volatile Dictionary<string, Owned> _owned = [];
     private readonly ConcurrentDictionary<uint, (DateTimeOffset At, UbisoftConfig Config)> _configs = new();
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _badHosts = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _sign = new(1, 1);
     private Signing? _signing;
 
     /// <summary>An open download_service connection for one game, reused while its token holds.</summary>
-    private sealed record Signing(uint ProductId, Demux Demux, DemuxConnection Download, DateTimeOffset Expires);
+    private sealed record Signing(uint ProductId, long AccountId, string Ticket, Demux Demux, DemuxConnection Download, DateTimeOffset Expires);
 
     public string Service => Key;
 
@@ -49,21 +53,33 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
         foreach (var a in linked.Where(a => !a.TokenInvalid))
         {
             if (await accounts.SessionAsync(a, ct) is not { } s) continue;
-            Demux demux;
-            try
+            Demux? demux = null;
+            for (var attempt = 0; attempt < 2; attempt++)
             {
-                demux = await Demux.ConnectAsync(s.Ticket, log, ct);
+                try
+                {
+                    demux = await Demux.ConnectAsync(s.Ticket, log, ct);
+                    break;
+                }
+                catch (UbiApiException e) when (e.StatusCode is System.Net.HttpStatusCode.Unauthorized)
+                {
+                    accounts.Invalidate(a.Id, s.Ticket);
+                    if (attempt == 0 && await accounts.SessionAsync(a, ct) is { } fresh)
+                    {
+                        s = fresh;
+                        continue;
+                    }
+                    // this account's ticket is refused (or it is banned): the others are still read
+                    log.LogInformation("Ubisoft account {Name}: {Message}", a.DisplayName, e.Message);
+                    demux = null;
+                    break;
+                }
+                catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
+                {
+                    throw new HttpRequestException($"Ubisoft not reached: {e.Message}", e);
+                }
             }
-            catch (UbiApiException e) when (e.StatusCode is System.Net.HttpStatusCode.Unauthorized)
-            {
-                // this account's ticket is refused (or it is banned): the others are still read
-                log.LogInformation("Ubisoft account {Name}: {Message}", a.DisplayName, e.Message);
-                continue;
-            }
-            catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
-            {
-                throw new HttpRequestException($"Ubisoft not reached: {e.Message}", e);
-            }
+            if (demux is null) continue;
             await using var _ = demux;
             List<ProtoMessage> games;
             DemuxConnection ownership;
@@ -110,7 +126,7 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
 
     /// <summary>Demux not reached or gone mid-way; to the rest of Gamestash that is the platform being unreachable.</summary>
     private static bool IsNetwork(Exception e) =>
-        e is IOException or TimeoutException or System.Net.Sockets.SocketException or System.Security.Authentication.AuthenticationException;
+        e is IOException or TimeoutException or ObjectDisposedException or System.Net.Sockets.SocketException or System.Security.Authentication.AuthenticationException;
 
     /// <summary>ownership_service Initialize: every product the account has.</summary>
     private static async Task<List<ProtoMessage>> OwnedGamesAsync(DemuxConnection ownership, UbiSession s, CancellationToken ct)
@@ -182,7 +198,7 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
         {
             if (!Owned(c)) continue;
             if (c.Language.Length > 0 && !chosen.Contains(c.Language)) continue;
-            if (c.Optional && !chosen.Contains(Optional)) continue;
+            if (c.Optional && c.Language.Length == 0 && !chosen.Contains(Optional)) continue;
             foreach (var f in c.Files)
                 foreach (var s in f.Slices)
                 {
@@ -201,11 +217,22 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
     }
 
     // ------------------------------------------------------------------ signed addresses
-    public async Task<IReadOnlyDictionary<string, string>> SignAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<string, string>> SignAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct) =>
+        (await SignUrlsAsync(gameId, uris, ct)).ToDictionary(kv => kv.Key, kv => kv.Value.PathAndQuery, StringComparer.Ordinal);
+
+    public async Task<IReadOnlyDictionary<string, SignedUrl>> SignUrlsAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct)
     {
+        if (uris.Count == 0) return new Dictionary<string, SignedUrl>();
         if (!_owned.ContainsKey(gameId)) await TitlesAsync(ct);
         if (!_owned.TryGetValue(gameId, out var o)) throw new IOException($"Ubisoft game {gameId} isn't in any linked library");
-        var marker = $"/{o.ProductId}/";
+        var relative = MapRelativeUris(o.ProductId, uris);
+        var signed = await SignAsync(o, [.. relative.Keys], ct);
+        return ToSignedUrls(relative, signed, log);
+    }
+
+    internal static Dictionary<string, string> MapRelativeUris(uint productId, IEnumerable<string> uris)
+    {
+        var marker = $"/{productId}/";
         var relative = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var uri in uris)
         {
@@ -215,59 +242,119 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
             else if (uri.IndexOf(marker, StringComparison.Ordinal) is var i and >= 0)
                 relative[uri[(i + marker.Length)..]] = uri;
         }
-        var signed = await SignAsync(o, [.. relative.Keys], ct);
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        return relative;
+    }
+
+    internal static Dictionary<string, SignedUrl> ToSignedUrls(IReadOnlyDictionary<string, string> relative, IReadOnlyDictionary<string, string> signed, ILogger? log = null)
+    {
+        var result = new Dictionary<string, SignedUrl>(StringComparer.Ordinal);
         foreach (var (rel, url) in signed)
             if (relative.TryGetValue(rel, out var uri) && Uri.TryCreate(url, UriKind.Absolute, out var u))
             {
-                if (u.AbsolutePath != uri) log.LogDebug("Ubisoft signed {Uri} as {Path}", uri, u.AbsolutePath);
-                result[uri] = u.PathAndQuery;
+                if (u.AbsolutePath != uri) log?.LogDebug("Ubisoft signed {Uri} as {Path}", uri, u.AbsolutePath);
+                result[uri] = new SignedUrl(u.PathAndQuery, u.Host.ToLowerInvariant());
             }
         return result;
+    }
+
+    public void ReportHostFailure(string host, int? statusCode)
+    {
+        if (string.IsNullOrWhiteSpace(host)) return;
+        // 404 may be file-specific; deprioritize on connection/server/auth errors
+        if (statusCode is null or 401 or 403 or 408 or 429 or >= 500)
+            _badHosts[host.ToLowerInvariant()] = DateTimeOffset.UtcNow + BadHostCooldown;
+    }
+
+    internal static string? PickBestUrl(IEnumerable<string> candidates, Func<string, bool> isBadHost)
+    {
+        string? best = null;
+        var bestScore = int.MaxValue;
+        foreach (var raw in candidates)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            if (!Uri.TryCreate(raw, UriKind.Absolute, out var u)) continue;
+            var bad = isBadHost(u.Host) ? 2 : 0;
+            var https = u.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+            var score = bad + https;
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = raw;
+                if (score == 0) break;
+            }
+        }
+        return best ?? candidates.FirstOrDefault(x => !string.IsNullOrEmpty(x));
     }
 
     /// <summary>download_service addresses for paths below a game's folder ("slices_v3/d/4D6E…"), by path.</summary>
     private async Task<Dictionary<string, string>> SignAsync(Owned o, IReadOnlyList<string> paths, CancellationToken ct)
     {
+        if (paths.Count == 0) return new Dictionary<string, string>(StringComparer.Ordinal);
         await _sign.WaitAsync(ct);
         try
         {
-            for (var attempt = 0; ; attempt++)
+            return await SignChunkedAsync(paths, async chunk =>
             {
-                try
+                var s = await SigningAsync(o, ct);
+                var rsp = await s.Download.RequestAsync(r =>
                 {
-                    var s = await SigningAsync(o, ct);
-                    var rsp = await s.Download.RequestAsync(r =>
-                    {
-                        var req = new ProtoWriter().UInt(1, o.ProductId);
-                        foreach (var p in paths) req.String(2, p);
-                        return r.Message(3, new ProtoWriter().Message(1, req));
-                    }, ct);
-                    var answer = rsp.Message(3)?.Messages(1).FirstOrDefault() ?? throw new InvalidDataException("Ubisoft sent no addresses");
-                    if (answer.UInt(1) != 0) throw new UbiApiException("Ubisoft says the game isn't owned", System.Net.HttpStatusCode.Forbidden, null);
-                    var urls = answer.Messages(2).Select(d => d.Strings(1).FirstOrDefault(x => x.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
-                                                             ?? d.Strings(1).FirstOrDefault()).ToList();
-                    var result = new Dictionary<string, string>(StringComparer.Ordinal);
-                    for (var i = 0; i < Math.Min(paths.Count, urls.Count); i++)
-                        if (!string.IsNullOrEmpty(urls[i])) result[paths[i]] = urls[i]!;
-                    return result;
-                }
-                catch (Exception e) when (attempt == 0 && e is IOException or TimeoutException)
-                {
-                    // the connection went away: once more with a new one
-                    await DropSigningAsync();
-                }
-                catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
-                {
-                    await DropSigningAsync();
-                    throw new HttpRequestException($"Ubisoft's download service not reached: {e.Message}", e);
-                }
-            }
+                    var req = new ProtoWriter().UInt(1, o.ProductId);
+                    foreach (var p in chunk) req.String(2, p);
+                    return r.Message(3, new ProtoWriter().Message(1, req));
+                }, ct);
+                var answer = rsp.Message(3)?.Messages(1).FirstOrDefault() ?? throw new InvalidDataException("Ubisoft sent no addresses");
+                if (answer.UInt(1) != 0) throw new UbiApiException("Ubisoft says the game isn't owned", System.Net.HttpStatusCode.Forbidden, null);
+                var now = DateTimeOffset.UtcNow;
+                bool IsBad(string h) => _badHosts.TryGetValue(h, out var until) && until > now;
+                return answer.Messages(2).Select(d => PickBestUrl(d.Strings(1), IsBad)).ToList();
+            }, async e =>
+            {
+                if (e is UbiApiException { StatusCode: System.Net.HttpStatusCode.Unauthorized } && _signing is { } cur)
+                    accounts.Invalidate(cur.AccountId, cur.Ticket);
+                await DropSigningAsync();
+            }, ct);
         }
         finally
         {
             _sign.Release();
         }
+    }
+
+    internal static async Task<Dictionary<string, string>> SignChunkedAsync(
+        IReadOnlyList<string> paths,
+        Func<string[], Task<List<string?>>> fetchChunk,
+        Func<Exception, Task> onDrop,
+        CancellationToken ct)
+    {
+        var result = new Dictionary<string, string>(paths.Count, StringComparer.Ordinal);
+        foreach (var chunk in paths.Chunk(SignBatchSize))
+        {
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    var urls = await fetchChunk(chunk);
+                    for (var i = 0; i < Math.Min(chunk.Length, urls.Count); i++)
+                        if (!string.IsNullOrEmpty(urls[i])) result[chunk[i]] = urls[i]!;
+                    break;
+                }
+                catch (Exception e) when (attempt == 0 && (IsNetwork(e) || e is UbiApiException or InvalidDataException) && !ct.IsCancellationRequested)
+                {
+                    await onDrop(e);
+                }
+                catch (Exception e) when (e is UbiApiException or InvalidDataException)
+                {
+                    await onDrop(e);
+                    throw;
+                }
+                catch (Exception e) when (IsNetwork(e) && !ct.IsCancellationRequested)
+                {
+                    await onDrop(e);
+                    throw new HttpRequestException($"Ubisoft's download service not reached: {e.Message}", e);
+                }
+            }
+        }
+        return result;
     }
 
     /// <summary>
@@ -286,25 +373,38 @@ public sealed class UbisoftPlatform(UbisoftAccounts accounts, CacheFiles files, 
     {
         if (_signing is { } cur && cur.ProductId == o.ProductId && cur.Demux.Alive && cur.Expires - DateTimeOffset.UtcNow > TimeSpan.FromMinutes(2)) return cur;
         await DropSigningAsync();
-        var (_, session) = await SignerAsync(o, ct);
-        var demux = await Demux.ConnectAsync(session.Ticket, log, ct);
-        try
+        var (account, session) = await SignerAsync(o, ct);
+        for (var attempt = 0; ; attempt++)
         {
-            var ownership = await demux.OpenAsync("ownership_service", ct);
-            await OwnedGamesAsync(ownership, session, ct);
-            var rsp = await ownership.RequestAsync(r => r.Message(28, new ProtoWriter().UInt(1, o.ProductId)).String(30, session.Ticket).String(31, session.SessionId), ct);
-            var token = rsp.Message(27) ?? throw new InvalidDataException("Ubisoft sent no download token");
-            if (!token.Bool(1) || token.String(2) is not { Length: > 0 } t) throw new UbiApiException("Ubisoft refused a download token", System.Net.HttpStatusCode.Forbidden, null);
-            var expires = token.UInt(3) is > 0 and var exp ? DateTimeOffset.FromUnixTimeSeconds((long)Math.Min(exp, 253402300799)) : DateTimeOffset.UtcNow.AddMinutes(30);
-            var download = await demux.OpenAsync("download_service", ct);
-            var init = await download.RequestAsync(r => r.Message(2, new ProtoWriter().String(5, t).String(6, "")), ct);
-            if (init.Message(2)?.Bool(1) != true) throw new UbiApiException("Ubisoft's download service refused the token", System.Net.HttpStatusCode.Forbidden, null);
-            return _signing = new Signing(o.ProductId, demux, download, expires);
-        }
-        catch
-        {
-            await demux.DisposeAsync();
-            throw;
+            Demux demux;
+            try
+            {
+                demux = await Demux.ConnectAsync(session.Ticket, log, ct);
+            }
+            catch (UbiApiException e) when (attempt == 0 && e.StatusCode is System.Net.HttpStatusCode.Unauthorized)
+            {
+                accounts.Invalidate(account.Id, session.Ticket);
+                (account, session) = await SignerAsync(o, ct);
+                continue;
+            }
+            try
+            {
+                var ownership = await demux.OpenAsync("ownership_service", ct);
+                await OwnedGamesAsync(ownership, session, ct);
+                var rsp = await ownership.RequestAsync(r => r.Message(28, new ProtoWriter().UInt(1, o.ProductId)).String(30, session.Ticket).String(31, session.SessionId), ct);
+                var token = rsp.Message(27) ?? throw new InvalidDataException("Ubisoft sent no download token");
+                if (!token.Bool(1) || token.String(2) is not { Length: > 0 } t) throw new UbiApiException("Ubisoft refused a download token", System.Net.HttpStatusCode.Forbidden, null);
+                var expires = token.UInt(3) is > 0 and var exp ? DateTimeOffset.FromUnixTimeSeconds((long)Math.Min(exp, 253402300799)) : DateTimeOffset.UtcNow.AddMinutes(30);
+                var download = await demux.OpenAsync("download_service", ct);
+                var init = await download.RequestAsync(r => r.Message(2, new ProtoWriter().String(5, t).String(6, "")), ct);
+                if (init.Message(2)?.Bool(1) != true) throw new UbiApiException("Ubisoft's download service refused the token", System.Net.HttpStatusCode.Forbidden, null);
+                return _signing = new Signing(o.ProductId, account.Id, session.Ticket, demux, download, expires);
+            }
+            catch
+            {
+                await demux.DisposeAsync();
+                throw;
+            }
         }
     }
 

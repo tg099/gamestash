@@ -122,9 +122,17 @@ public static class ArchiveIndex
     /// Calls <paramref name="found"/> for every entry whose key is in <paramref name="wanted"/>, with its
     /// offset and size in the archive.
     /// </summary>
-    public static void Find(ReadOnlySpan<byte> data, IReadOnlySet<UInt128> wanted, Action<UInt128, long, long> found)
+    public static void Find(ReadOnlySpan<byte> data, IReadOnlySet<UInt128> wanted, Action<UInt128, long, long> found, int matchKeySize = 16) =>
+        Find(data, wanted, (masked, _, offset, size) => found(masked, offset, size), matchKeySize);
+
+    /// <summary>
+    /// Calls <paramref name="found"/> for every entry whose key (masked to <paramref name="matchKeySize"/> upper bytes)
+    /// is in <paramref name="wanted"/>, passing the masked key, full index key, offset, and size.
+    /// </summary>
+    public static void Find(ReadOnlySpan<byte> data, IReadOnlySet<UInt128> wanted, Action<UInt128, UInt128, long, long> found, int matchKeySize = 16)
     {
-        const int checksumSize = 8;
+        if (data.Length < 14) throw new InvalidDataException("index too short");
+        var checksumSize = DetectChecksumSize(data);
         var footerSize = checksumSize * 2 + 12;
         if (data.Length < footerSize) throw new InvalidDataException("index too short");
         var footer = data[^footerSize..];
@@ -134,22 +142,48 @@ public static class ArchiveIndex
         var offsetBytes = f[4];
         var sizeBytes = f[5];
         var keySize = f[6];
-        if (keySize != 16 || blockSize == 0 || offsetBytes > 8 || sizeBytes > 8) throw new InvalidDataException("unknown index layout");
+        if (keySize is 0 or > 16 || blockSize == 0 || offsetBytes > 8 || sizeBytes > 8) throw new InvalidDataException("unknown index layout");
         var entrySize = keySize + sizeBytes + offsetBytes;
         var blocks = (data.Length - footerSize) / (blockSize + keySize + checksumSize);
+        Span<byte> keyBuf = stackalloc byte[16];
         for (var b = 0; b < blocks; b++)
         {
             var block = data.Slice(b * blockSize, blockSize);
             for (var o = 0; o + entrySize <= block.Length; o += entrySize)
             {
-                var key = BinaryPrimitives.ReadUInt128BigEndian(block[o..]);
-                if (key == UInt128.Zero) break;
-                if (!wanted.Contains(key)) continue;
+                keyBuf.Clear();
+                block.Slice(o, keySize).CopyTo(keyBuf);
+                var fullKey = BinaryPrimitives.ReadUInt128BigEndian(keyBuf);
+                if (fullKey == UInt128.Zero) break;
+                var lookupKey = DownloadManifest.MaskKey(fullKey, matchKeySize);
+                if (!wanted.Contains(lookupKey)) continue;
                 var size = ReadBe(block.Slice(o + keySize, sizeBytes));
                 var offset = ReadBe(block.Slice(o + keySize + sizeBytes, offsetBytes));
-                found(key, offset, size);
+                found(lookupKey, fullKey, offset, size);
             }
         }
+    }
+
+    private static int DetectChecksumSize(ReadOnlySpan<byte> data)
+    {
+        if (data.Length >= 28)
+        {
+            var f8 = data[^20..];
+            if (f8[0] == 1 && f8[7] == 8 && f8[3] > 0 && f8[4] <= 8 && f8[5] <= 8 && f8[6] is > 0 and <= 16)
+                return 8;
+        }
+        for (var cs = 1; cs <= 32; cs++)
+        {
+            var footerSize = cs * 2 + 12;
+            if (data.Length < footerSize) break;
+            var f = data[^(cs + 12)..];
+            var blockSize = f[3] * 1024;
+            var keySize = f[6];
+            if (f[0] == 1 && f[1] == 0 && f[2] == 0 && f[7] == cs && blockSize > 0 && f[4] <= 8 && f[5] <= 8 && keySize is > 0 and <= 16
+                && (data.Length - footerSize) % (blockSize + keySize + cs) == 0)
+                return cs;
+        }
+        throw new InvalidDataException("unknown index format");
     }
 
     private static long ReadBe(ReadOnlySpan<byte> b)
@@ -157,6 +191,55 @@ public static class ArchiveIndex
         long v = 0;
         foreach (var x in b) v = (v << 8) | x;
         return v;
+    }
+}
+
+/// <summary>TACT encoding table: resolves truncated EKeys to full 16-byte EKeys from CKey-to-EKey pages.</summary>
+public static class EncodingTable
+{
+    public static Dictionary<UInt128, UInt128> FindEKeys(ReadOnlySpan<byte> data, IReadOnlySet<UInt128> wantedMasked, int matchKeySize)
+    {
+        var result = new Dictionary<UInt128, UInt128>();
+        if (wantedMasked.Count == 0 || data.Length < 22 || data[0] != 'E' || data[1] != 'N' || data[2] != 1)
+            return result;
+        var cKeySize = data[3];
+        var eKeySize = data[4];
+        var cPageSize = BinaryPrimitives.ReadUInt16BigEndian(data[5..]) * 1024;
+        var cPageCount = BinaryPrimitives.ReadUInt32BigEndian(data[9..]);
+        var eSpecSize = BinaryPrimitives.ReadUInt32BigEndian(data[18..]);
+        if (cKeySize == 0 || eKeySize == 0 || eKeySize > 16 || cPageSize == 0) return result;
+        var pagesStart = 22L + eSpecSize + (long)cPageCount * (cKeySize + 16);
+        if (pagesStart < 0 || pagesStart > data.Length) return result;
+        Span<byte> keyBuf = stackalloc byte[16];
+        for (long p = 0; p < cPageCount; p++)
+        {
+            var pageStart = pagesStart + p * cPageSize;
+            if (pageStart >= data.Length) break;
+            var pageEnd = Math.Min(data.Length, pageStart + cPageSize);
+            var pos = (int)pageStart;
+            while (pos + 1 + 5 + cKeySize <= pageEnd)
+            {
+                var eKeyCount = data[pos++];
+                if (eKeyCount == 0) break;
+                pos += 5 + cKeySize;
+                for (var k = 0; k < eKeyCount; k++)
+                {
+                    if (pos + eKeySize > pageEnd)
+                    {
+                        pos = (int)pageEnd;
+                        break;
+                    }
+                    keyBuf.Clear();
+                    data.Slice(pos, eKeySize).CopyTo(keyBuf);
+                    pos += eKeySize;
+                    var fullKey = BinaryPrimitives.ReadUInt128BigEndian(keyBuf);
+                    var masked = DownloadManifest.MaskKey(fullKey, matchKeySize);
+                    if (wantedMasked.Contains(masked))
+                        result.TryAdd(masked, fullKey);
+                }
+            }
+        }
+        return result;
     }
 }
 
@@ -169,7 +252,7 @@ public sealed record DownloadTag(string Name, int Type, byte[] Mask)
 }
 
 /// <summary>The download manifest: every file of the build, and tags (platform, language …) per file.</summary>
-public sealed record DownloadManifest(IReadOnlyList<DownloadEntry> Entries, IReadOnlyList<DownloadTag> Tags)
+public sealed record DownloadManifest(IReadOnlyList<DownloadEntry> Entries, IReadOnlyList<DownloadTag> Tags, byte KeySize = 16)
 {
     /// <summary>
     /// What a group of tags is about. The type numbers differ between games (StarCraft uses 1 for
@@ -198,11 +281,20 @@ public sealed record DownloadManifest(IReadOnlyList<DownloadEntry> Entries, IRea
         Tags.GroupBy(t => t.Type).Select(g => (Kind: KindOf(g.Select(t => t.Name)), Tags: g.ToList()))
             .Where(x => x.Kind != Kind.Other).GroupBy(x => x.Kind).ToDictionary(g => g.Key, g => g.SelectMany(x => x.Tags).ToList());
 
+    internal static UInt128 MaskKey(UInt128 key, int keyBytes)
+    {
+        if (keyBytes >= 16) return key;
+        if (keyBytes <= 0) return UInt128.Zero;
+        var shift = (16 - keyBytes) * 8;
+        return (key >> shift) << shift;
+    }
+
     public static DownloadManifest Parse(ReadOnlySpan<byte> d)
     {
         if (d.Length < 11 || d[0] != 'D' || d[1] != 'L') throw new InvalidDataException("not a download manifest");
         var version = d[2];
         var keySize = d[3];
+        if (keySize == 0) throw new InvalidDataException("download manifest invalid key size");
         var hasChecksum = d[4] != 0;
         var rawCount = BinaryPrimitives.ReadUInt32BigEndian(d[5..]);
         var tagCount = BinaryPrimitives.ReadUInt16BigEndian(d[9..]);
@@ -248,7 +340,7 @@ public sealed record DownloadManifest(IReadOnlyList<DownloadEntry> Entries, IRea
             tags.Add(new DownloadTag(name, type, d.Slice(pos, maskLen).ToArray()));
             pos += maskLen;
         }
-        return new DownloadManifest(entries, tags);
+        return new DownloadManifest(entries, tags, Math.Min(keySize, (byte)16));
     }
 
     /// <summary>
