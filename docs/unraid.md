@@ -43,8 +43,9 @@ Unraid terminal: `chown -R nobody:users /mnt/cache/gamestash /mnt/user/appdata/g
 ## 2. DNS
 
 Point your DNS at Gamestash and try it on one PC first. In the web UI, *Settings → Network and DNS → Set up
-DNS* detects your DNS server and shows the steps; with Technitium, Pi-hole or AdGuard Home (also as
-containers on Unraid) Gamestash writes the entries itself. Without a DNS server of your own, Gamestash can
+DNS* detects your DNS server and shows the steps; with Technitium or AdGuard Home (also as
+containers on Unraid) Gamestash writes the entries itself, and for Pi-hole and others it serves ready-made
+configs. Without a DNS server of your own, Gamestash can
 answer DNS itself on its `br0` address. [DNS setup](dns.md) covers every setup by hand.
 
 If the DNS server runs on the same Unraid server in `host` or `bridge` mode and has to reach Gamestash (for

@@ -76,7 +76,7 @@ export const en: Record<keyof typeof de, string | ((v: V) => string)> = {
 	'setup.storage': 'Choose a storage location',
 	'setup.storageText': 'The folder for the cache, ideally on an SSD.',
 	'setup.dns': 'Point DNS at Gamestash',
-	'setup.dnsText': 'Your DNS server sends game downloads to Gamestash. With Technitium, Pi-hole or AdGuard Home, Gamestash sets that up itself; without a DNS server of your own, Gamestash takes over DNS.',
+	'setup.dnsText': 'Your DNS server sends game downloads to Gamestash. With Technitium or AdGuard Home, Gamestash sets that up itself; for Pi-hole and others it gives you a ready-made config file, and without a DNS server of your own Gamestash takes over DNS.',
 	'setup.dnsGo': 'Set up DNS',
 	'setup.import': 'Switch from LanCache',
 	'setup.importText': "Only if you've been using LanCache: Gamestash imports its cache without downloading anything again.",

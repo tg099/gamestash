@@ -100,7 +100,6 @@ public static class DnsEndpoints
             s = f.Kind switch
             {
                 DnsKinds.Technitium => s with { TechnitiumUrl = f.Url?.Trim() ?? s.TechnitiumUrl, TechnitiumToken = Secret.Merge(f.Secret, s.TechnitiumToken) },
-                DnsKinds.Pihole => s with { PiholeUrl = f.Url?.Trim() ?? s.PiholeUrl, PiholePassword = f.Secret is null ? s.PiholePassword : apply.Protect(f.Secret.Trim()) },
                 _ => s with { AdguardUrl = f.Url?.Trim() ?? s.AdguardUrl, AdguardUser = f.User?.Trim() ?? s.AdguardUser, AdguardPassword = f.Secret is null ? s.AdguardPassword : apply.Protect(f.Secret.Trim()) },
             };
             check.Save(s with { Kind = f.Kind });
@@ -175,8 +174,6 @@ public static class DnsEndpoints
             {
                 s.TechnitiumUrl,
                 TechnitiumToken = Secret.Mask(s.TechnitiumToken),
-                s.PiholeUrl,
-                PiholePassword = s.PiholePassword is null ? null : "••••",
                 s.AdguardUrl,
                 s.AdguardUser,
                 AdguardPassword = s.AdguardPassword is null ? null : "••••",

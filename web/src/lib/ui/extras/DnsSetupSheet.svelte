@@ -12,7 +12,7 @@
 	import { DNS_AUTO, DNS_KINDS, extras, type ApplyResult, type DnsDetected, type DnsSetup } from './extras.svelte.ts';
 
 	// Admin: "how do the game downloads get to Gamestash?" Pick the DNS server, let Gamestash write the
-	// entries itself (Technitium, Pi-hole, AdGuard Home) or copy them, or switch on Gamestash's own DNS.
+	// entries itself (Technitium, AdGuard Home) or copy them, or switch on Gamestash's own DNS.
 	let setup = $state<DnsSetup | null>(null);
 	let kind = $state('');
 	let ip = $state('');
@@ -29,14 +29,14 @@
 	function fillAccess(k: string, s: DnsSetup) {
 		const a = s.access;
 		acc = {
-			url: k === 'technitium' ? a.technitium_url : k === 'pihole' ? a.pihole_url : k === 'adguard' ? a.adguard_url : '',
+			url: k === 'technitium' ? a.technitium_url : k === 'adguard' ? a.adguard_url : '',
 			user: k === 'adguard' ? a.adguard_user || 'admin' : '',
 			secret: '',
 			cleared: false,
 			failover: s.apply.kind === 'technitium' ? s.apply.failover : true
 		};
 		// what detection found, where nothing was entered yet
-		if (!acc.url && detected) acc.url = (k === 'technitium' ? detected.technitium_url : k === 'pihole' ? detected.pihole_url : k === 'adguard' ? detected.adguard_url : null) ?? '';
+		if (!acc.url && detected) acc.url = (k === 'technitium' ? detected.technitium_url : k === 'adguard' ? detected.adguard_url : null) ?? '';
 	}
 
 	async function load() {
@@ -191,7 +191,12 @@
 			case 'technitium':
 				return [{ key: 'dns.g.technitium.1' }, { key: 'dns.g.technitium.2', file: true }, { key: 'dns.g.technitium.3', link: `${about.source || 'https://github.com/tg099/gamestash'}/blob/main/docs/dns.md#fail-safe-with-technitiums-failover-app` }];
 			case 'pihole':
-				return [{ key: 'dns.g.pihole.1' }, { key: 'dns.g.pihole.2', file: true }, { key: 'dns.g.pihole.3' }];
+				return [
+					{ key: 'dns.g.pihole.1' },
+					{ key: 'dns.g.pihole.2', file: true },
+					{ key: 'dns.g.pihole.3', code: `curl -fsSo /etc/dnsmasq.d/05-gamestash.conf ${f} && chmod 644 /etc/dnsmasq.d/05-gamestash.conf && systemctl restart pihole-FTL` },
+					{ key: 'dns.g.pihole.4' }
+				];
 			case 'adguard':
 				return [{ key: 'dns.g.adguard.1', vars: { feed: f } }, { key: 'dns.g.adguard.2', file: true }];
 			case 'dnsmasq':
@@ -229,7 +234,7 @@
 
 	const stepTone = { done: 'good', unchanged: 'accent', failed: 'bad' } as const;
 	const failText = (d: string | null) => (d && `dns.fail.${d}` in failKeys ? t(`dns.fail.${d}` as Key) : (d ?? ''));
-	const failKeys = { 'dns.fail.token': 1, 'dns.fail.password': 1, 'dns.fail.url': 1, 'dns.fail.timeout': 1, 'dns.fail.seats': 1, 'dns.fail.v5': 1, 'dns.fail.store': 1 };
+	const failKeys = { 'dns.fail.token': 1, 'dns.fail.password': 1, 'dns.fail.url': 1, 'dns.fail.timeout': 1, 'dns.fail.store': 1 };
 </script>
 
 <Sheet bind:open={extras.dnsSetupOpen} label={t('dns.title')}>
@@ -317,7 +322,7 @@
 							<input
 								class="in mono"
 								bind:value={acc.url}
-								placeholder={kind === 'technitium' ? `http://${setup.dns_server || '…'}:5380` : kind === 'adguard' ? `http://${setup.dns_server || '…'}:3000` : `http://${setup.dns_server || '…'}`}
+								placeholder={kind === 'technitium' ? `http://${setup.dns_server || '…'}:5380` : `http://${setup.dns_server || '…'}:3000`}
 								inputmode="url"
 								autocomplete="off"
 								spellcheck="false"
@@ -332,7 +337,7 @@
 						{/if}
 						<SecretCell
 							label={kind === 'technitium' ? t('dns.token') : t('dns.password')}
-							mask={kind === 'technitium' ? setup.access.technitium_token : kind === 'pihole' ? setup.access.pihole_password : setup.access.adguard_password}
+							mask={kind === 'technitium' ? setup.access.technitium_token : setup.access.adguard_password}
 							bind:value={acc.secret}
 							bind:cleared={acc.cleared}
 						/>

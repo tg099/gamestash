@@ -32,7 +32,7 @@ export type DnsStatus = 'ok' | 'partial' | 'elsewhere' | 'ipv6' | 'cname_only' |
 export const DNS_KINDS = ['technitium', 'pihole', 'adguard', 'dnsmasq', 'openwrt', 'unbound', 'bind', 'lancache_dns', 'gamestash'] as const;
 export type DnsKind = (typeof DNS_KINDS)[number];
 /** Gamestash writes the entries into these itself */
-export const DNS_AUTO: readonly string[] = ['technitium', 'pihole', 'adguard'];
+export const DNS_AUTO: readonly string[] = ['technitium', 'adguard'];
 
 export type DnsServerStatus = {
 	enabled: boolean;
@@ -65,8 +65,6 @@ export type DnsSetup = {
 	access: {
 		technitium_url: string;
 		technitium_token: string | null;
-		pihole_url: string;
-		pihole_password: string | null;
 		adguard_url: string;
 		adguard_user: string;
 		adguard_password: string | null;
@@ -76,7 +74,7 @@ export type DnsSetup = {
 	failover_default: string;
 };
 export type ApplyResult = { kind: string; ok: boolean; steps: { id: string; status: 'done' | 'unchanged' | 'failed'; detail: string | null }[]; at: number };
-export type DnsDetected = { kind: string | null; version: string | null; technitium_url: string | null; pihole_url: string | null; adguard_url: string | null };
+export type DnsDetected = { kind: string | null; version: string | null; technitium_url: string | null; adguard_url: string | null };
 export type DnsResult = {
 	checked_at: number;
 	server: string;

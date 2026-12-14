@@ -24,7 +24,7 @@ public static class DnsKinds
     public static readonly string[] All = [Technitium, Pihole, Adguard, Dnsmasq, Openwrt, Unbound, Bind, LancacheDns, Gamestash];
 
     /// <summary>Kinds whose configuration Gamestash can write through their API.</summary>
-    public static readonly string[] Automatic = [Technitium, Pihole, Adguard];
+    public static readonly string[] Automatic = [Technitium, Adguard];
 
     public static bool Known(string? kind) => kind is not null && All.Contains(kind);
 }
@@ -144,7 +144,7 @@ public static class DnsExports
     private static string Header(string comment, Options o, DnsNames names) =>
         $"{comment} Gamestash: game download domains → {o.Ip} ({names.Count} names from uklans/cache-domains{(o.Stamp is null ? "" : ", " + o.Stamp)})\n";
 
-    /// <summary>dnsmasq lines, also Pi-hole's misc.dnsmasq_lines. local= keeps AAAA from being forwarded.</summary>
+    /// <summary>dnsmasq lines, also for Pi-hole (/etc/dnsmasq.d). local= keeps AAAA from being forwarded.</summary>
     public static IEnumerable<string> DnsmasqLines(DnsNames names, Options o)
     {
         foreach (var (service, list) in names.ByService)

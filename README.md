@@ -90,8 +90,8 @@ that core, compatible with the same DNS setup and the same cache layout, and bui
 - Home Assistant over MQTT with auto-discovery: cache size, today's traffic, speeds, active downloads,
   update available, and a game mode switch.
 - DNS setup for Technitium, Pi-hole, AdGuard Home, dnsmasq, OpenWrt, Unbound (pfSense, OPNsense), BIND,
-  PowerDNS and lancache-dns: ready-made entries to copy or fetch, and for Technitium, Pi-hole and
-  AdGuard Home Gamestash writes them itself and keeps them current. Without a DNS server of your own,
+  PowerDNS and lancache-dns: ready-made entries to copy or fetch, and for Technitium and AdGuard Home
+  Gamestash writes them itself and keeps them current. Without a DNS server of your own,
   Gamestash answers DNS itself.
 - DNS check: asks your DNS server for every platform's domains over IPv4 and IPv6 and tells you what is
   not pointing at Gamestash, checks the fail-safe record, reads the Technitium LanCache app's settings, and
@@ -183,10 +183,10 @@ change its target address to Gamestash and you're done.
 
 *Settings → Network and DNS → Set up DNS* in Gamestash detects your DNS server and shows the steps for it:
 
-- **Technitium, Pi-hole 6, AdGuard Home:** Gamestash writes the entries through their API and keeps them
+- **Technitium, AdGuard Home:** Gamestash writes the entries through their API and keeps them
   current. With Technitium it also sets up a fail-safe with the Failover app, so the home falls back to
   downloading directly from the internet within about 30 seconds when Gamestash is down.
-- **dnsmasq, OpenWrt, Unbound, pfSense, OPNsense, BIND, PowerDNS, lancache-dns:** ready-made entries to
+- **Pi-hole, dnsmasq, OpenWrt, Unbound, pfSense, OPNsense, BIND, PowerDNS, lancache-dns:** ready-made entries to
   copy, also served at `http://<gamestash>:8080/dns/…` for a cron job or AdGuard's filter lists.
 - **No DNS server of your own** (only an ISP router): Gamestash answers DNS on port 53 itself and forwards
   everything that isn't a game download.

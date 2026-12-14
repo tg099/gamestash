@@ -96,8 +96,8 @@ Gamestash behält diesen Kern, mit derselben DNS-Einrichtung und demselben Cache
 - Home Assistant über MQTT mit Auto-Discovery: Cache-Größe, Verkehr von heute, Geschwindigkeiten, laufende
   Downloads, verfügbares Update und ein Schalter für den Spielmodus.
 - DNS einrichten für Technitium, Pi-hole, AdGuard Home, dnsmasq, OpenWrt, Unbound (pfSense, OPNsense), BIND,
-  PowerDNS und lancache-dns: fertige Einträge zum Kopieren oder Abholen, bei Technitium, Pi-hole und
-  AdGuard Home trägt Gamestash sie selbst ein und hält sie aktuell. Ohne eigenen DNS-Server beantwortet
+  PowerDNS und lancache-dns: fertige Einträge zum Kopieren oder Abholen, bei Technitium und AdGuard Home
+  trägt Gamestash sie selbst ein und hält sie aktuell. Ohne eigenen DNS-Server beantwortet
   Gamestash DNS selbst.
 - DNS-Prüfung: fragt deinen DNS-Server nach den Domains jeder Plattform, über IPv4 und IPv6, zeigt, was nicht
   auf Gamestash zeigt, prüft den Ausfall-Eintrag, liest die Einstellungen der LanCache-App in Technitium und
@@ -191,10 +191,10 @@ es, dessen Zieladresse auf Gamestash zu ändern.
 
 *Einstellungen → Netzwerk und DNS → DNS einrichten* erkennt deinen DNS-Server und zeigt die Schritte dafür:
 
-- **Technitium, Pi-hole 6, AdGuard Home:** Gamestash trägt die Einträge über deren API ein und hält sie
+- **Technitium, AdGuard Home:** Gamestash trägt die Einträge über deren API ein und hält sie
   aktuell. Bei Technitium richtet es auch die Ausfallsicherung mit der Failover-App ein, damit das Haus nach
   etwa 30 Sekunden direkt aus dem Internet lädt, wenn Gamestash ausfällt.
-- **dnsmasq, OpenWrt, Unbound, pfSense, OPNsense, BIND, PowerDNS, lancache-dns:** fertige Einträge zum
+- **Pi-hole, dnsmasq, OpenWrt, Unbound, pfSense, OPNsense, BIND, PowerDNS, lancache-dns:** fertige Einträge zum
   Kopieren, auch unter `http://<gamestash>:8080/dns/…` für einen Cron-Job oder AdGuards Filterlisten.
 - **Kein eigener DNS-Server** (nur der Router vom Anbieter): Gamestash beantwortet DNS auf Port 53 selbst und
   leitet alles weiter, was kein Spiele-Download ist.

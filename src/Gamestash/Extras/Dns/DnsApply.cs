@@ -50,9 +50,9 @@ public sealed record ApplyStep(string Id, string Status, string? Detail = null);
 public sealed record ApplyResult(string Kind, bool Ok, IReadOnlyList<ApplyStep> Steps, long At);
 
 /// <summary>
-/// Writes the game download names into the admin's DNS server through its API (Technitium, Pi-hole v6,
-/// AdGuard Home) and keeps them current: when the domain list or Gamestash's address changes, it writes
-/// them again. Entries of its own sit between marker comments; everything else there stays untouched.
+/// Writes the game download names into the admin's DNS server through its API (Technitium, AdGuard Home)
+/// and keeps them current: when the domain list or Gamestash's address changes, it writes them again.
+/// Entries of its own sit between marker comments; everything else there stays untouched.
 /// </summary>
 public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Settings settings, TokenVault vault, TimeProvider time, ILogger<DnsApply> log) : BackgroundService
 {
@@ -62,7 +62,16 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
     private const string HealthCheck = "gamestash";
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public DnsApplyState State => settings.Get<DnsApplyState>(DnsApplyState.Key) ?? new DnsApplyState();
+    private DnsApplyState RawState => settings.Get<DnsApplyState>(DnsApplyState.Key) ?? new DnsApplyState();
+
+    public DnsApplyState State
+    {
+        get
+        {
+            var state = RawState;
+            return state.Auto && !DnsKinds.Automatic.Contains(state.Kind) ? state with { Auto = false } : state;
+        }
+    }
 
     private DnsCheckSettings Saved => settings.Get<DnsCheckSettings>(DnsCheckSettings.Key) ?? new DnsCheckSettings();
 
@@ -91,7 +100,12 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
     /// <summary>Writes again what Gamestash set up, if the list or the address changed since.</summary>
     public async Task<ApplyResult?> KeepCurrentAsync(CancellationToken ct)
     {
-        var state = State;
+        var state = RawState;
+        if (state.Auto && !DnsKinds.Automatic.Contains(state.Kind))
+        {
+            Forget();
+            return null;
+        }
         var s = Saved;
         if (!state.Auto || state.Kind != s.Kind || !IPAddress.TryParse(s.GamestashIp.Trim(), out var ip)) return null;
         var failover = state.Kind == DnsKinds.Technitium && state.Failover;
@@ -104,6 +118,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
     /// <summary>Sets up the saved kind with the saved access. <paramref name="failover"/>: Technitium only.</summary>
     public async Task<ApplyResult> ApplyAsync(string kind, bool failover, CancellationToken ct)
     {
+        if (!DnsKinds.Automatic.Contains(kind)) throw Web.ApiException.BadRequest("extras_dns_kind");
         await _gate.WaitAsync(ct);
         try
         {
@@ -116,7 +131,6 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
                 switch (kind)
                 {
                     case DnsKinds.Technitium: await TechnitiumAsync(s, ip, failover, steps, ct); break;
-                    case DnsKinds.Pihole: await PiholeAsync(s, DnsExports.DnsmasqLines(names, new DnsExports.Options(ip)).ToArray(), steps, ct); break;
                     case DnsKinds.Adguard: await AdguardAsync(s, DnsExports.AdguardRules(names, new DnsExports.Options(ip)).ToArray(), steps, ct); break;
                     default: throw Web.ApiException.BadRequest("extras_dns_kind");
                 }
@@ -129,8 +143,17 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
             var ok = steps.Count > 0 && steps.All(x => x.Status != "failed");
             var at = time.GetUtcNow().ToUnixTimeSeconds();
             var failed = steps.LastOrDefault(x => x.Status == "failed");
-            settings.Set(DnsApplyState.Key, new DnsApplyState(kind, true, ok ? HashOf(kind, ip, names, failover) : State.Hash, ok ? at : State.AppliedAt,
-                ok ? null : failed?.Id, ok ? null : failed?.Detail, failover));
+            var prev = State;
+            var sameKind = prev.Kind == kind;
+            var auto = ok || (prev.Auto && sameKind);
+            settings.Set(DnsApplyState.Key, new DnsApplyState(
+                kind,
+                auto,
+                ok ? HashOf(kind, ip, names, failover) : sameKind ? prev.Hash : null,
+                ok ? at : sameKind ? prev.AppliedAt : null,
+                ok ? null : failed?.Id,
+                ok ? null : failed?.Detail,
+                failover));
             return new ApplyResult(kind, ok, steps, at);
         }
         finally
@@ -139,7 +162,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         }
     }
 
-    /// <summary>Takes Gamestash's entries out again (Pi-hole, AdGuard) and stops keeping them current.</summary>
+    /// <summary>Takes Gamestash's entries out again (AdGuard Home) and stops keeping them current.</summary>
     public async Task<ApplyResult> RemoveAsync(string kind, CancellationToken ct)
     {
         await _gate.WaitAsync(ct);
@@ -151,7 +174,6 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
             {
                 switch (kind)
                 {
-                    case DnsKinds.Pihole: await PiholeAsync(s, null, steps, ct); break;
                     case DnsKinds.Adguard: await AdguardAsync(s, null, steps, ct); break;
                     case DnsKinds.Technitium: steps.Add(new ApplyStep("t_keep", "unchanged")); break;
                     default: throw Web.ApiException.BadRequest("extras_dns_kind");
@@ -172,7 +194,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         }
     }
 
-    public void Forget() => settings.Set(DnsApplyState.Key, State with { Auto = false });
+    public void Forget() => settings.Set(DnsApplyState.Key, RawState with { Auto = false });
 
     private static string Describe(Exception e) => e switch
     {
@@ -333,67 +355,6 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
         }
     }
 
-    // ------------------------------------------------------------------ Pi-hole v6
-    private async Task PiholeAsync(DnsCheckSettings s, string[]? lines, List<ApplyStep> steps, CancellationToken ct)
-    {
-        var root = BaseUrl(s.PiholeUrl, "p_login", steps);
-        var client = http.CreateClient(ClientName);
-        client.Timeout = TimeSpan.FromSeconds(30);
-        string? sid = null;
-        HttpRequestMessage Req(HttpMethod m, string path, object? body = null)
-        {
-            var r = new HttpRequestMessage(m, $"{root}/api/{path}");
-            if (sid is not null) r.Headers.Add("X-FTL-SID", sid);
-            if (body is not null) r.Content = JsonBody(body);
-            return r;
-        }
-        using (var loginReq = Req(HttpMethod.Post, "auth", new { password = Reveal(s.PiholePassword) ?? "" }))
-        using (var login = await client.SendAsync(loginReq, ct))
-        {
-            if (login.StatusCode == HttpStatusCode.NotFound) throw Fail(steps, "p_login", "v5");
-            using var doc = JsonDocument.Parse(await login.Content.ReadAsStringAsync(ct));
-            if (doc.RootElement.TryGetProperty("error", out var err))
-                throw Fail(steps, "p_login", err.TryGetProperty("key", out var k) && k.GetString() == "api_seats_exceeded" ? "seats" : "password");
-            var session = doc.RootElement.GetProperty("session");
-            if (!session.GetProperty("valid").GetBoolean()) throw Fail(steps, "p_login", "password");
-            sid = session.TryGetProperty("sid", out var sv) ? sv.GetString() : null;
-        }
-        steps.Add(new ApplyStep("p_login", "done"));
-        try
-        {
-            string[] current;
-            using (var req = Req(HttpMethod.Get, "config/misc/dnsmasq_lines"))
-            using (var res = await client.SendAsync(req, ct))
-            {
-                if (!res.IsSuccessStatusCode) throw Fail(steps, "p_lines", await HttpErrorAsync(res, ct));
-                using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct));
-                current = doc.RootElement.GetProperty("config").GetProperty("misc").GetProperty("dnsmasq_lines").EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
-            }
-            var merged = DnsExports.Merge(current, lines, "#");
-            if (merged.SequenceEqual(current)) steps.Add(new ApplyStep("p_lines", "unchanged"));
-            else
-            {
-                // Pi-hole restarts its DNS with the new lines and rejects lines dnsmasq doesn't accept
-                using var req = Req(HttpMethod.Patch, "config", new { config = new { misc = new { dnsmasq_lines = merged } } });
-                using var res = await client.SendAsync(req, ct);
-                if (!res.IsSuccessStatusCode) throw Fail(steps, "p_lines", await HttpErrorAsync(res, ct));
-                steps.Add(new ApplyStep("p_lines", "done", lines is null ? null : $"{lines.Count(l => l.StartsWith("address="))}"));
-            }
-        }
-        finally
-        {
-            // Pi-hole only allows a few sessions at a time
-            if (sid is not null)
-                try
-                {
-                    using var logoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                    using var logoutReq = Req(HttpMethod.Delete, "auth");
-                    using var _ = await client.SendAsync(logoutReq, logoutCts.Token);
-                }
-                catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
-        }
-    }
-
     private static string Trim(string s) => s.Length > 300 ? s[..300] + "…" : s;
 
     private static ByteArrayContent JsonBody(object body)
@@ -469,7 +430,7 @@ public sealed class DnsApply(CacheDomains domains, IHttpClientFactory http, Sett
 /// <summary>Which DNS server answers at an address: its version text and the web pages of the usual ones.</summary>
 public sealed class DnsDetect(IDnsProbe probe, IHttpClientFactory http, GamestashDns own)
 {
-    public sealed record Result(string? Kind, string? Version, string? TechnitiumUrl, string? PiholeUrl, string? AdguardUrl);
+    public sealed record Result(string? Kind, string? Version, string? TechnitiumUrl, string? AdguardUrl);
 
     public static string? KindOfVersion(string? v)
     {
@@ -487,7 +448,7 @@ public sealed class DnsDetect(IDnsProbe probe, IHttpClientFactory http, Gamestas
     {
         var host = server.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"[{server.Address}]" : server.Address.ToString();
         if (own.Now() is { Listening: true, Address: { } ours } && ours == server.Address.ToString())
-            return new Result(DnsKinds.Gamestash, null, null, null, null);
+            return new Result(DnsKinds.Gamestash, null, null, null);
         var client = http.CreateClient(DnsApply.ClientName);
         async Task<string?> Page(string url, string marker)
         {
@@ -512,9 +473,8 @@ public sealed class DnsDetect(IDnsProbe probe, IHttpClientFactory http, Gamestas
         var adguard80 = Page($"http://{host}/", "AdGuard");
         await Task.WhenAll(version, technitium, pihole, adguard3000, adguard80);
         var t = technitium.Result is null ? null : $"http://{host}:5380";
-        var p = pihole.Result is null ? null : $"http://{host}";
         var a = adguard3000.Result is not null ? $"http://{host}:3000" : adguard80.Result is not null ? $"http://{host}" : null;
-        var kind = t is not null ? DnsKinds.Technitium : a is not null ? DnsKinds.Adguard : p is not null ? DnsKinds.Pihole : KindOfVersion(version.Result);
-        return new Result(kind, version.Result, t, p, a);
+        var kind = t is not null ? DnsKinds.Technitium : a is not null ? DnsKinds.Adguard : pihole.Result is not null ? DnsKinds.Pihole : KindOfVersion(version.Result);
+        return new Result(kind, version.Result, t, a);
     }
 }

@@ -15,7 +15,7 @@ namespace Gamestash.Extras.Dns;
 /// <summary>
 /// What the admin entered last time: the DNS server, Gamestash's address (also what the exports and Gamestash's
 /// own DNS answer with), the kind of DNS server and the API access for the automatic setup. Tokens and
-/// passwords are secrets, only shown masked; the Pi-hole and AdGuard passwords are stored encrypted.
+/// passwords are secrets, only shown masked; the AdGuard password is stored encrypted.
 /// </summary>
 public sealed record DnsCheckSettings(
     string DnsServer = "",
@@ -24,8 +24,6 @@ public sealed record DnsCheckSettings(
     string TechnitiumUrl = "",
     string? TechnitiumToken = null,
     string Kind = "",
-    string PiholeUrl = "",
-    string? PiholePassword = null,
     string AdguardUrl = "",
     string AdguardUser = "",
     string? AdguardPassword = null)

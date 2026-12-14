@@ -74,7 +74,7 @@ export const de = {
 	'setup.storage': 'Speicherort festlegen',
 	'setup.storageText': 'Der Ordner für den Cache, am besten auf einer SSD.',
 	'setup.dns': 'DNS auf Gamestash umleiten',
-	'setup.dnsText': 'Dein DNS-Server schickt die Spiele-Downloads an Gamestash. Mit Technitium, Pi-hole oder AdGuard Home richtet Gamestash das selbst ein, ohne eigenen DNS-Server übernimmt Gamestash den DNS.',
+	'setup.dnsText': 'Dein DNS-Server schickt die Spiele-Downloads an Gamestash. Mit Technitium oder AdGuard Home richtet Gamestash das selbst ein, für Pi-hole und andere gibt es fertige Konfigurationsdateien, und ohne eigenen DNS-Server übernimmt Gamestash den DNS.',
 	'setup.dnsGo': 'DNS einrichten',
 	'setup.import': 'Von LanCache umsteigen',
 	'setup.importText': 'Nur wenn du bisher LanCache nutzt: Gamestash übernimmt dessen Cache, ohne etwas neu zu laden.',

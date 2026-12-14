@@ -8,6 +8,7 @@ using Gamestash.Data;
 using Gamestash.Extras.Dns;
 using Gamestash.Proxy;
 using Gamestash.Steam;
+using Gamestash.Web;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -283,9 +284,19 @@ public sealed class DnsSetupTests : IDisposable
         Assert.Equal("pihole.conf", setup.GetProperty("files").GetProperty("pihole").GetString());
         Assert.Contains("address=/", setup.GetProperty("previews").GetProperty("pihole").GetProperty("text").GetString());
         Assert.True(setup.GetProperty("previews").GetProperty("pihole").GetProperty("cut").GetBoolean());
+        Assert.False(setup.GetProperty("access").TryGetProperty("pihole_url", out _));
+        Assert.False(setup.GetProperty("access").TryGetProperty("pihole_password", out _));
         Assert.Equal("extras_dns_kind", await (await c.Put("/api/admin/dns-setup", new { kind = "bogus" })).Error(HttpStatusCode.BadRequest));
+        Assert.Equal("extras_dns_kind", await (await c.Post("/api/admin/dns-setup/apply", new { kind = "pihole" })).Error(HttpStatusCode.BadRequest));
+        Assert.Equal("extras_dns_kind", await (await c.Post("/api/admin/dns-setup/remove", new { kind = "pihole" })).Error(HttpStatusCode.BadRequest));
 
         var anon = app.CreateClient();
+        var piholeRes = await anon.GetAsync("/dns/pihole.conf");
+        Assert.Equal(HttpStatusCode.OK, piholeRes.StatusCode);
+        var piholeText = await piholeRes.Content.ReadAsStringAsync();
+        Assert.Contains("address=/lancache.steamcontent.com/192.168.1.20", piholeText);
+        Assert.Contains("local=/lancache.steamcontent.com/", piholeText);
+
         var res = await anon.GetAsync("/dns/adguard.txt");
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Contains("||lancache.steamcontent.com^$dnsrewrite=192.168.1.20", await res.Content.ReadAsStringAsync());
@@ -314,63 +325,127 @@ public sealed class DnsSetupTests : IDisposable
         new(Domains(), http, _data.Settings, new TokenVault(new byte[32]), TimeProvider.System, NullLogger<DnsApply>.Instance);
 
     [Fact]
-    public async Task Pihole_gets_its_lines_between_markers_and_the_session_is_closed()
+    public async Task Pihole_is_not_automatic_and_rejects_apply_and_remove()
     {
-        var stored = new List<string> { "server=/fritz.box/192.168.1.1" };
+        Assert.DoesNotContain(DnsKinds.Pihole, DnsKinds.Automatic);
+        Assert.Contains(DnsKinds.Technitium, DnsKinds.Automatic);
+        Assert.Contains(DnsKinds.Adguard, DnsKinds.Automatic);
+
+        var http = new FakeHttp((_, _) => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        var apply = Apply(http);
+        _data.Settings.Set(DnsCheckSettings.Key, new DnsCheckSettings(GamestashIp: "192.168.1.20", Kind: DnsKinds.Pihole));
+
+        var applyErr = await Assert.ThrowsAsync<ApiException>(() => apply.ApplyAsync(DnsKinds.Pihole, false, default));
+        Assert.Equal("extras_dns_kind", applyErr.Code);
+        var removeErr = await Assert.ThrowsAsync<ApiException>(() => apply.RemoveAsync(DnsKinds.Pihole, default));
+        Assert.Equal("extras_dns_kind", removeErr.Code);
+        Assert.Empty(http.Requests);
+    }
+
+    [Fact]
+    public async Task Legacy_pihole_auto_state_is_ignored_and_cleared()
+    {
+        var http = new FakeHttp((_, _) => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        var apply = Apply(http);
+        _data.Settings.Set(DnsCheckSettings.Key, new DnsCheckSettings(GamestashIp: "192.168.1.20", Kind: DnsKinds.Pihole));
+        _data.Settings.Set(DnsApplyState.Key, new DnsApplyState(DnsKinds.Pihole, Auto: true, Hash: "old", AppliedAt: 1700000000, Error: "p_lines", Detail: "HTTP 400"));
+
+        Assert.False(apply.State.Auto);
+        Assert.Null(await apply.KeepCurrentAsync(default));
+        Assert.Empty(http.Requests);
+        Assert.False(_data.Settings.Get<DnsApplyState>(DnsApplyState.Key)!.Auto);
+    }
+
+    [Fact]
+    public void Legacy_dns_check_settings_with_pihole_fields_deserialize_cleanly()
+    {
+        _data.Settings.Set(DnsCheckSettings.Key, new
+        {
+            dnsServer = "192.168.1.3",
+            gamestashIp = "192.168.1.20",
+            failoverName = "",
+            technitiumUrl = "",
+            technitiumToken = (string?)null,
+            kind = "pihole",
+            piholeUrl = "http://192.168.1.3",
+            piholePassword = "enc-legacy-secret",
+            adguardUrl = "http://192.168.1.4:3000",
+            adguardUser = "admin",
+            adguardPassword = (string?)null,
+        });
+
+        var loaded = _data.Settings.Get<DnsCheckSettings>(DnsCheckSettings.Key);
+        Assert.NotNull(loaded);
+        Assert.Equal("192.168.1.3", loaded!.DnsServer);
+        Assert.Equal("192.168.1.20", loaded.GamestashIp);
+        Assert.Equal("pihole", loaded.Kind);
+        Assert.Equal("http://192.168.1.4:3000", loaded.AdguardUrl);
+        Assert.Equal("admin", loaded.AdguardUser);
+    }
+
+    [Fact]
+    public async Task Failed_initial_apply_does_not_enable_auto_while_failed_update_keeps_it()
+    {
+        var rules = new List<string>();
+        var allow = false;
         var http = new FakeHttp((req, body) =>
         {
-            if (req.Method == HttpMethod.Post || req.Method == HttpMethod.Patch)
+            if (!allow) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+            return req.RequestUri!.AbsolutePath switch
             {
-                if (req.Content?.Headers.ContentType?.ToString() != "application/json")
-                    return new HttpResponseMessage(HttpStatusCode.UnsupportedMediaType);
-                if (req.Content is not ByteArrayContent || req.Content.Headers.ContentLength is not > 0)
-                    return new HttpResponseMessage(HttpStatusCode.LengthRequired);
-            }
-            return (req.Method.Method, req.RequestUri!.AbsolutePath) switch
-            {
-                ("POST", "/api/auth") => body.Contains("\"password\":\"pw\"")
-                    ? FakeHttp.Ok("""{"session":{"valid":true,"totp":false,"sid":"S1","csrf":"C","validity":300}}""")
-                    : FakeHttp.Ok("""{"session":{"valid":false,"totp":false,"sid":null,"csrf":null,"validity":-1,"message":"password incorrect"}}"""),
-                ("GET", "/api/config/misc/dnsmasq_lines") => FakeHttp.Ok(JsonSerializer.Serialize(new { config = new { misc = new { dnsmasq_lines = stored } } })),
-                ("PATCH", "/api/config") => Patch(body),
-                ("DELETE", "/api/auth") => new HttpResponseMessage(HttpStatusCode.NoContent),
+                "/control/status" => FakeHttp.Ok("""{"version":"v0.107.60"}"""),
+                "/control/filtering/status" => FakeHttp.Ok(JsonSerializer.Serialize(new { enabled = true, interval = 24, filters = Array.Empty<object>(), user_rules = rules })),
+                "/control/filtering/set_rules" => SetRules(body),
                 _ => new HttpResponseMessage(HttpStatusCode.NotFound),
             };
         });
-        HttpResponseMessage Patch(string body)
+        HttpResponseMessage SetRules(string body)
         {
-            using var d = JsonDocument.Parse(body);
-            stored = d.RootElement.GetProperty("config").GetProperty("misc").GetProperty("dnsmasq_lines").EnumerateArray().Select(x => x.GetString()!).ToList();
-            return FakeHttp.Ok("{}");
+            rules = JsonDocument.Parse(body).RootElement.GetProperty("rules").EnumerateArray().Select(x => x.GetString()!).ToList();
+            return FakeHttp.Ok("");
         }
+
         var apply = Apply(http);
-        _data.Settings.Set(DnsCheckSettings.Key, new DnsCheckSettings(GamestashIp: "192.168.1.20", Kind: "pihole", PiholeUrl: "192.168.1.3/admin/", PiholePassword: apply.Protect("pw")));
+        _data.Settings.Set(DnsCheckSettings.Key, new DnsCheckSettings(GamestashIp: "192.168.1.20", Kind: DnsKinds.Adguard, AdguardUrl: "http://192.168.1.4:3000", AdguardUser: "admin", AdguardPassword: apply.Protect("pw")));
 
-        var r = await apply.ApplyAsync(DnsKinds.Pihole, false, default);
-        Assert.True(r.Ok, string.Join(", ", r.Steps));
-        Assert.Equal("server=/fritz.box/192.168.1.1", stored[0]);
-        Assert.Equal("# gamestash begin", stored[1]);
-        Assert.Contains("address=/lancache.steamcontent.com/192.168.1.20", stored);
-        Assert.Contains("local=/lancache.steamcontent.com/", stored);
-        Assert.Equal("# gamestash end", stored[^1]);
-        Assert.Equal("http://192.168.1.3/api/auth", http.Requests.First().Uri.AbsoluteUri);
-        Assert.Equal("DELETE", http.Requests.Last().Method.Method);
-        Assert.True(apply.State.Auto);
-
-        // nothing changed: nothing written again
-        Assert.Null(await apply.KeepCurrentAsync(default));
-        var again = await apply.ApplyAsync(DnsKinds.Pihole, false, default);
-        Assert.Equal("unchanged", again.Steps.Single(s => s.Id == "p_lines").Status);
-
-        var removed = await apply.RemoveAsync(DnsKinds.Pihole, default);
-        Assert.True(removed.Ok);
-        Assert.Equal(["server=/fritz.box/192.168.1.1"], stored);
+        // Initial apply fails: Auto must stay false so KeepCurrentAsync does not retry forever
+        var initialFail = await apply.ApplyAsync(DnsKinds.Adguard, false, default);
+        Assert.False(initialFail.Ok);
         Assert.False(apply.State.Auto);
+        Assert.Null(apply.State.AppliedAt);
+        Assert.Equal("a_login", apply.State.Error);
+        Assert.Equal("password", apply.State.Detail);
+        var beforeKeep = http.Requests.Count;
+        Assert.Null(await apply.KeepCurrentAsync(default));
+        Assert.Equal(beforeKeep, http.Requests.Count);
 
-        _data.Settings.Set(DnsCheckSettings.Key, new DnsCheckSettings(GamestashIp: "192.168.1.20", PiholeUrl: "http://192.168.1.3", PiholePassword: apply.Protect("wrong")));
-        var bad = await apply.ApplyAsync(DnsKinds.Pihole, false, default);
-        Assert.False(bad.Ok);
-        Assert.Equal(new ApplyStep("p_login", "failed", "password"), bad.Steps.Single());
+        // Initial apply succeeds: Auto becomes true
+        allow = true;
+        var ok = await apply.ApplyAsync(DnsKinds.Adguard, false, default);
+        Assert.True(ok.Ok);
+        Assert.True(apply.State.Auto);
+        var appliedAt = apply.State.AppliedAt;
+        var hash = apply.State.Hash;
+        Assert.NotNull(appliedAt);
+        Assert.Null(apply.State.Error);
+
+        // Subsequent update fails while already Auto: Auto stays true and error is recorded
+        allow = false;
+        var updateFail = await apply.ApplyAsync(DnsKinds.Adguard, false, default);
+        Assert.False(updateFail.Ok);
+        Assert.True(apply.State.Auto);
+        Assert.Equal(appliedAt, apply.State.AppliedAt);
+        Assert.Equal(hash, apply.State.Hash);
+        Assert.Equal("a_login", apply.State.Error);
+        Assert.Equal("password", apply.State.Detail);
+
+        // KeepCurrentAsync retries because Error is set on an already auto-managed server
+        allow = true;
+        var recovered = await apply.KeepCurrentAsync(default);
+        Assert.NotNull(recovered);
+        Assert.True(recovered!.Ok);
+        Assert.True(apply.State.Auto);
+        Assert.Null(apply.State.Error);
     }
 
     [Fact]
@@ -609,5 +684,20 @@ public sealed class DnsSetupTests : IDisposable
         store.WriteWorked();
         await dns.ApplyAsync(CancellationToken.None);
         Assert.True(dns.Current().Healthy);
+    }
+
+    [Fact]
+    public async Task Detect_recognizes_pihole_from_admin_page()
+    {
+        var probe = new FakeDns { Version = "dnsmasq-pi-hole-v2.91" };
+        var http = new FakeHttp((req, _) => req.RequestUri!.AbsoluteUri == "http://192.168.1.3/admin/"
+            ? FakeHttp.Ok("<html><title>Pi-hole - pihole</title></html>")
+            : new HttpResponseMessage(HttpStatusCode.NotFound));
+        var own = new GamestashDns(_data.Config, _data.Settings, Domains(), null!, new DnsResponder(new FakeForwarder()), NullLogger<GamestashDns>.Instance);
+        var detect = new DnsDetect(probe, http, own);
+
+        var res = await detect.RunAsync(new IPEndPoint(IPAddress.Parse("192.168.1.3"), 53), default);
+        Assert.Equal(DnsKinds.Pihole, res.Kind);
+        Assert.Equal("dnsmasq-pi-hole-v2.91", res.Version);
     }
 }

@@ -11,7 +11,7 @@ PC ──DNS──► DNS server ── "steam, epic, … = Gamestash" ──►
 The examples use `192.168.1.20` for Gamestash. Replace it with your container's address.
 
 The web UI walks you through all of this: *Settings → Network and DNS → Set up DNS*. It detects your
-DNS server, fills in Gamestash's address everywhere and can set up Technitium, Pi-hole and AdGuard Home by
+DNS server, fills in Gamestash's address everywhere and can set up Technitium and AdGuard Home by
 itself.
 
 ## Which setup
@@ -19,7 +19,7 @@ itself.
 | Your DNS | How | Gamestash sets it up | Fail-safe |
 |---|---|---|---|
 | [Technitium DNS](#technitium) | LanCache app | yes, through its API | yes, with the Failover app |
-| [Pi-hole 6](#pi-hole) | `misc.dnsmasq_lines` | yes, through its API | no |
+| [Pi-hole](#pi-hole) | `/etc/dnsmasq.d/` | file to fetch | no |
 | [AdGuard Home](#adguard-home) | `$dnsrewrite` rules | yes, through its API | no |
 | [dnsmasq, OpenWrt](#dnsmasq-and-openwrt) | `address=` and `local=` | file or script to fetch | no |
 | [Unbound, pfSense, OPNsense](#unbound-pfsense-opnsense) | redirect zones | file to fetch | no |
@@ -137,16 +137,35 @@ Check it:
 
 ## Pi-hole
 
-Pi-hole 6 or later.
+Works on Pi-hole 5 and 6 through a dnsmasq config file. Since Pi-hole FTL 6.7.1, `misc.dnsmasq_lines` can
+no longer be changed through the API or the web UI, so Gamestash does not set Pi-hole up automatically.
 
-**Automatically:** in *Set up DNS*, pick Pi-hole, enter its address (`http://<pi-hole>`) and its password,
-best an app password (Pi-hole: *Settings → Web interface / API → Configure app password*), and press
-*Set up*. Gamestash writes its lines into `misc.dnsmasq_lines` between `# gamestash begin` and
-`# gamestash end`. Lines of yours there stay. Pi-hole restarts its DNS afterwards. When the domain list
-grows, Gamestash writes the lines again (checked every hour); *Remove entries* takes them out.
+1. **Pi-hole 6 only:** allow loading files from `/etc/dnsmasq.d`:
+   - Web UI: *Settings → All settings*, switch to *Expert* at the top right, enable `misc.etc_dnsmasq_d`
+     under *Miscellaneous* and save.
+   - Or CLI: `pihole-FTL --config misc.etc_dnsmasq_d true`
+   - Or Docker/Unraid environment variable: `FTLCONF_misc_etc_dnsmasq_d=true`
 
-**By hand:** in Pi-hole, *Settings → All settings*, switch to *Expert* at the top right, find
-`misc.dnsmasq_lines` under *Miscellaneous* and paste the content of `pihole.conf`.
+   *(Pi-hole 5 already reads `/etc/dnsmasq.d` by default.)*
+2. Save `pihole.conf` as `/etc/dnsmasq.d/05-gamestash.conf`, make sure the `pihole` user can read it
+   (`chmod 644 /etc/dnsmasq.d/05-gamestash.conf`), and restart the DNS resolver in Pi-hole under
+   *Settings → System → Restart DNS resolver*.
+3. To fetch it from the shell or keep it current (for example weekly by cron):
+
+   ```sh
+   curl -fsSo /etc/dnsmasq.d/05-gamestash.conf http://192.168.1.20:8080/dns/pihole.conf && chmod 644 /etc/dnsmasq.d/05-gamestash.conf && systemctl restart pihole-FTL
+   ```
+
+   - **Pi-hole 5:** use `pihole restartdns` instead of `systemctl restart pihole-FTL`.
+   - **Note:** `pihole reloaddns` in Pi-hole 6 does not re-read `*.conf` files; restart `pihole-FTL`, the
+     container, or use *Restart DNS resolver* in the web UI.
+
+**Docker and Unraid persistence:** mount `/etc/dnsmasq.d` as a volume (for example
+`/mnt/user/appdata/pihole/dnsmasq.d:/etc/dnsmasq.d`) so `05-gamestash.conf` survives container updates, and
+restart the container (`docker restart pihole`) or use *Restart DNS resolver* in the web UI after updating
+the file. Alternatively, if you only mount `/etc/pihole`, save `pihole.conf` to `/etc/pihole/gamestash.conf`
+(with `chmod 644`) and add a single `conf-file=/etc/pihole/gamestash.conf` entry once to `misc.dnsmasq_lines`
+in `/etc/pihole/pihole.toml` (or via `FTLCONF_misc_dnsmasq_lines=conf-file=/etc/pihole/gamestash.conf`).
 
 ## AdGuard Home
 
