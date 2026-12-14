@@ -129,64 +129,80 @@ public sealed class PlatformOldVersions(PlatformLoader loader, PlatformStore sto
                 continue;
             }
             var groupBytes = GroupsWithData(p.Service);
+            if (groupBytes.Count == 0) continue;
+
+            var allGames = store.Games(p.Service);
             var byGroup = new Dictionary<string, List<PlatformGameRow>>(StringComparer.Ordinal);
-            foreach (var row in store.Games(p.Service))
+            foreach (var row in allGames)
                 foreach (var g in PlatformStore.GroupsOf(row))
                     if (groupBytes.Contains(g))
                     {
                         if (!byGroup.TryGetValue(g, out var list)) byGroup[g] = list = [];
                         list.Add(row);
                     }
-            if (byGroup.Count == 0) continue;
+            var orphanedGroups = !p.SharedGroups
+                ? groupBytes.Where(g => !byGroup.ContainsKey(g)).ToList()
+                : [];
+            if (byGroup.Count == 0 && orphanedGroups.Count == 0) continue;
 
             // the current versions: what to keep, and the groups where that can't be told
             var keep = new HashSet<string>(StringComparer.Ordinal);
             var unknown = new HashSet<string>(StringComparer.Ordinal);
-            var allGames = store.Games(p.Service);
             var planned = new HashSet<string>(StringComparer.Ordinal);
+            var activePlanFailed = false;
             foreach (var row in byGroup.Values.SelectMany(x => x).DistinctBy(r => r.GameId))
             {
                 ct.ThrowIfCancellationRequested();
                 planned.Add(row.GameId);
                 var plan = await KeepPlanAsync(p, row, ct);
-                if (plan is null) unknown.UnionWith(PlatformStore.GroupsOf(row));
+                if (plan is null)
+                {
+                    unknown.UnionWith(PlatformStore.GroupsOf(row));
+                    if (!row.Gone && !string.IsNullOrEmpty(row.Version)) activePlanFailed = true;
+                }
                 else keep.UnionWith(plan.Items.Select(i => CacheFiles.UriOf(i.Path)));
             }
 
-            if (p.SharedGroups)
+            if (p.SharedGroups || orphanedGroups.Count > 0)
             {
-                // Sibling games never planned yet (no stored Groups) may still share a cached folder
-                // (e.g. WoW Classic in /tpr/wow, TFT in lol.dyn.riotcdn.net): include them or stay conservative.
+                var checkGroups = p.SharedGroups ? (ICollection<string>)byGroup.Keys : groupBytes;
+                // Sibling or unplanned active games (no stored Groups yet, or whose current Groups aren't in groupBytes)
+                // may own cached folders (e.g. WoW Classic in /tpr/wow, TFT in lol.dyn.riotcdn.net, or PC-installed
+                // Epic builds): plan them or stay conservative before tidying orphaned folders.
                 foreach (var row in allGames)
                 {
                     if (planned.Contains(row.GameId) || row.Gone || string.IsNullOrEmpty(row.Version)) continue;
-                    if (PlatformStore.GroupsOf(row).Count > 0) continue;
+                    var rowGroups = PlatformStore.GroupsOf(row);
+                    if (p.SharedGroups && rowGroups.Count > 0) continue;
                     ct.ThrowIfCancellationRequested();
-                    IReadOnlyList<string>? guessed = null;
-                    var guessFailed = false;
-                    try
+                    if (rowGroups.Count == 0)
                     {
-                        guessed = await p.GroupsOfAsync(PlatformStore.TitleOf(row), ct);
-                    }
-                    catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
-                    {
-                        guessFailed = true;
-                        log.LogInformation("{Service} {Game} groups not read ({Message})", row.Service, row.GameId, e.Message);
-                    }
-                    if (guessFailed)
-                    {
-                        unknown.UnionWith(byGroup.Keys);
-                        continue;
-                    }
-                    if (guessed is { Count: > 0 })
-                    {
-                        store.SetGroups(p.Service, row.GameId, guessed);
-                        if (!guessed.Any(byGroup.ContainsKey)) continue;
+                        IReadOnlyList<string>? guessed = null;
+                        var guessFailed = false;
+                        try
+                        {
+                            guessed = await p.GroupsOfAsync(PlatformStore.TitleOf(row), ct);
+                        }
+                        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+                        {
+                            guessFailed = true;
+                            log.LogInformation("{Service} {Game} groups not read ({Message})", row.Service, row.GameId, e.Message);
+                        }
+                        if (guessFailed)
+                        {
+                            unknown.UnionWith(p.SharedGroups ? byGroup.Keys : orphanedGroups);
+                            continue;
+                        }
+                        if (guessed is { Count: > 0 })
+                        {
+                            store.SetGroups(p.Service, row.GameId, guessed);
+                            if (!guessed.Any(checkGroups.Contains)) continue;
+                        }
                     }
                     var plan = await KeepPlanAsync(p, row, ct);
                     if (plan is null)
                     {
-                        unknown.UnionWith(byGroup.Keys);
+                        unknown.UnionWith(p.SharedGroups ? byGroup.Keys : orphanedGroups);
                         continue;
                     }
                     keep.UnionWith(plan.Items.Select(i => CacheFiles.UriOf(i.Path)));
@@ -194,10 +210,16 @@ public sealed class PlatformOldVersions(PlatformLoader loader, PlatformStore sto
                     {
                         store.SetGroups(p.Service, row.GameId, plan.Groups);
                         foreach (var g in plan.Groups)
+                        {
                             if (byGroup.TryGetValue(g, out var list)) list.Add(row);
+                            else if (!p.SharedGroups && groupBytes.Contains(g)) byGroup[g] = [row];
+                        }
                     }
                 }
             }
+
+            if (activePlanFailed && orphanedGroups.Count > 0)
+                unknown.UnionWith(orphanedGroups);
 
             foreach (var (group, games) in byGroup)
             {
@@ -205,6 +227,16 @@ public sealed class PlatformOldVersions(PlatformLoader loader, PlatformStore sto
                 var objects = Objects(p.Service, group);
                 var old = p.SharedGroups ? FromHistory(p.Service, games, objects, keep, unusedSince) : Unkept(objects, keep, unusedSince);
                 if (old.Count > 0) result.Add(new OldObjects(p.Service, group, old.Select(o => o.Id).ToList(), old.Sum(o => o.Stored)));
+            }
+            if (!p.SharedGroups)
+            {
+                foreach (var group in orphanedGroups)
+                {
+                    if (byGroup.ContainsKey(group) || unknown.Contains(group)) continue;
+                    var objects = Objects(p.Service, group);
+                    var old = Unkept(objects, keep, unusedSince);
+                    if (old.Count > 0) result.Add(new OldObjects(p.Service, group, old.Select(o => o.Id).ToList(), old.Sum(o => o.Stored)));
+                }
             }
         }
         return result;

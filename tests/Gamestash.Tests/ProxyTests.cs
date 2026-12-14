@@ -419,6 +419,37 @@ public sealed class ProxyTests : IAsyncLifetime
         var svc = s.GetProperty("services")[0];
         Assert.Equal("blizzard", svc.GetProperty("service").GetString());
     }
+
+    [Fact]
+    public async Task Trailing_dot_in_host_normalizes_cache_key_and_group()
+    {
+        var first = await _app.Get("lol.dyn.riotcdn.net.", "/file/150000");
+        Assert.Equal(200, first.Status);
+        Assert.Equal(FakeCdn.Content(0, 150_000), first.Body);
+
+        var meta = _app.Service<CacheStore>().Find("riot", "/file/150000");
+        Assert.NotNull(meta);
+        using var c = _app.Service<Gamestash.Data.Db>().Open();
+        var row = Dapper.SqlMapper.QuerySingle<(string Host, string Group)>(
+            c, "SELECT host AS Host, grp AS \"Group\" FROM cache_objects WHERE id = @Id", new { meta!.Id });
+        Assert.Equal("lol.dyn.riotcdn.net", row.Host);
+        Assert.Equal("lol.dyn.riotcdn.net", row.Group);
+
+        var second = await _app.Get("lol.dyn.riotcdn.net", "/file/150000");
+        Assert.Equal(200, second.Status);
+        Assert.Equal(1, _cdn.Requests["/file/150000"]);
+    }
+
+    [Fact]
+    public void Embedded_cache_domains_cover_recent_blizzard_epic_and_riot_pbe_hosts()
+    {
+        var domains = _app.Service<CacheDomains>();
+        Assert.Equal("blizzard", domains.ServiceOf("blzddistkr1-a.akamaihd.net"));
+        Assert.Equal("epicgames", domains.ServiceOf("cloudflare.epicgamescdn.com"));
+        Assert.Equal("epicgames", domains.ServiceOf("fastly.epicgamescdn.com"));
+        Assert.Equal("riot", domains.ServiceOf("pbe.riotcdn.net"));
+        Assert.Equal("riot", domains.ServiceOf("lol.pbe.riotcdn.net"));
+    }
 }
 
 public sealed class EvictionTests : IAsyncLifetime

@@ -407,7 +407,10 @@ public sealed class SteamResilienceTests
         var clock = new ManualTime(DateTimeOffset.UtcNow);
         var store = new SteamStore(data.Db, data.Settings, clock, new Changes(), new NoPlayLog());
         var manifests = new ManifestStore(data.Config, store, NullLogger<ManifestStore>.Instance);
-        var full = DepotManifest.LoadFromFile(Fixtures.PathOf("manifest_1004_7604377918839582995.bin"))!;
+        // LoadFromFile opens the fixture exclusively: read the bytes shared so ManifestTests (running in parallel) never collides
+        DepotManifest full;
+        using (var fs = new FileStream(Fixtures.PathOf("manifest_1004_7604377918839582995.bin"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            full = DepotManifest.Deserialize(fs)!;
         var dm = new DownloadedManifest(SteamKitSession.ChunksOf(full), full);
 
         Parallel.For(0, 8, _ => manifests.Save(dm));
@@ -881,6 +884,221 @@ public sealed class SteamResilienceTests
         finally
         {
             await accounts.Stop(acc.Id);
+        }
+    }
+
+    [Fact]
+    public async Task SteamCdnPool_uses_shared_depot_owner_appid_and_respects_preferred_and_failed_hosts()
+    {
+        using var data = new TempData();
+        var clock = new ManualTime(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
+        var store = new SteamStore(data.Db, data.Settings, clock, new Changes(), new NoPlayLog());
+        var manifests = new ManifestStore(data.Config, store, NullLogger<ManifestStore>.Instance);
+        var library = new SteamLibrary(store);
+        var vault = new TokenVault(RandomNumberGenerator.GetBytes(32));
+        var acc = store.Link(data.UserId, 76561198000000071, "sam", vault.Protect("tok"));
+        store.ReplaceLicenses(acc.Id, [new LicenseInfo(100, 0, 0, DateTimeOffset.UtcNow)]);
+        store.SavePackages([new PackageInfo(100, 1, [730], [])]);
+        // Game 730 uses shared depot 228981 from app 228980 (Steamworks Common Redistributables)
+        store.SaveApps([
+            MakeApp(730, MakeDepot(2347770, ["windows"]), MakeDepot(228981, ["windows"], fromApp: 228980)),
+            MakeApp(228980, MakeDepot(228981, ["windows"])),
+        ]);
+        library.Rebuild();
+
+        var tokenRequests = new ConcurrentBag<(uint AppId, uint DepotId, string Host)>();
+        var session = new StubSession
+        {
+            SteamId = (ulong)acc.SteamId,
+            Hosts =
+            [
+                new("cdn-a.akamai.example", "CDN", 5),
+                new("cdn-b.fastly.example", "CDN", 10),
+            ],
+            OnCdnToken = (appId, depotId, host) =>
+            {
+                tokenRequests.Add((appId, depotId, host));
+                return Task.FromResult<CdnAuthToken?>(new CdnAuthToken($"?t=for_{host}_{appId}", clock.GetUtcNow().AddMinutes(10)));
+            },
+        };
+        var accounts = new SteamAccounts(store, vault, new StubConnector((_, _) => Task.FromResult<ISteamSession>(session)), new NoGameModeSignals(), library, clock, NullLogger<SteamAccounts>.Instance);
+        accounts.Start(acc);
+        for (var i = 0; i < 100 && accounts.Sessions().Count == 0; i++) await Task.Delay(20);
+        try
+        {
+            var ranking = new CdnRanking(data.Settings, new ProbeStub(_ => 5e6), manifests, clock, NullLogger<CdnRanking>.Instance, library);
+            var pool = new SteamCdnPool(ranking, accounts, clock, NullLogger<SteamCdnPool>.Instance, library);
+
+            // Both hosts in cooldown -> SignUrlsAsync with failedHosts={cdn-a} and preferredHost=cdn-b must sign for cdn-b using owner app 228980!
+            pool.ReportFailure("cdn-a.akamai.example", 403);
+            pool.ReportFailure("cdn-b.fastly.example", 502);
+            var failed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "cdn-a.akamai.example" };
+            var signed = await pool.SignUrlsAsync(
+                "730",
+                ["/depot/228981/chunk/abc", "/depot/2347770/chunk/def"],
+                preferredHost: "cdn-b.fastly.example",
+                failedHosts: failed,
+                default);
+
+            Assert.Equal("cdn-b.fastly.example", signed["/depot/228981/chunk/abc"].Host);
+            Assert.Equal("/depot/228981/chunk/abc?t=for_cdn-b.fastly.example_228980", signed["/depot/228981/chunk/abc"].PathAndQuery);
+            Assert.Equal("/depot/2347770/chunk/def?t=for_cdn-b.fastly.example_730", signed["/depot/2347770/chunk/def"].PathAndQuery);
+            Assert.Contains((228980u, 228981u, "cdn-b.fastly.example"), tokenRequests);
+            Assert.Contains((730u, 2347770u, "cdn-b.fastly.example"), tokenRequests);
+        }
+        finally
+        {
+            await accounts.Stop(acc.Id);
+        }
+    }
+
+    [Fact]
+    public async Task CdnRanking_MeasureAsync_signs_cdn_tokens_and_filters_incompatible_hosts()
+    {
+        using var data = new TempData();
+        var clock = new ManualTime(new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero));
+        var store = new SteamStore(data.Db, data.Settings, clock, new Changes(), new NoPlayLog());
+        var manifests = new ManifestStore(data.Config, store, NullLogger<ManifestStore>.Instance);
+        var library = new SteamLibrary(store);
+        store.SaveApps([MakeApp(730, MakeDepot(441, ["windows"]))]);
+        library.Rebuild();
+
+        manifests.Save(new DownloadedManifest(new ManifestChunks(441, 1, [new ChunkRef(new string('b', 40), 500_000, 600_000)]), null));
+        var probedUrls = new List<string>();
+        var ranking = new CdnRanking(data.Settings, new ProbeStub(u =>
+        {
+            probedUrls.Add(u);
+            return u.Contains("t=cdn_tok", StringComparison.Ordinal) ? 4e6 : null;
+        }), manifests, clock, NullLogger<CdnRanking>.Instance, library);
+
+        var session = new StubSession
+        {
+            Hosts =
+            [
+                new("https.example", "CDN", 5, Port: 443, Https: true),
+                new("port8080.example", "SteamCache", 5, Port: 8080),
+                new("vhost.example", "SteamCache", 5, VHost: "other.example"),
+                new("cdn-auth.example", "CDN", 10),
+            ],
+            OnCdnToken = (appId, depotId, host) =>
+                Task.FromResult<CdnAuthToken?>(appId == 730 && depotId == 441 && host == "cdn-auth.example"
+                    ? new CdnAuthToken("?t=cdn_tok", clock.GetUtcNow().AddMinutes(5))
+                    : null),
+        };
+
+        var state = await ranking.MeasureAsync(session, default);
+        Assert.Single(probedUrls);
+        Assert.Equal($"http://cdn-auth.example/depot/441/chunk/{new string('b', 40)}?t=cdn_tok", probedUrls[0]);
+        Assert.Single(state.Hosts);
+        Assert.Equal("cdn-auth.example", state.Hosts[0].Host);
+    }
+
+    [Fact]
+    public void SteamKitNet_SelectCdnServers_returns_empty_without_http_port80_direct_servers()
+    {
+        var servers = new[]
+        {
+            MakeServer("https.example", "CDN", 1, port: 443, protocol: Server.ConnectionProtocol.HTTPS),
+            MakeServer("altport.example", "SteamCache", 1, port: 8080, protocol: Server.ConnectionProtocol.HTTP),
+            MakeServer("vhost.example", "SteamCache", 1, vhost: "other.example", port: 80, protocol: Server.ConnectionProtocol.HTTP),
+        };
+
+        Assert.Empty(SteamKitSession.SelectCdnServers(servers));
+    }
+
+    [Fact]
+    public async Task ReverseImport_TemplateAsync_signs_cdn_auth_token_for_cdn_nodes()
+    {
+        var payload = new byte[64_000];
+        for (var i = 0; i < payload.Length; i++) payload[i] = (byte)(i % 251);
+        var sha = Convert.ToHexStringLower(SHA1.HashData(payload));
+        var depotKey = FakeSteam.DepotKey(441);
+        var packed = ChunkBuilder.Packed(payload, new ChunkTemplate(ChunkFormat.Lzma, [], null))!;
+        // Encrypt with DepotKey using SteamKit2's AES+HMAC (or SymmetricEncryptWithIV)
+        var iv = new byte[16];
+        using var aes = Aes.Create();
+        aes.Key = depotKey;
+        aes.Mode = CipherMode.ECB;
+        aes.Padding = PaddingMode.None;
+        using var encIv = aes.CreateEncryptor();
+        var encIvBytes = encIv.TransformFinalBlock(iv, 0, 16);
+        aes.Mode = CipherMode.CBC;
+        aes.Padding = PaddingMode.PKCS7;
+        aes.IV = iv;
+        using var encBody = aes.CreateEncryptor();
+        var encData = encBody.TransformFinalBlock(packed, 0, packed.Length);
+        var chunkBytes = new byte[16 + encData.Length];
+        Buffer.BlockCopy(encIvBytes, 0, chunkBytes, 0, 16);
+        Buffer.BlockCopy(encData, 0, chunkBytes, 16, encData.Length);
+
+        await using var cdn = await FakeCdn.StartAsync();
+        cdn.CustomHandler = async ctx =>
+        {
+            if (ctx.Request.Query["t"] != "rev_tok")
+            {
+                ctx.Response.StatusCode = 403;
+                return true;
+            }
+            ctx.Response.StatusCode = 200;
+            ctx.Response.ContentLength = chunkBytes.Length;
+            await ctx.Response.Body.WriteAsync(chunkBytes);
+            return true;
+        };
+
+        using var app = new Gamestash.Tests.Prefill.PrefillApp(cdn.Port);
+        await app.Admin();
+        var store = app.Service<SteamStore>();
+        var library = app.Service<SteamLibrary>();
+        var vault = app.Service<TokenVault>();
+        var clock = app.Service<TimeProvider>();
+        var acc = store.Link(1, 76561198000000081, "sam", vault.Protect("tok"));
+        store.ReplaceLicenses(acc.Id, [new LicenseInfo(100, 0, 0, DateTimeOffset.UtcNow)]);
+        store.SavePackages([new PackageInfo(100, 1, [440], [])]);
+        store.SaveApps([MakeApp(440, MakeDepot(441, ["windows"]))]);
+        library.Rebuild();
+
+        var file = new DepotManifest.FileData("bin/game.dat", new byte[20], 0, (ulong)payload.Length, new byte[20], "", false, 1);
+        file.Chunks.Add(new DepotManifest.ChunkData(Convert.FromHexString(sha), 0, 0, (uint)chunkBytes.Length, (uint)payload.Length));
+        var manifest = new DepotManifest
+        {
+            DepotID = 441,
+            ManifestGID = 1001,
+            CreationTime = DateTime.UtcNow,
+            FilenamesEncrypted = false,
+            Files = [file],
+        };
+
+        var session = new StubSession
+        {
+            SteamId = (ulong)acc.SteamId,
+            Hosts = [new("cdn-rev.akamai.example", "CDN", 5)],
+            OnManifest = (_, depot, gid, _, _) => Task.FromResult(new DownloadedManifest(new ManifestChunks(depot, gid, [new ChunkRef(sha, (uint)chunkBytes.Length, (uint)payload.Length)]), manifest)),
+            OnCdnToken = (appId, depotId, host) =>
+                Task.FromResult<CdnAuthToken?>(appId == 440 && depotId == 441 && host == "cdn-rev.akamai.example"
+                    ? new CdnAuthToken("?t=rev_tok", DateTimeOffset.UtcNow.AddMinutes(5))
+                    : null),
+        };
+
+        // Create ReverseImport directly using app's CacheFiles / CacheStore / ManifestStore with StubSession-backed SteamAccounts
+        var testAccounts = new SteamAccounts(store, vault, new StubConnector((_, _) => Task.FromResult<ISteamSession>(session)), new NoGameModeSignals(), library, clock, NullLogger<SteamAccounts>.Instance);
+        testAccounts.Start(acc);
+        for (var i = 0; i < 100 && testAccounts.Sessions().Count == 0; i++) await Task.Delay(20);
+        try
+        {
+            var manifests = app.Service<ManifestStore>();
+            var cache = app.Service<CacheStore>();
+            var files = app.Service<CacheFiles>();
+            var cdnRank = app.Service<CdnRanking>();
+            var loader = new GameLoader(library, store, testAccounts, manifests, new CacheCheck(app.Service<Db>(), clock), cdnRank, cache, new FakeQueue(), clock, NullLogger<GameLoader>.Instance);
+            var ri = new ReverseImport(library, testAccounts, manifests, loader, cdnRank, cache, files,
+                app.Service<ReverseGuard>(), app.Service<Db>(), vault, app.Service<Changes>(), clock, NullLogger<ReverseImport>.Instance);
+
+            var plan = await ri.StartAsync(440, 1, default);
+            Assert.Empty(plan.Depots);
+        }
+        finally
+        {
+            await testAccounts.Stop(acc.Id);
         }
     }
 }

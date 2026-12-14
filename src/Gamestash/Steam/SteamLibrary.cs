@@ -19,6 +19,8 @@ public sealed class SteamLibrary(SteamStore store) : IGameCatalogSource
         public Dictionary<uint, List<Owner>> Owners { get; init; } = [];
         /// <summary>depot → game (DLC depots count for their game)</summary>
         public Dictionary<uint, uint> DepotGame { get; init; } = [];
+        /// <summary>depot → owning app id (for shared depots and separate-app DLCs, used by GetCDNAuthToken)</summary>
+        public Dictionary<uint, uint> DepotOwner { get; init; } = [];
         public Dictionary<uint, List<uint>> GameDepots { get; init; } = [];
         public IReadOnlyList<uint> Games { get; init; } = [];
         /// <summary>every depot some license in the household grants</summary>
@@ -28,6 +30,8 @@ public sealed class SteamLibrary(SteamStore store) : IGameCatalogSource
 
         public AppInfo? App(uint id) => Apps.GetValueOrDefault(id);
         public IReadOnlyList<Owner> OwnersOf(uint id) => Owners.TryGetValue(id, out var o) ? o : [];
+        public uint OwnerAppOf(uint depotId, uint fallbackAppId) =>
+            DepotOwner.TryGetValue(depotId, out var owner) ? owner : DepotGame.GetValueOrDefault(depotId, fallbackAppId);
 
         /// <summary>DLC of a game that somebody in the household owns.</summary>
         public IReadOnlySet<uint> OwnedDlcs(AppInfo game)
@@ -108,6 +112,7 @@ public sealed class SteamLibrary(SteamStore store) : IGameCatalogSource
         explicitApps.ExceptWith(wildcardApps);
 
         var depotGame = new Dictionary<uint, uint>();
+        var depotOwner = new Dictionary<uint, uint>();
         var gameDepots = new Dictionary<uint, List<uint>>();
         // games first, so a depot listed by both a game and its DLC app is the game's
         foreach (var a in apps.OrderBy(a => a.IsGame ? 0 : 1))
@@ -116,6 +121,7 @@ public sealed class SteamLibrary(SteamStore store) : IGameCatalogSource
             foreach (var d in a.Depots)
             {
                 if (d.FromApp is { } from && from != a.AppId) continue;
+                depotOwner.TryAdd(d.DepotId, a.AppId);
                 if (depotGame.TryAdd(d.DepotId, game))
                 {
                     if (!gameDepots.TryGetValue(game, out var list)) gameDepots[game] = list = [];
@@ -123,9 +129,14 @@ public sealed class SteamLibrary(SteamStore store) : IGameCatalogSource
                 }
             }
         }
+        // if an owning app (e.g. shared redist) wasn't synced into apps yet, still retain its FromApp id
+        foreach (var a in apps)
+            foreach (var d in a.Depots)
+                if (d.FromApp is { } from && from != a.AppId)
+                    depotOwner.TryAdd(d.DepotId, from);
 
         var games = owners.Keys.Where(id => appMap.TryGetValue(id, out var a) && a.IsGame).OrderBy(id => appMap[id].Name, StringComparer.OrdinalIgnoreCase).ToList();
-        return new Snapshot { Apps = appMap, Owners = owners, DepotGame = depotGame, GameDepots = gameDepots, Games = games, LicensedDepots = licensedDepots, AppsWithLicensedDepots = explicitApps };
+        return new Snapshot { Apps = appMap, Owners = owners, DepotGame = depotGame, DepotOwner = depotOwner, GameDepots = gameDepots, Games = games, LicensedDepots = licensedDepots, AppsWithLicensedDepots = explicitApps };
     }
 
     // ------------------------------------------------------------------ IGameCatalog

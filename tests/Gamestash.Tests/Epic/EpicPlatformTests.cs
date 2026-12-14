@@ -383,4 +383,98 @@ public sealed class EpicPlatformTests : IAsyncLifetime
         Assert.Equal("GameFromAcc1", game.Id);
         Assert.Equal(2, assetsAttemptsForAcc1);
     }
+
+    [Fact]
+    public async Task Epic_404_failover_marks_host_bad_and_signs_for_next_mirror()
+    {
+        var accounts = _app.Service<EpicAccounts>();
+        _epicHttp.Handle = req =>
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/oauth/token", StringComparison.Ordinal))
+                return Json(new { access_token = "tok1", expires_in = 3600, refresh_token = "rt1", account_id = "acc404", displayName = "Sam" });
+            if (path.EndsWith("/assets/Windows", StringComparison.Ordinal))
+                return Json(new[] { new { appName = "Game404", buildVersion = "1.0", catalogItemId = "cat404", @namespace = "ns1" } });
+            if (path.Contains("/bulk/items", StringComparison.Ordinal))
+                return Json(new Dictionary<string, object> { ["cat404"] = new { title = "Game 404", keyImages = Array.Empty<object>() } });
+            if (path.Contains("/playtime/", StringComparison.Ordinal)) return Json(Array.Empty<object>());
+            if (path.Contains("/assets/v2/", StringComparison.Ordinal))
+                return Json(new
+                {
+                    elements = new[]
+                    {
+                        new
+                        {
+                            buildVersion = "1.0",
+                            manifests = new[]
+                            {
+                                new { uri = "https://cdn1-404.epic.test/Builds/Org/o-404/1/default/m.manifest", queryParams = new[] { new { name = "__token__", value = "sig_cdn1" } } },
+                                new { uri = "https://cdn2-ok.epic.test/Builds/Org/o-404/1/default/m.manifest", queryParams = new[] { new { name = "__token__", value = "sig_cdn2" } } },
+                            }
+                        }
+                    }
+                });
+            if (path.EndsWith("version.json", StringComparison.Ordinal))
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(SdlEmpty(), Encoding.UTF8, "application/json") };
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        };
+
+        await accounts.LinkAsync(1, "abcdef0123456789abcdef0123456789", CancellationToken.None);
+        var epic = _app.Service<EpicPlatform>();
+        var titles = await epic.TitlesAsync(CancellationToken.None);
+
+        var chunkGuid = "11112222333344445555666677778888";
+        var manifestBytes = BinaryManifest("Game404", "1.0", chunkGuid, 2048);
+        var chunkData = FakeCdn.Content(0, 2048);
+        var cdn2Tokens = new System.Collections.Concurrent.ConcurrentQueue<string>();
+
+        _cdn.CustomHandler = async ctx =>
+        {
+            var host = ctx.Request.Host.Host;
+            var p = ctx.Request.Path.Value!;
+            if (p.EndsWith("m.manifest", StringComparison.Ordinal))
+            {
+                ctx.Response.StatusCode = 200;
+                ctx.Response.ContentLength = manifestBytes.Length;
+                await ctx.Response.Body.WriteAsync(manifestBytes);
+                return true;
+            }
+            if (p.EndsWith(".chunk", StringComparison.Ordinal))
+            {
+                if (string.Equals(host, "cdn1-404.epic.test", StringComparison.OrdinalIgnoreCase))
+                {
+                    ctx.Response.StatusCode = 404;
+                    return true;
+                }
+                if (string.Equals(host, "cdn2-ok.epic.test", StringComparison.OrdinalIgnoreCase))
+                {
+                    var tok = ctx.Request.Query["__token__"].ToString();
+                    cdn2Tokens.Enqueue(tok);
+                    if (tok != "sig_cdn2")
+                    {
+                        ctx.Response.StatusCode = 400;
+                        return true;
+                    }
+                    ctx.Response.StatusCode = 200;
+                    ctx.Response.ContentLength = chunkData.Length;
+                    await ctx.Response.Body.WriteAsync(chunkData);
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        var plan = await epic.PlanAsync(titles.Single(), null, CancellationToken.None);
+        var jobId = await _app.Service<IPrefillQueue>().EnqueueAsync(
+            new PrefillJob("epicgames", "epicgames", "Game404", "Game 404", PrefillReason.Install, 0, null, epic.Headers, plan.Items),
+            CancellationToken.None);
+        var job = await _app.WaitFor(jobId, j => !JobStates.Open(j.State), 30);
+
+        Assert.Equal(JobStates.Done, job.State);
+        Assert.Equal(0, job.ItemsFailed);
+        Assert.NotEmpty(cdn2Tokens);
+        Assert.All(cdn2Tokens, t => Assert.Equal("sig_cdn2", t));
+        // ReportHostFailure(404) must have marked cdn1 bad so PickHost selects cdn2
+        Assert.Equal("cdn2-ok.epic.test", epic.PickHost("Game404", "cdn1-404.epic.test", new HashSet<string>(StringComparer.OrdinalIgnoreCase)));
+    }
 }

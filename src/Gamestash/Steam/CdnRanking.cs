@@ -9,11 +9,17 @@ namespace Gamestash.Steam;
 /// few servers (about 1 MB each) and the fastest one goes into the prefill jobs. Real Steam clients pick
 /// their own servers; that doesn't matter for the cache, its key is only the path.
 /// </summary>
-public sealed class CdnRanking(Settings settings, ICdnProbe probe, ManifestStore manifests, TimeProvider time, ILogger<CdnRanking> log)
+public sealed class CdnRanking(Settings settings, ICdnProbe probe, ManifestStore manifests, TimeProvider time, ILogger<CdnRanking> log, SteamLibrary? library = null)
 {
     private const string Key = "steam.cdn";
     private const int MaxHosts = 6;
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <summary>Whether a Steam CDN server can serve plain HTTP port-80 prefill/probe requests matching PC Host headers.</summary>
+    internal static bool IsHttpCompatible(CdnHost h) =>
+        !h.Https
+        && h.Port is 0 or 80
+        && (string.IsNullOrEmpty(h.VHost) || string.Equals(h.VHost, h.Host, StringComparison.OrdinalIgnoreCase));
 
     public sealed record Ranked(string Host, string Type, double? BytesPerSecond);
 
@@ -44,8 +50,8 @@ public sealed class CdnRanking(Settings settings, ICdnProbe probe, ManifestStore
         await _gate.WaitAsync(ct);
         try
         {
-            var hosts = (await session.CdnHostsAsync(ct)).Take(MaxHosts).ToList();
-            var sample = Sample();
+            var hosts = (await session.CdnHostsAsync(ct)).Where(IsHttpCompatible).Take(MaxHosts).ToList();
+            var sample = SampleInfo();
             if (sample is null)
             {
                 // No manifest chunks on disk yet: remember unmeasured hosts (SteamCache first) so Best works,
@@ -58,11 +64,26 @@ public sealed class CdnRanking(Settings settings, ICdnProbe probe, ManifestStore
                 return state;
             }
 
+            var appId = library?.Current.OwnerAppOf(sample.Value.DepotId, 0) ?? 0;
             var results = new List<(CdnHost Host, double? Speed)>(hosts.Count);
             foreach (var h in hosts)
             {
+                var urlPath = sample.Value.Path;
+                if (appId > 0 && string.Equals(h.Type, "CDN", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        var auth = await session.CdnAuthTokenAsync(appId, sample.Value.DepotId, h.Host, ct);
+                        if (auth is not null && !string.IsNullOrEmpty(auth.Token))
+                            urlPath = SteamCdnPool.AppendToken(urlPath, auth.Token);
+                    }
+                    catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+                    {
+                        log.LogDebug(e, "Failed to get CDN auth token while probing {Host} for depot {Depot}", h.Host, sample.Value.DepotId);
+                    }
+                }
                 // one after the other: in parallel they would share the line and all look slow
-                var speed = await probe.MeasureAsync($"http://{h.Host}{sample}", ct);
+                var speed = await probe.MeasureAsync($"http://{h.Host}{urlPath}", ct);
                 results.Add((h, speed));
             }
 
@@ -72,13 +93,13 @@ public sealed class CdnRanking(Settings settings, ICdnProbe probe, ManifestStore
                 // All probes failed: never lock out for 24 h and don't overwrite previously working hosts.
                 var fallback = Current.Hosts.Any(h => h.BytesPerSecond is > 0)
                     ? Current with { MeasuredAt = 0 }
-                    : new State(Rank(results), 0, sample);
+                    : new State(Rank(results), 0, sample.Value.Path);
                 if (fallback.Hosts.Count > 0) settings.Set(Key, fallback);
                 log.LogWarning("All {Count} Steam CDN probes failed; ranking will retry", results.Count);
                 return fallback;
             }
 
-            var ranked = new State(Rank(working), time.GetUtcNow().ToUnixTimeSeconds(), sample);
+            var ranked = new State(Rank(working), time.GetUtcNow().ToUnixTimeSeconds(), sample.Value.Path);
             settings.Set(Key, ranked);
             log.LogInformation("Steam content servers ranked: {Hosts}",
                 string.Join(", ", ranked.Hosts.Select(h => $"{h.Host} {(h.BytesPerSecond ?? 0) / 1e6:F1} MB/s")));
@@ -91,18 +112,23 @@ public sealed class CdnRanking(Settings settings, ICdnProbe probe, ManifestStore
     }
 
     /// <summary>A chunk of about 1 MB from a manifest already on disk, so every server is timed with the same file.</summary>
-    private string? Sample()
+    private (uint DepotId, string Path)? SampleInfo()
     {
         if (!Directory.Exists(manifests.Dir)) return null;
+        (uint DepotId, string Path)? fallback = null;
         foreach (var file in Directory.EnumerateFiles(manifests.Dir, "*.chunks", SearchOption.AllDirectories).Take(20))
         {
             ManifestChunks m;
             try { m = ManifestStore.Read(File.ReadAllBytes(file)); }
             catch (Exception e) when (e is IOException or InvalidDataException) { continue; }
             var pick = m.Chunks.Where(c => c.Compressed is >= 256_000 and <= 1_100_000).OrderByDescending(c => c.Compressed).FirstOrDefault();
-            if (pick.Sha is not null) return $"/depot/{m.DepotId}/chunk/{pick.Sha}";
+            if (pick.Sha is null) continue;
+            var candidate = (m.DepotId, $"/depot/{m.DepotId}/chunk/{pick.Sha}");
+            if (library is not null && library.Current.OwnerAppOf(m.DepotId, 0) > 0)
+                return candidate;
+            fallback ??= candidate;
         }
-        return null;
+        return fallback;
     }
 }
 
@@ -111,7 +137,7 @@ public sealed class CdnRanking(Settings settings, ICdnProbe probe, ManifestStore
 /// <c>SteamCache</c> and <c>CDN</c> servers with temporary cooldowns on failure, and fetches
 /// <c>GetCDNAuthToken</c> tokens on demand for third-party CDN nodes (or on 401/403).
 /// </summary>
-public sealed class SteamCdnPool(CdnRanking ranking, SteamAccounts accounts, TimeProvider time, ILogger<SteamCdnPool> log) : ICdnHostPool, IUrlSigner
+public sealed class SteamCdnPool(CdnRanking ranking, SteamAccounts accounts, TimeProvider time, ILogger<SteamCdnPool> log, SteamLibrary? library = null) : ICdnHostPool, IUrlSigner
 {
     private static readonly TimeSpan ServerListTtl = TimeSpan.FromHours(1);
     private static readonly TimeSpan AuthFailCooldown = TimeSpan.FromMinutes(15);
@@ -120,6 +146,7 @@ public sealed class SteamCdnPool(CdnRanking ranking, SteamAccounts accounts, Tim
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> _cooldowns = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, string> _hostTypes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, byte> _incompatibleHosts = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, byte> _needsAuth = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<(uint AppId, uint DepotId, string Host), CdnAuthToken> _tokens = new();
     private readonly SemaphoreSlim _hostsGate = new(1, 1);
@@ -175,18 +202,27 @@ public sealed class SteamCdnPool(CdnRanking ranking, SteamAccounts accounts, Tim
         return urls.ToDictionary(kv => kv.Key, kv => kv.Value.PathAndQuery, StringComparer.Ordinal);
     }
 
-    public async Task<IReadOnlyDictionary<string, SignedUrl>> SignUrlsAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct)
+    public Task<IReadOnlyDictionary<string, SignedUrl>> SignUrlsAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct) =>
+        SignUrlsAsync(gameId, uris, null, null, ct);
+
+    public async Task<IReadOnlyDictionary<string, SignedUrl>> SignUrlsAsync(
+        string gameId, IReadOnlyList<string> uris, string? preferredHost, IReadOnlySet<string>? failedHosts, CancellationToken ct)
     {
         await EnsureHostsAsync(ct);
-        var host = PickHost(gameId, ranking.Best ?? "", EmptySet);
+        var excluded = failedHosts ?? EmptySet;
+        var host = !string.IsNullOrWhiteSpace(preferredHost)
+            && !excluded.Contains(preferredHost)
+            && !_incompatibleHosts.ContainsKey(preferredHost)
+            ? preferredHost
+            : PickHost(gameId, ranking.Best ?? "", excluded);
         var needsToken = host is not null
             && (_needsAuth.ContainsKey(host) || string.Equals(_hostTypes.GetValueOrDefault(host), "CDN", StringComparison.OrdinalIgnoreCase));
 
         if (!needsToken || host is null || !uint.TryParse(gameId, out var appId))
             return uris.ToDictionary(u => u, u => new SignedUrl(u, null), StringComparer.Ordinal);
 
-        var session = accounts.SessionFor(appId) ?? accounts.SessionFor();
-        var tokensByDepot = new Dictionary<uint, string?>();
+        var gameSession = accounts.SessionFor(appId) ?? accounts.SessionFor();
+        var tokensByDepot = new Dictionary<(uint OwnerAppId, uint DepotId), string?>();
         var result = new Dictionary<string, SignedUrl>(uris.Count, StringComparer.Ordinal);
 
         foreach (var uri in uris)
@@ -196,10 +232,12 @@ public sealed class SteamCdnPool(CdnRanking ranking, SteamAccounts accounts, Tim
                 result[uri] = new SignedUrl(uri, null);
                 continue;
             }
-            if (!tokensByDepot.TryGetValue(depotId, out var token))
+            var ownerAppId = library?.Current.OwnerAppOf(depotId, appId) ?? appId;
+            if (!tokensByDepot.TryGetValue((ownerAppId, depotId), out var token))
             {
-                token = await GetTokenAsync(session, appId, depotId, host, ct);
-                tokensByDepot[depotId] = token;
+                var depotSession = (ownerAppId != appId ? accounts.SessionFor(ownerAppId) : null) ?? gameSession;
+                token = await GetTokenAsync(depotSession, ownerAppId, depotId, host, ct);
+                tokensByDepot[(ownerAppId, depotId)] = token;
             }
             result[uri] = string.IsNullOrEmpty(token)
                 ? new SignedUrl(uri, null)
@@ -244,9 +282,14 @@ public sealed class SteamCdnPool(CdnRanking ranking, SteamAccounts accounts, Tim
             var hosts = await session.CdnHostsAsync(ct);
             if (hosts.Count > 0)
             {
-                _liveHosts = hosts;
+                foreach (var h in hosts)
+                {
+                    _hostTypes[h.Host] = h.Type;
+                    if (CdnRanking.IsHttpCompatible(h)) _incompatibleHosts.TryRemove(h.Host, out _);
+                    else _incompatibleHosts[h.Host] = 1;
+                }
+                _liveHosts = hosts.Where(CdnRanking.IsHttpCompatible).ToList();
                 _hostsAt = now;
-                foreach (var h in hosts) _hostTypes[h.Host] = h.Type;
             }
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -265,7 +308,7 @@ public sealed class SteamCdnPool(CdnRanking ranking, SteamAccounts accounts, Tim
         var list = new List<string>();
         void Add(string? h, string? type = null)
         {
-            if (string.IsNullOrWhiteSpace(h)) return;
+            if (string.IsNullOrWhiteSpace(h) || _incompatibleHosts.ContainsKey(h)) return;
             if (type is not null) _hostTypes.TryAdd(h, type);
             if (seen.Add(h)) list.Add(h);
         }

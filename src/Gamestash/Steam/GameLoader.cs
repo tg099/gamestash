@@ -146,7 +146,7 @@ public sealed class GameLoader(
                     log.LogDebug(e, "Failed listing CDN hosts for manifest {Manifest} of depot {Depot}", d.Manifest.Gid, d.DepotId);
                     continue;
                 }
-                if (hosts.Count == 0) continue;
+                if (hosts.Count == 0) hosts.Add("");
 
                 foreach (var host in hosts.Take(4))
                 {
@@ -200,7 +200,7 @@ public sealed class GameLoader(
             store.SetLoaded(appId, version);
             return null;
         }
-        var host = cdn.Best ?? ((accounts.SessionFor(appId) ?? accounts.SessionFor()) is { } s ? (await s.CdnHostsAsync(ct)).FirstOrDefault()?.Host : null)
+        var host = cdn.Best ?? ((accounts.SessionFor(appId) ?? accounts.SessionFor()) is { } s ? (await s.CdnHostsAsync(ct)).FirstOrDefault(CdnRanking.IsHttpCompatible)?.Host : null)
             ?? throw ApiException.Conflict("steam_offline");
         var lastPlayed = store.LastPlayed().TryGetValue(appId, out var lp) ? DateTimeOffset.FromUnixTimeSeconds(lp) : (DateTimeOffset?)null;
         var job = BuildJob(app, reason, Rules.Priority(reason, lastPlayed, time.GetUtcNow()), requestedBy, host, missing);

@@ -198,7 +198,7 @@ public sealed class ReverseImport : BackgroundService
                 continue;
             }
             if (manifest.FilenamesEncrypted) manifest.DecryptFilenames(key);
-            var template = await TemplateAsync(session, d.DepotId, wanted, key, manifest, ct);
+            var template = await TemplateAsync(session, d.AppId, d.DepotId, wanted, key, manifest, ct);
             if (template is null)
             {
                 problems.Add(new ReverseDepot(d.DepotId, "unknown_format"));
@@ -257,7 +257,7 @@ public sealed class ReverseImport : BackgroundService
                 if (seen.Add(h.Host)) hosts.Add(h.Host);
             foreach (var h in await session.CdnHostsAsync(ct))
                 if (seen.Add(h.Host)) hosts.Add(h.Host);
-            if (hosts.Count == 0) throw ApiException.Conflict("steam_offline");
+            if (hosts.Count == 0) hosts.Add("");
 
             DownloadedManifest? dm = null;
             Exception? last = null;
@@ -300,7 +300,7 @@ public sealed class ReverseImport : BackgroundService
     /// How this depot's chunks are packed: from a chunk already in the cache, else the smallest missing one
     /// is loaded from the internet (it is then in the cache, too).
     /// </summary>
-    private async Task<ChunkTemplate?> TemplateAsync(ISteamSession session, uint depot, HashSet<string> wanted, byte[] key, DepotManifest manifest, CancellationToken ct)
+    private async Task<ChunkTemplate?> TemplateAsync(ISteamSession session, uint depotAppId, uint depot, HashSet<string> wanted, byte[] key, DepotManifest manifest, CancellationToken ct)
     {
         var have = manifest.Files?.SelectMany(f => f.Chunks).Where(c => c.ChunkID is not null)
             .Select(c => Convert.ToHexStringLower(c.ChunkID!)).FirstOrDefault(sha => !wanted.Contains(sha));
@@ -311,24 +311,53 @@ public sealed class ReverseImport : BackgroundService
             .MinBy(c => c.CompressedLength);
         if (smallest is null) return null;
         var sha = Convert.ToHexStringLower(smallest.ChunkID!);
-        var hosts = new List<string>();
+        var hosts = new List<(string Host, string Type)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var liveHosts = await session.CdnHostsAsync(ct);
+        var liveByHost = liveHosts.ToDictionary(h => h.Host, h => h, StringComparer.OrdinalIgnoreCase);
         foreach (var h in _cdn.Current.Hosts)
-            if (seen.Add(h.Host)) hosts.Add(h.Host);
-        foreach (var h in await session.CdnHostsAsync(ct))
-            if (seen.Add(h.Host)) hosts.Add(h.Host);
+        {
+            if (liveByHost.TryGetValue(h.Host, out var live) && !CdnRanking.IsHttpCompatible(live)) continue;
+            if (seen.Add(h.Host)) hosts.Add((h.Host, live?.Type ?? h.Type));
+        }
+        foreach (var h in liveHosts.Where(CdnRanking.IsHttpCompatible))
+            if (seen.Add(h.Host)) hosts.Add((h.Host, h.Type));
         if (hosts.Count == 0) return null;
 
-        foreach (var host in hosts.Take(3))
+        var uri = Uri(depot, sha);
+        var headers = GameLoader.Headers.Select(h => new KeyValuePair<string, string[]>(h.Key, [h.Value])).ToList();
+        foreach (var (host, type) in hosts.Take(3))
         {
             try
             {
-                var bytes = await _files.GetAsync("steam", "steam", host, Uri(depot, sha),
-                    GameLoader.Headers.Select(h => new KeyValuePair<string, string[]>(h.Key, [h.Value])).ToList(), 8 << 20, ct);
+                var pathAndQuery = uri;
+                var triedToken = false;
+                if (string.Equals(type, "CDN", StringComparison.OrdinalIgnoreCase))
+                {
+                    triedToken = true;
+                    var auth = await session.CdnAuthTokenAsync(depotAppId, depot, host, ct);
+                    if (auth is not null && !string.IsNullOrEmpty(auth.Token))
+                        pathAndQuery = SteamCdnPool.AppendToken(uri, auth.Token);
+                }
+                byte[] bytes;
+                try
+                {
+                    bytes = await _files.GetAsync("steam", "steam", host, pathAndQuery, headers, 8 << 20, ct);
+                }
+                catch (CacheFileException e) when (e.Status is 401 or 403 && !triedToken)
+                {
+                    var auth = await session.CdnAuthTokenAsync(depotAppId, depot, host, ct);
+                    if (auth is null || string.IsNullOrEmpty(auth.Token)) throw;
+                    bytes = await _files.GetAsync("steam", "steam", host, SteamCdnPool.AppendToken(uri, auth.Token), headers, 8 << 20, ct);
+                }
                 wanted.Remove(sha);
-                return ChunkBuilder.TemplateOf(bytes, key, _cache.Find("steam", Uri(depot, sha))?.ContentType);
+                return ChunkBuilder.TemplateOf(bytes, key, _cache.Find("steam", uri)?.ContentType);
             }
             catch (CacheFileException e)
+            {
+                _log.LogInformation("No sample chunk of depot {Depot} on {Host}: {Message}", depot, host, e.Message);
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 _log.LogInformation("No sample chunk of depot {Depot} on {Host}: {Message}", depot, host, e.Message);
             }

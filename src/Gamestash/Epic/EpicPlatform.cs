@@ -227,12 +227,14 @@ public sealed class EpicPlatform(EpicAccounts accounts, EpicApi api, Db db, Cach
 
     private sealed record Build(string App, string Name, string Host, string BasePath, string ManifestPath, string Query, long ManifestSize, EpicManifest Manifest);
 
-    private IEnumerable<EpicManifestUrl> OrderUrls(IEnumerable<EpicManifestUrl> urls)
+    private IEnumerable<EpicManifestUrl> OrderUrls(IEnumerable<EpicManifestUrl> urls, string? preferredHost = null, IReadOnlySet<string>? failedHosts = null)
     {
         var now = UtcNow;
         int Rank(string host) => Array.IndexOf(HostOrder, host) is var i and >= 0 ? i : HostOrder.Length;
         return urls
-            .OrderBy(u => _badHosts.TryGetValue(u.Host, out var until) && until > now ? 1 : 0)
+            .OrderBy(u => failedHosts is not null && failedHosts.Contains(u.Host) ? 1 : 0)
+            .ThenBy(u => _badHosts.TryGetValue(u.Host, out var until) && until > now ? 1 : 0)
+            .ThenBy(u => !string.IsNullOrEmpty(preferredHost) && string.Equals(u.Host, preferredHost, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ThenBy(u => Rank(u.Host));
     }
 
@@ -352,10 +354,23 @@ public sealed class EpicPlatform(EpicAccounts accounts, EpicApi api, Db db, Cach
         return new PlatformPlan(title.Version, true, items, groups, options, parts, items.Sum(i => i.Size));
     }
 
+    public async Task<IReadOnlyList<string>?> GroupsOfAsync(PlatformTitle title, CancellationToken ct)
+    {
+        var now = UtcNow;
+        var builds = _urlCache.TryGetValue(title.Id, out var cached) && now - cached.At < UrlCacheTtl
+            ? cached.Builds
+            : await FetchGameUrlsAsync(title.Id, ct);
+        return builds.Select(b => b.BasePath).Where(p => p.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+    }
+
     public async Task<IReadOnlyDictionary<string, string>> SignAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct) =>
         (await SignUrlsAsync(gameId, uris, ct)).ToDictionary(kv => kv.Key, kv => kv.Value.PathAndQuery, StringComparer.Ordinal);
 
-    public async Task<IReadOnlyDictionary<string, SignedUrl>> SignUrlsAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct)
+    public Task<IReadOnlyDictionary<string, SignedUrl>> SignUrlsAsync(string gameId, IReadOnlyList<string> uris, CancellationToken ct) =>
+        SignUrlsAsync(gameId, uris, null, null, ct);
+
+    public async Task<IReadOnlyDictionary<string, SignedUrl>> SignUrlsAsync(
+        string gameId, IReadOnlyList<string> uris, string? preferredHost, IReadOnlySet<string>? failedHosts, CancellationToken ct)
     {
         if (uris.Count == 0) return new Dictionary<string, SignedUrl>();
         var now = UtcNow;
@@ -373,7 +388,7 @@ public sealed class EpicPlatform(EpicAccounts accounts, EpicApi api, Db db, Cach
                 ?? builds.FirstOrDefault(b => string.Equals(b.ManifestUri, uri, StringComparison.Ordinal))
                 ?? builds.FirstOrDefault();
             if (matched is null) continue;
-            var best = OrderUrls(matched.Urls).FirstOrDefault();
+            var best = OrderUrls(matched.Urls, preferredHost, failedHosts).FirstOrDefault();
             if (best is null) continue;
             var pathAndQuery = best.Query.Length > 0 ? $"{uri}?{best.Query}" : uri;
             result[uri] = new SignedUrl(pathAndQuery, best.Host);
@@ -396,19 +411,17 @@ public sealed class EpicPlatform(EpicAccounts accounts, EpicApi api, Db db, Cach
             _recentAuthFail[h] = now;
             return;
         }
-        if (statusCode is null or 408 or 429 or >= 500)
+        if (statusCode is null or 404 or 408 or 429 or >= 500)
             _badHosts[h] = now + BadHostCooldown;
     }
 
     public string? PickHost(string gameId, string defaultHost, IReadOnlySet<string> failedHosts)
     {
         var now = UtcNow;
-        IEnumerable<string> fromGame = _urlCache.TryGetValue(gameId, out var cached)
-            ? cached.Builds.SelectMany(b => b.Urls).Select(u => u.Host)
+        var fromGame = _urlCache.TryGetValue(gameId, out var cached)
+            ? cached.Builds.SelectMany(b => b.Urls).Select(u => u.Host).ToList()
             : [];
-        var candidates = fromGame
-            .Concat([defaultHost])
-            .Concat(HostOrder)
+        var candidates = (fromGame.Count > 0 ? fromGame.Concat([defaultHost]) : new[] { defaultHost }.Concat(HostOrder))
             .Where(h => !string.IsNullOrWhiteSpace(h))
             .Select(h => h.ToLowerInvariant())
             .Distinct(StringComparer.OrdinalIgnoreCase)
