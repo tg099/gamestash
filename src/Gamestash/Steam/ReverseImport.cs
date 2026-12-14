@@ -885,17 +885,21 @@ public sealed class ReverseGuard : ICacheGuard, IHostedService, IDisposable
     private async Task FlushLoopAsync(CancellationToken ct)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), _time);
-        try
+        while (!ct.IsCancellationRequested)
         {
-            while (await timer.WaitForNextTickAsync(ct))
+            try
+            {
+                if (!await timer.WaitForNextTickAsync(ct)) break;
                 Flush();
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception e)
-        {
-            _log.LogWarning(e, "Reverse guard batch flush failed");
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning(e, "Reverse guard batch flush failed");
+            }
         }
     }
 
@@ -984,13 +988,21 @@ public sealed class ReverseGuard : ICacheGuard, IHostedService, IDisposable
                 batch.Add(w);
             if (batch.Count == 0) return;
 
-            using var c = _db.Open();
-            using var tx = c.BeginTransaction();
-            foreach (var w in batch)
-                c.Execute(
-                    "UPDATE steam_reverse SET state = @State, served_to = @Client, served_at = @At WHERE uri = @Uri",
-                    w, tx);
-            tx.Commit();
+            try
+            {
+                using var c = _db.Open();
+                using var tx = c.BeginTransaction();
+                foreach (var w in batch)
+                    c.Execute(
+                        "UPDATE steam_reverse SET state = @State, served_to = @Client, served_at = @At WHERE uri = @Uri",
+                        w, tx);
+                tx.Commit();
+            }
+            catch
+            {
+                foreach (var w in batch) _pending.Enqueue(w);
+                throw;
+            }
         }
     }
 
