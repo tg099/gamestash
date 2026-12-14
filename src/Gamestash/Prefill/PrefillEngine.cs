@@ -773,7 +773,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             // atomically by key+value so a late failure never wipes a fresher batch already signed by another worker.
             if (_signed.TryGetValue(job.Id, out var map))
                 foreach (var (uri, s) in map)
-                    if (s.At <= at && (onlyHost is null || string.Equals(s.Url.Host ?? item.Host, onlyHost, StringComparison.OrdinalIgnoreCase)))
+                    if (s.At <= at && (onlyHost is null || string.IsNullOrEmpty(s.Url.Host) || string.Equals(s.Url.Host, onlyHost, StringComparison.OrdinalIgnoreCase)))
                         map.TryRemove(KeyValuePair.Create(uri, s));
         }
 
@@ -849,6 +849,11 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                     // CDN host pool failover on host-specific HTTP errors (401/403/404/408/429/5xx)
                     if (hasHostPool && failovers < MaxHostFailovers && f.Status is 401 or 403 or 404 or 408 or 429 or >= 500)
                     {
+                        if (hasSigner)
+                        {
+                            signer!.ReportHostFailure(usedHost, f.Status);
+                            InvalidateSignedBatch(usedSignedAt, onlyHost: usedHost);
+                        }
                         hostPool!.ReportFailure(usedHost, f.Status);
                         failedHosts.Add(usedHost);
                         var nextHost = hostPool.PickHost(job.GameId, item.Host, failedHosts);
