@@ -3,6 +3,45 @@
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
 candidates (`-rc.N`) and every change on `main` are published with the `testing` image tag.
 
+## 0.3.2 (2026-12-14)
+
+### Changed
+- Replaced automatic Pi-hole v6 API setup with a guided file-based setup (`/etc/dnsmasq.d/05-gamestash.conf`,
+  with `misc.etc_dnsmasq_d` instructions, a copy-paste `curl` command, and `conf-file=/etc/pihole/gamestash.conf`
+  notes) after Pi-hole FTL 6.7.1 blocked modifying `misc.dnsmasq_lines` via the API and web UI (#5).
+- Updated the built-in `cache-domains.json` fallback with additional Blizzard (`blzddistkr1-a.akamaihd.net`),
+  Epic (`*.epicgamescdn.com`), and Riot PBE (`pbe.riotcdn.net`, `*.pbe.riotcdn.net`) domains, and lowered
+  routine `HttpClient` info logs to warning level.
+
+### Fixed
+- **Downloads & Proxy:** `200 OK` responses larger than 1 MiB without `Range` support (such as incompressible
+  Steam chunks) are now split into slices and cached cleanly instead of failing as `uncacheable` (#4). Hardened
+  upstream header/error timeouts and TCP keep-alive, lifted Kestrel rate/body limits on the cache port, made
+  slice commits atomic and `cache_objects.id` non-reusable (`AUTOINCREMENT` + `ETag`/size checks), fixed SNI
+  half-close/TLS ClientHello/multi-IP/IPv6 failover handling, and fixed RFC 9110 range/header/`HEAD`
+  responses and direct fallback for uncacheable manifests.
+- **Prefill & Throttling:** Removed the self-reinforcing `LineSpeed()`/`ceiling` throttle trap that could
+  pin full-speed prefills to `32 KiB/s`, tracked DNS RTT baselines per upstream server, stopped missing
+  UDP/53 probes or `Quiet` pauses from collapsing the download rate, isolated offline backoff per service,
+  excluded prefill traffic from `DiskGate.Busy` and Prometheus PC metrics, and batched large `PrefillStore`
+  writes to prevent `SQLITE_BUSY` stalls.
+- **Steam, Epic, Battle.net, Ubisoft & Riot:** Added CDN host-pool failover and Steam `GetCDNAuthToken`
+  signing (including shared-depot owner AppIds and `ReverseImport`/ranking probes), fixed Steam HTTP-PICS
+  (`UseHttp`), depot selection, `SetLoaded`/watcher completion races, and atomic `ReverseImport` multi-slice
+  commits; fixed Battle.net 9-byte `EKey` matching and `file-index` lookup, Epic signed `queryParams`/SDL
+  fallbacks/token refresh/host failover, Ubisoft signed-URL host routing/404 failover/batch chunking/`Demux`
+  close races, and Riot hotfix release sorting and manifest paths.
+- **Storage, Import, DNS, Notifications & Home Assistant:** Hardened `IntegrityCheck` and `Tidy` against
+  races with live downloads, persisted LanCache import ownership and normalized percent-encoded URLs, made
+  `GamestashDns` bypass cache answers on `WriteProblem`, fixed Telegram HTML truncation and 429 `retry_after`
+  handling across decoupled notification channels, aligned Technitium HTTPS check certificates and cache port
+  URLs, fixed `YearReview` totals beyond 400 groups, and changed Home Assistant `saved_time` `state_class`
+  to `measurement`.
+- **Web UI & Auth:** Fixed route-guard prefix matching, Steam QR/2FA `waiting` state and expired poll
+  handling, embedded DNS setup IP/Technitium sync, serialized game-settings saves, mobile library layout
+  lockouts, missing error translations, `GET /api/steam/games/{id}` request filtering, admin-only global
+  game-mode clear, `IUserCleanup` for game mode and logins, and null-input validation across API endpoints.
+
 ## 0.3.1 (2026-12-12)
 
 ### New
