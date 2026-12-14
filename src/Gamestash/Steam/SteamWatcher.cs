@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Dapper;
 using Gamestash.Data;
 using Gamestash.Prefill;
@@ -22,6 +23,7 @@ public sealed class SteamWatcher : BackgroundService
     private readonly ILogger<SteamWatcher> _log;
     private readonly SemaphoreSlim _reconcile = new(1, 1);
     private readonly SemaphoreSlim _sweeper = new(1, 1);
+    private readonly ConcurrentDictionary<uint, (int Failures, DateTimeOffset RetryAt)> _retryState = new();
     private int _sweepWanted;
     private long _freshAtTicks;
     private CancellationToken _stopping = CancellationToken.None;
@@ -41,12 +43,34 @@ public sealed class SteamWatcher : BackgroundService
         _log = log;
         accounts.SessionReady += OnSession;
         sync.Purchased += (account, apps) => _ = Task.Run(() => OnPurchasedAsync(apps, _stopping));
-        // a download went through: the game's numbers are counted again at once (the manifests are on disk)
+        // a download went through: mark loaded only on clean completion, otherwise schedule backoff retry
         queue.JobFinished += job =>
         {
-            if (job.Service == "steam" && uint.TryParse(job.GameId, out var appId)) _ = Task.Run(() => RecountAsync(appId));
+            if (job.Service == "steam" && uint.TryParse(job.GameId, out var appId))
+                _ = Task.Run(() => HandleJobFinishedAsync(job, appId));
         };
     }
+
+    internal Task HandleJobFinishedAsync(FinishedJob job, uint appId)
+    {
+        if (_loader.OnJobFinished(job))
+        {
+            _retryState.TryRemove(appId, out _);
+            return RecountAsync(appId);
+        }
+
+        if (_store.Game(appId) is { Follow: true })
+        {
+            _retryState.AddOrUpdate(
+                appId,
+                _ => (1, _time.GetUtcNow() + BackoffDelay(1)),
+                (_, prev) => (prev.Failures + 1, _time.GetUtcNow() + BackoffDelay(prev.Failures + 1)));
+        }
+        return Task.CompletedTask;
+    }
+
+    private static TimeSpan BackoffDelay(int failures) =>
+        TimeSpan.FromMinutes(Math.Min(30, 2 * (1 << Math.Min(failures - 1, 4))));
 
     private async Task RecountAsync(uint appId)
     {
@@ -72,26 +96,104 @@ public sealed class SteamWatcher : BackgroundService
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), _time);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            try
+            var sessions = _accounts.Sessions();
+            if (sessions.Count == 0) continue;
+
+            // Isolate each step so one failure never prevents sweeping, play logs, or CDN ranking.
+            ISteamSession? workingSession = null;
+            foreach (var (_, s) in sessions)
             {
-                if (_accounts.SessionFor() is not { } session) continue;
-                await ChangesAsync(session, stoppingToken);
-                var now = _time.GetUtcNow();
-                if (now - _lastSweep > TimeSpan.FromMinutes(10)) await SweepAsync(stoppingToken);
-                if (now - _lastPlayed > TimeSpan.FromHours(6))
+                try
                 {
-                    _lastPlayed = now;
-                    foreach (var (a, s) in _accounts.Sessions()) await _sync.PlayedAsync(a, s, stoppingToken);
+                    await ChangesAsync(s, stoppingToken);
+                    workingSession = s;
+                    break;
                 }
-                if (_cdn.Due) await _cdn.MeasureAsync(session, stoppingToken);
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception e)
+                {
+                    _log.LogWarning(e, "Steam PICS change check failed on one session, trying next if available");
+                }
             }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+
+            var now = _time.GetUtcNow();
+            foreach (var (appId, retry) in _retryState)
             {
-                return;
+                if (now < retry.RetryAt) continue;
+                try
+                {
+                    await ReconcileAsync(appId, stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception e)
+                {
+                    _log.LogWarning(e, "Retry reconcile failed for Steam app {App}", appId);
+                }
             }
-            catch (Exception e)
+
+            if (now - _lastSweep > TimeSpan.FromMinutes(10))
             {
-                _log.LogWarning(e, "Steam watch round failed");
+                try
+                {
+                    await SweepAsync(stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception e)
+                {
+                    _log.LogWarning(e, "Steam sweep failed");
+                }
+            }
+
+            if (now - _lastPlayed > TimeSpan.FromHours(6))
+            {
+                _lastPlayed = now;
+                foreach (var (a, s) in sessions)
+                {
+                    try
+                    {
+                        await _sync.PlayedAsync(a, s, stoppingToken);
+                    }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception e)
+                    {
+                        _log.LogWarning(e, "Steam played sync failed for {Account}", a.AccountName);
+                    }
+                }
+            }
+
+            if (_cdn.Due)
+            {
+                var candidates = workingSession is not null
+                    ? sessions.Select(x => x.Session).Prepend(workingSession).Distinct().ToList()
+                    : sessions.Select(x => x.Session).ToList();
+                foreach (var s in candidates)
+                {
+                    try
+                    {
+                        await _cdn.MeasureAsync(s, stoppingToken);
+                        break;
+                    }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception e)
+                    {
+                        _log.LogWarning(e, "Steam CDN measurement failed on session, trying next if available");
+                    }
+                }
             }
         }
     }
@@ -106,7 +208,7 @@ public sealed class SteamWatcher : BackgroundService
         private set => Interlocked.Exchange(ref _freshAtTicks, value?.UtcTicks ?? 0);
     }
 
-    /// <summary>PICS: which apps changed since the last change number; refetch the ones we know.</summary>
+    /// <summary>PICS: which apps and packages changed since the last change number; refetch the ones we know.</summary>
     internal async Task ChangesAsync(ISteamSession session, CancellationToken ct)
     {
         var since = _store.ChangeNumber();
@@ -115,10 +217,12 @@ public sealed class SteamWatcher : BackgroundService
         {
             if (since != 0)
             {
-                // too far behind for a list of changes (Gamestash was off for long): every known app again,
+                // too far behind for a list of changes (Gamestash was off for long): every known package and app again,
                 // the sweep then sees the new versions
+                var allPackages = _store.PackageChangeNumbers().Keys.ToList();
+                if (allPackages.Count > 0) await RefreshPackagesAsync(session, allPackages, ct);
                 _log.LogInformation("Steam: too many changes missed, fetching all {Count} apps again", _library.Current.Apps.Count);
-                await _sync.RefreshAppsAsync(session, _library.Current.Apps.Keys.ToList(), onlyChanged: false, ct);
+                await RefreshAppsMultiSessionAsync(session, _library.Current.Apps.Keys.ToList(), ct);
                 _library.Rebuild();
                 _lastSweep = DateTimeOffset.MinValue;
             }
@@ -131,25 +235,130 @@ public sealed class SteamWatcher : BackgroundService
             FreshAt = _time.GetUtcNow();
             return;
         }
+
+        var packageApps = new HashSet<uint>();
+        var knownPackages = _store.PackageChangeNumbers();
+        var licensedIds = _store.LicenseDetails().Select(x => x.License.PackageId).ToHashSet();
+        var relevantPackages = changes.Packages.Where(p => knownPackages.ContainsKey(p) || licensedIds.Contains(p)).Distinct().ToList();
+        if (relevantPackages.Count > 0)
+        {
+            _log.LogInformation("Steam: {Count} known packages changed", relevantPackages.Count);
+            foreach (var appId in await RefreshPackagesAsync(session, relevantPackages, ct))
+                packageApps.Add(appId);
+        }
+
         var known = _library.Current.Apps;
-        var relevant = changes.Apps.Where(known.ContainsKey).ToList();
+        var relevant = changes.Apps.Where(known.ContainsKey).Distinct().ToList();
         if (relevant.Count > 0)
         {
             _log.LogInformation("Steam: {Count} known apps changed", relevant.Count);
-            await _sync.RefreshAppsAsync(session, relevant, onlyChanged: false, ct);
+            await RefreshAppsMultiSessionAsync(session, relevant, ct);
+        }
+
+        if (relevantPackages.Count > 0 || relevant.Count > 0)
+        {
             _library.Rebuild();
-            // a changed redistributable or DLC concerns the games that use it
+            // a changed redistributable, DLC, or package concerns the followed games that use it
             var games = _store.Games().Where(g => g.Follow).Select(g => (uint)g.AppId)
-                .Where(id => relevant.Contains(id) || _library.Current.App(id) is { } app && Touches(app, relevant))
+                .Where(id => relevant.Contains(id)
+                    || packageApps.Contains(id)
+                    || (_library.Current.App(id) is { } app && Touches(app, relevant, packageApps)))
                 .ToList();
             foreach (var id in games) await ReconcileAsync(id, ct);
         }
+
         _store.SetChangeNumber(changes.Current);
         FreshAt = _time.GetUtcNow();
     }
 
-    private static bool Touches(AppInfo app, IReadOnlyList<uint> changed) =>
-        app.Depots.Any(d => d.FromApp is { } f && changed.Contains(f) || d.DlcAppId is { } dlc && changed.Contains(dlc)) || app.Dlcs.Any(changed.Contains);
+    private async Task RefreshAppsMultiSessionAsync(ISteamSession primary, IReadOnlyList<uint> appIds, CancellationToken ct)
+    {
+        var remaining = new HashSet<uint>(appIds);
+        var sessions = _accounts.Sessions().Select(x => x.Session).ToList();
+        if (sessions.Count == 0) sessions = [primary];
+
+        // First query each app using a connected owner session if one exists, else the primary session.
+        var bySession = new Dictionary<ISteamSession, List<uint>>();
+        foreach (var id in remaining)
+        {
+            var owner = _accounts.SessionFor(id) ?? primary;
+            if (!bySession.TryGetValue(owner, out var list)) bySession[owner] = list = [];
+            list.Add(id);
+        }
+
+        foreach (var (s, ids) in bySession)
+        {
+            var got = await _sync.RefreshAppsAsync(s, ids, onlyChanged: false, ct);
+            foreach (var a in got) remaining.Remove(a.AppId);
+        }
+
+        // For any app still missing (e.g. MissingToken on primary), try every remaining connected session.
+        if (remaining.Count > 0)
+        {
+            foreach (var s in sessions)
+            {
+                if (remaining.Count == 0) break;
+                if (bySession.ContainsKey(s)) continue;
+                var got = await _sync.RefreshAppsAsync(s, remaining.ToList(), onlyChanged: false, ct);
+                foreach (var a in got) remaining.Remove(a.AppId);
+            }
+        }
+    }
+
+    private async Task<HashSet<uint>> RefreshPackagesAsync(ISteamSession fallbackSession, IReadOnlyList<uint> packageIds, CancellationToken ct)
+    {
+        var licenseByPkg = _store.LicenseDetails()
+            .GroupBy(x => x.License.PackageId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        var sessionsByAcc = _accounts.Sessions().ToDictionary(x => x.Account.Id, x => x.Session);
+
+        var bySession = new Dictionary<ISteamSession, List<LicenseInfo>>();
+        foreach (var pkgId in packageIds)
+        {
+            ISteamSession target = fallbackSession;
+            LicenseInfo lic = new(pkgId, 0, 0, DateTimeOffset.MinValue);
+            if (licenseByPkg.TryGetValue(pkgId, out var owners))
+            {
+                var online = owners.FirstOrDefault(o => sessionsByAcc.ContainsKey(o.AccountId));
+                if (online.License is not null)
+                {
+                    target = sessionsByAcc[online.AccountId];
+                    lic = online.License;
+                }
+                else
+                {
+                    lic = owners[0].License;
+                }
+            }
+            if (!bySession.TryGetValue(target, out var list)) bySession[target] = list = [];
+            list.Add(lic);
+        }
+
+        var updated = new List<PackageInfo>();
+        foreach (var (s, batch) in bySession)
+            foreach (var chunk in batch.Chunk(200))
+                foreach (var p in await s.PackageInfoAsync(chunk, ct))
+                    updated.Add(Pics.ParsePackage(p.Id, p.ChangeNumber, p.Data));
+
+        if (updated.Count == 0) return [];
+        _store.SavePackages(updated);
+
+        var appIds = updated.SelectMany(p => p.AppIds).ToHashSet();
+        if (appIds.Count > 0)
+        {
+            var knownApps = _store.AppChangeNumbers();
+            var newApps = appIds.Where(id => !knownApps.ContainsKey(id)).ToList();
+            if (newApps.Count > 0)
+                await _sync.RefreshAppsAsync(fallbackSession, newApps, onlyChanged: true, ct);
+        }
+        return appIds;
+    }
+
+    private static bool Touches(AppInfo app, IReadOnlyList<uint> changed, IReadOnlySet<uint> packageApps) =>
+        app.Depots.Any(d =>
+            (d.FromApp is { } f && (changed.Contains(f) || packageApps.Contains(f)))
+            || (d.DlcAppId is { } dlc && (changed.Contains(dlc) || packageApps.Contains(dlc))))
+        || app.Dlcs.Any(dlc => changed.Contains(dlc) || packageApps.Contains(dlc));
 
     /// <summary>
     /// The defaults changed: every followed game against the rules again, in the background. That fetches
@@ -208,10 +417,17 @@ public sealed class SteamWatcher : BackgroundService
             if (sel.Count == 0) return;
             var version = GameLoader.VersionMap(sel);
             var loaded = SteamStore.LoadedOf(row);
-            if (loaded is not null && Same(loaded, version)) return;
+            if (loaded is not null && Same(loaded, version))
+            {
+                _retryState.TryRemove(appId, out _);
+                return;
+            }
+            if (_loader.IsVersionActive(appId, version)) return;
+            if (_retryState.TryGetValue(appId, out var retry) && _time.GetUtcNow() < retry.RetryAt) return;
 
             var defaults = _store.Defaults();
-            var reason = loaded is null ? PrefillReason.Install : app.Preloadable ? PrefillReason.Preload : PrefillReason.Update;
+            var isInitialInstall = loaded is null && !_loader.HasQueuedPriorVersion(appId);
+            var reason = isInitialInstall ? PrefillReason.Install : app.Preloadable ? PrefillReason.Preload : PrefillReason.Update;
             if (reason == PrefillReason.Preload && !defaults.Preload) return;
             var lastPlayed = _store.LastPlayed().TryGetValue(appId, out var lp) ? DateTimeOffset.FromUnixTimeSeconds(lp) : (DateTimeOffset?)null;
             // following a game means loading it once; the rule decides about its updates

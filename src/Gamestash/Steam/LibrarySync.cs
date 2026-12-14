@@ -14,35 +14,48 @@ public sealed class LibrarySync(SteamStore store, SteamLibrary library, TimeProv
 
     public async Task OnSessionAsync(SteamAccount account, ISteamSession session)
     {
-        var licenses = session.Licenses;
-        if (licenses is null)
+        var closedCts = new CancellationTokenSource();
+        var ct = closedCts.Token;
+
+        var initialDone = 0;
+        var tcs = new TaskCompletionSource<IReadOnlyList<LicenseInfo>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnLicenses(IReadOnlyList<LicenseInfo> l)
         {
-            var tcs = new TaskCompletionSource<IReadOnlyList<LicenseInfo>>(TaskCreationOptions.RunContinuationsAsynchronously);
-            void Got(IReadOnlyList<LicenseInfo> l) => tcs.TrySetResult(l);
-            session.LicensesChanged += Got;
-            try
+            if (Volatile.Read(ref initialDone) == 0 && tcs.TrySetResult(l)) return;
+            _ = Later(account, session, l, ct);
+        }
+        session.LicensesChanged += OnLicenses;
+        _ = session.Closed.ContinueWith(_ =>
+        {
+            session.LicensesChanged -= OnLicenses;
+            closedCts.Cancel();
+        }, TaskScheduler.Default);
+
+        try
+        {
+            var licenses = session.Licenses;
+            if (licenses is null)
             {
-                if (session.Licenses is null) await Task.WhenAny(tcs.Task, session.Closed, Task.Delay(TimeSpan.FromSeconds(60), time));
+                await Task.WhenAny(tcs.Task, session.Closed, Task.Delay(TimeSpan.FromSeconds(60), time));
                 licenses = session.Licenses ?? (tcs.Task.IsCompletedSuccessfully ? tcs.Task.Result : null);
             }
-            finally
-            {
-                session.LicensesChanged -= Got;
-            }
+            Volatile.Write(ref initialDone, 1);
             if (licenses is null) return;
+            await SyncAsync(account, session, licenses, ct);
+            await PlayedAsync(account, session, ct);
         }
-        await SyncAsync(account, session, licenses, CancellationToken.None);
-        session.LicensesChanged += l => _ = Later(account, session, l);
-        await PlayedAsync(account, session, CancellationToken.None);
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
     }
 
-    private async Task Later(SteamAccount account, ISteamSession session, IReadOnlyList<LicenseInfo> licenses)
+    private async Task Later(SteamAccount account, ISteamSession session, IReadOnlyList<LicenseInfo> licenses, CancellationToken ct)
     {
         try
         {
-            await SyncAsync(store.Account(account.Id) ?? account, session, licenses, CancellationToken.None);
+            await SyncAsync(store.Account(account.Id) ?? account, session, licenses, ct);
         }
-        catch (Exception e)
+        catch (Exception e) when (e is not OperationCanceledException)
         {
             log.LogWarning(e, "Steam library sync failed");
         }

@@ -56,11 +56,29 @@ public static class ChunkBuilder
         return null;
     }
 
+    /// <summary>Per-worker reusable Zstd compressor contexts (avoids re-allocating ~20 MB context per chunk).</summary>
+    public sealed class ZstdPackers : IDisposable
+    {
+        private readonly Dictionary<int, ZstdSharp.Compressor> _byLevel = new();
+
+        public ZstdSharp.Compressor Get(int level) =>
+            _byLevel.TryGetValue(level, out var c) ? c : _byLevel[level] = new ZstdSharp.Compressor(level);
+
+        public void Dispose()
+        {
+            foreach (var c in _byLevel.Values) c.Dispose();
+            _byLevel.Clear();
+        }
+    }
+
     /// <summary>
     /// The chunk as the CDN would send it, or null with the reason. <paramref name="data"/> must already be
     /// checked against the chunk id (SHA-1).
     /// </summary>
-    public static byte[]? Build(ReadOnlySpan<byte> data, SteamKit2.DepotManifest.ChunkData info, ChunkTemplate t, byte[] key, out BuildFailure why)
+    public static byte[]? Build(ReadOnlySpan<byte> data, SteamKit2.DepotManifest.ChunkData info, ChunkTemplate t, byte[] key, out BuildFailure why) =>
+        Build(data, info, t, key, out why, null);
+
+    public static byte[]? Build(ReadOnlySpan<byte> data, SteamKit2.DepotManifest.ChunkData info, ChunkTemplate t, byte[] key, out BuildFailure why, ZstdPackers? zstd)
     {
         why = BuildFailure.None;
         var target = (int)info.CompressedLength;
@@ -74,8 +92,8 @@ public static class ChunkBuilder
         }
         // the depot's own packing first; ZIP (very old depots) can't be made, LZMA and Zstd are read everywhere
         var packed = t.Format == ChunkFormat.Zstd
-            ? PackZstd(data, t.ZstdExtra, min, max) ?? PackLzma(data, min, max)
-            : PackLzma(data, min, max) ?? PackZstd(data, t.ZstdExtra, min, max);
+            ? PackZstd(data, t.ZstdExtra, min, max, zstd) ?? PackLzma(data, min, max)
+            : PackLzma(data, min, max) ?? PackZstd(data, t.ZstdExtra, min, max, zstd);
         if (packed is null)
         {
             why = BuildFailure.TooLarge;
@@ -170,13 +188,16 @@ public static class ChunkBuilder
     // ---------------------------------------------------------------- Zstd ("VSZa")
     private static readonly int[] ZstdLevels = [19, 22];
 
-    private static byte[]? PackZstd(ReadOnlySpan<byte> data, byte[] extra, int min, int max)
+    private static byte[]? PackZstd(ReadOnlySpan<byte> data, byte[] extra, int min, int max, ZstdPackers? zstd = null)
     {
         var crc = Crc32.HashToUInt32(data);
         foreach (var level in ZstdLevels)
         {
-            using var z = new ZstdSharp.Compressor(level);
-            var frame = z.Wrap(data).ToArray();
+            ZstdSharp.Compressor? owned = null;
+            try
+            {
+                var z = zstd is not null ? zstd.Get(level) : (owned = new ZstdSharp.Compressor(level));
+                var frame = z.Wrap(data).ToArray();
             var total = 8 + frame.Length + 15;
             if (total > max) continue;
             using var ms = new MemoryStream(Math.Max(total, min) + 16);
@@ -196,6 +217,11 @@ public static class ChunkBuilder
             ms.Write(extra.Length == 4 ? extra : new byte[4]);
             ms.Write("zsv"u8);
             return ms.ToArray();
+            }
+            finally
+            {
+                owned?.Dispose();
+            }
         }
         return null;
     }

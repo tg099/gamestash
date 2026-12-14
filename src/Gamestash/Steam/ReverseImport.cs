@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Threading.Channels;
 using Dapper;
@@ -40,7 +41,7 @@ public sealed record ReverseStats(int Imported, int Served, int Accepted, int Re
 /// chunks the cache lacks; Gamestash checks each against its chunk id (SHA-1) and puts it on the cache
 /// disk right away (folder .reverse, table steam_reverse_spool), so the PC is done once everything is
 /// sent and can be switched off. Rebuilding the chunks as Steam's CDN would send them
-/// (<see cref="ChunkBuilder"/>) is CPU work and runs afterwards on all cores, also after a restart.
+/// (<see cref="ChunkBuilder"/>) is CPU work and runs in the background, pausing during live client traffic.
 /// <see cref="ReverseGuard"/> watches whether PCs accept the result.
 /// </summary>
 public sealed class ReverseImport : BackgroundService
@@ -59,13 +60,16 @@ public sealed class ReverseImport : BackgroundService
     private readonly Changes _changes;
     private readonly TimeProvider _time;
     private readonly ILogger<ReverseImport> _log;
+    private readonly SliceFetcher? _fetcher;
+    private readonly Traffic? _traffic;
     private readonly ConcurrentDictionary<string, Session> _sessions = new();
     private readonly Channel<Spooled> _work = Channel.CreateUnbounded<Spooled>();
-    private readonly int _workers = Math.Max(1, Environment.ProcessorCount - 1);
+    private readonly int _workers = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
     private readonly ConcurrentDictionary<uint, DepotCtx> _depots = new();
     private readonly ConcurrentDictionary<uint, Progress> _progress = new();
     /// <summary>counts up when the spool is emptied: work queued before that is dropped</summary>
     private long _generation;
+    private long _spoolBytes;
     /// <summary>a game's progress is only added to or forgotten under this: counts mustn't land in a forgotten one</summary>
     private readonly Lock _progressLock = new();
     private CancellationToken _stopping = CancellationToken.None;
@@ -98,18 +102,19 @@ public sealed class ReverseImport : BackgroundService
 
     private string SpoolDir => Path.Combine(_cache.Root, ".reverse");
 
-    private string SpoolFile(string sha) => Path.Combine(SpoolDir, sha);
+    private string SpoolFile(uint depotId, string sha) => Path.Combine(SpoolDir, $"{depotId}_{sha}");
+    private string LegacySpoolFile(string sha) => Path.Combine(SpoolDir, sha);
 
     /// <summary>Kept free on the cache disk: the PC's chunks must not fill it to the last byte.</summary>
     private const long Reserve = 2L << 30;
 
-    private sealed class Session(string id, long userId, uint appId, string game, Dictionary<string, Need> needs, Dictionary<uint, DepotCtx> depots)
+    private sealed class Session(string id, long userId, uint appId, string game, Dictionary<string, List<Need>> needsBySha, Dictionary<uint, DepotCtx> depots)
     {
         public string Id { get; } = id;
         public long UserId { get; } = userId;
         public uint AppId { get; } = appId;
         public string Game { get; } = game;
-        public Dictionary<string, Need> Needs { get; } = needs;
+        public Dictionary<string, List<Need>> NeedsBySha { get; } = needsBySha;
         public Dictionary<uint, DepotCtx> Depots { get; } = depots;
         public ConcurrentDictionary<string, byte> Taken { get; } = new();
         private long _touchedTicks;
@@ -126,13 +131,14 @@ public sealed class ReverseImport : BackgroundService
             var done = Volatile.Read(ref Done);
             var mismatch = Volatile.Read(ref Mismatch);
             var noRoom = Volatile.Read(ref NoRoom);
-            return new(Id, Needs.Count, done, mismatch, noRoom, Interlocked.Read(ref Bytes),
-                done + mismatch + noRoom >= Needs.Count);
+            return new(Id, NeedsBySha.Count, done, mismatch, noRoom, Interlocked.Read(ref Bytes),
+                done + mismatch + noRoom >= NeedsBySha.Count);
         }
     }
 
     public ReverseImport(SteamLibrary library, SteamAccounts accounts, ManifestStore manifests, GameLoader loader, CdnRanking cdn,
-        CacheStore cache, CacheFiles files, ReverseGuard guard, Db db, TokenVault vault, Changes changes, TimeProvider time, ILogger<ReverseImport> log)
+        CacheStore cache, CacheFiles files, ReverseGuard guard, Db db, TokenVault vault, Changes changes, TimeProvider time, ILogger<ReverseImport> log,
+        SliceFetcher? fetcher = null, Traffic? traffic = null)
     {
         _db = db;
         _vault = vault;
@@ -147,6 +153,8 @@ public sealed class ReverseImport : BackgroundService
         _guard = guard;
         _time = time;
         _log = log;
+        _fetcher = fetcher;
+        _traffic = traffic;
     }
 
     // ------------------------------------------------------------------ planning
@@ -154,21 +162,24 @@ public sealed class ReverseImport : BackgroundService
     {
         var app = _library.Current.App(appId) ?? throw ApiException.NotFound();
         var (_, missing, selection) = await _loader.CheckAsync(appId, ct);
-        // what a PC sent already is on its way into the cache (also for another game: shared depots)
-        HashSet<string> spooled;
+        // what a PC sent already is on its way into the cache, keyed per (depot_id, sha)
+        HashSet<(uint DepotId, string Sha)> spooled;
         using (var c = _db.Open())
-            spooled = c.Query<string>("SELECT sha FROM steam_reverse_spool").ToHashSet(StringComparer.Ordinal);
-        var byDepot = missing.Where(m => !spooled.Contains(m.Chunk.Sha)).GroupBy(m => m.DepotId)
+            spooled = c.Query<(long DepotId, string Sha)>("SELECT depot_id, sha FROM steam_reverse_spool")
+                .Select(r => ((uint)r.DepotId, r.Sha)).ToHashSet();
+        var byDepot = missing.Where(m => !spooled.Contains((m.DepotId, m.Chunk.Sha))).GroupBy(m => m.DepotId)
             .ToDictionary(g => g.Key, g => g.Select(m => m.Chunk.Sha).ToHashSet(StringComparer.Ordinal));
 
-        var needs = new Dictionary<string, Need>(StringComparer.Ordinal);
+        var seenNeeds = new HashSet<(uint DepotId, string Sha)>();
+        var needsBySha = new Dictionary<string, List<Need>>(StringComparer.Ordinal);
+        long planBytes = 0;
         var depots = new Dictionary<uint, DepotCtx>();
         var problems = new List<ReverseDepot>();
         var files = new List<ReverseFile>();
         foreach (var d in selection)
         {
             if (!byDepot.TryGetValue(d.DepotId, out var wanted) || wanted.Count == 0) continue;
-            var session = _accounts.SessionFor(d.Shared ? appId : d.AppId) ?? throw ApiException.Conflict("steam_offline");
+            var session = _accounts.SessionFor(d.Shared ? appId : (d.DlcAppId ?? d.AppId)) ?? throw ApiException.Conflict("steam_offline");
             byte[] key;
             try
             {
@@ -204,18 +215,23 @@ public sealed class ReverseImport : BackgroundService
                 {
                     if (c.ChunkID is null) continue;
                     var sha = Convert.ToHexStringLower(c.ChunkID);
-                    if (!wanted.Contains(sha) || needs.ContainsKey(sha)) continue;
-                    needs[sha] = new Need(d.DepotId, c);
+                    if (!wanted.Contains(sha) || !seenNeeds.Add((d.DepotId, sha))) continue;
+                    if (!needsBySha.TryGetValue(sha, out var needList))
+                    {
+                        needsBySha[sha] = needList = [];
+                        planBytes += c.UncompressedLength;
+                    }
+                    needList.Add(new Need(d.DepotId, c));
                     (list ??= []).Add(new ReverseChunk(sha, c.Offset, c.UncompressedLength));
                 }
                 if (list is not null) files.Add(new ReverseFile(f.FileName.Replace('\\', '/'), f.TotalSize, list));
             }
         }
         var id = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(12));
-        var s = new Session(id, userId, appId, app.Name, needs, depots) { Touched = _time.GetUtcNow() };
+        var s = new Session(id, userId, appId, app.Name, needsBySha, depots) { Touched = _time.GetUtcNow() };
         _sessions[id] = s;
-        _log.LogInformation("Reverse import of {Game}: asking the PC for {Chunks} chunks in {Files} files", app.Name, needs.Count, files.Count);
-        return new ReversePlan(id, appId, app.Name, needs.Count, needs.Values.Sum(n => (long)n.Info.UncompressedLength), files, problems);
+        _log.LogInformation("Reverse import of {Game}: asking the PC for {Chunks} chunks in {Files} files", app.Name, needsBySha.Count, files.Count);
+        return new ReversePlan(id, appId, app.Name, needsBySha.Count, planBytes, files, problems);
     }
 
     private async Task<DepotManifest?> FullManifestAsync(ISteamSession session, SelectedDepot d, CancellationToken ct)
@@ -235,8 +251,33 @@ public sealed class ReverseImport : BackgroundService
         }
         try
         {
-            var host = _cdn.Best ?? (await session.CdnHostsAsync(ct)).FirstOrDefault()?.Host ?? throw ApiException.Conflict("steam_offline");
-            var dm = await session.ManifestAsync(d.AppId, d.DepotId, d.Manifest.Gid, d.Branch, host, ct);
+            var hosts = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var h in _cdn.Current.Hosts)
+                if (seen.Add(h.Host)) hosts.Add(h.Host);
+            foreach (var h in await session.CdnHostsAsync(ct))
+                if (seen.Add(h.Host)) hosts.Add(h.Host);
+            if (hosts.Count == 0) throw ApiException.Conflict("steam_offline");
+
+            DownloadedManifest? dm = null;
+            Exception? last = null;
+            foreach (var host in hosts.Take(3))
+            {
+                try
+                {
+                    dm = await session.ManifestAsync(d.AppId, d.DepotId, d.Manifest.Gid, d.Branch, host, ct);
+                    break;
+                }
+                catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    last = e;
+                }
+            }
+            if (dm is null)
+            {
+                if (last is not null) throw last;
+                return null;
+            }
             try
             {
                 _manifests.Save(dm);
@@ -270,20 +311,29 @@ public sealed class ReverseImport : BackgroundService
             .MinBy(c => c.CompressedLength);
         if (smallest is null) return null;
         var sha = Convert.ToHexStringLower(smallest.ChunkID!);
-        var host = _cdn.Best ?? (await session.CdnHostsAsync(ct)).FirstOrDefault()?.Host;
-        if (host is null) return null;
-        try
+        var hosts = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var h in _cdn.Current.Hosts)
+            if (seen.Add(h.Host)) hosts.Add(h.Host);
+        foreach (var h in await session.CdnHostsAsync(ct))
+            if (seen.Add(h.Host)) hosts.Add(h.Host);
+        if (hosts.Count == 0) return null;
+
+        foreach (var host in hosts.Take(3))
         {
-            var bytes = await _files.GetAsync("steam", "steam", host, Uri(depot, sha),
-                GameLoader.Headers.Select(h => new KeyValuePair<string, string[]>(h.Key, [h.Value])).ToList(), 8 << 20, ct);
-            wanted.Remove(sha);
-            return ChunkBuilder.TemplateOf(bytes, key, _cache.Find("steam", Uri(depot, sha))?.ContentType);
+            try
+            {
+                var bytes = await _files.GetAsync("steam", "steam", host, Uri(depot, sha),
+                    GameLoader.Headers.Select(h => new KeyValuePair<string, string[]>(h.Key, [h.Value])).ToList(), 8 << 20, ct);
+                wanted.Remove(sha);
+                return ChunkBuilder.TemplateOf(bytes, key, _cache.Find("steam", Uri(depot, sha))?.ContentType);
+            }
+            catch (CacheFileException e)
+            {
+                _log.LogInformation("No sample chunk of depot {Depot} on {Host}: {Message}", depot, host, e.Message);
+            }
         }
-        catch (CacheFileException e)
-        {
-            _log.LogInformation("No sample chunk of depot {Depot}: {Message}", depot, e.Message);
-            return null;
-        }
+        return null;
     }
 
     private static string Uri(uint depot, string sha) => $"/depot/{depot}/chunk/{sha}";
@@ -313,9 +363,10 @@ public sealed class ReverseImport : BackgroundService
     {
         var s = Get(id, userId);
         sha = sha.ToLowerInvariant();
-        if (!s.Needs.TryGetValue(sha, out var need)) throw ApiException.NotFound();
+        if (!s.NeedsBySha.TryGetValue(sha, out var needList) || needList.Count == 0) throw ApiException.NotFound();
         if (s.Taken.ContainsKey(sha)) return true;
-        var data = new byte[need.Info.UncompressedLength];
+        var sample = needList[0];
+        var data = new byte[sample.Info.UncompressedLength];
         var read = 0;
         while (read < data.Length)
         {
@@ -324,14 +375,15 @@ public sealed class ReverseImport : BackgroundService
             read += n;
         }
         var extra = new byte[1];
-        if (read != data.Length || await body.ReadAsync(extra, ct) != 0 || !SHA1.HashData(data).AsSpan().SequenceEqual(need.Info.ChunkID))
+        if (read != data.Length || await body.ReadAsync(extra, ct) != 0 || !SHA1.HashData(data).AsSpan().SequenceEqual(sample.Info.ChunkID))
         {
             // a request cut off half way counts as nothing: the browser sends it again
             if (read != data.Length && ct.IsCancellationRequested) ct.ThrowIfCancellationRequested();
             if (s.Taken.TryAdd(sha, 0)) Interlocked.Increment(ref s.Mismatch);
             return false;
         }
-        if (FreeBytes() < data.Length + Reserve)
+        var cacheHeadroom = _cache.LimitBytes - _cache.UsedBytes - Interlocked.Read(ref _spoolBytes);
+        if (cacheHeadroom < data.Length || FreeBytes() < data.Length + Reserve)
         {
             if (s.Taken.TryAdd(sha, 0)) Interlocked.Increment(ref s.NoRoom);
             throw ApiException.Conflict("reverse_no_room");
@@ -340,7 +392,7 @@ public sealed class ReverseImport : BackgroundService
         if (!s.Taken.TryAdd(sha, 0)) return true;
         try
         {
-            Spool(s, sha, need, data);
+            Spool(s, sha, needList, data);
         }
         catch
         {
@@ -364,28 +416,42 @@ public sealed class ReverseImport : BackgroundService
         }
     }
 
-    private void Spool(Session s, string sha, Need need, byte[] data)
+    private void Spool(Session s, string sha, List<Need> needList, byte[] data)
     {
         Directory.CreateDirectory(SpoolDir);
-        var temp = _cache.NewTempFile();
-        File.WriteAllBytes(temp, data);
-        File.Move(temp, SpoolFile(sha), overwrite: true);
-        int added;
-        using (var c = _db.Open())
-            added = c.Execute(
-                """
-                INSERT OR IGNORE INTO steam_reverse_spool (sha, app_id, depot_id, compressed, uncompressed, checksum, received_at)
-                VALUES (@sha, @appId, @depotId, @compressed, @uncompressed, @checksum, @now)
-                """,
-                new
-                {
-                    sha, appId = (long)s.AppId, depotId = (long)need.DepotId, compressed = (long)need.Info.CompressedLength,
-                    uncompressed = (long)need.Info.UncompressedLength, checksum = (long)need.Info.Checksum, now = _time.GetUtcNow().ToUnixTimeSeconds(),
-                });
-        // already waiting (sent for another game sharing the depot): queued once is enough
-        if (added == 0) return;
-        Enqueue(new Spooled(sha, s.AppId, need.DepotId, need.Info.CompressedLength, need.Info.UncompressedLength, need.Info.Checksum,
-            Interlocked.Read(ref _generation)), s.Game);
+        foreach (var need in needList)
+        {
+            var target = SpoolFile(need.DepotId, sha);
+            var temp = _cache.NewTempFile();
+            _cache.RegisterTemp(temp);
+            try
+            {
+                File.WriteAllBytes(temp, data);
+                File.Move(temp, target, overwrite: true);
+            }
+            finally
+            {
+                _cache.UnregisterTemp(temp);
+                TryDelete(temp);
+            }
+            int added;
+            using (var c = _db.Open())
+                added = c.Execute(
+                    """
+                    INSERT OR IGNORE INTO steam_reverse_spool (sha, app_id, depot_id, compressed, uncompressed, checksum, received_at)
+                    VALUES (@sha, @appId, @depotId, @compressed, @uncompressed, @checksum, @now)
+                    """,
+                    new
+                    {
+                        sha, appId = (long)s.AppId, depotId = (long)need.DepotId, compressed = (long)need.Info.CompressedLength,
+                        uncompressed = (long)need.Info.UncompressedLength, checksum = (long)need.Info.Checksum, now = _time.GetUtcNow().ToUnixTimeSeconds(),
+                    });
+            // already waiting for this depot: queued once is enough
+            if (added == 0) continue;
+            Interlocked.Add(ref _spoolBytes, need.Info.UncompressedLength);
+            Enqueue(new Spooled(sha, s.AppId, need.DepotId, need.Info.CompressedLength, need.Info.UncompressedLength, need.Info.Checksum,
+                Interlocked.Read(ref _generation)), s.Game);
+        }
     }
 
     private void Enqueue(Spooled w, string? name)
@@ -441,19 +507,44 @@ public sealed class ReverseImport : BackgroundService
     /// <summary>Throws away what is still waiting to be packed: of one game, or of all (the cache is emptied).</summary>
     public void Drop(uint? appId)
     {
-        List<string> shas;
+        List<(long DepotId, string Sha, long Uncompressed)> rows;
         using (var c = _db.Open())
         {
-            shas = c.Query<string>("SELECT sha FROM steam_reverse_spool WHERE @appId IS NULL OR app_id = @appId", new { appId = (long?)appId }).AsList();
+            rows = c.Query<(long DepotId, string Sha, long Uncompressed)>(
+                "SELECT depot_id, sha, uncompressed FROM steam_reverse_spool WHERE @appId IS NULL OR app_id = @appId", new { appId = (long?)appId }).AsList();
             c.Execute("DELETE FROM steam_reverse_spool WHERE @appId IS NULL OR app_id = @appId", new { appId = (long?)appId });
         }
         // queued work for it finds neither row nor file and is skipped
-        foreach (var sha in shas) TryDelete(SpoolFile(sha));
-        if (appId is null) Interlocked.Increment(ref _generation);
+        long freed = 0;
+        foreach (var (depotId, sha, uncompressed) in rows)
+        {
+            freed += uncompressed;
+            TryDelete(SpoolFile((uint)depotId, sha));
+            TryDelete(LegacySpoolFile(sha));
+        }
+        if (appId is null)
+        {
+            Interlocked.Increment(ref _generation);
+            Interlocked.Exchange(ref _spoolBytes, 0);
+        }
+        else if (freed > 0)
+        {
+            AdjustSpoolBytes(-freed);
+        }
         lock (_progressLock)
             foreach (var (id, _) in _progress)
                 if (appId is null || id == appId) _progress.TryRemove(id, out _);
         _changes.Jobs();
+    }
+
+    private void AdjustSpoolBytes(long delta)
+    {
+        while (true)
+        {
+            var cur = Interlocked.Read(ref _spoolBytes);
+            var next = Math.Max(0, cur + delta);
+            if (Interlocked.CompareExchange(ref _spoolBytes, next, cur) == cur) return;
+        }
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -466,6 +557,7 @@ public sealed class ReverseImport : BackgroundService
             var gen = Interlocked.Read(ref _generation);
             var rows = c.Query<(string Sha, long AppId, long DepotId, long Compressed, long Uncompressed, long Checksum)>(
                 "SELECT sha, app_id, depot_id, compressed, uncompressed, checksum FROM steam_reverse_spool ORDER BY received_at").AsList();
+            Interlocked.Exchange(ref _spoolBytes, rows.Sum(r => r.Uncompressed));
             foreach (var r in rows)
                 Enqueue(new Spooled(r.Sha, (uint)r.AppId, (uint)r.DepotId, (uint)r.Compressed, (uint)r.Uncompressed, (uint)r.Checksum, gen), null);
             if (rows.Count > 0) _log.LogInformation("Reverse import: {Chunks} chunks from PCs still to pack", rows.Count);
@@ -499,17 +591,28 @@ public sealed class ReverseImport : BackgroundService
         await Task.WhenAll(workers);
     }
 
+    private bool HasLiveTraffic()
+    {
+        if (_traffic is null) return false;
+        var snap = _traffic.Current;
+        return snap.ClientServedSpeed > 0
+            || snap.Sessions.Any(s => s.Active && !string.Equals(s.Client, "prefill", StringComparison.OrdinalIgnoreCase));
+    }
+
     private async Task WorkAsync(CancellationToken ct)
     {
+        using var zstd = new ChunkBuilder.ZstdPackers();
         try
         {
             await foreach (var w in _work.Reader.ReadAllAsync(ct))
             {
+                while (!ct.IsCancellationRequested && HasLiveTraffic())
+                    await Task.Delay(TimeSpan.FromMilliseconds(500), _time, ct);
                 if (ct.IsCancellationRequested) break;
                 var outcome = Outcome.Failed;
                 try
                 {
-                    outcome = Build(w);
+                    outcome = Build(w, zstd);
                 }
                 catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
                 {
@@ -624,50 +727,84 @@ public sealed class ReverseImport : BackgroundService
         }
     }
 
-    private Outcome Build(Spooled w)
+    private Outcome Build(Spooled w, ChunkBuilder.ZstdPackers zstd)
     {
         if (w.Generation != Interlocked.Read(ref _generation)) return Outcome.Dropped;
-        var file = SpoolFile(w.Sha);
+        var file = SpoolFile(w.DepotId, w.Sha);
         if (!File.Exists(file))
         {
-            // the file went missing: its row would keep the chunk out of every later plan
-            using var c = _db.Open();
-            c.Execute("DELETE FROM steam_reverse_spool WHERE sha = @sha", new { sha = w.Sha });
-            return Outcome.Dropped;
+            var legacy = LegacySpoolFile(w.Sha);
+            if (File.Exists(legacy))
+            {
+                file = legacy;
+            }
+            else
+            {
+                // the file went missing: its row would keep the chunk out of every later plan
+                using var c = _db.Open();
+                if (c.Execute("DELETE FROM steam_reverse_spool WHERE depot_id = @depotId AND sha = @sha", new { depotId = (long)w.DepotId, sha = w.Sha }) > 0)
+                    AdjustSpoolBytes(-w.Uncompressed);
+                return Outcome.Dropped;
+            }
         }
         var uri = Uri(w.DepotId, w.Sha);
-        var outcome = Pack(w, file, uri);
-        Unspool(w.Sha);
+        var outcome = Pack(w, file, uri, zstd);
+        Unspool(w.DepotId, w.Sha, w.Uncompressed);
         return outcome;
     }
 
-    private Outcome Pack(Spooled w, string file, string uri)
+    private Outcome Pack(Spooled w, string file, string uri, ChunkBuilder.ZstdPackers zstd)
     {
-        // a PC may have loaded it meanwhile
+        // a PC or prefill download may already have it cached or in flight
+        if (_fetcher?.IsInflight("steam", uri) == true) return Outcome.Done;
         if (_cache.Find("steam", uri) is { Total: { } t } && _files.TryCached("steam", uri, t) is not null) return Outcome.Done;
+
         var data = File.ReadAllBytes(file);
         var info = new DepotManifest.ChunkData(Convert.FromHexString(w.Sha), w.Checksum, 0, w.Compressed, w.Uncompressed);
         if (data.Length != w.Uncompressed || !SHA1.HashData(data).AsSpan().SequenceEqual(info.ChunkID)) return Outcome.Failed;
         if (Depot(w.DepotId) is not { } depot) return Outcome.Failed;
-        var chunk = ChunkBuilder.Build(data, info, depot.Template, depot.Key, out var why);
+        var chunk = ChunkBuilder.Build(data, info, depot.Template, depot.Key, out var why, zstd);
         if (chunk is null) return why == BuildFailure.TooLarge ? Outcome.TooLarge : Outcome.Failed;
+
         var key = new ObjectKey("steam", uri, "steam", _cdn.Best ?? "lancache.steamcontent.com");
         var meta = new SliceMeta(chunk.Length, depot.Template.ContentType ?? "application/x-steam-chunk", null, null);
-        for (var idx = 0; idx * CacheStore.SliceSize < chunk.Length || (idx == 0 && chunk.Length == 0); idx++)
+        var slices = new List<(long Idx, string TempFile, int Size)>();
+        try
         {
-            var part = chunk.AsSpan(idx * CacheStore.SliceSize, Math.Min(CacheStore.SliceSize, chunk.Length - idx * CacheStore.SliceSize));
-            var temp = _cache.NewTempFile();
-            File.WriteAllBytes(temp, part.ToArray());
-            _cache.Commit(key, meta, idx, temp, part.Length);
+            for (var idx = 0; idx * CacheStore.SliceSize < chunk.Length || (idx == 0 && chunk.Length == 0); idx++)
+            {
+                var part = chunk.AsSpan(idx * CacheStore.SliceSize, Math.Min(CacheStore.SliceSize, chunk.Length - idx * CacheStore.SliceSize));
+                var temp = _cache.NewTempFile();
+                _cache.RegisterTemp(temp);
+                slices.Add((idx, temp, part.Length));
+                using var fs = File.Create(temp);
+                fs.Write(part);
+            }
+
+            if (_fetcher?.IsInflight("steam", uri) == true) return Outcome.Done;
+            if (_cache.Find("steam", uri) is { Total: { } existing } && _files.TryCached("steam", uri, existing) is not null) return Outcome.Done;
+
+            var (_, _, committed) = _cache.CommitMany(key, meta, slices, onlyIfAbsent: true);
+            if (committed) _guard.Imported(uri, w.AppId, w.DepotId);
+            return Outcome.Done;
         }
-        _guard.Imported(uri, w.AppId, w.DepotId);
-        return Outcome.Done;
+        finally
+        {
+            foreach (var (_, temp, _) in slices)
+            {
+                _cache.UnregisterTemp(temp);
+                TryDelete(temp);
+            }
+        }
     }
 
-    private void Unspool(string sha)
+    private void Unspool(uint depotId, string sha, uint uncompressed)
     {
-        using (var c = _db.Open()) c.Execute("DELETE FROM steam_reverse_spool WHERE sha = @sha", new { sha });
-        TryDelete(SpoolFile(sha));
+        using (var c = _db.Open())
+            if (c.Execute("DELETE FROM steam_reverse_spool WHERE depot_id = @depotId AND sha = @sha", new { depotId = (long)depotId, sha }) > 0)
+                AdjustSpoolBytes(-uncompressed);
+        TryDelete(SpoolFile(depotId, sha));
+        TryDelete(LegacySpoolFile(sha));
     }
 
     private static void TryDelete(string path)
@@ -687,29 +824,80 @@ public sealed class ReverseImport : BackgroundService
 /// same PC asks for it again within a few minutes, Steam didn't accept it: the copy is dropped and the
 /// chunk comes from the internet (<see cref="ICacheGuard"/>). Not asked again: accepted.
 /// </summary>
-public sealed class ReverseGuard : ICacheGuard
+public sealed class ReverseGuard : ICacheGuard, IHostedService, IDisposable
 {
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(20);
     private readonly Db _db;
     private readonly TimeProvider _time;
     private readonly INotifier _notifier;
     private readonly ILogger<ReverseGuard> _log;
+    private readonly IHttpContextAccessor? _http;
     private readonly ConcurrentDictionary<string, Entry> _open = new(StringComparer.Ordinal);
+    private readonly ConcurrentQueue<PendingWrite> _pending = new();
+    private readonly Lock _flushLock = new();
+    private CancellationTokenSource? _stop;
+    private Task? _flushLoop;
     private long _noticeAt;
+    private int _disposed;
 
     private sealed record Entry(uint AppId, string? Client, long ServedAt);
+    private sealed record PendingWrite(string Uri, string State, string? Client, long At);
 
-    public ReverseGuard(Db db, TimeProvider time, INotifier notifier, ILogger<ReverseGuard> log)
+    public ReverseGuard(Db db, TimeProvider time, INotifier notifier, ILogger<ReverseGuard> log, IHttpContextAccessor? http = null)
     {
         _db = db;
         _time = time;
         _notifier = notifier;
         _log = log;
+        _http = http;
     }
 
     private long Now => _time.GetUtcNow().ToUnixTimeSeconds();
     private bool _loaded;
     private readonly Lock _load = new();
+
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        _stop = new CancellationTokenSource();
+        _flushLoop = FlushLoopAsync(_stop.Token);
+        return Task.CompletedTask;
+    }
+
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        if (_stop is not null && Volatile.Read(ref _disposed) == 0)
+        {
+            _stop.Cancel();
+            if (_flushLoop is not null)
+                try { await _flushLoop.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken); }
+                catch (Exception) { }
+        }
+        Flush();
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        _stop?.Cancel();
+        _stop?.Dispose();
+    }
+
+    private async Task FlushLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), _time);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+                Flush();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e)
+        {
+            _log.LogWarning(e, "Reverse guard batch flush failed");
+        }
+    }
 
     private void Load()
     {
@@ -728,6 +916,7 @@ public sealed class ReverseGuard : ICacheGuard
     public void Imported(string uri, uint appId, uint depotId)
     {
         Load();
+        Flush();
         using var c = _db.Open();
         c.Execute(
             """
@@ -743,22 +932,37 @@ public sealed class ReverseGuard : ICacheGuard
         if (key.Ident != "steam") return false;
         Load();
         if (!_open.TryGetValue(key.Uri, out var e)) return false;
+
+        // Normal forward Range continuations (e.g. bytes=524288-1048575) and HEAD checks are not rejections.
+        var req = _http?.HttpContext?.Request;
+        if (req is not null)
+        {
+            if (HttpMethods.IsHead(req.Method)) return false;
+            if (req.Headers.Range.Count > 0
+                && RangeHeaderValue.TryParse(req.Headers.Range.ToString(), out var range)
+                && range.Ranges.Count == 1
+                && range.Ranges.First().From is > 0)
+            {
+                return false;
+            }
+        }
+
         var now = Now;
         if (e.Client is null)
         {
             if (_open.TryUpdate(key.Uri, e with { Client = client, ServedAt = now }, e))
-                Set(key.Uri, "served", client, now);
+                QueueWrite(key.Uri, "served", client, now);
             return false;
         }
         if (now - e.ServedAt > Window.TotalSeconds)
         {
             if (_open.TryRemove(new KeyValuePair<string, Entry>(key.Uri, e)))
-                Set(key.Uri, "ok", e.Client, e.ServedAt);
+                QueueWrite(key.Uri, "ok", e.Client, e.ServedAt);
             return false;
         }
         if (e.Client != client) return false;
         if (!_open.TryRemove(new KeyValuePair<string, Entry>(key.Uri, e))) return false;
-        Set(key.Uri, "rejected", client, now);
+        QueueWrite(key.Uri, "rejected", client, now);
         var lastNotice = Interlocked.Read(ref _noticeAt);
         if (now - lastNotice > 3600 && Interlocked.CompareExchange(ref _noticeAt, now, lastNotice) == lastNotice)
             _notifier.Notify(NoticeKind.Problem, t => t.RebuiltChunksRejected());
@@ -766,10 +970,28 @@ public sealed class ReverseGuard : ICacheGuard
         return true;
     }
 
-    private void Set(string uri, string state, string? client, long at)
+    private void QueueWrite(string uri, string state, string? client, long at) =>
+        _pending.Enqueue(new PendingWrite(uri, state, client, at));
+
+    internal void Flush()
     {
-        using var c = _db.Open();
-        c.Execute("UPDATE steam_reverse SET state = @state, served_to = @client, served_at = @at WHERE uri = @uri", new { uri, state, client, at });
+        if (_pending.IsEmpty) return;
+        lock (_flushLock)
+        {
+            if (_pending.IsEmpty) return;
+            var batch = new List<PendingWrite>();
+            while (_pending.TryDequeue(out var w))
+                batch.Add(w);
+            if (batch.Count == 0) return;
+
+            using var c = _db.Open();
+            using var tx = c.BeginTransaction();
+            foreach (var w in batch)
+                c.Execute(
+                    "UPDATE steam_reverse SET state = @State, served_to = @Client, served_at = @At WHERE uri = @Uri",
+                    w, tx);
+            tx.Commit();
+        }
     }
 
     public ReverseStats Stats(uint appId)
@@ -779,7 +1001,8 @@ public sealed class ReverseGuard : ICacheGuard
         // served and not asked again within the window: accepted
         foreach (var (uri, e) in _open)
             if (e.AppId == appId && e.Client is not null && now - e.ServedAt > Window.TotalSeconds && _open.TryRemove(new KeyValuePair<string, Entry>(uri, e)))
-                Set(uri, "ok", e.Client, e.ServedAt);
+                QueueWrite(uri, "ok", e.Client, e.ServedAt);
+        Flush();
         using var c = _db.Open();
         var counts = c.Query<(string State, int N)>("SELECT state, COUNT(*) FROM steam_reverse WHERE app_id = @appId GROUP BY state", new { appId = (long)appId })
             .ToDictionary(x => x.State, x => x.N);
@@ -792,6 +1015,7 @@ public sealed class ReverseGuard : ICacheGuard
     public List<string> Forget(uint appId)
     {
         Load();
+        Flush();
         using var c = _db.Open();
         var uris = c.Query<string>("SELECT uri FROM steam_reverse WHERE app_id = @appId AND state != 'rejected'", new { appId = (long)appId }).AsList();
         c.Execute("DELETE FROM steam_reverse WHERE app_id = @appId", new { appId = (long)appId });

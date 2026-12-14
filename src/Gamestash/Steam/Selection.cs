@@ -70,21 +70,51 @@ public static class DepotSelector
     /// <param name="licensed">depots the household's licenses grant, or null when unknown. Steam installs only
     /// these: Counter-Strike 2 still lists old CS:GO depots that no license contains, and asking for their
     /// manifests fails.</param>
-    public static IReadOnlyList<SelectedDepot> Select(AppInfo app, GameSettings s, Func<uint, AppInfo?> lookup, IReadOnlySet<uint> ownedDlcs, IReadOnlySet<uint>? licensed = null)
+    /// <param name="licensedApps">apps whose owned packages explicitly define depot lists; null falls back to checking <paramref name="licensed"/> per app/DLC.</param>
+    public static IReadOnlyList<SelectedDepot> Select(
+        AppInfo app,
+        GameSettings s,
+        Func<uint, AppInfo?> lookup,
+        IReadOnlySet<uint> ownedDlcs,
+        IReadOnlySet<uint>? licensed = null,
+        IReadOnlySet<uint>? licensedApps = null)
     {
-        // only trust the license lists when they say something about this game at all
-        if (licensed is not null && !app.Depots.Any(d => d.FromApp is null && licensed.Contains(d.DepotId))) licensed = null;
         var result = new List<SelectedDepot>();
         var wantedDlcs = s.Dlcs is null ? ownedDlcs : s.Dlcs.Where(ownedDlcs.Contains).ToHashSet();
-        var has64 = app.Depots.Any(d => d.Arch == "64" && OsMatches(d, s.Os));
+
+        var baseFilterActive = licensed is not null && (licensedApps is not null
+            ? licensedApps.Contains(app.AppId)
+            : app.Depots.Any(d => d.FromApp is null && d.DlcAppId is null && licensed.Contains(d.DepotId)));
+
+        var dlcFilterCache = new Dictionary<(uint DlcId, bool Separate), bool>();
+        bool IsDlcFilterActive(uint dlcId, IReadOnlyList<DepotInfo> depots, bool separateApp)
+        {
+            if (licensed is null) return false;
+            if (dlcFilterCache.TryGetValue((dlcId, separateApp), out var active)) return active;
+            active = licensedApps is not null
+                ? licensedApps.Contains(dlcId)
+                : depots.Any(x => x.FromApp is null && (separateApp || x.DlcAppId == dlcId) && licensed.Contains(x.DepotId));
+            return dlcFilterCache[(dlcId, separateApp)] = active;
+        }
+
+        bool IsLicensed(DepotInfo d, IReadOnlyList<DepotInfo> depots)
+        {
+            if (licensed is null || d.FromApp is not null) return true;
+            if (d.DlcAppId is { } dlc)
+            {
+                if (!IsDlcFilterActive(dlc, depots, false)) return true;
+                return licensed.Contains(d.DepotId) || d.DlcAppId == d.DepotId;
+            }
+            return !baseFilterActive || licensed.Contains(d.DepotId);
+        }
+
+        var osHas64 = OsWith64(app.Depots, s, wantedDlcs, d => IsLicensed(d, app.Depots), s.Branch);
 
         foreach (var d in app.Depots)
         {
-            if (!Wanted(d, s, has64)) continue;
+            if (!Wanted(d, s, osHas64)) continue;
             if (d.DlcAppId is { } dlc && !wantedDlcs.Contains(dlc)) continue;
-            // owning an app also grants the depot with the same id: 3DMark's benchmarks are DLC depots
-            // numbered like their DLC app, and the package lists only the apps
-            if (licensed is not null && d.FromApp is null && !licensed.Contains(d.DepotId) && d.DlcAppId != d.DepotId) continue;
+            if (!IsLicensed(d, app.Depots)) continue;
             if (d.FromApp is { } from && from != app.AppId)
             {
                 // Steamworks Common Redistributables & co: the manifest is in the other app's entry
@@ -101,22 +131,57 @@ public static class DepotSelector
         foreach (var dlcId in wantedDlcs)
         {
             if (lookup(dlcId) is not { } dlcApp || dlcApp.AppId == app.AppId) continue;
-            var dlc64 = dlcApp.Depots.Any(d => d.Arch == "64" && OsMatches(d, s.Os));
+            bool IsDlcAppDepotLicensed(DepotInfo d)
+            {
+                if (licensed is null) return true;
+                if (!IsDlcFilterActive(dlcApp.AppId, dlcApp.Depots, true)) return true;
+                return licensed.Contains(d.DepotId) || d.DepotId == dlcApp.AppId;
+            }
+            var dlc64 = OsWith64(dlcApp.Depots, s, wantedDlcs, IsDlcAppDepotLicensed, s.Branch);
             foreach (var d in dlcApp.Depots)
             {
-                if (d.FromApp is not null || !Wanted(d, s, dlc64) || result.Any(r => r.DepotId == d.DepotId)) continue;
-                if (Manifest(d, "public") is { } m)
-                    result.Add(new SelectedDepot(dlcApp.AppId, d.DepotId, m, "public", dlcApp.AppId, false, d.Language));
+                if (d.FromApp is not null || !Wanted(d, s, dlc64) || !IsDlcAppDepotLicensed(d) || result.Any(r => r.DepotId == d.DepotId)) continue;
+                if (Manifest(d, s.Branch) is { } m)
+                    result.Add(new SelectedDepot(dlcApp.AppId, d.DepotId, m, ManifestBranch(d, s.Branch), dlcApp.AppId, false, d.Language));
             }
         }
         return result;
     }
 
-    private static bool Wanted(DepotInfo d, GameSettings s, bool has64)
+    private static HashSet<string> OsWith64(IReadOnlyList<DepotInfo> depots, GameSettings s, IReadOnlySet<uint> wantedDlcs, Func<DepotInfo, bool> isLicensed, string branch)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var os in s.Os)
+        {
+            if (depots.Any(d =>
+                    d.FromApp is null
+                    && d.Arch == "64"
+                    && (d.Os.Count == 0 || d.Os.Contains(os, StringComparer.OrdinalIgnoreCase))
+                    && (d.DlcAppId is not { } dlc || wantedDlcs.Contains(dlc))
+                    && isLicensed(d)
+                    && MatchesPrefs(d, s)
+                    && Manifest(d, branch) is not null))
+                set.Add(os);
+        }
+        return set;
+    }
+
+    private static bool Wanted(DepotInfo d, GameSettings s, HashSet<string> osHas64)
     {
         if (!OsMatches(d, s.Os)) return false;
-        // a 64-bit Windows takes the 64-bit depot when there is one
-        if (d.Arch == "32" && has64) return false;
+        // a 64-bit OS takes the 64-bit depot when an eligible one exists for that OS
+        if (d.Arch == "32")
+        {
+            var matching = d.Os.Count == 0
+                ? s.Os
+                : d.Os.Where(o => s.Os.Contains(o, StringComparer.OrdinalIgnoreCase)).ToList();
+            if (matching.Count > 0 && matching.All(osHas64.Contains)) return false;
+        }
+        return MatchesPrefs(d, s);
+    }
+
+    private static bool MatchesPrefs(DepotInfo d, GameSettings s)
+    {
         if (d.Language is { Length: > 0 } lang && !s.Languages.Contains(lang, StringComparer.OrdinalIgnoreCase)) return false;
         if (d.LowViolence) return false;
         if (d.Realm is { Length: > 0 } realm && realm != "steamglobal") return false;

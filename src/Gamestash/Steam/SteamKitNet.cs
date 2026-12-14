@@ -17,6 +17,12 @@ public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs,
     private readonly Lock _loginIdLock = new();
     private uint? _loginId;
 
+    static SteamKitNet()
+    {
+        SteamKit2.CDN.Client.RequestTimeout = TimeSpan.FromSeconds(30);
+        SteamKit2.CDN.Client.ResponseBodyTimeout = TimeSpan.FromMinutes(5);
+    }
+
     /// <summary>
     /// The login id of this installation. Steam keeps one session per account and login id; a second
     /// program with the same id (a test copy of Gamestash, an old container) replaces the session and
@@ -43,7 +49,10 @@ public sealed class SteamKitNet(IUpstreamResolver resolver, ILoggerFactory logs,
 
     internal SteamConfiguration Configuration() => SteamConfiguration.Create(b => b
         .WithConnectionTimeout(Timeout)
-        .WithHttpClientFactory(_ => new HttpClient(Handler()) { Timeout = TimeSpan.FromMinutes(2) }));
+        .WithHttpClientFactory(purpose => new HttpClient(Handler())
+        {
+            Timeout = purpose == HttpClientPurpose.CDN ? TimeSpan.FromMinutes(5) : TimeSpan.FromMinutes(2),
+        }));
 
     internal SocketsHttpHandler Handler() => new()
     {
@@ -310,6 +319,7 @@ internal sealed class SteamKitSession : ISteamSession
     private readonly SteamContent _content;
     private readonly Player _player;
     private readonly CancellationTokenSource _stop = new();
+    private readonly CancellationTokenSource _calls = new();
     private readonly Task _loop;
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, ulong> _appTokens = new();
@@ -328,11 +338,16 @@ internal sealed class SteamKitSession : ISteamSession
         _apps = _client.GetHandler<SteamApps>()!;
         _content = _client.GetHandler<SteamContent>()!;
         _player = _client.GetHandler<SteamUnifiedMessages>()!.CreateService<Player>();
-        _manager.Subscribe<SteamClient.DisconnectedCallback>(_ => _closed.TrySetResult());
+        _manager.Subscribe<SteamClient.DisconnectedCallback>(_ =>
+        {
+            _calls.Cancel();
+            _closed.TrySetResult();
+        });
         _manager.Subscribe<SteamUser.LoggedOffCallback>(cb =>
         {
             _log.LogInformation("Steam logged the session off: {Result}", cb.Result);
             CloseReason = cb.Result == EResult.LogonSessionReplaced ? "replaced" : cb.Result.ToString();
+            _calls.Cancel();
             _client.Disconnect();
         });
         _manager.Subscribe<SteamUser.AccountInfoCallback>(cb => PersonaName = cb.PersonaName);
@@ -372,6 +387,12 @@ internal sealed class SteamKitSession : ISteamSession
         return true;
     }
 
+    private CancellationTokenSource LinkCall(CancellationToken ct) => CancellationTokenSource.CreateLinkedTokenSource(ct, _calls.Token);
+
+    internal static bool IsPermanentTokenError(EResult result) =>
+        result is EResult.InvalidPassword or EResult.Expired or EResult.Revoked
+            or EResult.InvalidSignature or EResult.AccountLogonDenied or EResult.AccountLoginDeniedNeedTwoFactor;
+
     public async Task LogOnAsync(string accountName, string refreshToken, CancellationToken ct)
     {
         await ConnectAndLogOnAsync(() => _user.LogOn(new SteamUser.LogOnDetails
@@ -385,10 +406,13 @@ internal sealed class SteamKitSession : ISteamSession
         // refresh tokens last about 200 days; ask for a fresh one on each connect, Steam decides
         try
         {
-            var renewed = await _client.Authentication.GenerateAccessTokenForAppAsync(_user.SteamID!, refreshToken, allowRenewal: true);
+            using var renewCts = LinkCall(ct);
+            var renewed = await _client.Authentication
+                .GenerateAccessTokenForAppAsync(_user.SteamID!, refreshToken, allowRenewal: true)
+                .WaitAsync(TimeSpan.FromSeconds(15), renewCts.Token);
             if (!string.IsNullOrEmpty(renewed.RefreshToken) && renewed.RefreshToken != refreshToken) RenewedToken = renewed.RefreshToken;
         }
-        catch (Exception e) when (e is AuthenticationException or AsyncJobFailedException or TaskCanceledException)
+        catch (Exception e) when (e is AuthenticationException or AsyncJobFailedException or TimeoutException || (e is OperationCanceledException && !ct.IsCancellationRequested))
         {
             _log.LogDebug(e, "Token renewal failed");
         }
@@ -413,41 +437,46 @@ internal sealed class SteamKitSession : ISteamSession
         logOn();
         var r = await loggedOn.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
         if (r.Result != EResult.OK)
-        {
-            var invalid = r.Result is EResult.InvalidPassword or EResult.AccessDenied or EResult.Expired or EResult.Revoked
-                or EResult.InvalidSignature or EResult.AccountLogonDenied or EResult.AccountLoginDeniedNeedTwoFactor;
-            throw new SteamLogonException(r.Result.ToString(), invalid);
-        }
+            throw new SteamLogonException(r.Result.ToString(), IsPermanentTokenError(r.Result));
     }
 
     public async Task<IReadOnlyList<PicsEntry>> AppInfoAsync(IReadOnlyCollection<uint> appIds, CancellationToken ct)
     {
+        using var callCts = LinkCall(ct);
+        var callCt = callCts.Token;
         var missing = appIds.Where(a => !_appTokens.ContainsKey(a)).ToList();
         if (missing.Count > 0)
         {
-            var tokens = await _apps.PICSGetAccessTokens(missing, []).ToTask().WaitAsync(TimeSpan.FromMinutes(1), ct);
-            foreach (var a in missing) _appTokens[a] = tokens.AppTokens.GetValueOrDefault(a);
+            var tokens = await _apps.PICSGetAccessTokens(missing, []).ToTask().WaitAsync(TimeSpan.FromMinutes(1), callCt);
+            // Never permanently cache token 0 so newly purchased/shared apps can acquire a real token later.
+            foreach (var (a, t) in tokens.AppTokens)
+                if (t != 0) _appTokens[a] = t;
         }
         var job = _apps.PICSGetProductInfo(appIds.Select(a => new SteamApps.PICSRequest(a, _appTokens.GetValueOrDefault(a))), []);
         job.Timeout = TimeSpan.FromMinutes(2);
-        var set = await job.ToTask().WaitAsync(TimeSpan.FromMinutes(3), ct);
+        var set = await job.ToTask().WaitAsync(TimeSpan.FromMinutes(3), callCt);
         var list = new List<PicsEntry>();
         foreach (var r in set.Results ?? [])
             foreach (var (id, info) in r.Apps)
-                if (await KeyValuesOf(info, ct) is { } kv)
+            {
+                if (info.MissingToken) _appTokens.TryRemove(id, out _);
+                if (await KeyValuesOf(info, callCt) is { } kv)
                     list.Add(new PicsEntry(id, info.ChangeNumber, kv));
+            }
         return list;
     }
 
     public async Task<IReadOnlyList<PicsEntry>> PackageInfoAsync(IReadOnlyCollection<LicenseInfo> packages, CancellationToken ct)
     {
+        using var callCts = LinkCall(ct);
+        var callCt = callCts.Token;
         var job = _apps.PICSGetProductInfo([], packages.Select(p => new SteamApps.PICSRequest(p.PackageId, p.AccessToken)));
         job.Timeout = TimeSpan.FromMinutes(2);
-        var set = await job.ToTask().WaitAsync(TimeSpan.FromMinutes(3), ct);
+        var set = await job.ToTask().WaitAsync(TimeSpan.FromMinutes(3), callCt);
         var list = new List<PicsEntry>();
         foreach (var r in set.Results ?? [])
             foreach (var (id, info) in r.Packages)
-                if (await KeyValuesOf(info, ct) is { } kv)
+                if (await KeyValuesOf(info, callCt) is { } kv)
                     list.Add(new PicsEntry(id, info.ChangeNumber, kv));
         return list;
     }
@@ -455,17 +484,45 @@ internal sealed class SteamKitSession : ISteamSession
     // large answers come as a link instead of inline
     private async Task<KeyValue?> KeyValuesOf(SteamApps.PICSProductInfoCallback.PICSProductInfo info, CancellationToken ct)
     {
-        if (info.KeyValues is { } kv) return kv;
-        if (info.HttpUri is null) return null;
-        // through the upstream DNS like everything else: the system's resolver may be the LanCache DNS
-        using var http = new HttpClient(_net.Handler()) { Timeout = TimeSpan.FromMinutes(1) };
-        var text = await http.GetStringAsync(info.HttpUri, ct);
-        return KeyValue.LoadFromString(text);
+        if (info.MissingToken) return null;
+        if (info.UseHttp && info.HttpUri is not null)
+        {
+            // through the upstream DNS like everything else: the system's resolver may be the LanCache DNS
+            using var http = new HttpClient(_net.Handler()) { Timeout = TimeSpan.FromMinutes(1) };
+            try
+            {
+                var bytes = await http.GetByteArrayAsync(info.HttpUri, ct);
+                return ParseHttpPicsPayload(bytes);
+            }
+            catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                _log.LogWarning(e, "HTTP PICS fetch failed for {Id} ({Uri})", info.ID, info.HttpUri);
+                return null;
+            }
+        }
+        return info.KeyValues is { Children.Count: > 0 } kv ? kv : null;
+    }
+
+    internal static KeyValue? ParseHttpPicsPayload(byte[] bytes)
+    {
+        if (bytes.Length == 0) return null;
+        var plain = bytes;
+        if (bytes.Length >= 2 && bytes[0] == 0x1f && bytes[1] == 0x8b)
+        {
+            using var input = new MemoryStream(bytes);
+            using var gzip = new System.IO.Compression.GZipStream(input, System.IO.Compression.CompressionMode.Decompress);
+            using var output = new MemoryStream();
+            gzip.CopyTo(output);
+            plain = output.ToArray();
+        }
+        var kv = KeyValue.LoadFromString(System.Text.Encoding.UTF8.GetString(plain));
+        return kv is { Children.Count: > 0 } ? kv : null;
     }
 
     public async Task<PicsChanges> ChangesSinceAsync(uint changeNumber, CancellationToken ct)
     {
-        var r = await _apps.PICSGetChangesSince(changeNumber, true, true).ToTask().WaitAsync(TimeSpan.FromMinutes(1), ct);
+        using var callCts = LinkCall(ct);
+        var r = await _apps.PICSGetChangesSince(changeNumber, true, true).ToTask().WaitAsync(TimeSpan.FromMinutes(1), callCts.Token);
         return new PicsChanges(r.CurrentChangeNumber, r.RequiresFullUpdate || r.RequiresFullAppUpdate, r.AppChanges.Keys.ToList(), r.PackageChanges.Keys.ToList());
     }
 
@@ -477,23 +534,115 @@ internal sealed class SteamKitSession : ISteamSession
         return list;
     }
 
-    public async Task<IReadOnlyList<CdnHost>> CdnHostsAsync(CancellationToken ct) =>
-        (await ServersAsync(ct))
-            // servers limited to certain apps or to Steam China are no use for a cache
-            .Where(s => s.Type is "SteamCache" or "CDN" && s.AllowedAppIds.Length == 0 && !s.SteamChinaOnly && !s.UseAsProxy)
-            .Select(s => new CdnHost(s.Host!, s.Type!, s.Load))
-            .DistinctBy(s => s.Host)
+    internal static IReadOnlyList<Server> SelectCdnServers(IEnumerable<Server> servers)
+    {
+        // servers limited to certain apps, Steam China, or proxy-only are no use for a cache
+        var valid = servers
+            .Where(s => !string.IsNullOrWhiteSpace(s.Host)
+                && s.Type is "SteamCache" or "CDN"
+                && s.AllowedAppIds.Length == 0
+                && !s.SteamChinaOnly
+                && !s.UseAsProxy)
             .ToList();
+
+        var httpDirect = valid
+            .Where(s => s.Protocol == Server.ConnectionProtocol.HTTP
+                && s.Port is 0 or 80
+                && (string.IsNullOrEmpty(s.VHost) || string.Equals(s.VHost, s.Host, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        var chosen = httpDirect.Count > 0
+            ? httpDirect
+            : valid.Where(s => s.Protocol == Server.ConnectionProtocol.HTTP && s.Port is 0 or 80).ToList();
+        if (chosen.Count == 0) chosen = valid;
+
+        return chosen
+            .OrderBy(s => s.Type == "SteamCache" ? 0 : 1)
+            .ThenBy(s => s.Load <= 0 && s.WeightedLoad <= 0 ? float.MaxValue : (s.WeightedLoad > 0 ? s.WeightedLoad : s.Load))
+            .ThenBy(s => s.Host, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<CdnHost>> CdnHostsAsync(CancellationToken ct)
+    {
+        using var callCts = LinkCall(ct);
+        return SelectCdnServers(await ServersAsync(callCts.Token))
+            .Select(s => new CdnHost(
+                s.Host!,
+                s.Type!,
+                s.Load,
+                s.WeightedLoad,
+                s.VHost,
+                s.Port > 0 ? s.Port : (s.Protocol == Server.ConnectionProtocol.HTTPS ? 443 : 80),
+                s.Protocol == Server.ConnectionProtocol.HTTPS))
+            .DistinctBy(s => s.Host, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    public async Task<CdnAuthToken?> CdnAuthTokenAsync(uint appId, uint depotId, string host, CancellationToken ct)
+    {
+        using var callCts = LinkCall(ct);
+        var r = await _content.GetCDNAuthToken(appId, depotId, host).WaitAsync(TimeSpan.FromSeconds(30), callCts.Token);
+        if (r.Result != EResult.OK || string.IsNullOrEmpty(r.Token)) return null;
+        var exp = r.Expiration == default
+            ? DateTimeOffset.UtcNow.AddMinutes(5)
+            : new DateTimeOffset(DateTime.SpecifyKind(r.Expiration, DateTimeKind.Utc));
+        return new CdnAuthToken(r.Token, exp);
+    }
 
     public async Task<DownloadedManifest> ManifestAsync(uint appId, uint depotId, ulong manifestId, string branch, string host, CancellationToken ct)
     {
-        var servers = await ServersAsync(ct);
-        var server = servers.FirstOrDefault(s => s.Host == host) ?? servers.First(s => s.Type is "SteamCache" or "CDN" && s.AllowedAppIds.Length == 0);
+        using var callCts = LinkCall(ct);
+        var callCt = callCts.Token;
+        var servers = (await ServersAsync(callCt))
+            .Where(s => !string.IsNullOrWhiteSpace(s.Host)
+                && s.Type is "SteamCache" or "CDN"
+                && s.AllowedAppIds.Length == 0
+                && !s.SteamChinaOnly
+                && !s.UseAsProxy)
+            .OrderBy(s => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(s => s.Type == "SteamCache" ? 0 : 1)
+            .ThenBy(s => s.Load <= 0 && s.WeightedLoad <= 0 ? float.MaxValue : (s.WeightedLoad > 0 ? s.WeightedLoad : s.Load))
+            .ThenBy(s => s.Host, StringComparer.OrdinalIgnoreCase)
+            .Take(5)
+            .ToList();
+        if (servers.Count == 0)
+            throw new SteamLogonException("no Steam CDN servers available", false);
+
         // the request code is valid for a few minutes only: fetched right before the download
-        var code = await _content.GetManifestRequestCode(depotId, appId, manifestId, branch).WaitAsync(TimeSpan.FromMinutes(1), ct);
+        var code = await _content.GetManifestRequestCode(depotId, appId, manifestId, branch).WaitAsync(TimeSpan.FromMinutes(1), callCt);
+        if (code == 0)
+            throw new SteamLogonException($"no manifest request code for depot {depotId} (app {appId})", false);
+
+        Exception? lastError = null;
         using var cdn = new SteamKit2.CDN.Client(_client);
-        var manifest = await cdn.DownloadManifestAsync(depotId, manifestId, code, server).WaitAsync(TimeSpan.FromMinutes(5), ct);
-        return new DownloadedManifest(ChunksOf(manifest), manifest);
+        foreach (var server in servers)
+        {
+            callCt.ThrowIfCancellationRequested();
+            string? authToken = null;
+            if (string.Equals(server.Type, "CDN", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    authToken = (await CdnAuthTokenAsync(appId, depotId, server.Host!, callCt))?.Token;
+                }
+                catch (Exception e) when (e is not OperationCanceledException || !callCt.IsCancellationRequested)
+                {
+                    _log.LogDebug(e, "CDN auth token failed for depot {Depot} on {Host}", depotId, server.Host);
+                }
+            }
+            try
+            {
+                var manifest = await cdn.DownloadManifestAsync(depotId, manifestId, code, server, depotKey: null, proxyServer: null, cdnAuthToken: authToken)
+                    .WaitAsync(TimeSpan.FromMinutes(5), callCt);
+                return new DownloadedManifest(ChunksOf(manifest), manifest);
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !callCt.IsCancellationRequested)
+            {
+                lastError = e;
+                _log.LogDebug(e, "Manifest {Manifest} of depot {Depot} failed on {Host}, trying next server", manifestId, depotId, server.Host);
+            }
+        }
+        throw lastError ?? new SteamLogonException($"failed to download manifest {manifestId} of depot {depotId}", false);
     }
 
     public static ManifestChunks ChunksOf(DepotManifest manifest)
@@ -512,7 +661,8 @@ internal sealed class SteamKitSession : ISteamSession
 
     public async Task<byte[]> DepotKeyAsync(uint appId, uint depotId, CancellationToken ct)
     {
-        var r = await _apps.GetDepotDecryptionKey(depotId, appId).ToTask().WaitAsync(TimeSpan.FromMinutes(1), ct);
+        using var callCts = LinkCall(ct);
+        var r = await _apps.GetDepotDecryptionKey(depotId, appId).ToTask().WaitAsync(TimeSpan.FromMinutes(1), callCts.Token);
         if (r.Result != EResult.OK || r.DepotKey is not { Length: 32 } key)
             throw new SteamLogonException($"no key for depot {depotId}: {r.Result}", false);
         return key;
@@ -520,6 +670,7 @@ internal sealed class SteamKitSession : ISteamSession
 
     public async Task<IReadOnlyList<PlayedGame>> PlayedAsync(CancellationToken ct)
     {
+        using var callCts = LinkCall(ct);
         var r = await _player.GetOwnedGames(new CPlayer_GetOwnedGames_Request
         {
             steamid = SteamId,
@@ -527,7 +678,7 @@ internal sealed class SteamKitSession : ISteamSession
             include_free_sub = true,
             include_family_licenses = true,
             include_appinfo = false,
-        }).ToTask().WaitAsync(TimeSpan.FromMinutes(1), ct);
+        }).ToTask().WaitAsync(TimeSpan.FromMinutes(1), callCts.Token);
         if (r.Result != EResult.OK || r.Body?.games is null) return [];
         return r.Body.games.Select(g => new PlayedGame(
             (uint)g.appid,
@@ -538,6 +689,7 @@ internal sealed class SteamKitSession : ISteamSession
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        _calls.Cancel();
         try
         {
             if (_client.IsConnected) _user.LogOff();
@@ -553,10 +705,15 @@ internal sealed class SteamKitSession : ISteamSession
         {
             await _loop.WaitAsync(TimeSpan.FromSeconds(3));
             _stop.Dispose();
+            _calls.Dispose();
         }
         catch (TimeoutException)
         {
-            _ = _loop.ContinueWith(_ => _stop.Dispose(), TaskScheduler.Default);
+            _ = _loop.ContinueWith(_ =>
+            {
+                _stop.Dispose();
+                _calls.Dispose();
+            }, TaskScheduler.Default);
         }
     }
 }

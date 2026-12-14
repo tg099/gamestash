@@ -33,8 +33,9 @@ public sealed class SteamOldVersions(
     /// <summary>Manifest files of versions that are gone are kept this long, then deleted.</summary>
     internal const int ManifestDays = 7;
 
-    /// <summary>Manifests Steam refused this run: not asked for again until the next start.</summary>
-    private readonly HashSet<(uint, ulong)> _refused = [];
+    /// <summary>Manifests Steam refused recently: retried after TTL expires.</summary>
+    internal static readonly TimeSpan RefusedTtl = TimeSpan.FromHours(1);
+    private readonly Dictionary<(uint, ulong), DateTimeOffset> _refused = [];
 
     private sealed record CachedObject(long Id, string Uri, long Stored, long LastAccess);
 
@@ -133,21 +134,58 @@ public sealed class SteamOldVersions(
 
     private async Task<ManifestChunks?> FetchAsync(uint appId, uint depot, ulong gid, string branch, CancellationToken ct)
     {
+        var now = time.GetUtcNow();
         lock (_refused)
-            if (_refused.Contains((depot, gid))) return null;
-        if (accounts.SessionFor(appId) is not { } session) return null;
+        {
+            if (_refused.TryGetValue((depot, gid), out var until))
+            {
+                if (until > now) return null;
+                _refused.Remove((depot, gid));
+            }
+        }
+        var sessions = accounts.SessionsFor(appId);
+        if (sessions.Count == 0) return null;
         try
         {
             return await manifests.GetAsync(depot, gid, async inner =>
             {
-                var host = cdn.Best ?? (await session.CdnHostsAsync(inner)).FirstOrDefault()?.Host ?? throw new InvalidOperationException("no CDN host");
-                log.LogInformation("Fetching manifest {Manifest} of depot {Depot} to tidy it", gid, depot);
-                return await session.ManifestAsync(appId, depot, gid, branch, host, inner);
+                Exception? lastError = null;
+                var ranked = cdn.Current.Hosts.Select(h => h.Host).ToList();
+                foreach (var session in sessions)
+                {
+                    var hosts = new List<string>();
+                    var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var h in ranked)
+                        if (seen.Add(h)) hosts.Add(h);
+                    try
+                    {
+                        foreach (var h in await session.CdnHostsAsync(inner))
+                            if (seen.Add(h.Host)) hosts.Add(h.Host);
+                    }
+                    catch (Exception e) when (e is not OperationCanceledException || !inner.IsCancellationRequested)
+                    {
+                        lastError = e;
+                        continue;
+                    }
+                    foreach (var host in hosts.Take(3))
+                    {
+                        try
+                        {
+                            log.LogInformation("Fetching manifest {Manifest} of depot {Depot} to tidy it", gid, depot);
+                            return await session.ManifestAsync(appId, depot, gid, branch, host, inner);
+                        }
+                        catch (Exception e) when (e is not OperationCanceledException || !inner.IsCancellationRequested)
+                        {
+                            lastError = e;
+                        }
+                    }
+                }
+                throw lastError ?? new InvalidOperationException("no CDN host");
             }, ct);
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            lock (_refused) _refused.Add((depot, gid));
+            lock (_refused) _refused[(depot, gid)] = time.GetUtcNow() + RefusedTtl;
             log.LogInformation("Depot {Depot} not tidied: manifest {Manifest} not available ({Message})", depot, gid, e.Message);
             return null;
         }
