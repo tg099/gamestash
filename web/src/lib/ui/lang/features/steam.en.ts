@@ -218,6 +218,7 @@ export const steamEn: Record<keyof typeof steamDe, string | ((v: V) => string)> 
 	'err.steam_login_failed': 'Steam declined the sign-in.',
 	'err.steam_unreachable': 'Steam can’t be reached right now.',
 	'err.steam_os_empty': 'Choose at least one operating system.',
+	'err.steam_survey_empty': 'No games specified to check.',
 	'steam.offline.signin.title': 'Steam sign-in expired',
 	'steam.offline.signin.text': 'Sign in to the account again in Settings. Until then Gamestash won’t see new updates, but the cache keeps working as usual.',
 	'steam.offline.replaced.title': 'Steam account in use elsewhere',

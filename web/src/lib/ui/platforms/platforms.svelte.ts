@@ -99,8 +99,11 @@ export const coverOf = (g: PGame) => ({ name: g.name, capsule: g.image, header_i
 
 class Platforms {
 	libraries = $state<Record<string, PLibrary | null>>({ epicgames: null, uplay: null, blizzard: null, riot: null });
+	libraryErrors = $state<Record<string, string | null>>({ epicgames: null, uplay: null, blizzard: null, riot: null });
 	epicAccounts = $state<EpicAccount[] | null>(null);
+	epicAccountsError = $state<string | null>(null);
 	ubisoftAccounts = $state<UbisoftAccount[] | null>(null);
+	ubisoftAccountsError = $state<string | null>(null);
 	blizzardProducts = $state<BlizzardProduct[] | null>(null);
 	/** the game whose sheet is open */
 	service = $state<Service>('epicgames');
@@ -113,24 +116,27 @@ class Platforms {
 	async load(service: Service) {
 		try {
 			this.libraries[service] = await api<PLibrary>(`/api/platforms/${service}/games`);
-		} catch {
-			/* shown as before; the next round tries again */
+			this.libraryErrors[service] = null;
+		} catch (e) {
+			if (!this.libraries[service]) this.libraryErrors[service] = (e as Error)?.message || 'error';
 		}
 	}
 
 	async loadEpicAccounts() {
 		try {
 			this.epicAccounts = await api<EpicAccount[]>('/api/epic/accounts');
-		} catch {
-			/* idem */
+			this.epicAccountsError = null;
+		} catch (e) {
+			if (this.epicAccounts === null) this.epicAccountsError = (e as Error)?.message || 'error';
 		}
 	}
 
 	async loadUbisoftAccounts() {
 		try {
 			this.ubisoftAccounts = await api<UbisoftAccount[]>('/api/ubisoft/accounts');
-		} catch {
-			/* idem */
+			this.ubisoftAccountsError = null;
+		} catch (e) {
+			if (this.ubisoftAccounts === null) this.ubisoftAccountsError = (e as Error)?.message || 'error';
 		}
 	}
 

@@ -38,6 +38,7 @@
 				restore = document.activeElement as HTMLElement | null;
 				mounted = true;
 				await tick();
+				if (!open) return;
 				first?.focus({ preventScroll: true });
 				spring.to(1, { response: 0.32 });
 			} else if (mounted) {

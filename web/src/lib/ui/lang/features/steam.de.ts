@@ -224,6 +224,7 @@ export const steamDe = {
 	'err.steam_login_failed': 'Steam hat die Anmeldung abgelehnt.',
 	'err.steam_unreachable': 'Steam ist gerade nicht erreichbar.',
 	'err.steam_os_empty': 'Wähle mindestens ein Betriebssystem.',
+	'err.steam_survey_empty': 'Keine Spiele zum Prüfen angegeben.',
 	'steam.offline.signin.title': 'Steam-Anmeldung abgelaufen',
 	'steam.offline.signin.text': 'Melde das Konto in den Einstellungen neu an. Bis dahin erkennt Gamestash keine neuen Updates, der Cache funktioniert aber normal weiter.',
 	'steam.offline.replaced.title': 'Steam-Konto wird woanders verwendet',

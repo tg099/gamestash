@@ -33,24 +33,32 @@
 	let busy = $state(false);
 	let checking = $state(false);
 	let advanced = $state(false);
+	let loadError = $state<string | null>(null);
 	const admin = $derived(!!app.user?.is_admin);
 
 	let revOpen = $state(false);
 	let rev = $state<{ imported: number; served: number; accepted: number; rejected: number } | null>(null);
 
+	let saveQueue = Promise.resolve();
+	let saveDepth = 0;
+
 	/** `quiet`: a reload in the background, which says nothing when it fails (the next one tries again) */
 	async function load(id: number, quiet = false) {
 		try {
 			const next = await api<Detail>(`/api/steam/games/${id}`);
-			// the page moved on to another game meanwhile
-			if (steam.gameId !== id) return;
+			// the page moved on to another game meanwhile, or a settings save is still queued
+			if (steam.gameId !== id || (quiet && saveDepth > 0)) return;
 			d = next;
+			loadError = null;
 			if (app.user?.is_admin) {
 				const r = await api<typeof rev>(`/api/steam/games/${id}/reverse`);
 				if (steam.gameId === id) rev = r;
 			}
 		} catch (e) {
-			if (!quiet) ui.fail(e);
+			if (!quiet) {
+				ui.fail(e);
+				if (steam.gameId === id && !d) loadError = (e as Error)?.message || t('err.generic');
+			}
 		}
 	}
 
@@ -66,11 +74,19 @@
 		if (!steam.gameOpen || steam.gameId === null) return;
 		const id = steam.gameId;
 		d = null;
+		loadError = null;
+		saveDepth = 0;
 		rev = null;
 		preview = null;
 		previewFor = null;
 		load(id);
 	});
+
+	function retry() {
+		if (steam.gameId === null) return;
+		loadError = null;
+		load(steam.gameId);
+	}
 
 	const g = $derived(d?.game);
 	const st = $derived(g ? cacheLine(g) : null);
@@ -248,20 +264,47 @@
 
 	// ---------------------------------------------------------------- own settings
 	// Each setting on its own: what isn't set here follows all games (Steam → settings).
-	async function save(o: Override) {
+	// One save after the other, so an older answer never overwrites a newer choice.
+	function save(o: Override) {
 		if (!g) return;
-		try {
-			await put(`/api/steam/games/${g.app_id}/settings`, o);
-			await refresh();
-		} catch (e) {
-			ui.fail(e);
-			await refresh();
-		}
+		const id = g.app_id;
+		const body = $state.snapshot(o);
+		saveDepth++;
+		saveQueue = saveQueue.then(async () => {
+			try {
+				await put(`/api/steam/games/${id}/settings`, body);
+			} catch (e) {
+				ui.fail(e);
+			} finally {
+				if (steam.gameId === id) {
+					saveDepth--;
+					if (saveDepth === 0) await refresh();
+				} else {
+					steam.load();
+				}
+			}
+		});
 	}
-	const patch = (p: Override) => save({ ...own, ...p });
+	function patch(p: Override) {
+		if (!d) return;
+		const nextOverride = { ...own, ...p };
+		const nextSettings = {
+			...d.settings,
+			...(p.update_mode !== undefined ? { update_mode: p.update_mode } : {}),
+			...(p.played_days !== undefined ? { played_days: p.played_days } : {}),
+			...(p.branch !== undefined ? { branch: p.branch } : {}),
+			...(p.languages !== undefined ? { languages: p.languages } : {}),
+			...(p.os !== undefined ? { os: p.os } : {}),
+			...(p.dlcs !== undefined ? { dlcs: p.dlcs } : {})
+		};
+		d = { ...d, override: nextOverride, settings: nextSettings };
+		save(nextOverride);
+	}
 	function reset(...keys: (keyof Override)[]) {
+		if (!d) return;
 		const o: Override = { ...own };
 		for (const k of keys) delete o[k];
+		d = { ...d, override: o };
 		save(o);
 	}
 
@@ -282,6 +325,7 @@
 		const owned = d.dlcs.filter((x) => x.owned).map((x) => x.app_id);
 		const cur = d.settings.dlcs ?? owned;
 		const next = on ? [...new Set([...cur, id])] : cur.filter((x) => x !== id);
+		d = { ...d, dlcs: d.dlcs.map((x) => (x.app_id === id ? { ...x, selected: on } : x)) };
 		patch({ dlcs: next.length === owned.length && owned.every((x) => next.includes(x)) ? null : next });
 	}
 
@@ -599,6 +643,13 @@
 				</section>
 			{/if}
 		</div>
+	{:else if loadError}
+		<div class="game">
+			<div class="wait">
+				<p class="t-sub t-2">{loadError}</p>
+				<button class="pb pb-gray retry" onclick={retry}>{t('steam.link.again')}</button>
+			</div>
+		</div>
 	{:else}
 		<div class="game"><p class="t-sub t-2 wait">{t('steam.loading')}</p></div>
 	{/if}
@@ -616,6 +667,9 @@
 	.wait {
 		padding: 24px;
 		text-align: center;
+	}
+	.retry {
+		margin-top: 16px;
 	}
 	.tick {
 		color: var(--accent-text);

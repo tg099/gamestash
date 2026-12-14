@@ -20,7 +20,7 @@
 
 	// pages that work without a session; everything else lives in the app shell ([...path])
 	const PUBLIC = ['/login', '/setup'];
-	const isPublic = $derived(PUBLIC.some((p) => page.url.pathname.startsWith(p)));
+	const isPublic = $derived(PUBLIC.includes(page.url.pathname));
 
 	ui.loadCached();
 	app.boot();

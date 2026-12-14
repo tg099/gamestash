@@ -3,6 +3,7 @@ import { api, post, session } from './api.ts';
 import { cache } from './cache.svelte.ts';
 import type { User } from './types.ts';
 import { ui } from './ui/ui.svelte.ts';
+import { users } from './ui/users.svelte.ts';
 import { updates } from './updates.svelte.ts';
 
 class AppState {
@@ -51,6 +52,7 @@ class AppState {
 	signedOut() {
 		this.user = null;
 		updates.state = null;
+		users.list = [];
 		cache.stop();
 	}
 }

@@ -13,11 +13,12 @@
 	import PlatformGameSheet from './PlatformGameSheet.svelte';
 	import { coverOf, platforms, pshare, type PGame, type Service } from './platforms.svelte.ts';
 	import { jobLine, openJob, prefill, progress } from '../prefill/prefill.svelte.ts';
-	import { nav } from '../ui.svelte.ts';
+	import { nav, ui } from '../ui.svelte.ts';
 
 	// One platform's games (Epic or Battle.net): what of each is cached, what Gamestash keeps up to
 	// date, and the way games get here (linked Epic accounts, or Battle.net games picked by hand).
 	let { service, layout = $bindable(), onlayout }: { service: Service; layout: 'grid' | 'list'; onlayout: (l: 'grid' | 'list') => void } = $props();
+	const viewLayout = $derived(ui.phone ? 'grid' : layout);
 
 	$effect(() => {
 		platforms.start(service);
@@ -47,13 +48,13 @@
 		new: games.filter((g) => g.mark === 'new').length
 	});
 	const pending = $derived(games.filter((g) => g.pending));
-	const empty = $derived(
-		epic
-			? platforms.epicAccounts !== null && platforms.epicAccounts.length === 0
-			: ubi
-				? platforms.ubisoftAccounts !== null && platforms.ubisoftAccounts.length === 0
-				: lib !== null && games.length === 0
-	);
+	const accounts = $derived(epic ? platforms.epicAccounts : ubi ? platforms.ubisoftAccounts : null);
+	const accountsError = $derived(epic ? platforms.epicAccountsError : ubi ? platforms.ubisoftAccountsError : null);
+	const libError = $derived(platforms.libraryErrors[service]);
+	const accountsReady = $derived(!linked || accounts !== null);
+	const empty = $derived(linked ? accounts !== null && accounts.length === 0 : lib !== null && games.length === 0);
+	const loading = $derived(!lib || (!accountsReady && games.length === 0));
+	const failed = $derived((!lib && !!libError) || (!accountsReady && games.length === 0 && !!accountsError));
 
 	const shown = $derived.by(() => {
 		const q = query.trim().toLowerCase();
@@ -101,7 +102,15 @@
 			<button class="pb pb-fill start" onclick={() => (platforms.linkOpen = true)}><Glyph name="link" size={18} weight={2.2} />{t(ubi ? 'plat.ubi.link' : 'plat.epic.link')}</button>
 		{/if}
 	</EmptyState>
-{:else if !lib}
+{:else if failed}
+	<div class="section">
+		<div class="note glass">
+			<span class="tile-icon" style:background="var(--tile-orange)"><Glyph name="alert" size={18} weight={2.2} /></span>
+			<span class="grow"><span class="b t-foot">{libError ?? accountsError ?? t('err.generic')}</span></span>
+			<button class="pb pb-gray" onclick={() => platforms.start(service)}>{t('steam.link.again')}</button>
+		</div>
+	</div>
+{:else if loading}
 	<div class="section"><p class="t-sub t-2 loading">{t('plat.loading')}</p></div>
 {:else}
 	{#if errorText}
@@ -130,7 +139,7 @@
 		</div>
 	{/if}
 
-	<div class="section tools" class:wide={layout === 'grid'}>
+	<div class="section tools" class:wide={viewLayout === 'grid'}>
 		<label class="field search">
 			<Glyph name="search" size={18} weight={2.2} />
 			<input type="search" bind:value={query} placeholder={t('plat.search')} aria-label={t('plat.search')} />
@@ -152,7 +161,7 @@
 
 	{#if shown.length === 0}
 		<div class="section"><p class="t-sub t-2 nothing">{query.trim() ? t('plat.noMatch', { q: query.trim() }) : t('plat.noneHere')}</p></div>
-	{:else if layout === 'grid'}
+	{:else if viewLayout === 'grid'}
 		<div class="section wide">
 			<ul class="grid">
 				{#each shown as g (g.id)}

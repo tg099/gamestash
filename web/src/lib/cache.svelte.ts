@@ -117,6 +117,9 @@ class Cache {
 		this.#events = null;
 		this.#arrived();
 		this.#revisions = null;
+		this.summary = null;
+		this.live = null;
+		this.unknown = [];
 	}
 
 	/**

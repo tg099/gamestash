@@ -57,7 +57,11 @@ class SteamSettingsState {
 }
 export const steamSettings = new SteamSettingsState();
 
-/** "12,5" → bytes; "" → null (no own value); NaN for what isn't a number */
-export const gb = (v: string) => (v.trim() === '' ? null : Math.max(0, Math.round(parseDecimal(v) * 1e9)));
+/** "12,5" → bytes; "" → null (no own value); NaN for what isn't a non-negative number */
+export const gb = (v: string) => {
+	if (v.trim() === '') return null;
+	const n = parseDecimal(v);
+	return Number.isFinite(n) && n >= 0 ? Math.round(n * 1e9) : NaN;
+};
 export const gbText = (b: number | null | undefined) =>
 	b ? (Math.round(b / 1e8) / 10).toLocaleString(i18n.locale, { maximumFractionDigits: 1, useGrouping: false }) : '';

@@ -121,13 +121,21 @@
 		return j.items_failed > 0 ? `${base} · ${t('prefill.done.someFailed', { n: num(j.items_failed) })}` : base;
 	}
 
+	let busyJobs = $state<Record<number, boolean>>({});
+
 	async function act(j: Job, what: 'pause' | 'resume' | 'top' | 'cancel') {
+		if (busyJobs[j.id]) return;
+		busyJobs = { ...busyJobs, [j.id]: true };
 		try {
 			await prefill.act(j, what);
 			if (what === 'cancel') ui.say(t('prefill.job.cancelledToast', { title: j.title }), 'trash');
 			if (what === 'top') ui.say(t('prefill.job.topToast', { title: j.title }), 'arrowUp');
 		} catch (e) {
 			ui.fail(e);
+		} finally {
+			const next = { ...busyJobs };
+			delete next[j.id];
+			busyJobs = next;
 		}
 	}
 
@@ -301,15 +309,15 @@
 						{#if j.can_manage}
 							<span class="acts">
 								{#if j.state === 'paused'}
-									<button class="gbtn round glass lq" onclick={() => act(j, 'resume')} aria-label={t('prefill.job.resume')} title={t('prefill.job.resume')}>
+									<button class="gbtn round glass lq" disabled={!!busyJobs[j.id]} onclick={() => act(j, 'resume')} aria-label={t('prefill.job.resume')} title={t('prefill.job.resume')}>
 										<Glyph name="play" size={16} />
 									</button>
 								{:else}
-									<button class="gbtn round glass lq" onclick={() => act(j, 'pause')} aria-label={t('prefill.job.pause')} title={t('prefill.job.pause')}>
+									<button class="gbtn round glass lq" disabled={!!busyJobs[j.id]} onclick={() => act(j, 'pause')} aria-label={t('prefill.job.pause')} title={t('prefill.job.pause')}>
 										<Glyph name="pause" size={16} />
 									</button>
 								{/if}
-								<button class="gbtn round glass lq" onclick={() => (menuFor = j)} aria-label={t('prefill.job.more', { title: j.title })} title={t('prefill.job.moreShort')}>
+								<button class="gbtn round glass lq" disabled={!!busyJobs[j.id]} onclick={() => (menuFor = j)} aria-label={t('prefill.job.more', { title: j.title })} title={t('prefill.job.moreShort')}>
 									<Glyph name="more" size={18} weight={2.4} />
 								</button>
 							</span>

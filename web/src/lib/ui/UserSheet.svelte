@@ -95,15 +95,21 @@
 	/** someone who exists: every change is kept as it is made (a field when it is left, Admin at once) */
 	async function saveEdit() {
 		const u = user;
-		if (!u || isNew || busy || !dirty) return;
+		if (!app.user || !u || isNew || busy || !dirty) return;
 		tried = true;
-		if (!valid) return;
+		if (!valid) {
+			admin = u.is_admin;
+			return;
+		}
 		busy = true;
 		try {
 			if (name.trim() !== u.display_name || username !== u.username) await put(`/api/admin/users/${u.id}`, { display_name: name.trim(), username });
 			if (admin !== u.is_admin && !lastAdmin && !isMe) await put(`/api/admin/users/${u.id}/admin`, { is_admin: admin });
 			await users.load();
-			if (isMe) await app.boot();
+			if (isMe && app.user) {
+				const fresh = users.list.find((x) => x.id === u.id);
+				app.user = { ...app.user, display_name: fresh?.display_name ?? name.trim(), username: fresh?.username ?? username };
+			}
 			ui.say(t('toast.saved'));
 		} catch (e) {
 			ui.fail(e);
@@ -208,7 +214,19 @@
 						{#if lastAdmin || isMe}
 							<span class="value">{admin ? t('common.yes') : t('common.no')}</span>
 						{:else}
-							<Switch bind:checked={() => admin, (v) => ((admin = v), saveEdit())} label={t('users.admin')} />
+							<Switch
+								bind:checked={
+									() => admin,
+									(v) => {
+										if (!app.user || busy) return;
+										tried = true;
+										if (!valid) return;
+										admin = v;
+										saveEdit();
+									}
+								}
+								label={t('users.admin')}
+							/>
 						{/if}
 					</div>
 				</div>

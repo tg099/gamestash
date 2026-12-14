@@ -24,7 +24,7 @@
 
 <div class="toast-wrap" class:with-side={withSide} role="status" aria-live="polite">
 	{#if shown}
-		<div class="toast glass strong" class:fault={shown.tone === 'fault'} style:--p={p}>
+		<div class="toast glass strong" class:fault={shown.tone === 'fault'} inert={!ui.toast} style:--p={p}>
 			<button type="button" class="msg" onclick={() => (ui.toast = null)}>
 				<Glyph name={shown.icon} size={18} weight={2.4} />
 				<span>{shown.text}</span>

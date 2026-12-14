@@ -188,6 +188,7 @@ export const prefillDe = {
 
 	// errors
 	'err.prefill_job_closed': 'Dieser Download ist schon beendet.',
+	'err.prefill_order_empty': 'Keine Downloads zum Sortieren angegeben.',
 	'err.prefill_urls_empty': 'Gib mindestens eine Adresse ein.',
 	'err.prefill_urls_many': 'Höchstens 5000 Adressen auf einmal.',
 	'err.prefill_url_invalid': 'Eine Adresse ist ungültig. Jede braucht http:// am Anfang.',

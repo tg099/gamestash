@@ -32,7 +32,7 @@
 	const directId = $derived.by(() => {
 		if (!/^\d+$/.test(q)) return null;
 		const n = Number(q);
-		return Number.isSafeInteger(n) && n > 0 ? n : null;
+		return Number.isSafeInteger(n) && n > 0 && n <= 4294967295 ? n : null;
 	});
 	const alreadyIgnored = $derived(directId !== null && ignoredIds.has(directId));
 	const canAddDirect = $derived(directId !== null && !alreadyIgnored);

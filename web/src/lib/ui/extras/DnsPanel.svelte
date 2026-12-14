@@ -9,7 +9,7 @@
 	import SecretCell, { secretOut } from './SecretCell.svelte';
 
 	// embedded: inside the DNS setup page, which has the address field and knows the chosen server
-	let { active, embedded = false, kind }: { active: boolean; embedded?: boolean; kind?: string } = $props();
+	let { active, embedded = false, kind, ip = '', refresh = 0 }: { active: boolean; embedded?: boolean; kind?: string; ip?: string; refresh?: number } = $props();
 
 	// Admin: "does the DNS work?" Asks the LanCache DNS for every platform and explains what to fix.
 	let form = $state<DnsForm | null>(null);
@@ -18,6 +18,7 @@
 	let busy = $state(false);
 
 	$effect(() => {
+		refresh;
 		if (!active) return;
 		api<DnsForm>('/api/admin/dns-check').then((s) => {
 			form = s;
@@ -32,11 +33,11 @@
 		try {
 			result = await post<DnsResult>('/api/admin/dns-check', {
 				dns_server: f.dns_server,
-				// the setup page keeps the address itself
-				gamestash_ip: embedded ? undefined : f.gamestash_ip,
-				failover_name: f.failover_name,
-				technitium_url: f.technitium_url,
-				technitium_token: secretOut(f.token, f.cleared)
+				// when embedded, the setup page owns the IP and Technitium API settings
+				gamestash_ip: embedded ? (ip || undefined) : f.gamestash_ip,
+				failover_name: embedded && !f.failover_name && !form?.failover_name ? undefined : f.failover_name,
+				technitium_url: embedded ? undefined : f.technitium_url,
+				technitium_token: embedded ? undefined : secretOut(f.token, f.cleared)
 			});
 			// the token is stored now: show it masked like on the next visit
 			form = await api<DnsForm>('/api/admin/dns-check');
@@ -150,7 +151,7 @@
 								<input class="in mono" bind:value={f.failover_name} placeholder={t('extras.d.failoverPh')} autocomplete="off" spellcheck="false" autocapitalize="off" />
 							</label>
 						{/if}
-						<button class="cell center" type="submit" disabled={busy || !f.dns_server || (!embedded && !f.gamestash_ip)}>
+						<button class="cell center" type="submit" disabled={busy || !f.dns_server || !(embedded ? ip : f.gamestash_ip)}>
 							<span class="grow tintc">{#if busy}{t('extras.d.running')}{:else}{result ? t('extras.d.again') : t('extras.d.run')}{/if}</span>
 							{#if busy}<span class="spin" aria-hidden="true"></span>{/if}
 						</button>

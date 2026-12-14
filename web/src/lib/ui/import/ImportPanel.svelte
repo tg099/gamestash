@@ -40,14 +40,21 @@
 	const reason = (name: string) => t(`import.reason.${name}` as Key);
 	const asBars = (r: Report) => r.services.map((s) => ({ service: s.name, bytes: s.bytes, objects: s.files }));
 
+	let busy = $state(false);
+
 	async function run(what: 'check' | 'start') {
+		if (busy) return;
+		busy = true;
 		try {
 			await (what === 'check' ? importer.check() : importer.start());
 		} catch (e) {
 			ui.fail(e);
+		} finally {
+			busy = false;
 		}
 	}
 	function start() {
+		if (busy) return;
 		ui.ask = {
 			title: t('import.confirmTitle'),
 			message: t('import.confirmText'),
@@ -56,10 +63,14 @@
 		};
 	}
 	async function cancel() {
+		if (busy) return;
+		busy = true;
 		try {
 			await importer.cancel();
 		} catch (e) {
 			ui.fail(e);
+		} finally {
+			busy = false;
 		}
 	}
 </script>
@@ -171,7 +182,7 @@
 				</div>
 				<p class="section-foot">{t('import.runHint')}</p>
 				<div class="actions">
-					<button class="pb pb-gray" onclick={cancel}>{t('import.cancel')}</button>
+					<button class="pb pb-gray" disabled={busy} onclick={cancel}>{t('import.cancel')}</button>
 				</div>
 			</div>
 		{:else}
@@ -181,8 +192,8 @@
 			{#if usable}
 				<div class="section">
 					<div class="actions">
-						<button class="pb pb-gray" onclick={() => run('check')}>{check ? t('import.checkAgain') : t('import.check')}</button>
-						<button class="pb pb-fill" onclick={start} disabled={st?.writable === false || (!check && !st?.resumable && !st?.completed_at)}>
+						<button class="pb pb-gray" disabled={busy} onclick={() => run('check')}>{check ? t('import.checkAgain') : t('import.check')}</button>
+						<button class="pb pb-fill" onclick={start} disabled={busy || st?.writable === false || (!check && !st?.resumable && !st?.completed_at)}>
 							{st?.resumable ? t('import.resume') : t('import.start')}
 						</button>
 					</div>

@@ -49,7 +49,12 @@
 		timer = window.setInterval(async () => {
 			try {
 				const r = await api<View | null>('/api/steam/login');
-				if (r && mine === round) apply(r);
+				if (mine !== round) return;
+				if (!r) {
+					apply({ state: 'failed', url: null, qr: null, email: null, code_wrong: false, error: 'steam_login_expired', account_id: null });
+					return;
+				}
+				apply(r);
 			} catch {
 				/* next round */
 			}
@@ -69,6 +74,7 @@
 
 	async function startQr() {
 		const mine = round;
+		v = null;
 		busy = true;
 		try {
 			const r = await post<View>('/api/steam/login/qr');
@@ -78,7 +84,7 @@
 		} catch (e) {
 			ui.fail(e);
 		} finally {
-			busy = false;
+			if (mine === round) busy = false;
 		}
 	}
 
@@ -94,7 +100,7 @@
 		} catch (e) {
 			ui.fail(e);
 		} finally {
-			busy = false;
+			if (mine === round) busy = false;
 		}
 	}
 
@@ -108,7 +114,7 @@
 		} catch (e) {
 			ui.fail(e);
 		} finally {
-			busy = false;
+			if (mine === round) busy = false;
 		}
 	}
 
@@ -150,23 +156,36 @@
 				</div>
 				<div class="row"><button class="pb pb-gray" onclick={() => (how === 'qr' ? startQr() : (v = null))}>{t('steam.link.again')}</button></div>
 			</div>
-		{:else if how === 'qr'}
-			<div class="section qr-wrap">
-				<div class="qr" aria-busy={!path}>
-					{#if path && v?.qr}
-						<svg viewBox="0 0 {v.qr.length} {v.qr.length}" shape-rendering="crispEdges" role="img" aria-label={t('steam.link.qrLabel')}>
-							<path d={path} fill="#000" />
-						</svg>
-					{:else}
-						<span class="spinner" aria-hidden="true"></span>
-					{/if}
+		{:else if v?.state === 'waiting' || v?.state === 'starting'}
+			<div class="section">
+				<div class="group pad wait" role="status" aria-live="polite">
+					<span class="spinner" aria-hidden="true"></span>
+					<p class="strong">{t('steam.link.signingIn')}</p>
 				</div>
-				<ol class="steps t-sub">
-					<li>{t('steam.link.qr1')}</li>
-					<li>{t('steam.link.qr2')}</li>
-					<li>{t('steam.link.qr3')}</li>
-				</ol>
 			</div>
+		{:else if how === 'qr'}
+			{#if v === null && !busy}
+				<div class="section">
+					<div class="row"><button class="pb pb-gray" onclick={startQr}>{t('steam.link.again')}</button></div>
+				</div>
+			{:else}
+				<div class="section qr-wrap">
+					<div class="qr" aria-busy={!path}>
+						{#if path && v?.qr}
+							<svg viewBox="0 0 {v.qr.length} {v.qr.length}" shape-rendering="crispEdges" role="img" aria-label={t('steam.link.qrLabel')}>
+								<path d={path} fill="#000" />
+							</svg>
+						{:else}
+							<span class="spinner" aria-hidden="true"></span>
+						{/if}
+					</div>
+					<ol class="steps t-sub">
+						<li>{t('steam.link.qr1')}</li>
+						<li>{t('steam.link.qr2')}</li>
+						<li>{t('steam.link.qr3')}</li>
+					</ol>
+				</div>
+			{/if}
 		{:else if waitingForCode}
 			<div class="section">
 				<div class="group pad">
@@ -200,6 +219,17 @@
 		display: grid;
 		gap: 6px;
 		padding: 16px 20px;
+	}
+	.wait {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.wait .spinner {
+		width: 20px;
+		height: 20px;
+		border-color: var(--fill-2);
+		border-top-color: var(--label-2);
 	}
 	.strong {
 		font-weight: 500;

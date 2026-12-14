@@ -30,22 +30,31 @@
 	let busy = $state(false);
 	let checking = $state(false);
 	let advanced = $state(false);
+	let loadError = $state<string | null>(null);
 	const admin = $derived(!!app.user?.is_admin);
 	const service = $derived(platforms.service);
 	// a Battle.net game added by product code can be taken out again; the known ones are always listed
 	const added = $derived(service === 'blizzard' && !!platforms.blizzardProducts?.some((p) => p.code === platforms.gameId));
 	const base = $derived(`/api/platforms/${service}/games/${encodeURIComponent(platforms.gameId ?? '')}`);
 
+	let saveQueue = Promise.resolve();
+	let saveDepth = 0;
+	let needsCheck = false;
+
 	/** `quiet`: a reload in the background, which says nothing when it fails (the next one tries again) */
 	async function load(quiet = false) {
 		const url = base;
 		try {
 			const next = await api<PDetail>(url);
-			// the page moved on to another game meanwhile
-			if (url !== base) return;
+			// the page moved on to another game meanwhile, or a settings save is still queued
+			if (url !== base || (quiet && saveDepth > 0)) return;
 			d = next;
+			loadError = null;
 		} catch (e) {
-			if (!quiet) ui.fail(e);
+			if (!quiet) {
+				ui.fail(e);
+				if (url === base && !d) loadError = (e as Error)?.message || t('err.generic');
+			}
 		}
 	}
 
@@ -60,10 +69,19 @@
 	$effect(() => {
 		if (!platforms.gameOpen || platforms.gameId === null) return;
 		d = null;
+		loadError = null;
+		saveDepth = 0;
+		needsCheck = false;
 		preview = null;
 		previewFor = null;
 		load().then(fillIn);
 	});
+
+	function retry() {
+		if (platforms.gameId === null) return;
+		loadError = null;
+		load().then(fillIn);
+	}
 
 	// checked before languages and parts were kept (or by an older version): worked out again once, quietly;
 	// the file lists are in the cache by then, so this costs no download
@@ -188,35 +206,79 @@
 	}
 
 	// each setting on its own: what isn't set here follows all games of the platform
-	async function save(o: POverride) {
-		try {
-			await put(`${base}/settings`, o);
-			await refresh();
-		} catch (e) {
-			ui.fail(e);
-			await refresh();
-		}
+	// One save after the other, so an older answer never overwrites a newer choice; check runs once at the end.
+	function save(o: POverride, recheck = false) {
+		if (!d) return;
+		const url = base;
+		const svc = service;
+		const body = $state.snapshot(o);
+		if (recheck) needsCheck = true;
+		saveDepth++;
+		saveQueue = saveQueue.then(async () => {
+			try {
+				await put(`${url}/settings`, body);
+			} catch (e) {
+				ui.fail(e);
+			} finally {
+				if (url !== base) {
+					platforms.load(svc);
+					return;
+				}
+				saveDepth--;
+				if (saveDepth === 0) {
+					const runCheck = needsCheck;
+					needsCheck = false;
+					if (runCheck) {
+						checking = true;
+						try {
+							await post(`${url}/check`);
+						} catch (e) {
+							ui.fail(e);
+						} finally {
+							if (url === base) checking = false;
+						}
+					}
+					if (url === base) await refresh();
+					else platforms.load(svc);
+				}
+			}
+		});
 	}
-	const patch = (p: POverride) => save({ ...own, ...p });
-	async function reset(...keys: (keyof POverride)[]) {
+	function patch(p: POverride, recheck = false) {
+		if (!d) return;
+		const nextOverride = { ...own, ...p };
+		const nextSettings = {
+			...d.settings,
+			...(p.update_mode !== undefined ? { update_mode: p.update_mode } : {}),
+			...(p.played_days !== undefined ? { played_days: p.played_days } : {}),
+			...(p.choices !== undefined ? { choices: p.choices } : {})
+		};
+		d = { ...d, override: nextOverride, settings: nextSettings };
+		save(nextOverride, recheck);
+	}
+	function reset(...keys: (keyof POverride)[]) {
+		if (!d) return;
 		const wasKnown = known;
 		const o: POverride = { ...own };
 		for (const k of keys) delete o[k];
-		await save(o);
-		if (keys.includes('choices') && wasKnown) await check();
+		d = { ...d, override: o };
+		save(o, keys.includes('choices') && wasKnown);
 	}
 
 	// a choice shows at once; once saved, the size is worked out again for it (the file lists are cached by then)
-	async function toggleOption(id: string) {
+	function toggleOption(id: string) {
 		if (!d?.options) return;
 		const cur = d.options.filter((o) => o.selected).map((o) => o.id);
 		const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
 		// Battle.net, Riot and Ubisoft always install one language: the last one stays
-		if (next.length === 0 && service !== 'epicgames') return;
+		if (service === 'uplay') {
+			if (!next.some((x) => x !== 'optional')) return;
+		} else if (next.length === 0 && service !== 'epicgames') {
+			return;
+		}
 		const wasKnown = known;
 		d = { ...d, options: d.options.map((o) => (o.id === id ? { ...o, selected: !o.selected } : o)) };
-		await patch({ choices: next });
-		if (wasKnown) await check();
+		patch({ choices: next }, wasKnown);
 	}
 	// by name, as people look for them; the platform's order is by code
 	const sortedOptions = $derived(
@@ -418,6 +480,13 @@
 				</section>
 			{/if}
 		</div>
+	{:else if loadError}
+		<div class="game">
+			<div class="wait">
+				<p class="t-sub t-2">{loadError}</p>
+				<button class="pb pb-gray retry" onclick={retry}>{t('steam.link.again')}</button>
+			</div>
+		</div>
 	{:else}
 		<div class="game"><p class="t-sub t-2 wait">{t('plat.loading')}</p></div>
 	{/if}
@@ -431,6 +500,9 @@
 	.wait {
 		padding: 24px;
 		text-align: center;
+	}
+	.retry {
+		margin-top: 16px;
 	}
 	.first {
 		padding-top: 0;

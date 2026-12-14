@@ -45,6 +45,7 @@
 	let filter = $state<Filter>('all');
 	let query = $state('');
 	let layout = $state<'grid' | 'list'>(readLayout());
+	const viewLayout = $derived(ui.phone ? 'grid' : layout);
 	type Platform = 'steam' | 'epicgames' | 'uplay' | 'blizzard' | 'riot';
 	let platform = $state<Platform>(readPlatform());
 	const PLATFORMS: { value: Platform; label: string }[] = $derived([
@@ -224,7 +225,7 @@
 	{:else}
 		{#if offline}
 			<div class="section">
-				<button class="note glass press" onclick={() => nav.select('settings')}>
+				<button class="note glass press" onclick={() => nav.openSettings('accounts')}>
 					<span class="tile-icon" style:background="var(--tile-orange)"><Glyph name="alert" size={18} weight={2.2} /></span>
 					<span class="grow"><span class="b strong">{t(`steam.offline.${offline}.title`)}</span><span class="b t-foot t-2">{t(`steam.offline.${offline}.text`)}</span></span>
 					<Glyph name="chevronRight" size={18} weight={2.4} />
@@ -261,7 +262,7 @@
 			</div>
 		{/if}
 
-		<div class="section tools" class:wide={layout === 'grid'}>
+		<div class="section tools" class:wide={viewLayout === 'grid'}>
 			<label class="field search">
 				<Glyph name="search" size={18} weight={2.2} />
 				<input type="search" bind:value={query} placeholder={t('steam.search')} aria-label={t('steam.search')} />
@@ -283,7 +284,7 @@
 
 		{#if shown.length === 0}
 			<div class="section"><p class="t-sub t-2 nothing">{query.trim() ? t('steam.noMatch', { q: query.trim() }) : t('steam.noneHere')}</p></div>
-		{:else if layout === 'grid'}
+		{:else if viewLayout === 'grid'}
 			<div class="section wide">
 				<ul class="grid">
 					{#each shown as g (g.app_id)}

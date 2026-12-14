@@ -23,7 +23,7 @@
 
 	$effect(() => {
 		if (!active) return;
-		api<PSettings>(`/api/platforms/${service}/settings`).then((r) => (s = r), () => {});
+		api<PSettings>(`/api/platforms/${service}/settings`).then((r) => (s = r), ui.fail);
 	});
 
 	async function save(next: PSettings) {

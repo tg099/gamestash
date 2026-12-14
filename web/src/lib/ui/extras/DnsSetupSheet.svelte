@@ -20,6 +20,8 @@
 	let detecting = $state(false);
 	let acc = $state({ url: '', user: '', secret: '', cleared: false, failover: true });
 	let applying = $state(false);
+	let removing = $state(false);
+	let panelRefresh = $state(0);
 	let result = $state<ApplyResult | null>(null);
 	let fwd = $state('');
 	let ownBusy = $state(false);
@@ -82,6 +84,7 @@
 		try {
 			setup = await put<DnsSetup>('/api/admin/dns-setup', { kind: k });
 			extras.dnsKind = k;
+			panelRefresh++;
 		} catch (e) {
 			ui.fail(e);
 		}
@@ -91,6 +94,7 @@
 		if (!setup || ip.trim() === setup.gamestash_ip) return;
 		try {
 			setup = await put<DnsSetup>('/api/admin/dns-setup', { gamestash_ip: ip.trim() });
+			panelRefresh++;
 		} catch (e) {
 			ui.fail(e);
 			ip = setup.gamestash_ip;
@@ -129,6 +133,7 @@
 			});
 			setup = await api<DnsSetup>('/api/admin/dns-setup');
 			fillAccess(kind, setup);
+			panelRefresh++;
 		} catch (e) {
 			ui.fail(e);
 		} finally {
@@ -137,13 +142,18 @@
 	}
 
 	async function remove() {
+		if (removing || applying) return;
+		removing = true;
 		try {
 			const r = await post<ApplyResult>('/api/admin/dns-setup/remove', { kind });
 			if (r.ok) ui.say(kind === 'technitium' ? t('dns.forgotten') : t('dns.removed'), 'check', 'good');
 			else result = r;
 			setup = await api<DnsSetup>('/api/admin/dns-setup');
+			panelRefresh++;
 		} catch (e) {
 			ui.fail(e);
+		} finally {
+			removing = false;
 		}
 	}
 
@@ -381,7 +391,7 @@
 						<p class="section-foot first" class:warn-text={!!setup.apply.error}>
 							{setup.apply.error ? t('dns.keptFail', { detail: failText(setup.apply.detail) }) : t('dns.kept', { ago: ago(setup.apply.applied_at) })}
 						</p>
-						<button class="text-btn quiet" onclick={remove}>{kind === 'technitium' ? t('dns.forget') : t('dns.remove')}</button>
+						<button class="text-btn quiet" onclick={remove} disabled={removing || applying}>{kind === 'technitium' ? t('dns.forget') : t('dns.remove')}</button>
 					</div>
 				{/if}
 			{/if}
@@ -424,7 +434,7 @@
 
 			<div class="section heading"><div class="section-head"><span class="caps">{t('dns.check')}</span></div></div>
 			<div class="checks">
-				<DnsPanel active={open} embedded {kind} />
+				<DnsPanel active={open} embedded {kind} ip={ip.trim()} refresh={panelRefresh} />
 			</div>
 		</div>
 	{/if}

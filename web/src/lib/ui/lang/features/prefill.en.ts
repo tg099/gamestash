@@ -181,6 +181,7 @@ export const prefillEn: Record<keyof typeof prefillDe, string | ((v: V) => strin
 	'prefill.keys.revokeMsg': 'Whatever uses it can no longer switch game mode.',
 
 	'err.prefill_job_closed': 'This download has already ended.',
+	'err.prefill_order_empty': 'No downloads specified to reorder.',
 	'err.prefill_urls_empty': 'Enter at least one address.',
 	'err.prefill_urls_many': 'At most 5,000 addresses at once.',
 	'err.prefill_url_invalid': 'An address is invalid. Each needs http:// at the start.',
