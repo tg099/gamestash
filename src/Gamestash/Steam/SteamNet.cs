@@ -14,7 +14,10 @@ public sealed record PicsEntry(uint Id, uint ChangeNumber, KeyValue Data);
 public sealed record PicsChanges(uint Current, bool FullUpdateNeeded, IReadOnlyList<uint> Apps, IReadOnlyList<uint> Packages);
 
 /// <summary>A Steam content server.</summary>
-public sealed record CdnHost(string Host, string Type, int Load);
+public sealed record CdnHost(string Host, string Type, int Load, double WeightedLoad = 0, string? VHost = null, int Port = 80, bool Https = false);
+
+/// <summary>A CDN auth token returned by Steam for third-party content servers.</summary>
+public sealed record CdnAuthToken(string Token, DateTimeOffset ExpiresAt);
 
 /// <summary>One chunk as Steam clients request it: /depot/{depot}/chunk/{sha}.</summary>
 public readonly record struct ChunkRef(string Sha, uint Compressed, uint Uncompressed);
@@ -66,6 +69,8 @@ public interface ISteamSession : IAsyncDisposable
     Task<IReadOnlyList<PicsEntry>> PackageInfoAsync(IReadOnlyCollection<LicenseInfo> packages, CancellationToken ct);
     Task<PicsChanges> ChangesSinceAsync(uint changeNumber, CancellationToken ct);
     Task<IReadOnlyList<CdnHost>> CdnHostsAsync(CancellationToken ct);
+    Task<CdnAuthToken?> CdnAuthTokenAsync(uint appId, uint depotId, string host, CancellationToken ct) =>
+        Task.FromResult<CdnAuthToken?>(null);
     Task<DownloadedManifest> ManifestAsync(uint appId, uint depotId, ulong manifestId, string branch, string host, CancellationToken ct);
     Task<IReadOnlyList<PlayedGame>> PlayedAsync(CancellationToken ct);
 

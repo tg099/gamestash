@@ -63,14 +63,22 @@ public sealed class ManifestStore(GamestashConfig config, SteamStore store, ILog
         var m = d.Chunks;
         var path = ChunkFile(m.DepotId, m.ManifestId);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var tmp = path + ".tmp";
-        File.WriteAllBytes(tmp, Write(m));
-        File.Move(tmp, path, overwrite: true);
+        var tmp = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllBytes(tmp, Write(m));
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(tmp); } catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
+            throw;
+        }
         if (d.Full is not null)
         {
             // written next to it and swapped in: a crash halfway leaves no cut-off manifest that looks whole
             var full = FullFile(m.DepotId, m.ManifestId);
-            var fullTmp = full + ".tmp";
+            var fullTmp = $"{full}.{Guid.NewGuid():N}.tmp";
             try
             {
                 d.Full.SaveToFile(fullTmp);

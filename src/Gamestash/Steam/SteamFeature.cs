@@ -128,10 +128,29 @@ public static class SteamFeature
         new("steam-004", """
         ALTER TABLE steam_accounts ADD COLUMN ignore_game_mode INTEGER NOT NULL DEFAULT 0;
         """),
+        // reverse spool: key on (depot_id, sha) so identical chunks across two depots are not dropped
+        new("steam-005", """
+        CREATE TABLE steam_reverse_spool_new (
+            depot_id     INTEGER NOT NULL,
+            sha          TEXT    NOT NULL,
+            app_id       INTEGER NOT NULL,
+            compressed   INTEGER NOT NULL,
+            uncompressed INTEGER NOT NULL,
+            checksum     INTEGER NOT NULL,
+            received_at  INTEGER NOT NULL,
+            PRIMARY KEY (depot_id, sha)
+        );
+        INSERT OR IGNORE INTO steam_reverse_spool_new (depot_id, sha, app_id, compressed, uncompressed, checksum, received_at)
+        SELECT depot_id, sha, app_id, compressed, uncompressed, checksum, received_at FROM steam_reverse_spool;
+        DROP TABLE steam_reverse_spool;
+        ALTER TABLE steam_reverse_spool_new RENAME TO steam_reverse_spool;
+        CREATE INDEX steam_reverse_spool_app ON steam_reverse_spool(app_id);
+        """),
     ];
 
     public static IServiceCollection AddSteam(this IServiceCollection services)
     {
+        services.AddHttpContextAccessor();
         services.AddSingleton<TokenVault>();
         services.AddSingleton<SteamKitNet>();
         services.AddSingleton<ISteamConnector>(sp => sp.GetRequiredService<SteamKitNet>());
@@ -144,6 +163,9 @@ public static class SteamFeature
         services.AddSingleton<CacheCheck>();
         services.AddSingleton<CdnRanking>();
         services.AddSingleton<SteamAccounts>();
+        services.AddSingleton<SteamCdnPool>();
+        services.AddSingleton<Prefill.ICdnHostPool>(sp => sp.GetRequiredService<SteamCdnPool>());
+        services.AddSingleton<Prefill.IUrlSigner>(sp => sp.GetRequiredService<SteamCdnPool>());
         services.AddSingleton<Users.IUserCleanup, SteamUserCleanup>();
         services.AddHostedService(sp => sp.GetRequiredService<SteamAccounts>());
         services.AddSingleton<SteamLogins>();
@@ -156,6 +178,7 @@ public static class SteamFeature
         services.AddSingleton<SteamRequests>();
         services.AddSingleton<ReverseGuard>();
         services.AddSingleton<Gamestash.Proxy.ICacheGuard>(sp => sp.GetRequiredService<ReverseGuard>());
+        services.AddHostedService(sp => sp.GetRequiredService<ReverseGuard>());
         services.AddSingleton<ReverseImport>();
         services.AddHostedService(sp => sp.GetRequiredService<ReverseImport>());
         return services;

@@ -51,25 +51,33 @@ public sealed class SteamAccounts(
         _runners.TryGetValue(accountId, out var r) ? (Interlocked.Read(ref r.DownSince) is 0 ? null : Interlocked.Read(ref r.DownSince)) : null;
 
     /// <summary>All connected sessions with their account.</summary>
-    public IReadOnlyList<(SteamAccount Account, ISteamSession Session)> Sessions() =>
-        _runners.Values.Where(r => r.Session is not null && r.State.State == Connection.Connected)
-            .Select(r => (r.Account, r.Session!)).ToList();
+    public IReadOnlyList<(SteamAccount Account, ISteamSession Session)> Sessions()
+    {
+        var list = new List<(SteamAccount, ISteamSession)>();
+        foreach (var r in _runners.Values)
+            if (r.Session is { } s && r.State.State == Connection.Connected)
+                list.Add((r.Account, s));
+        return list;
+    }
 
-    /// <summary>A connected session, preferably of an account that owns the app (manifest request codes need ownership).</summary>
-    public ISteamSession? SessionFor(uint? appId = null)
+    /// <summary>Connected sessions of accounts that own <paramref name="appId"/> (own licenses before family-shared).</summary>
+    public IReadOnlyList<ISteamSession> SessionsFor(uint appId)
     {
         var sessions = Sessions();
-        if (sessions.Count == 0) return null;
-        if (appId is { } id)
-        {
-            var owners = library.Current.OwnersOf(id);
-            var own = sessions.FirstOrDefault(s => owners.Any(o => o.AccountId == s.Account.Id && !o.Family));
-            if (own.Session is not null) return own.Session;
-            var any = sessions.FirstOrDefault(s => owners.Any(o => o.AccountId == s.Account.Id));
-            if (any.Session is not null) return any.Session;
-        }
-        return sessions[0].Session;
+        if (sessions.Count == 0) return [];
+        var owners = library.Current.OwnersOf(appId);
+        if (owners.Count == 0) return [];
+        var byAccount = owners.ToDictionary(o => o.AccountId, o => o.Family);
+        return sessions
+            .Where(s => byAccount.ContainsKey(s.Account.Id))
+            .OrderBy(s => byAccount[s.Account.Id] ? 1 : 0)
+            .Select(s => s.Session)
+            .ToList();
     }
+
+    /// <summary>A connected session, or when <paramref name="appId"/> is given, a connected owner session (never a non-owner fallback).</summary>
+    public ISteamSession? SessionFor(uint? appId = null) =>
+        appId is { } id ? SessionsFor(id).FirstOrDefault() : Sessions().FirstOrDefault().Session;
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -98,12 +106,12 @@ public sealed class SteamAccounts(
         {
             _runners.TryRemove(account.Id, out old);
             _runners[account.Id] = r;
+            r.Loop = Task.Run(async () =>
+            {
+                if (old is not null) await StopRunner(old);
+                await RunAsync(r, ct);
+            });
         }
-        r.Loop = Task.Run(async () =>
-        {
-            if (old is not null) await StopRunner(old);
-            await RunAsync(r, ct);
-        });
     }
 
     public async Task Stop(long accountId)
@@ -213,6 +221,7 @@ public sealed class SteamAccounts(
 
             var connectedAt = time.GetUtcNow();
             if (session.RenewedToken is { } renewed) store.SetToken(account.Id, vault.Protect(renewed));
+            else store.ClearTokenInvalid(account.Id);
             store.SetPersona(account.Id, session.PersonaName);
             r.Session = session;
             r.State = new ConnectionState(Connection.Connected, null, Now, null, 0);

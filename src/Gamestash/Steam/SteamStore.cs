@@ -137,6 +137,12 @@ public sealed class SteamStore(Db db, Settings settings, TimeProvider time, Web.
         c.Execute("UPDATE steam_accounts SET token_invalid = 1 WHERE id = @id", new { id });
     }
 
+    public void ClearTokenInvalid(long id)
+    {
+        using var c = db.Open();
+        c.Execute("UPDATE steam_accounts SET token_invalid = 0 WHERE id = @id AND token_invalid != 0", new { id });
+    }
+
     public void SetPersona(long id, string? name)
     {
         if (string.IsNullOrEmpty(name)) return;
@@ -184,6 +190,19 @@ public sealed class SteamStore(Db db, Settings settings, TimeProvider time, Web.
         using var c = db.Open();
         return c.Query<(long, long, long)>("SELECT account_id, package_id, owner_account_id FROM steam_licenses")
             .Select(r => (r.Item1, (uint)r.Item2, (uint)r.Item3)).ToList();
+    }
+
+    public IReadOnlyList<(long AccountId, LicenseInfo License)> LicenseDetails()
+    {
+        using var c = db.Open();
+        return c.Query<(long AccountId, long PackageId, long AccessToken, long Owner, long CreatedAt)>(
+                "SELECT account_id, package_id, access_token, owner_account_id, created_at FROM steam_licenses")
+            .Select(r => (r.AccountId, new LicenseInfo(
+                (uint)r.PackageId,
+                unchecked((ulong)r.AccessToken),
+                (uint)r.Owner,
+                DateTimeOffset.FromUnixTimeSeconds(r.CreatedAt))))
+            .ToList();
     }
 
     public Dictionary<uint, uint> PackageChangeNumbers()
@@ -305,7 +324,7 @@ public sealed class SteamStore(Db db, Settings settings, TimeProvider time, Web.
         Upsert(appId, "loaded = @l, pending = NULL", new { l = JsonSerializer.Serialize(manifests) });
 
     /// <summary>No longer kept: nothing counts as loaded or waiting, so following it again loads it anew.</summary>
-    public void Unfollowed(uint appId) => Upsert(appId, "follow = 0, loaded = NULL, pending = NULL", new { });
+    public void Unfollowed(uint appId) => Upsert(appId, "follow = 0, loaded = NULL, pending = NULL, last_job = NULL, last_job_at = NULL", new { });
 
     public void SetPending(uint appId, PendingUpdate? p) =>
         Upsert(appId, "pending = @p", new { p = p is null ? null : JsonSerializer.Serialize(p, Json) });
