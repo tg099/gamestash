@@ -3,6 +3,16 @@
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
 candidates (`-rc.N`) and every change on `main` are published with the `testing` image tag.
 
+## 0.3.3 (2026-12-20)
+
+### Fixed
+- Fixed the misleading setup prompt and blank Storage page when cache statistics fail (#6).
+  Available data stays visible. Detected SQLite corruption now triggers a warning and a failing health check.
+- Added automatic database checks after an unclean shutdown, detected corruption or an upgrade from
+  0.3.2. Gamestash saves a snapshot and tests index repair on a separate copy before changing the
+  original. If the repair fails, startup stops and automatic retries are blocked.
+  See [database repair](README.md#database-repair) for manual recovery.
+
 ## 0.3.2 (2026-12-14)
 
 ### Changed

@@ -1,8 +1,9 @@
 // The cache as the UI sees it: totals (polled while the app is open) and the live view (server-sent events).
-import { api, del, loads, put } from './api.ts';
+import { api, ApiError, del, loads, put } from './api.ts';
 
 export type Bytes = { hit: number; miss: number };
 export type Summary = {
+	database_corrupt: boolean;
 	cache_dir: string;
 	used_bytes: number;
 	limit_bytes: number;
@@ -40,6 +41,7 @@ type Revisions = Record<Topic, number>;
 type Listener = { topics: Topic[]; run: () => void; every: number; timer: number; last: number; pending: boolean };
 
 class Cache {
+	summaryError = $state<'corrupt' | 'unavailable' | null>(null);
 	summary = $state<Summary | null>(null);
 	live = $state<Live | null>(null);
 	unknown = $state<UnknownHost[]>([]);
@@ -118,6 +120,7 @@ class Cache {
 		this.#arrived();
 		this.#revisions = null;
 		this.summary = null;
+		this.summaryError = null;
 		this.live = null;
 		this.unknown = [];
 	}
@@ -168,8 +171,10 @@ class Cache {
 	async load() {
 		try {
 			this.summary = await api<Summary>('/api/cache/summary');
-		} catch {
-			// shown again with the next poll
+			this.summaryError = this.summary.database_corrupt ? 'corrupt' : null;
+		} catch (e) {
+			this.summary = null;
+			this.summaryError = e instanceof ApiError && e.code === 'database_corrupt' ? 'corrupt' : 'unavailable';
 		}
 	}
 

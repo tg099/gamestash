@@ -8,6 +8,7 @@
 	import ReviewCard from '../extras/ReviewCard.svelte';
 	import { extras } from '../extras/extras.svelte.ts';
 	import Glyph, { type GlyphName } from '../Glyph.svelte';
+	import StorageNotice from '../StorageNotice.svelte';
 	import Page from '../Page.svelte';
 	import PlatformBars from '../PlatformBars.svelte';
 	import Switch from '../Switch.svelte';
@@ -49,7 +50,7 @@
 	const offerImport = $derived(
 		!!imp && !imp.completed_at && !!setupHints.hidden && !setupHints.hidden.includes('import') && (setupLeft > 0 || imp.dir_exists || imp.running)
 	);
-	const showSetup = $derived(!!app.user?.is_admin && (setupLeft > 0 || offerImport));
+	const showSetup = $derived(!!s && !cache.summaryError && !!app.user?.is_admin && (setupLeft > 0 || offerImport));
 
 	async function hideImport() {
 		try {
@@ -72,6 +73,9 @@
 </script>
 
 <Page title={t('tab.home')} avatar>
+	{#if cache.summaryError}
+		<StorageNotice corrupt={cache.summaryError === 'corrupt'} retry={() => cache.load()} />
+	{/if}
 	{#if app.user?.is_admin && updates.fresh && updates.state}
 		<div class="section">
 			<button class="update glass press" onclick={() => updates.open(about.source)}>
@@ -188,7 +192,7 @@
 
 		<ReviewCard />
 
-		{#if s}
+		{#if s && (!s.database_corrupt || s.services.length)}
 			<div class="section">
 				<div class="section-head"><h2>{t('home.platforms')}</h2>{#if s.services.length}<ManageLink />{/if}</div>
 				{#if s.services.length}

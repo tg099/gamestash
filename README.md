@@ -271,6 +271,33 @@ The cache folder doesn't need a backup: everything in it can be downloaded again
 restored next to a newer cache, run *Settings → Storage → Checks → Integrity* to bring the index and the disk
 back in line.
 
+## Database repair
+
+After an unclean shutdown, a detected SQLite error indicating corruption or the first update from
+0.3.2, Gamestash checks the database before serving requests. This can take several minutes for a large
+cache. Check the container log for progress. If you see a database warning while Gamestash is running,
+stop the container, [back up the data folder](#backup) and start it again.
+
+If the check finds damage, Gamestash saves a private snapshot in
+`/data/gamestash-before-repair-*.db` and tests rebuilding SQLite indexes on a separate copy. Allow
+space for two database copies and SQLite working files. The snapshot **contains the original damage**.
+Keep it private along with the rest of the data folder. Gamestash commits the index rebuild only if
+both the copy and the original pass integrity and foreign key checks. It leaves cache files alone.
+
+If the repair fails or is interrupted, startup stops. Gamestash will check again but will not keep
+attempting repairs. Check disk health, space and permissions. After fixing the cause, you can retry
+manually with the server stopped. For the standard Docker paths, replace `gamestash` with your container
+name and use the same image version you installed.
+
+```sh
+docker stop gamestash
+docker run --rm --volumes-from gamestash ghcr.io/tg099/gamestash:0.3.3 repair-db
+```
+
+On success, run `docker start gamestash`. If the damage persists, restore a known-good data backup
+while the container is stopped. Keep the database and its WAL files from the same backup together.
+The storage page's cache integrity check cannot repair SQLite tables.
+
 ## Monitoring
 
 - `GET /api/health` on port 8080 answers `200` with `{"status":"ok", …}` while the database is readable,

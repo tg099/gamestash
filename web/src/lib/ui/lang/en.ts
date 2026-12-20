@@ -230,6 +230,12 @@ export const en: Record<keyof typeof de, string | ((v: V) => string)> = {
 	'users.err.userTaken': (v: V) => `"${v.username}" is already taken.`,
 
 	// errors (codes from the server and the app)
+	'err.database_corrupt': 'Gamestash detected database corruption.',
+	'storage.repair': 'Stop Gamestash and back up the data folder. Gamestash will try to repair damaged indexes automatically on the next start. Check the log for the result.',
+	'storage.guide': 'Database repair instructions',
+	'storage.contact': 'Contact your Gamestash administrator.',
+	'storage.loadFailed': 'Some storage information could not be loaded.',
+	'storage.retry': 'Try again',
 	'err.generic': "That didn't work.",
 	'err.offline': "Gamestash can't be reached right now.",
 	'err.session': 'Your session has ended.',

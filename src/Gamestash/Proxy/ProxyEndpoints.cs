@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Gamestash.Auth;
+using Gamestash.Data;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 
 namespace Gamestash.Proxy;
@@ -15,13 +17,24 @@ public static class ProxyEndpoints
     {
         var g = app.MapGroup("/api/cache").RequireAccount();
 
-        g.MapGet("/summary", (CacheStore store, Traffic traffic, GamestashConfig config) =>
+        g.MapGet("/summary", (CacheStore store, Traffic traffic, GamestashConfig config, Db db, ILogger<CacheStore> log) =>
         {
             var (diskTotal, diskFree) = store.Disk();
             var today = traffic.Totals(traffic.Day(0));
             var week = traffic.Totals(traffic.Day(6));
             var all = traffic.Totals();
             var line = traffic.LineBytesPerSecond;
+            IReadOnlyList<(string Service, long Bytes, long Objects)> services;
+            try
+            {
+                services = store.PerService();
+            }
+            catch (SqliteException e) when (Db.IsCorruption(e))
+            {
+                // Keep disk usage and traffic visible even if the platform index is unreadable.
+                db.ReportCorruption(e, log);
+                services = [];
+            }
             return new
             {
                 CacheDir = config.CacheDir,
@@ -29,7 +42,8 @@ public static class ProxyEndpoints
                 LimitBytes = store.LimitBytes,
                 DiskTotal = diskTotal,
                 DiskFree = diskFree,
-                Services = store.PerService().Select(s => new { s.Service, s.Bytes, s.Objects }),
+                DatabaseCorrupt = db.Corrupt,
+                Services = services.Select(s => new { s.Service, s.Bytes, s.Objects }),
                 Today = new Bytes(today.Hit, today.Miss),
                 Week = new Bytes(week.Hit, week.Miss),
                 All = new Bytes(all.Hit, all.Miss),

@@ -228,6 +228,12 @@ export const de = {
 	'users.err.userTaken': (v: V) => `„${v.username}“ ist schon vergeben.`,
 
 	// errors (codes from the server and the app)
+	'err.database_corrupt': 'Gamestash hat einen Datenbankschaden erkannt.',
+	'storage.repair': 'Stoppe Gamestash und sichere den Datenordner. Beim nächsten Start versucht Gamestash, beschädigte Indizes automatisch zu reparieren. Prüfe danach das Protokoll.',
+	'storage.guide': 'Anleitung zur Datenbankreparatur',
+	'storage.contact': 'Wende dich an den Administrator von Gamestash.',
+	'storage.loadFailed': 'Ein Teil der Speicherdaten konnte nicht geladen werden.',
+	'storage.retry': 'Erneut versuchen',
 	'err.generic': 'Das hat nicht geklappt.',
 	'err.offline': 'Gamestash ist gerade nicht erreichbar.',
 	'err.session': 'Deine Sitzung ist abgelaufen.',

@@ -1,6 +1,6 @@
 // Managing what is stored: the storage browser, deletes, checks, devices and the size limit. Admins only,
 // except the device names (shown in the live view). Sheets open through `manage.*Open`.
-import { api, del, post, put, type ApiError } from '#lib/api.ts';
+import { api, del, post, put, ApiError } from '#lib/api.ts';
 import { bytes, serviceName, waited } from '#lib/format.ts';
 import { i18n, t } from '../i18n.svelte.ts';
 import { ago, ui } from '../ui.svelte.ts';
@@ -143,6 +143,7 @@ class Manage {
 	devicesOpen = $state(false);
 	limitOpen = $state(false);
 
+	storageError = $state<'corrupt' | 'unavailable' | null>(null);
 	storage = $state<Storage | null>(null);
 	settings = $state<StorageSettings | null>(null);
 	health = $state<Health | null>(null);
@@ -176,15 +177,18 @@ class Manage {
 	}
 
 	async loadStorage() {
-		const [s, st, h] = await Promise.all([
+		const [s, st, h] = await Promise.allSettled([
 			api<Storage>('/api/manage/storage'),
 			api<StorageSettings>('/api/manage/settings'),
 			api<Health | null>('/api/manage/integrity')
 		]);
-		this.storage = s;
-		this.settings = st;
-		this.health = h;
-		this.lineSpeed = s.line_speed;
+		this.storage = s.status === 'fulfilled' ? s.value : null;
+		this.settings = st.status === 'fulfilled' ? st.value : null;
+		this.health = h.status === 'fulfilled' ? h.value : null;
+		if (this.storage) this.lineSpeed = this.storage.line_speed;
+		const failed = [s, st, h].filter((r) => r.status === 'rejected');
+		this.storageError = failed.some((r) => r.reason instanceof ApiError && r.reason.code === 'database_corrupt')
+			? 'corrupt' : failed.length ? 'unavailable' : null;
 	}
 
 	async loadPlatform(service: string) {

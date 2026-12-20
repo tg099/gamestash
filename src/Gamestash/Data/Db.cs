@@ -31,6 +31,24 @@ public sealed class Db
 
     public string Path { get; }
 
+    // A successful query on another table cannot clear a corruption report. Repair is offline.
+    private int _corrupt;
+    public bool Corrupt => Volatile.Read(ref _corrupt) != 0;
+    public static bool IsCorruption(SqliteException e) => (e.SqliteErrorCode & 0xff) is 11 or 26; // CORRUPT, NOTADB
+
+    public void ReportCorruption(SqliteException e, ILogger log)
+    {
+        if (Interlocked.Exchange(ref _corrupt, 1) == 0)
+            log.LogError(e, "SQLite corruption detected. Stop Gamestash and back up the data folder. The next startup will check the database and attempt index repair.");
+    }
+
+    // Closing the last idle handle may checkpoint WAL pages and update the database timestamp.
+    internal void ClosePool()
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        SqliteConnection.ClearPool(connection);
+    }
+
     public SqliteConnection Open()
     {
         var conn = new SqliteConnection(_connectionString);

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { bytes, num, percent, serviceName } from '#lib/format.ts';
+	import { cache } from '#lib/cache.svelte.ts';
+	import StorageNotice from '../StorageNotice.svelte';
 	import Glyph from '../Glyph.svelte';
 	import Switch from '../Switch.svelte';
 	import { t } from '../i18n.svelte.ts';
@@ -23,6 +25,7 @@
 		return () => (manage.open = false);
 	});
 
+	const corrupt = $derived(manage.storageError === 'corrupt' || cache.summaryError === 'corrupt');
 	const s = $derived(manage.storage);
 	const st = $derived(manage.settings);
 	const h = $derived(manage.health);
@@ -89,6 +92,9 @@
 
 	<div class="wrap">
 		<JobList />
+		{#if corrupt || manage.storageError}
+			<StorageNotice {corrupt} retry={() => manage.loadStorage()} />
+		{/if}
 
 		{#if st}
 			<div class="section">
@@ -103,7 +109,7 @@
 						</div>
 						<p class="t-foot t-2">{t('manage.disk', { free: bytes(st.disk_free), total: bytes(st.disk_total) })}</p>
 					</div>
-					<button class="cell" onclick={() => (manage.limitOpen = true)}>
+					<button class="cell" disabled={corrupt} onclick={() => (manage.limitOpen = true)}>
 						<span class="grow">
 							<span class="b">{t('manage.limit')}</span>
 							<span class="b t-foot t-2">{limitMode}</span>
@@ -119,7 +125,7 @@
 				<p class="section-foot">{t('manage.limitFoot')}</p>
 			</div>
 
-			{#if st.tidy}
+			{#if st.tidy && !corrupt}
 				<div class="section">
 					<div class="section-head"><span class="caps">{t('manage.tidy.head')}</span></div>
 					<div class="group">
@@ -166,7 +172,7 @@
 			<div class="section">
 				<div class="section-head"><span class="caps">{t('manage.checks')}</span></div>
 				<div class="group">
-					<button class="cell" style:--inset="60px" onclick={() => manage.speedCheck()} disabled={checking || !s.platforms.length}>
+					<button class="cell" style:--inset="60px" onclick={() => manage.speedCheck()} disabled={corrupt || checking || !s.platforms.length}>
 						<span class="tile-icon" style:background="var(--tile-orange)"><Glyph name="bolt" size={18} weight={2.2} /></span>
 						<span class="grow">
 							<span class="b">{t('manage.speedAll')}</span>
@@ -174,7 +180,7 @@
 						</span>
 						<span class="cell-pill">{t('manage.start')}</span>
 					</button>
-					<button class="cell" style:--inset="60px" onclick={() => manage.healthCheck()} disabled={checking}>
+					<button class="cell" style:--inset="60px" onclick={() => manage.healthCheck()} disabled={corrupt || checking}>
 						<span class="tile-icon" style:background="var(--tile-green)"><Glyph name="shield" size={18} weight={2.2} /></span>
 						<span class="grow">
 							<span class="b">{t('manage.health')}</span>
@@ -182,7 +188,7 @@
 						</span>
 						<span class="cell-pill">{t('manage.start')}</span>
 					</button>
-					{#if stray && h}
+					{#if stray && h && !corrupt}
 						<button class="cell" style:--inset="60px" onclick={clean} disabled={checking}>
 							<span class="tile-icon" style:background="var(--tile-red)"><Glyph name="trash" size={18} weight={2.2} /></span>
 							<span class="grow danger">{t('manage.cleanStray', { size: bytes(h.orphan_bytes + h.temp_bytes) })}</span>
@@ -204,7 +210,7 @@
 
 			<div class="section">
 				<div class="group">
-					<button class="cell" style:--inset="60px" onclick={() => manage.confirmClear()} disabled={clearing || !st?.used_bytes}>
+					<button class="cell" style:--inset="60px" onclick={() => manage.confirmClear()} disabled={corrupt || clearing || !st?.used_bytes}>
 						<span class="tile-icon" style:background="var(--tile-red)"><Glyph name="trash" size={18} weight={2.2} /></span>
 						<span class="grow">
 							<span class="b danger">{t('manage.clearCell')}</span>

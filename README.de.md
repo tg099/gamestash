@@ -280,6 +280,36 @@ Der Cache-Ordner braucht keine Sicherung: Alles darin lässt sich wieder herunte
 Datenbank neben einem neueren Cache zurückgespielt, bringt *Einstellungen → Speicher → Prüfungen → Vollständigkeit*
 Index und Platte wieder in Einklang.
 
+## Datenbankreparatur
+
+Nach einem unsauberen Stopp, einem erkannten Datenbankschaden oder dem ersten Update von 0.3.2 prüft
+Gamestash die Datenbank vor dem Start. Bei großen Caches kann das mehrere Minuten dauern. Den Fortschritt
+siehst du im Containerprotokoll. Erscheint im laufenden Betrieb eine Datenbankwarnung, stoppe den
+Container, [sichere den Datenordner](#sicherung) und starte ihn wieder.
+
+Erkennt die Prüfung einen Schaden, legt Gamestash unter `/data/gamestash-before-repair-*.db` eine
+Sicherung an und testet den Neuaufbau der SQLite-Indizes an einer separaten Kopie. Plane Platz für
+zwei Datenbankkopien und temporäre SQLite-Dateien ein. Die Sicherung **enthält den ursprünglichen
+Schaden**. Bewahre sie wie den übrigen Datenordner geschützt auf. Erst wenn Kopie und Original die
+Integritäts- und Fremdschlüsselprüfungen bestehen, übernimmt Gamestash die Änderung. Die Cache-Dateien
+bleiben unberührt.
+
+Scheitert die Reparatur oder wird sie unterbrochen, bricht der Start ab. Gamestash prüft beim nächsten
+Start erneut, wiederholt die Reparatur aber nicht automatisch. Prüfe Datenträger, freien Platz und
+Schreibrechte. Sobald die Ursache behoben ist, kannst du die Reparatur bei gestopptem Server manuell
+wiederholen. Ersetze bei den Standardpfaden in Docker `gamestash` durch deinen Containernamen und
+verwende die installierte Image-Version.
+
+```sh
+docker stop gamestash
+docker run --rm --volumes-from gamestash ghcr.io/tg099/gamestash:0.3.3 repair-db
+```
+
+Starte den Container nach erfolgreicher Reparatur mit `docker start gamestash`. Bleibt der Schaden
+bestehen, stelle bei gestopptem Container eine intakte Sicherung des Datenordners wieder her. Datenbank
+und WAL-Dateien müssen aus derselben Sicherung stammen. Die Vollständigkeitsprüfung im Speicherbereich
+kann keine SQLite-Tabellen reparieren.
+
 ## Überwachung
 
 - `GET /api/health` auf Port 8080 antwortet `200` mit `{"status":"ok", …}`, solange die Datenbank lesbar,

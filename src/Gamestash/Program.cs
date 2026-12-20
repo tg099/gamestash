@@ -26,6 +26,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Data.Sqlite;
 
 var builder = WebApplication.CreateBuilder(args);
 var startup = GamestashConfig.From(builder.Configuration);
@@ -43,6 +44,12 @@ if (args is ["healthcheck"])
     {
         Environment.Exit(1);
     }
+}
+
+if (args is ["repair-db", ..])
+{
+    Environment.ExitCode = DatabaseRepair.Run(args, startup.DataDir, Console.Out, Console.Error);
+    return;
 }
 
 // account rescue from the shell, next to the running server: "docker exec gamestash dotnet Gamestash.dll reset-password <name>"
@@ -147,7 +154,30 @@ if (!HealthFeature.FoldersUsable(config, app.Logger))
     Environment.ExitCode = 1;
     return;
 }
-app.Services.GetRequiredService<Db>().Migrate();
+var database = app.Services.GetRequiredService<Db>();
+FileStream lease;
+try
+{
+    lease = DatabaseRepair.LockDirectory(config.DataDir);
+}
+catch (Exception e) when (DatabaseRepair.IsFailure(e))
+{
+    app.Logger.LogCritical(e, "Cannot lock the data folder. Check permissions and stop any other Gamestash or repair-db process.");
+    Environment.ExitCode = 1;
+    return;
+}
+using var databaseLease = lease;
+try
+{
+    DatabaseRepair.BeforeStartup(database.Path, Console.Out);
+    database.Migrate();
+}
+catch (Exception e) when (DatabaseRepair.IsFailure(e))
+{
+    app.Logger.LogCritical(e, "Database startup failed. Check free space and permissions. Stop Gamestash, back up the data folder and run repair-db. If damage persists, restore a known-good backup.");
+    Environment.ExitCode = 1;
+    return;
+}
 
 // requests on the cache port never touch the web UI's pipeline; disable Kestrel's slow-client and 30 MB body limits here
 // so paused/throttled game launchers and large passthrough uploads aren't cut off (the web UI port keeps Kestrel's defaults)
@@ -168,6 +198,12 @@ app.Use(async (ctx, next) =>
     try
     {
         await next();
+    }
+    catch (SqliteException e) when (Db.IsCorruption(e) && !ctx.Response.HasStarted)
+    {
+        database.ReportCorruption(e, app.Logger);
+        ctx.Response.Clear();
+        await ApiException.Result(StatusCodes.Status503ServiceUnavailable, "database_corrupt").ExecuteAsync(ctx);
     }
     catch (ApiException e) when (!ctx.Response.HasStarted)
     {
@@ -223,8 +259,21 @@ if (Directory.Exists(config.WebDir))
     });
 }
 
-HealthFeature.LogSummary(app.Services, app.Logger);
-app.Run();
+try
+{
+    HealthFeature.LogSummary(app.Services, app.Logger);
+    app.Lifetime.ApplicationStopped.Register(() =>
+    {
+        if (app.Lifetime.ApplicationStarted.IsCancellationRequested)
+            DatabaseRepair.MarkClean(database, app.Logger);
+    });
+    app.Run();
+}
+catch (SqliteException e) when (Db.IsCorruption(e))
+{
+    database.ReportCorruption(e, app.Logger);
+    Environment.ExitCode = 1;
+}
 
 // Connections to the real servers: resolved through the upstream DNS (never the LanCache DNS), many
 // parallel connections per CDN host, no decompression (bytes are cached as the server sent them).

@@ -30,7 +30,8 @@ public sealed class HealthProbe(GamestashConfig config, Db db, TimeProvider time
         lock (_lock)
         {
             var now = time.GetUtcNow();
-            if (_last is { } l && now - l.At < Fresh) return l.Result;
+            if (_last is { } l && now - l.At < Fresh)
+                return db.Corrupt ? l.Result with { Database = "error" } : l.Result;
             var result = new Result(Database(), Folder(config.DataDir), CacheDir());
             _last = (now, result);
             return result;
@@ -39,6 +40,7 @@ public sealed class HealthProbe(GamestashConfig config, Db db, TimeProvider time
 
     private string Database()
     {
+        if (db.Corrupt) return "error";
         try
         {
             using var c = db.Open();
