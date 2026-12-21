@@ -13,6 +13,7 @@
 	import { page } from '$app/state';
 	import Logo from '#lib/components/Logo.svelte';
 	import { app } from '#lib/state.svelte.ts';
+	import { t } from '#lib/ui/i18n.svelte.ts';
 	import Toast from '#lib/ui/Toast.svelte';
 	import { ui } from '#lib/ui/ui.svelte.ts';
 
@@ -23,7 +24,34 @@
 	const isPublic = $derived(PUBLIC.includes(page.url.pathname));
 
 	ui.loadCached();
-	app.boot();
+	let attempt = $state(0);
+	let bootError = $state('');
+	let checking = $state(false);
+
+	// Keep the requested page until we know whether the session is valid.
+	$effect(() => {
+		if (app.ready) return;
+		checking = true;
+		const delay = Math.min(1000 * 2 ** attempt, 30000);
+		const controller = new AbortController();
+		const timeout = window.setTimeout(() => controller.abort(), 15000);
+		let retry = 0;
+		let disposed = false;
+		app.boot(controller.signal)
+			.catch((e) => {
+				if (disposed) return;
+				checking = false;
+				bootError = controller.signal.aborted ? t('err.offline') : e.message;
+				retry = window.setTimeout(() => attempt++, delay);
+			})
+			.finally(() => clearTimeout(timeout));
+		return () => {
+			disposed = true;
+			clearTimeout(timeout);
+			clearTimeout(retry);
+			controller.abort();
+		};
+	});
 
 	$effect(() => {
 		if (!app.ready) return;
@@ -56,7 +84,13 @@
 </script>
 
 {#if !app.ready}
-	<div class="boot" aria-busy="true"><span class="mark"><Logo size={52} /></span></div>
+	<div class="boot" aria-busy={checking}>
+		<span class="mark"><Logo size={52} /></span>
+		{#if bootError}
+			<p class="t-sub t-2" role="status">{bootError} {t('auth.retrying')}</p>
+			<button class="text-btn" disabled={checking} onclick={() => attempt++}>{t('storage.retry')}</button>
+		{/if}
+	</div>
 {:else if isPublic || app.user}
 	{@render children()}
 {/if}
@@ -66,7 +100,11 @@
 	.boot {
 		min-height: 100dvh;
 		display: grid;
-		place-items: center;
+		place-content: center;
+		justify-items: center;
+		gap: 12px;
+		padding: 24px;
+		text-align: center;
 	}
 	.mark {
 		animation: breathe 1.4s ease-in-out infinite alternate;

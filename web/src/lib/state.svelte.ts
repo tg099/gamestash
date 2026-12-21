@@ -2,6 +2,7 @@
 import { api, post, session } from './api.ts';
 import { cache } from './cache.svelte.ts';
 import type { User } from './types.ts';
+import { t } from './ui/i18n.svelte.ts';
 import { ui } from './ui/ui.svelte.ts';
 import { users } from './ui/users.svelte.ts';
 import { updates } from './updates.svelte.ts';
@@ -22,16 +23,14 @@ class AppState {
 		};
 	}
 
-	async boot() {
-		try {
-			const s = await api<{ setup_needed: boolean; user: User | null }>('/api/auth/state');
-			this.setupNeeded = s.setup_needed;
-			if (s.user) await this.signedIn(s.user);
-		} catch (e) {
-			ui.fail(e);
-		} finally {
-			this.ready = true;
-		}
+	async boot(signal: AbortSignal) {
+		const s = await api<{ setup_needed: boolean; user: User | null }>('/api/auth/state', { signal });
+		// A proxy can return an HTML page with status 200. Only an explicit null means signed out.
+		if (typeof s?.setup_needed !== 'boolean' || (s.user !== null && typeof s.user?.id !== 'number'))
+			throw new Error(t('err.offline'));
+		this.setupNeeded = s.setup_needed;
+		if (s.user) await this.signedIn(s.user);
+		this.ready = true;
 	}
 
 	async signedIn(user: User) {

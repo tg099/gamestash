@@ -83,10 +83,10 @@ async function request<T>(path: string, opts: Opts): Promise<T> {
 		}
 	}
 	if (!res.ok) {
-		// the sign-in itself answers 401 for a wrong password: that is no lost session
-		const lost = res.status === 401 && !path.startsWith('/api/auth/login');
-		if (lost) session.lost?.();
 		const code: string | undefined = typeof data?.error === 'string' ? data.error : undefined;
+		// A proxy challenge or a wrong password can also return 401.
+		const lost = res.status === 401 && code === 'unauthenticated';
+		if (lost) session.lost?.();
 		let msg = errorText(code);
 		if (lost) msg = t('err.session');
 		else if (!code && res.status >= 502 && res.status <= 504) msg = t('err.offline');

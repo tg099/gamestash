@@ -49,6 +49,7 @@ export const de = {
 	'auth.password': 'Passwort',
 	'auth.noAccount': 'Noch kein Konto? Wer Gamestash verwaltet, kann dir eins anlegen.',
 	'auth.expired': 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.',
+	'auth.retrying': 'Deine Sitzung wird gleich erneut geprüft.',
 	'auth.setup': 'Einrichtung',
 	'auth.setupTitle': 'Gamestash einrichten',
 	'auth.setupText': 'Leg das erste Konto an. Es bekommt Admin-Rechte und kann später weitere Personen hinzufügen.',

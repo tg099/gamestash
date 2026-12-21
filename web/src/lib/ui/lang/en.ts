@@ -51,6 +51,7 @@ export const en: Record<keyof typeof de, string | ((v: V) => string)> = {
 	'auth.password': 'Password',
 	'auth.noAccount': 'No account yet? Whoever runs Gamestash can create one for you.',
 	'auth.expired': 'Your session has ended. Please sign in again.',
+	'auth.retrying': 'Trying again shortly.',
 	'auth.setup': 'Setup',
 	'auth.setupTitle': 'Set up Gamestash',
 	'auth.setupText': 'Create the first account. It gets admin rights and can add more people later.',
