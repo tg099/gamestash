@@ -174,13 +174,15 @@ public sealed class FakeSession(FakeSteam steam, ulong steamId, string name, Lis
 public sealed class FakeQueue : IPrefillQueue
 {
     public readonly List<PrefillJob> Jobs = [];
+    public Func<PrefillJob, Task>? BeforeEnqueue { get; set; }
 
-    public Task<long> EnqueueAsync(PrefillJob job, CancellationToken ct)
+    public async Task<long> EnqueueAsync(PrefillJob job, CancellationToken ct)
     {
+        if (BeforeEnqueue is { } before) await before(job).WaitAsync(ct);
         lock (Jobs)
         {
             Jobs.Add(job);
-            return Task.FromResult((long)Jobs.Count);
+            return Jobs.Count;
         }
     }
 

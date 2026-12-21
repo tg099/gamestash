@@ -369,6 +369,37 @@ public sealed class SteamApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Sweep_during_purchase_does_not_queue_an_extra_install()
+    {
+        await Linked();
+        var watcher = _app.Get<SteamWatcher>();
+        var store = _app.Get<SteamStore>();
+        store.SetDefaults(store.Defaults() with { LoadPurchases = true });
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _app.Queue.BeforeEnqueue = job =>
+        {
+            if (job.Reason != PrefillReason.Purchase) return Task.CompletedTask;
+            started.TrySetResult();
+            return resume.Task;
+        };
+
+        var purchase = watcher.OnPurchasedAsync([730], default);
+        Task sweep;
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            sweep = watcher.ReconcileAsync(730, default);
+        }
+        finally
+        {
+            resume.TrySetResult();
+        }
+        await Task.WhenAll(purchase, sweep).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(PrefillReason.Purchase, Assert.Single(_app.Queue.Jobs).Reason);
+    }
+
+    [Fact]
     public async Task Purchases_and_games_seen_in_the_cache_are_offered()
     {
         var (admin, _) = await Linked();

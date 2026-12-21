@@ -495,20 +495,28 @@ public sealed class SteamWatcher : BackgroundService
         var defaults = _store.Defaults();
         foreach (var id in apps)
         {
-            if (_library.Current.App(id) is not { IsGame: true } || _store.Game(id) is { Follow: true }) continue;
-            if (defaults.LoadPurchases)
+            if (_library.Current.App(id) is not { IsGame: true }) continue;
+            // A sweep must not see the new follow until LoadAsync has recorded the purchase job.
+            await _reconcile.WaitAsync(ct);
+            try
             {
+                if (_store.Game(id) is { Follow: true }) continue;
+                if (!defaults.LoadPurchases)
+                {
+                    _store.SetMark(id, "new");
+                    continue;
+                }
                 _store.SetFollow(id, true);
-                try
-                {
-                    await _loader.LoadAsync(id, PrefillReason.Purchase, null, ct);
-                }
-                catch (ApiException e)
-                {
-                    _log.LogInformation("Purchased app {App} not queued yet: {Code}", id, e.Code);
-                }
+                await _loader.LoadAsync(id, PrefillReason.Purchase, null, ct);
             }
-            else _store.SetMark(id, "new");
+            catch (ApiException e)
+            {
+                _log.LogInformation("Purchased app {App} not queued yet: {Code}", id, e.Code);
+            }
+            finally
+            {
+                _reconcile.Release();
+            }
         }
     }
 
