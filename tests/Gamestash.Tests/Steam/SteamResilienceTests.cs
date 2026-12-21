@@ -442,6 +442,30 @@ public sealed class SteamResilienceTests
 
     // ------------------------------------------------------------------ 5: DepotSelector.Select
     [Fact]
+    public void Elite_Dangerous_requires_a_license_for_the_VR_demo_but_not_for_shared_redistributables()
+    {
+        var game = MakeApp(359320,
+            MakeDepot(228990, ["windows"], fromApp: 228980, withManifest: false),
+            MakeDepot(359321, ["windows"]), MakeDepot(359326, ["windows"]),
+            MakeDepot(419273, ["windows"], arch: "64", fromApp: 419270) with { SharedInstall = false });
+        var redist = MakeApp(228980, MakeDepot(228990, ["windows"]));
+        var horizons = MakeApp(419270, MakeDepot(419273, ["windows"], arch: "64"));
+        var account = new SteamAccount { Id = 1, UserId = 1, SteamId = 76561197960265729, AccountName = "a" };
+
+        IEnumerable<uint> Select(params uint[] depots)
+        {
+            var package = new PackageInfo(360064, 1, [359320], depots);
+            var snap = SteamLibrary.Build([game, redist, horizons], [package], [(1, 360064, 1)], [account]);
+            return DepotSelector.Select(game, GameSettings.Of(new SteamDefaults(), null), snap.App,
+                snap.OwnedDlcs(game), snap.LicensedDepots, snap.AppsWithLicensedDepots).Select(d => d.DepotId);
+        }
+
+        Assert.Equal([228990u, 359321, 359326], Select(359321, 359323, 359326));
+        Assert.Contains(419273u, Select(359321, 359326, 419273));
+        Assert.Contains(419273u, Select()); // no explicit depot list
+    }
+
+    [Fact]
     public void Selection_does_not_drop_base_or_owned_dlc_depots_across_packages()
     {
         // Base package has DepotIds=[], DLC package has DepotIds=[2347779]
@@ -723,8 +747,13 @@ public sealed class SteamResilienceTests
 
         store.ReplaceLicenses(baseAcc.Id, [new LicenseInfo(1, 0, 0, DateTimeOffset.UtcNow)]);
         store.ReplaceLicenses(dlcAcc.Id, [new LicenseInfo(2, 0, 0, DateTimeOffset.UtcNow)]);
-        store.SavePackages([new PackageInfo(1, 1, [730], []), new PackageInfo(2, 1, [2279721], [])]);
-        store.SaveApps([MakeApp(730, MakeDepot(2347770, []), MakeDepot(2347779, [], dlcAppId: 2279721))]);
+        store.SavePackages([new PackageInfo(1, 1, [730], []), new PackageInfo(2, 1, [2279721], [2347779, 901])]);
+        store.SaveApps([
+            MakeApp(730, MakeDepot(2347770, []), MakeDepot(2347779, [], dlcAppId: 2279721)),
+            MakeApp(2279721,
+                MakeDepot(901, [], fromApp: 900) with { SharedInstall = false },
+                MakeDepot(902, [], fromApp: 900) with { SharedInstall = false }) with { Type = "dlc", ParentId = 730 }
+        ]);
         library.Rebuild();
 
         var manifestCalls = new ConcurrentBag<(uint Depot, string Account, string Host)>();
@@ -763,7 +792,12 @@ public sealed class SteamResilienceTests
             var loader = new GameLoader(library, store, accounts, manifests, new CacheCheck(data.Db, clock), cdn, cache, new FakeQueue(), clock, NullLogger<GameLoader>.Instance);
 
             var (_, _, sel) = await loader.CheckAsync(730, default);
-            Assert.Equal(2, sel.Count);
+            Assert.Equal(3, sel.Count);
+            var linked = Assert.Single(sel, d => d.DepotId == 901);
+            Assert.Equal(900u, linked.AppId);
+            Assert.Equal(2279721u, linked.DlcAppId);
+            Assert.Contains((901u, "dlc", "good.example"), manifestCalls);
+            Assert.DoesNotContain(manifestCalls, c => c.Depot == 902 || (c.Depot == 901 && c.Account == "base"));
             // Depot 2347779 (DlcAppId 2279721) must have used dlcSession, NOT baseSession, and failed over from bad.example to good.example
             Assert.Contains((2347779u, "dlc", "good.example"), manifestCalls);
             Assert.Contains((2347770u, "base", "good.example"), manifestCalls);

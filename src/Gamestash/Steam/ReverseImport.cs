@@ -179,7 +179,7 @@ public sealed class ReverseImport : BackgroundService
         foreach (var d in selection)
         {
             if (!byDepot.TryGetValue(d.DepotId, out var wanted) || wanted.Count == 0) continue;
-            var session = _accounts.SessionFor(d.Shared ? appId : (d.DlcAppId ?? d.AppId)) ?? throw ApiException.Conflict("steam_offline");
+            var session = _accounts.SessionFor(d.DlcAppId ?? appId) ?? throw ApiException.Conflict("steam_offline");
             byte[] key;
             try
             {

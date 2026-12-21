@@ -84,7 +84,7 @@ public static class DepotSelector
 
         var baseFilterActive = licensed is not null && (licensedApps is not null
             ? licensedApps.Contains(app.AppId)
-            : app.Depots.Any(d => d.FromApp is null && d.DlcAppId is null && licensed.Contains(d.DepotId)));
+            : app.Depots.Any(d => !IsSharedInstall(d) && d.DlcAppId is null && licensed.Contains(d.DepotId)));
 
         var dlcFilterCache = new Dictionary<(uint DlcId, bool Separate), bool>();
         bool IsDlcFilterActive(uint dlcId, IReadOnlyList<DepotInfo> depots, bool separateApp)
@@ -93,19 +93,36 @@ public static class DepotSelector
             if (dlcFilterCache.TryGetValue((dlcId, separateApp), out var active)) return active;
             active = licensedApps is not null
                 ? licensedApps.Contains(dlcId)
-                : depots.Any(x => x.FromApp is null && (separateApp || x.DlcAppId == dlcId) && licensed.Contains(x.DepotId));
+                : depots.Any(x => !IsSharedInstall(x) && (separateApp || x.DlcAppId == dlcId) && licensed.Contains(x.DepotId));
             return dlcFilterCache[(dlcId, separateApp)] = active;
         }
 
         bool IsLicensed(DepotInfo d, IReadOnlyList<DepotInfo> depots)
         {
-            if (licensed is null || d.FromApp is not null) return true;
+            if (licensed is null || IsSharedInstall(d)) return true;
             if (d.DlcAppId is { } dlc)
             {
                 if (!IsDlcFilterActive(dlc, depots, false)) return true;
                 return licensed.Contains(d.DepotId) || d.DlcAppId == d.DepotId;
             }
             return !baseFilterActive || licensed.Contains(d.DepotId);
+        }
+
+        void AddDepot(uint appId, DepotInfo d, uint? dlcId)
+        {
+            // A game can pin its own version of another app's depot, even on a beta.
+            // The manifest request still uses the source app ID.
+            var source = d.FromApp ?? appId;
+            var shared = IsSharedInstall(d);
+            if (!shared && Manifest(d, s.Branch) is { } m)
+            {
+                result.Add(new SelectedDepot(source, d.DepotId, m, ManifestBranch(d, s.Branch), dlcId, false, d.Language));
+                return;
+            }
+            if (source == appId) return;
+            var other = lookup(source)?.Depots.FirstOrDefault(x => x.DepotId == d.DepotId);
+            if (other is not null && Manifest(other, "public") is { } fallback)
+                result.Add(new SelectedDepot(source, d.DepotId, fallback, "public", dlcId, shared, d.Language));
         }
 
         var osHas64 = OsWith64(app.Depots, s, wantedDlcs, d => IsLicensed(d, app.Depots), s.Branch);
@@ -115,16 +132,7 @@ public static class DepotSelector
             if (!Wanted(d, s, osHas64)) continue;
             if (d.DlcAppId is { } dlc && !wantedDlcs.Contains(dlc)) continue;
             if (!IsLicensed(d, app.Depots)) continue;
-            if (d.FromApp is { } from && from != app.AppId)
-            {
-                // Steamworks Common Redistributables & co: the manifest is in the other app's entry
-                var other = lookup(from)?.Depots.FirstOrDefault(x => x.DepotId == d.DepotId);
-                if (other is not null && Manifest(other, "public") is { } shared)
-                    result.Add(new SelectedDepot(from, d.DepotId, shared, "public", null, true, d.Language));
-                continue;
-            }
-            if (Manifest(d, s.Branch) is { } m)
-                result.Add(new SelectedDepot(app.AppId, d.DepotId, m, ManifestBranch(d, s.Branch), d.DlcAppId, false, d.Language));
+            AddDepot(app.AppId, d, d.DlcAppId);
         }
 
         // older games ship DLC in the DLC's own app
@@ -140,13 +148,15 @@ public static class DepotSelector
             var dlc64 = OsWith64(dlcApp.Depots, s, wantedDlcs, IsDlcAppDepotLicensed, s.Branch);
             foreach (var d in dlcApp.Depots)
             {
-                if (d.FromApp is not null || !Wanted(d, s, dlc64) || !IsDlcAppDepotLicensed(d) || result.Any(r => r.DepotId == d.DepotId)) continue;
-                if (Manifest(d, s.Branch) is { } m)
-                    result.Add(new SelectedDepot(dlcApp.AppId, d.DepotId, m, ManifestBranch(d, s.Branch), dlcApp.AppId, false, d.Language));
+                if (IsSharedInstall(d) || !Wanted(d, s, dlc64) || !IsDlcAppDepotLicensed(d) || result.Any(r => r.DepotId == d.DepotId)) continue;
+                AddDepot(dlcApp.AppId, d, dlcApp.AppId);
             }
         }
         return result;
     }
+
+    // Only shared installs (e.g. Steamworks redistributables) bypass the game's depot list.
+    private static bool IsSharedInstall(DepotInfo d) => d.FromApp is not null && d.SharedInstall;
 
     private static HashSet<string> OsWith64(IReadOnlyList<DepotInfo> depots, GameSettings s, IReadOnlySet<uint> wantedDlcs, Func<DepotInfo, bool> isLicensed, string branch)
     {
@@ -154,7 +164,7 @@ public static class DepotSelector
         foreach (var os in s.Os)
         {
             if (depots.Any(d =>
-                    d.FromApp is null
+                    !IsSharedInstall(d)
                     && d.Arch == "64"
                     && (d.Os.Count == 0 || d.Os.Contains(os, StringComparer.OrdinalIgnoreCase))
                     && (d.DlcAppId is not { } dlc || wantedDlcs.Contains(dlc))

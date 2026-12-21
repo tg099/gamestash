@@ -242,5 +242,5 @@ export const steamEn: Record<keyof typeof steamDe, string | ((v: V) => string)> 
 	'steam.gm.ignoredToast': (v: V) => `Ignoring ${v.game} in game mode`,
 	'steam.gm.unignoredToast': (v: V) => `${v.game} pauses downloads again`,
 	'steam.gm.ignoredAccountsHint': (v: V) => (v.n === 1 ? 'Automatic game mode is turned off for 1 Steam account.' : `Automatic game mode is turned off for ${v.n} Steam accounts.`),
-	'err.steam_manifest': 'Steam won’t provide the file list for one part of this game. The log has the details.',
+	'err.steam_manifest': 'Gamestash couldn’t fetch a file list for this game from Steam. Check the log for the depot ID and details.',
 };

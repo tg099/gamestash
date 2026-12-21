@@ -70,14 +70,22 @@ public sealed class SteamOldVersions(
         return result;
     }
 
-    /// <summary>Every depot Steam told us about, with the app that holds its manifests.</summary>
+    /// <summary>Depots whose source app can account for all current versions.</summary>
     internal static Dictionary<uint, (uint AppId, DepotInfo Depot)> DepotsOf(SteamLibrary.Snapshot snap)
     {
-        var map = new Dictionary<uint, (uint, DepotInfo)>();
+        var map = new Dictionary<uint, (uint AppId, DepotInfo Depot)>();
         foreach (var app in snap.Apps.Values.OrderBy(a => a.IsGame ? 0 : 1).ThenBy(a => a.AppId))
             foreach (var d in app.Depots)
                 if ((d.FromApp is null || d.FromApp == app.AppId) && d.Manifests.Values.Any(m => m.Gid != 0))
                     map.TryAdd(d.DepotId, (app.AppId, d));
+
+        // A game may still need a different build of the same depot. In that case the
+        // source app's manifests alone cannot tell us which chunks are safe to remove.
+        foreach (var app in snap.Apps.Values)
+            foreach (var d in app.Depots)
+                if (d.FromApp is not null && map.TryGetValue(d.DepotId, out var source)
+                    && d.Manifests.Any(m => m.Value.Gid != 0 && source.Depot.Manifests.GetValueOrDefault(m.Key)?.Gid != m.Value.Gid))
+                    map.Remove(d.DepotId);
         return map;
     }
 

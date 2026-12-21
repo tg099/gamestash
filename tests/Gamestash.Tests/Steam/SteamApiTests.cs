@@ -96,6 +96,39 @@ public sealed class SteamApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Load_respects_licenses_and_the_games_own_manifests_for_depots_from_other_apps()
+    {
+        _app.Steam.Packages[100] = [500];
+        _app.Steam.Apps[500] = SteamKit2.KeyValue.LoadFromString("""
+            "appinfo" {
+              "common" { "name" "Test" "type" "Game" }
+              "depots" {
+                "228990" { "depotfromapp" "228980" "sharedinstall" "1" }
+                "601" { "depotfromapp" "600" "manifests" { "public" { "gid" "61" } } }
+                "701" { "depotfromapp" "700" "manifests" { "public" { "gid" "71" } } }
+                "801" { "depotfromapp" "800" "manifests" { "public" { "gid" "81" } } }
+              }
+            }
+            """)!;
+        // App 600 lists a different manifest, 700 is unavailable, 801 isn't licensed.
+        _app.Steam.Apps[600] = KeyValueGame(600, "Source");
+        _app.Steam.Apps[800] = KeyValueGame(800, "Demo");
+        var (admin, _) = await Linked();
+        _app.Get<SteamStore>().SavePackages([new PackageInfo(100, 2, [500], [601, 701])]);
+        _app.Get<SteamLibrary>().Rebuild();
+
+        await (await admin.Post("/api/steam/games/500/load", new { follow = true })).Json();
+        Assert.Contains((600u, 601u, 61UL), _app.Steam.ManifestDownloads);
+        Assert.Contains((700u, 701u, 71UL), _app.Steam.ManifestDownloads);
+        Assert.DoesNotContain(_app.Steam.ManifestDownloads, m => m.Depot == 801);
+        var job = Assert.Single(_app.Queue.Jobs);
+        Assert.Equal(["228990", "601", "701"], job.Items.Select(i => i.Path.Split('/')[2]).Distinct().Order());
+        var tidy = SteamOldVersions.DepotsOf(_app.Get<SteamLibrary>().Current);
+        Assert.False(tidy.ContainsKey(601)); // source version 77 must not evict version 61
+        Assert.True(tidy.ContainsKey(228990));
+    }
+
+    [Fact]
     public async Task Link_an_account_see_the_library_and_load_a_game()
     {
         var (admin, token) = await Linked();

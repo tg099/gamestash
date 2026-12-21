@@ -12,7 +12,7 @@ public sealed record ManifestRef(ulong Gid, long Size, long Download);
 /// <param name="Arch">"32", "64" or null</param>
 /// <param name="Language">Steam language name ("german"); null = all languages</param>
 /// <param name="DlcAppId">only for owners of that DLC</param>
-/// <param name="FromApp">shared install: the manifest lives in that app (Steamworks Common Redistributables)</param>
+/// <param name="FromApp">Source app of a reused depot. The game can provide its own manifest ID.</param>
 public sealed record DepotInfo(
     uint DepotId,
     string? Name,

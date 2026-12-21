@@ -248,5 +248,5 @@ export const steamDe = {
 	'steam.gm.ignoredToast': (v: V) => `${v.game} wird im Spielmodus ignoriert`,
 	'steam.gm.unignoredToast': (v: V) => `${v.game} pausiert Downloads wieder`,
 	'steam.gm.ignoredAccountsHint': (v: V) => (v.n === 1 ? 'Bei 1 Steam-Konto ist der automatische Spielmodus ausgeschaltet.' : `Bei ${v.n} Steam-Konten ist der automatische Spielmodus ausgeschaltet.`),
-	'err.steam_manifest': 'Steam gibt die Dateiliste für einen Bestandteil dieses Spiels nicht heraus. Details stehen im Log.',
+	'err.steam_manifest': 'Gamestash konnte eine Dateiliste für dieses Spiel nicht von Steam abrufen. Die Depot-ID und weitere Details stehen im Log.',
 } satisfies Record<string, string | ((v: V) => string)>;

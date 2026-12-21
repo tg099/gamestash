@@ -151,8 +151,8 @@ public sealed class GameLoader(
     private Task<ManifestChunks> ManifestAsync(uint gameId, SelectedDepot d, CancellationToken ct) =>
         manifests.GetAsync(d.DepotId, d.Manifest.Gid, async inner =>
         {
-            var ownerApp = d.Shared ? gameId : (d.DlcAppId ?? d.AppId);
-            var sessions = accounts.SessionsFor(ownerApp);
+            // The license belongs to the game or DLC even when another app serves the depot.
+            var sessions = accounts.SessionsFor(d.DlcAppId ?? gameId);
             if (sessions.Count == 0) throw ApiException.Conflict("steam_offline");
 
             Exception? lastError = null;
@@ -193,7 +193,8 @@ public sealed class GameLoader(
             }
 
             if (lastError is not null)
-                log.LogWarning(lastError, "Manifest {Manifest} of depot {Depot} (app {App}) could not be fetched", d.Manifest.Gid, d.DepotId, d.AppId);
+                log.LogWarning(lastError, "Manifest {Manifest} of depot {Depot} (app {App}) could not be fetched for game {Game} on branch {Branch}",
+                    d.Manifest.Gid, d.DepotId, d.AppId, gameId, d.Branch);
             throw ApiException.Conflict("steam_manifest");
         }, ct);
 
