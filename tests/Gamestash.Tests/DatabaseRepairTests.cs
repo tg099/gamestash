@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Gamestash.Tests;
 
-public sealed class DatabaseRepairTests : IDisposable
+public sealed partial class DatabaseRepairTests : IDisposable
 {
     private readonly AppFactory _app = new();
     private readonly Db _db;

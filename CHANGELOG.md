@@ -3,6 +3,15 @@
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
 candidates (`-rc.N`) and every change on `main` are published with the `testing` image tag.
 
+## 0.3.5 (2026-12-21)
+
+### Fixed
+- Startup and `repair-db` can recover complete cache entries from detached SQLite pages when the
+  remaining indexes and slice metadata agree. After a failed repair in 0.3.3 or 0.3.4, Gamestash
+  retries once if it detects newly supported damage. It saves a snapshot and verifies the repair
+  on a separate copy. See [database repair](README.md#database-repair).
+- Prevented duplicate Steam downloads when a library check runs while a new purchase is being queued.
+
 ## 0.3.4 (2026-12-21)
 
 ### Fixed

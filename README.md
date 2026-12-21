@@ -278,16 +278,19 @@ before serving requests. A large database can take several minutes. Check the co
 If a running server reports database corruption, new client downloads bypass the cache. Stop the
 container, [back up the data folder](#backup) and start it again.
 
-**If 0.3.3 failed with `UNIQUE constraint failed: cache_objects.ident, cache_objects.uri`**, stop
-the container, back up `/data` and update to 0.3.4. Leave the failure marker in place. If Gamestash
-confirms duplicate keys in the table, it automatically tries the new repair once.
+**If repair failed in 0.3.3 or 0.3.4**, stop the container and back up `/data` before updating.
+Keep the existing `/data` and `/cache` mounts and leave `gamestash.db.repair-failed` in place.
+Gamestash retries once for newly supported damage. Version 0.3.4 added duplicate key repair.
+Starting with 0.3.5, Gamestash can also recover complete cache records from detached SQLite
+pages when the remaining indexes and slice metadata agree.
 
 Gamestash saves a private snapshot in `/data/gamestash-before-repair-*.db` and tests the repair
 on a separate copy. Allow space for both copies and SQLite working files. The snapshot **contains
 the original damage**. Keep it private. When multiple entries claim the same cache key, Gamestash
 removes all conflicting entries and their slice mappings from the active database. The files stay
-on disk. The affected downloads are fetched again on demand. The repair commits only if both the
-test copy and the original pass integrity and foreign key checks.
+on disk. The affected downloads are fetched again on demand. For detached pages Gamestash compacts
+the trial copy and verifies it before installing it in an exclusive SQLite transaction. It checks
+integrity and foreign keys again on the restored database. This cannot verify files on the cache disk.
 
 If repair fails or is interrupted, startup stops. Check disk health, space and permissions before
 retrying manually. In the Unraid terminal or Docker host shell, replace `gamestash` with the container
@@ -295,7 +298,7 @@ name and use the same image version you installed. The commands assume the stand
 
 ```sh
 docker stop gamestash
-docker run --rm --volumes-from gamestash ghcr.io/tg099/gamestash:0.3.4 repair-db
+docker run --rm --volumes-from gamestash "$(docker inspect --format '{{.Image}}' gamestash)" repair-db
 ```
 
 On success, run `docker start gamestash`. If damage persists, restore a known-good data backup while

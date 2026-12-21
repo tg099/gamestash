@@ -18,7 +18,7 @@ internal static class CacheKeyRepair
 
     internal sealed record Result(long Objects, long Slices);
 
-    public static Result Rebuild(SqliteConnection db, SqliteTransaction tx)
+    internal static void RequireSchema(SqliteConnection db, SqliteTransaction? tx = null)
     {
         // Only handle the known cache schema. A trigger, cascade or missing uniqueness constraint
         // could change unrelated data during the table reload.
@@ -39,6 +39,11 @@ internal static class CacheKeyRepair
                 )
                 """, transaction: tx))
             throw new InvalidDataException("Cannot safely rebuild cache keys with this schema.");
+    }
+
+    public static Result Rebuild(SqliteConnection db, SqliteTransaction tx)
+    {
+        RequireSchema(db, tx);
 
         // Neither the newest nor the largest duplicate is necessarily the right response. Never
         // combine slices across IDs, even when both objects have the same size or ETag.
