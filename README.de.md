@@ -91,8 +91,10 @@ Gamestash behält diesen Kern, mit derselben DNS-Einrichtung und demselben Cache
 - Übernahme eines vorhandenen LanCache-Caches ohne Kopie.
 
 **Drumherum**
-- Benachrichtigungen über ntfy, Discord und Telegram (fertige Downloads, Updates im Cache, voller Cache,
-  Anfragen, neue Gamestash-Versionen, Probleme).
+- Benachrichtigungen über ntfy, Gotify, Discord und Telegram (fertige Downloads, Updates im Cache, voller Cache,
+  Anfragen, abgeschlossene Importe, neue Gamestash-Versionen, Probleme). Lege in Gotify unter **Apps**
+  eine Anwendung an. Gib unter **Einstellungen → Benachrichtigungen** ihr Token und die Serveradresse
+  ohne `/message` ein.
 - Home Assistant über MQTT mit Auto-Discovery: Cache-Größe, Verkehr von heute, Geschwindigkeiten, laufende
   Downloads, verfügbares Update und ein Schalter für den Spielmodus.
 - DNS einrichten für Technitium, Pi-hole, AdGuard Home, dnsmasq, OpenWrt, Unbound (pfSense, OPNsense), BIND,

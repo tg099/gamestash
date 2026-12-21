@@ -23,11 +23,16 @@ public static class ExtrasFeature
         services.AddSingleton<INotifier>(sp => sp.GetRequiredService<Notifier>());
         services.AddHostedService(sp => sp.GetRequiredService<Notifier>());
         // no request logging: Telegram and Discord carry their secrets in the URL
-        services.AddHttpClient(Notifier.ClientName, (sp, c) =>
+        static void ConfigureNotifier(IServiceProvider sp, HttpClient c)
         {
             c.Timeout = TimeSpan.FromSeconds(20);
             c.DefaultRequestHeaders.UserAgent.ParseAdd($"Gamestash/{sp.GetRequiredService<GamestashConfig>().Version}");
-        }).RemoveAllLoggers();
+        }
+        services.AddHttpClient(Notifier.ClientName, ConfigureNotifier).RemoveAllLoggers();
+        // A redirect would forward X-Gotify-Key to the new host.
+        services.AddHttpClient(Notifier.GotifyClientName, ConfigureNotifier)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers();
 
         // Home Assistant over MQTT
         services.AddSingleton<IHaReadings, LiveReadings>();

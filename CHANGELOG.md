@@ -3,6 +3,17 @@
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
 candidates (`-rc.N`) and every change on `main` are published with the `testing` image tag.
 
+## 0.3.7 (2026-12-21)
+
+### Added
+- Gotify now supports all seven Gamestash notification types. In **Settings → Notifications**,
+  enable Gotify, enter your server address and app token, and send a test before saving.
+  Messages use priority 5. Existing notification settings stay unchanged.
+
+### Fixed
+- Testing a notification channel now ignores unfinished edits to other channels.
+- The delivery status shows the latest result even when two attempts finish in the same second.
+
 ## 0.3.6 (2026-12-21)
 
 ### Fixed

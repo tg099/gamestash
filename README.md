@@ -85,8 +85,9 @@ that core, compatible with the same DNS setup and the same cache layout, and bui
 - Zero-copy import of an existing LanCache cache.
 
 **Around it**
-- Notifications through ntfy, Discord and Telegram (finished downloads, cached updates, a full cache,
-  requests, new Gamestash versions, problems).
+- Notifications through ntfy, Gotify, Discord and Telegram (finished downloads, cached updates, a full cache,
+  requests, completed imports, new Gamestash versions, problems). For Gotify, create an app under
+  **Apps** and enter its token and your server address without `/message` in **Settings → Notifications**.
 - Home Assistant over MQTT with auto-discovery: cache size, today's traffic, speeds, active downloads,
   update available, and a game mode switch.
 - DNS setup for Technitium, Pi-hole, AdGuard Home, dnsmasq, OpenWrt, Unbound (pfSense, OPNsense), BIND,

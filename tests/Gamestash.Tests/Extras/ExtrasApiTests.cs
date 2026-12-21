@@ -1,5 +1,6 @@
 using System.Net;
 using Gamestash.Notify;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Gamestash.Tests.Extras;
@@ -50,6 +51,66 @@ public sealed class ExtrasApiTests : IDisposable
             channel = "ntfy",
             form = new { ntfy = new { enabled = false, server = "", topic = "home" } },
         })).Error(HttpStatusCode.BadRequest));
+    }
+
+    [Fact]
+    public async Task Gotify_can_be_tested_before_saving_and_reuses_the_masked_token()
+    {
+        var c = await Admin();
+        await using var receiver = await FakeCdn.StartAsync();
+        const string token = "A-test-token-1234";
+        var server = $"http://127.0.0.1:{receiver.Port}/push";
+        receiver.CustomHandler = async ctx =>
+        {
+            if (ctx.Request.Headers["X-Gotify-Key"] == token) await ctx.Response.WriteAsJsonAsync(new { id = 42, appid = 1 });
+            else ctx.Response.StatusCode = 401;
+            return true;
+        };
+        var test = new { channel = "gotify" };
+        Assert.Equal("extras_gotify_incomplete", await (await c.Post("/api/admin/notify/test", test)).Error(HttpStatusCode.BadRequest));
+        var draft = new { gotify = new { enabled = false, server = server + "/", token } };
+        var form = new { draft.gotify, discord = new { enabled = true, webhook = "still typing" } };
+        var sent = await (await c.Post("/api/admin/notify/test", new { test.channel, form })).Json();
+        Assert.True(sent.GetProperty("ok").GetBoolean());
+        var before = await (await c.GetAsync("/api/admin/notify")).Json();
+        Assert.Equal("", before.GetProperty("gotify").GetProperty("server").GetString());
+        Assert.Null(before.GetProperty("gotify").GetProperty("token").GetString());
+
+        var saved = await (await c.Put("/api/admin/notify", draft)).Json();
+        Assert.Equal(server, saved.GetProperty("gotify").GetProperty("server").GetString());
+        Assert.Equal("••••1234", saved.GetProperty("gotify").GetProperty("token").GetString());
+        await (await c.Put("/api/admin/notify", new { gotify = new { enabled = true } })).Json();
+        var again = await (await c.Post("/api/admin/notify/test", test)).Json();
+        Assert.True(again.GetProperty("ok").GetBoolean());
+        Assert.Equal(2, receiver.Requests["/push/message"]);
+        var get = await (await c.GetAsync("/api/admin/notify")).Json();
+        Assert.DoesNotContain(token, get.ToString());
+        Assert.Equal("••••1234", get.GetProperty("gotify").GetProperty("token").GetString());
+
+        var changed = new { gotify = new { enabled = true, server = server + "/other" } };
+        Assert.Equal("extras_gotify_server_changed", await (await c.Post("/api/admin/notify/test",
+            new { test.channel, form = changed })).Error(HttpStatusCode.BadRequest));
+        Assert.False(receiver.Requests.ContainsKey("/push/other/message"));
+
+        var cleared = await (await c.Put("/api/admin/notify", new { gotify = new { enabled = false, token = "" } })).Json();
+        Assert.Null(cleared.GetProperty("gotify").GetProperty("token").GetString());
+    }
+
+    [Fact]
+    public async Task Gotify_does_not_forward_the_app_token_on_redirect()
+    {
+        var c = await Admin();
+        await using var receiver = await FakeCdn.StartAsync();
+        receiver.CustomHandler = ctx =>
+        {
+            if (ctx.Request.Path == "/message") ctx.Response.Redirect("/other");
+            return Task.FromResult(true);
+        };
+        var form = new { gotify = new { enabled = true, server = $"http://127.0.0.1:{receiver.Port}", token = "A-secret" } };
+        var result = await (await c.Post("/api/admin/notify/test", new { channel = "gotify", form })).Json();
+        Assert.False(result.GetProperty("ok").GetBoolean());
+        Assert.Equal(302, result.GetProperty("status").GetInt32());
+        Assert.False(receiver.Requests.ContainsKey("/other"));
     }
 
     [Fact]

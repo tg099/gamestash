@@ -36,10 +36,11 @@ public static class NotifyEndpoints
         g.MapPost("/test", async (TestRequest req, Notifier n, CancellationToken ct) =>
         {
             if (!Channels.All.Contains(req.Channel)) throw ApiException.BadRequest("input_invalid");
-            var s = req.Form is null ? n.Current : NotifyForm.Apply(n.Current, Off(req.Form));
+            var s = req.Form is null ? n.Current : NotifyForm.Apply(n.Current, ForTest(req.Channel, req.Form));
             var on = s with
             {
                 Ntfy = s.Ntfy with { Enabled = true },
+                Gotify = s.Gotify with { Enabled = true },
                 Discord = s.Discord with { Enabled = true },
                 Telegram = s.Telegram with { Enabled = true },
             };
@@ -52,11 +53,11 @@ public static class NotifyEndpoints
 
     private static object LanguageView(ServerLanguage l) => new { l.Current, l.Default, l.Chosen };
 
-    // validation of "enabled without topic" is for saving; a test only needs the one channel complete
-    private static NotifyForm.In Off(NotifyForm.In f) => f with
-    {
-        Ntfy = f.Ntfy is null ? null : f.Ntfy with { Enabled = false },
-        Discord = f.Discord is null ? null : f.Discord with { Enabled = false },
-        Telegram = f.Telegram is null ? null : f.Telegram with { Enabled = false },
-    };
+    // A draft for another channel may still be incomplete or invalid.
+    private static NotifyForm.In ForTest(string channel, NotifyForm.In f) => new(
+        channel == Channels.Ntfy && f.Ntfy is { } n ? n with { Enabled = false } : null,
+        channel == Channels.Discord && f.Discord is { } d ? d with { Enabled = false } : null,
+        channel == Channels.Telegram && f.Telegram is { } t ? t with { Enabled = false } : null,
+        null,
+        channel == Channels.Gotify && f.Gotify is { } g ? g with { Enabled = false } : null);
 }

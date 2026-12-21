@@ -2,9 +2,10 @@
 // and the shapes the server sends.
 import { api } from '#lib/api.ts';
 
-export type ChannelStatus = { last_sent_at: number | null; last_error_at: number | null; last_error: string | null };
+export type ChannelStatus = { last_sent_at: number | null; last_error_at: number | null; last_error: string | null; last_attempt_failed: boolean };
 export type NotifyState = {
 	ntfy: { enabled: boolean; server: string; topic: string; token: string | null };
+	gotify: { enabled: boolean; server: string; token: string | null };
 	discord: { enabled: boolean; webhook: string | null };
 	telegram: { enabled: boolean; token: string | null; chat_id: string };
 	kinds: Record<string, boolean>;
@@ -120,7 +121,7 @@ export type Review = {
 
 /** the kinds in the order the sheet lists them */
 export const KINDS = ['update_cached', 'download_finished', 'game_requested', 'import_finished', 'cache_full', 'new_version', 'problem'] as const;
-export const CHANNEL_NAMES: Record<string, string> = { ntfy: 'ntfy', discord: 'Discord', telegram: 'Telegram' };
+export const CHANNEL_NAMES: Record<string, string> = { ntfy: 'ntfy', gotify: 'Gotify', discord: 'Discord', telegram: 'Telegram' };
 
 class Extras {
 	notifyOpen = $state(false);

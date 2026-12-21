@@ -10,10 +10,11 @@
 
 	let { active }: { active: boolean } = $props();
 
-	// Admin: where notices go (ntfy, Discord, Telegram, several at once) and which kinds.
+	// Admin: where notices go and which kinds.
 	let st = $state<NotifyState | null>(null);
 	let f = $state({
 		ntfy: { enabled: false, server: '', topic: '', token: '', cleared: false },
+		gotify: { enabled: false, server: '', token: '', cleared: false },
 		discord: { enabled: false, webhook: '', cleared: false },
 		telegram: { enabled: false, token: '', cleared: false, chat_id: '' },
 		kinds: {} as Record<string, boolean>
@@ -26,6 +27,7 @@
 		st = s;
 		f = {
 			ntfy: { enabled: s.ntfy.enabled, server: s.ntfy.server, topic: s.ntfy.topic, token: '', cleared: false },
+			gotify: { enabled: s.gotify.enabled, server: s.gotify.server, token: '', cleared: false },
 			discord: { enabled: s.discord.enabled, webhook: '', cleared: false },
 			telegram: { enabled: s.telegram.enabled, token: '', cleared: false, chat_id: s.telegram.chat_id },
 			kinds: { ...s.kinds }
@@ -59,6 +61,7 @@
 
 	const body = () => ({
 		ntfy: { enabled: f.ntfy.enabled, server: f.ntfy.server, topic: f.ntfy.topic, token: secretOut(f.ntfy.token, f.ntfy.cleared) },
+		gotify: { enabled: f.gotify.enabled, server: f.gotify.server, token: secretOut(f.gotify.token, f.gotify.cleared) },
 		discord: { enabled: f.discord.enabled, webhook: secretOut(f.discord.webhook, f.discord.cleared) },
 		telegram: { enabled: f.telegram.enabled, token: secretOut(f.telegram.token, f.telegram.cleared), chat_id: f.telegram.chat_id },
 		kinds: f.kinds
@@ -77,12 +80,17 @@
 		}
 	}
 
-	async function test(channel: string) {
+	function detailText(detail: string) {
+		return detail === 'extras_gotify_response' ? t('err.extras_gotify_response') : detail;
+	}
+
+	type Channel = Exclude<keyof ReturnType<typeof body>, 'kinds'>;
+	async function test(channel: Channel) {
 		testing = channel;
 		try {
-			const r = await post<{ ok: boolean; status: number; detail: string | null }>('/api/admin/notify/test', { channel, form: body() });
+			const r = await post<{ ok: boolean; status: number; detail: string | null }>('/api/admin/notify/test', { channel, form: { [channel]: body()[channel] } });
 			if (r.ok) ui.say(t('extras.n.testOk', { channel: CHANNEL_NAMES[channel] }), 'bell');
-			else ui.say(t('extras.n.testFail', { channel: CHANNEL_NAMES[channel], detail: r.detail ?? `HTTP ${r.status}` }), 'alert', 'fault');
+			else ui.say(t('extras.n.testFail', { channel: CHANNEL_NAMES[channel], detail: detailText(r.detail ?? `HTTP ${r.status}`) }), 'alert', 'fault');
 			st = await api<NotifyState>('/api/admin/notify');
 		} catch (e) {
 			ui.fail(e);
@@ -95,13 +103,13 @@
 	function statusLine(channel: string): { text: string; bad: boolean } | null {
 		const s = st?.status[channel];
 		if (!s) return null;
-		if (s.last_error_at && (!s.last_sent_at || s.last_error_at > s.last_sent_at))
-			return { text: t('extras.n.failed', { ago: ago(s.last_error_at), detail: s.last_error ?? '' }), bad: true };
+		if (s.last_attempt_failed && s.last_error_at)
+			return { text: t('extras.n.failed', { ago: ago(s.last_error_at), detail: detailText(s.last_error ?? '') }), bad: true };
 		return s.last_sent_at ? { text: t('extras.n.sent', { ago: ago(s.last_sent_at) }), bad: false } : null;
 	}
 </script>
 
-{#snippet testCell(channel: string)}
+{#snippet testCell(channel: Channel)}
 	<button class="cell" onclick={() => test(channel)} disabled={testing !== null}>
 		<span class="grow tintc">{testing === channel ? t('extras.n.testing') : t('extras.n.test')}</span>
 	</button>
@@ -137,6 +145,19 @@
 						{@render testCell('ntfy')}
 					{/if}
 					<div class="cell">
+						<span class="logo gotify" aria-hidden="true">G</span>
+						<span class="grow strong">Gotify</span>
+						<Switch bind:checked={f.gotify.enabled} label="Gotify" />
+					</div>
+					{#if f.gotify.enabled}
+						<label class="cell">
+							<span class="lbl">{t('extras.n.server')}</span>
+							<input class="in" bind:value={f.gotify.server} placeholder="https://gotify.example.com" inputmode="url" autocomplete="off" spellcheck="false" autocapitalize="off" />
+						</label>
+						<SecretCell label={t('extras.n.appToken')} mask={st.gotify.token} bind:value={f.gotify.token} bind:cleared={f.gotify.cleared} />
+						{@render testCell('gotify')}
+					{/if}
+					<div class="cell">
 						<span class="logo discord" aria-hidden="true">D</span>
 						<span class="grow strong">Discord</span>
 						<Switch bind:checked={f.discord.enabled} label="Discord" />
@@ -160,6 +181,7 @@
 					{/if}
 				</div>
 				{#if f.ntfy.enabled}{@render foot('ntfy', 'extras.n.ntfyFoot')}{/if}
+				{#if f.gotify.enabled}{@render foot('gotify', 'extras.n.gotifyFoot')}{/if}
 				{#if f.discord.enabled}{@render foot('discord', 'extras.n.discordFoot')}{/if}
 				{#if f.telegram.enabled}{@render foot('telegram', 'extras.n.telegramFoot')}{/if}
 			</div>
@@ -225,6 +247,9 @@
 	}
 	.ntfy {
 		background: #338574;
+	}
+	.gotify {
+		background: #1565c0;
 	}
 	.discord {
 		background: #5865f2;

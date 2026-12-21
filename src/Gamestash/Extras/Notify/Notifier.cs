@@ -10,13 +10,14 @@ using Gamestash.Texts;
 namespace Gamestash.Extras.Notify;
 
 /// <summary>
-/// Sends notices to ntfy, Discord and Telegram. Callers hand a notice over and return at once: it goes
+/// Sends notices to ntfy, Gotify, Discord and Telegram. Callers hand a notice over and return at once: it goes
 /// through the <see cref="NoticeGate"/> (no spam), into a small queue, and a background loop delivers it
 /// to every switched-on channel, retrying when a service is briefly unreachable. Nothing here throws back.
 /// </summary>
 public sealed class Notifier : BackgroundService, INotifier
 {
     public const string ClientName = "extras.notify";
+    internal const string GotifyClientName = "extras.notify.gotify";
     private const string CooldownKey = "extras.notify.cooldown";
 
     /// <summary>Waits between attempts; a 429 answer's Retry-After wins when it is longer.</summary>
@@ -36,7 +37,7 @@ public sealed class Notifier : BackgroundService, INotifier
 
     internal static readonly TimeSpan MaxRetryAfter = TimeSpan.FromMinutes(10);
 
-    public sealed record ChannelStatus(long? LastSentAt, long? LastErrorAt, string? LastError);
+    public sealed record ChannelStatus(long? LastSentAt, long? LastErrorAt, string? LastError, bool LastAttemptFailed);
 
     public Notifier(Settings settings, IHttpClientFactory http, TimeProvider time, ILogger<Notifier> log, ServerLanguage? language = null)
     {
@@ -163,6 +164,10 @@ public sealed class Notifier : BackgroundService, INotifier
             var wait = RetryDelays[attempt];
             if (r.RetryAfter is { } ra && ra > wait) wait = ra < MaxRetryAfter ? ra : MaxRetryAfter;
             await Task.Delay(wait, _time, ct);
+            // Don't retry with a disabled channel or a superseded Gotify token.
+            var current = _current;
+            if (!current.Wants(n.Kind) || !current.ActiveChannels().Contains(channel)
+                || (channel == Channels.Gotify && current.Gotify != s.Gotify)) return;
         }
     }
 
@@ -177,18 +182,22 @@ public sealed class Notifier : BackgroundService, INotifier
             using var req = NoticeMessages.Build(channel, s, n);
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(15));
-            using var res = await _http.CreateClient(ClientName).SendAsync(req, cts.Token);
+            var client = _http.CreateClient(channel == Channels.Gotify ? GotifyClientName : ClientName);
+            using var res = await client.SendAsync(req, cts.Token);
             if (res.IsSuccessStatusCode)
             {
-                result = new SendResult(true, (int)res.StatusCode, null, false, null);
+                result = channel == Channels.Gotify && !NoticeMessages.GotifyAccepted(await res.Content.ReadAsStringAsync(cts.Token))
+                    ? new SendResult(false, (int)res.StatusCode, "extras_gotify_response", false, null)
+                    : new SendResult(true, (int)res.StatusCode, null, false, null);
             }
             else
             {
                 var body = await res.Content.ReadAsStringAsync(cts.Token);
+                var reason = NoticeMessages.Reason(body, channel == Channels.Gotify ? s.Gotify.Token : null);
                 var code = (int)res.StatusCode;
                 var retry = res.StatusCode == HttpStatusCode.TooManyRequests || code >= 500;
                 var after = ParseRetryAfter(res, body);
-                result = new SendResult(false, code, $"HTTP {code}{(NoticeMessages.Reason(body) is { } why ? ": " + why : "")}", retry, after);
+                result = new SendResult(false, code, $"HTTP {code}{(reason is null ? "" : ": " + reason)}", retry, after);
             }
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or OperationCanceledException or InvalidOperationException)
@@ -198,9 +207,11 @@ public sealed class Notifier : BackgroundService, INotifier
             result = new SendResult(false, 0, e is TaskCanceledException or OperationCanceledException ? "timeout" : e.Message, true, null);
         }
         var now = _time.GetUtcNow().ToUnixTimeSeconds();
-        _status.AddOrUpdate(channel,
-            _ => result.Ok ? new ChannelStatus(now, null, null) : new ChannelStatus(null, now, result.Detail),
-            (_, old) => result.Ok ? old with { LastSentAt = now } : old with { LastErrorAt = now, LastError = result.Detail });
+        // Two attempts can finish in the same second. Keep their order explicit for the UI.
+        ChannelStatus Updated(ChannelStatus? old) => result.Ok
+            ? new(now, old?.LastErrorAt, old?.LastError, false)
+            : new(old?.LastSentAt, now, result.Detail, true);
+        _status.AddOrUpdate(channel, _ => Updated(null), (_, old) => Updated(old));
         return result;
     }
 

@@ -254,7 +254,7 @@ namespace Gamestash.Users
 
 namespace Gamestash.Notify
 {
-    /// <summary>Kinds of events people can be told about (ntfy, Discord, Telegram …).</summary>
+    /// <summary>Kinds of events people can be told about (ntfy, Gotify, Discord, Telegram …).</summary>
     public enum NoticeKind { UpdateCached, DownloadFinished, CacheFull, NewVersion, GameRequested, ImportFinished, Problem }
 
     /// <summary>Tells people about events. Owned by Extras; fire and forget, never throws.</summary>

@@ -19,6 +19,7 @@ public static class NoticeMessages
     public static HttpRequestMessage Build(string channel, NotifySettings s, Notice n) => channel switch
     {
         Channels.Ntfy => Ntfy(s.Ntfy, n),
+        Channels.Gotify => Gotify(s.Gotify, n),
         Channels.Discord => Discord(s.Discord, n),
         Channels.Telegram => Telegram(s.Telegram, n),
         _ => throw new ArgumentOutOfRangeException(nameof(channel), channel, null),
@@ -41,6 +42,12 @@ public static class NoticeMessages
         if (c.Token is { Length: > 0 } token) req.Headers.Authorization = new("Bearer", token);
         return req;
     }
+
+    public static HttpRequestMessage Gotify(GotifyChannel c, Notice n) => new(HttpMethod.Post, c.Server.TrimEnd('/') + "/message")
+    {
+        Headers = { { "X-Gotify-Key", c.Token } },
+        Content = JsonContent.Create(new { title = n.Title, message = n.Message, priority = 5 }, options: Json),
+    };
 
     public static HttpRequestMessage Discord(DiscordChannel c, Notice n) => new(HttpMethod.Post, c.Webhook)
     {
@@ -128,22 +135,39 @@ public static class NoticeMessages
         return sb.ToString();
     }
 
-    /// <summary>A short reason from an error response: Telegram says "description", Discord "message", ntfy "error".</summary>
-    public static string? Reason(string body)
+    // Reverse proxies can return a login page with HTTP 200. Gotify returns the created message.
+    public static bool GotifyAccepted(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number
+                && id.TryGetUInt64(out var value) && value > 0;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Redact reflected credentials after JSON decoding and before shortening the error.</summary>
+    public static string? Reason(string body, string? secret = null)
     {
         if (string.IsNullOrWhiteSpace(body)) return null;
+        string Short(string text) => Cut(string.IsNullOrEmpty(secret) ? text : text.Replace(secret, "••••", StringComparison.Ordinal), 200);
         try
         {
             using var doc = JsonDocument.Parse(body);
             if (doc.RootElement.ValueKind == JsonValueKind.Object)
-                foreach (var name in new[] { "description", "message", "error" })
+                foreach (var name in new[] { "errorDescription", "description", "message", "error" })
                     if (doc.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String)
-                        return Cut(v.GetString()!, 200);
+                        return Short(v.GetString()!);
         }
         catch (JsonException)
         {
             // not JSON: plain text below
         }
-        return Cut(body.Trim(), 200);
+        return Short(body.Trim());
     }
 }

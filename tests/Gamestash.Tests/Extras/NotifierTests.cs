@@ -72,6 +72,22 @@ public sealed class NoticeMessageTests
     }
 
     [Fact]
+    public async Task Gotify_posts_json_under_the_server_path_with_the_token_only_in_a_header()
+    {
+        using var req = NoticeMessages.Gotify(new GotifyChannel(true, "https://example.org/push/", "A-secret"), N);
+        Assert.Equal(HttpMethod.Post, req.Method);
+        Assert.Equal("https://example.org/push/message", req.RequestUri!.ToString());
+        Assert.Equal("A-secret", Assert.Single(req.Headers.GetValues("X-Gotify-Key")));
+        Assert.Equal("application/json", req.Content!.Headers.ContentType!.MediaType);
+        var body = await req.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("A-secret", body);
+        using var json = JsonDocument.Parse(body);
+        Assert.Equal(N.Title, json.RootElement.GetProperty("title").GetString());
+        Assert.Equal(N.Message, json.RootElement.GetProperty("message").GetString());
+        Assert.Equal(5, json.RootElement.GetProperty("priority").GetInt32());
+    }
+
+    [Fact]
     public async Task Discord_sends_an_embed_without_mentions()
     {
         using var req = NoticeMessages.Discord(new DiscordChannel(true, "https://discord.com/api/webhooks/1/abc"), N);
@@ -163,6 +179,37 @@ public sealed class NotifySettingsTests
     }
 
     [Fact]
+    public void Settings_saved_before_gotify_keep_their_channels_and_filters()
+    {
+        using var data = new TempData();
+        data.Settings.Set(NotifySettings.Key, new
+        {
+            ntfy = new NtfyChannel(true, "https://ntfy.example.org", "home"),
+            discord = new DiscordChannel(),
+            telegram = new TelegramChannel(),
+            off = new[] { NoticeKind.Problem },
+        });
+        var s = data.Settings.Get<NotifySettings>(NotifySettings.Key)!;
+        Assert.False(s.Gotify.Enabled);
+        Assert.Equal([Channels.Ntfy], s.ActiveChannels());
+        Assert.False(s.Wants(NoticeKind.Problem));
+    }
+
+    [Theory]
+    [InlineData("", "secret", "extras_gotify_server")]
+    [InlineData("ftp://example.org", "secret", "extras_gotify_server")]
+    [InlineData("https://user:pass@example.org", "secret", "extras_gotify_server")]
+    [InlineData("https://example.org/message?token=secret", "secret", "extras_gotify_server")]
+    [InlineData("https://example.org/#path", "secret", "extras_gotify_server")]
+    [InlineData("https://example.org", " ", "extras_gotify_token")]
+    [InlineData("https://example.org", "bad\r\nheader", "extras_gotify_token")]
+    public void Gotify_needs_a_server_address_and_an_app_token(string server, string token, string code)
+    {
+        var form = new NotifyForm.In(null, null, null, null, new NotifyForm.GotifyIn(true, server, token));
+        Assert.Equal(code, Assert.Throws<ApiException>(() => NotifyForm.Apply(NotifySettings.Default, form)).Code);
+    }
+
+    [Fact]
     public void Form_is_applied_and_checked()
     {
         var s = NotifyForm.Apply(NotifySettings.Default, new NotifyForm.In(
@@ -203,7 +250,7 @@ public sealed class NotifierQueueTests : IDisposable
         new NtfyChannel(true, "https://ntfy.example.org", "home"),
         new DiscordChannel(true, "https://discord.com/api/webhooks/1/abc"),
         new TelegramChannel(true, "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ", "42"),
-        []);
+        []) { Gotify = new GotifyChannel(true, "https://gotify.example.org", "A-secret") };
 
     private Notifier Make(FakeHttp http, NotifySettings? s = null)
     {
@@ -215,29 +262,96 @@ public sealed class NotifierQueueTests : IDisposable
     [Fact]
     public async Task Every_channel_gets_the_notice_in_the_background()
     {
-        var http = new FakeHttp((_, _) => FakeHttp.Ok());
+        var http = new FakeHttp((_, _) => FakeHttp.Ok("""{"id":42,"appid":1}"""));
         using var n = Make(http);
         await n.StartAsync(default);
         n.Notify(NoticeKind.DownloadFinished, "Fertig", "Cyberpunk 2077 ist im Cache");
-        await Wait.Until(() => http.Requests.Count == 3 && n.Pending == 0);
-        Assert.Equal(["api.telegram.org", "discord.com", "ntfy.example.org"], http.Requests.Select(r => r.Uri.Host).Order());
+        await Wait.Until(() => http.Requests.Count == Channels.All.Length && n.Pending == 0);
+        Assert.Equal(["api.telegram.org", "discord.com", "gotify.example.org", "ntfy.example.org"], http.Requests.Select(r => r.Uri.Host).Order());
         Assert.All(http.Requests, r => Assert.Contains("Cyberpunk 2077", r.Body));
         Assert.NotNull(n.Status[Channels.Ntfy].LastSentAt);
+        Assert.NotNull(n.Status[Channels.Gotify].LastSentAt);
         await n.StopAsync(default);
     }
 
     [Fact]
     public async Task Repeats_and_switched_off_kinds_never_reach_the_queue()
     {
-        var http = new FakeHttp((_, _) => FakeHttp.Ok());
+        var http = new FakeHttp((_, _) => FakeHttp.Ok("""{"id":42,"appid":1}"""));
         using var n = Make(http, AllChannels with { Off = [NoticeKind.ImportFinished] });
         await n.StartAsync(default);
         n.Notify(NoticeKind.ImportFinished, "Import", "fertig");
         for (var i = 0; i < 50; i++) n.Notify(NoticeKind.CacheFull, "Voll", $"{i} GB gelöscht");
-        await Wait.Until(() => http.Requests.Count == 3 && n.Pending == 0);
+        await Wait.Until(() => http.Requests.Count == Channels.All.Length && n.Pending == 0);
         await Task.Delay(50);
-        Assert.Equal(3, http.Requests.Count);
+        Assert.Equal(Channels.All.Length, http.Requests.Count);
         Assert.Equal(49, n.Suppressed);
+        await n.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task Gotify_delivers_all_kinds_after_a_restart_and_retries_a_transient_error()
+    {
+        var kinds = Enum.GetValues<NoticeKind>();
+        var attempts = 0;
+        var http = new FakeHttp((_, _) => ++attempts == 1
+            ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            : FakeHttp.Ok("""{"id":42,"appid":1}"""));
+        _data.Settings.Set(NotifySettings.Key, NotifySettings.Default with { Gotify = AllChannels.Gotify });
+        using var n = new Notifier(_data.Settings, http, _time, NullLogger<Notifier>.Instance) { RetryDelays = [TimeSpan.Zero] };
+        await n.StartAsync(default);
+        foreach (var kind in kinds) n.Notify(kind, kind.ToString(), "Nachricht");
+        await Wait.Until(() => n.Pending == 0);
+        await n.StopAsync(default);
+
+        Assert.Equal(kinds.Length + 1, http.Requests.Count);
+        Assert.Equal(http.Requests.First().Body, http.Requests.ElementAt(1).Body);
+        Assert.All(http.Requests, r => Assert.Equal("https://gotify.example.org/message", r.Uri.AbsoluteUri));
+        Assert.Equal(kinds.Select(k => k.ToString()), http.Requests.Skip(1).Select(r =>
+        {
+            using var json = JsonDocument.Parse(r.Body);
+            return json.RootElement.GetProperty("title").GetString();
+        }));
+        Assert.False(n.Status[Channels.Gotify].LastAttemptFailed);
+    }
+
+    [Fact]
+    public async Task Gotify_requires_a_message_receipt_and_reports_the_latest_attempt_even_in_the_same_second()
+    {
+        var response = """{"id":42,"appid":1}""";
+        using var n = Make(new FakeHttp((_, _) => FakeHttp.Ok(response)));
+        Task<Notifier.SendResult> Send() => n.SendAsync(Channels.Gotify, AllChannels, new Notice(NoticeKind.Problem, "T", "M"), default);
+        Assert.True((await Send()).Ok);
+        foreach (var invalid in new[] { "<html>Login</html>", "{}", """{"id":null}""", """{"id":0}""", "" })
+        {
+            response = invalid;
+            var result = await Send();
+            Assert.False(result.Ok);
+            Assert.False(result.Retry);
+            Assert.Equal("extras_gotify_response", result.Detail);
+            Assert.True(n.Status[Channels.Gotify].LastAttemptFailed);
+        }
+        response = """{"id":43,"appid":1}""";
+        Assert.True((await Send()).Ok);
+        Assert.False(n.Status[Channels.Gotify].LastAttemptFailed);
+    }
+
+    [Fact]
+    public async Task Gotify_does_not_retry_with_a_replaced_token()
+    {
+        var settings = NotifySettings.Default with { Gotify = AllChannels.Gotify };
+        Action rotate = null!;
+        var http = new FakeHttp((_, _) =>
+        {
+            rotate();
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+        });
+        using var n = Make(http, settings);
+        rotate = () => n.Save(settings with { Gotify = settings.Gotify with { Token = "A-new" } });
+        await n.StartAsync(default);
+        n.Notify(NoticeKind.Problem, "T", "M");
+        await Wait.Until(() => n.Pending == 0);
+        Assert.Single(http.Requests);
         await n.StopAsync(default);
     }
 
@@ -251,6 +365,7 @@ public sealed class NotifierQueueTests : IDisposable
             "ntfy.example.org" => Interlocked.Increment(ref ntfyCalls) <= 2 ? new HttpResponseMessage(HttpStatusCode.BadGateway) : FakeHttp.Ok(),
             // a deleted Discord webhook: retrying doesn't help
             "discord.com" => new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("""{"message":"Unknown Webhook"}""") },
+            "gotify.example.org" => new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("""{"error":"Unauthorized","errorDescription":"invalid token A\u002dsecret"}""") },
             _ => new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Headers = { RetryAfter = new(TimeSpan.FromMilliseconds(1)) } },
         });
         using var n = Make(http);
@@ -259,6 +374,8 @@ public sealed class NotifierQueueTests : IDisposable
         await Wait.Until(() => n.Pending == 0);
         Assert.Equal(3, http.Requests.Count(r => r.Uri.Host == "ntfy.example.org"));
         Assert.Single(http.Requests, r => r.Uri.Host == "discord.com");
+        Assert.Single(http.Requests, r => r.Uri.Host == "gotify.example.org");
+        Assert.Equal("HTTP 401: invalid token ••••", n.Status[Channels.Gotify].LastError);
         Assert.Equal(4, http.Requests.Count(r => r.Uri.Host == "api.telegram.org"));
         Assert.Equal("HTTP 404: Unknown Webhook", n.Status[Channels.Discord].LastError);
         Assert.NotNull(n.Status[Channels.Ntfy].LastSentAt);
@@ -329,7 +446,7 @@ public sealed class NotifierQueueTests : IDisposable
                     Content = new StringContent("""{"parameters":{"retry_after":30}}"""),
                 };
             }
-            return FakeHttp.Ok();
+            return FakeHttp.Ok("""{"id":42,"appid":1}""");
         });
         using var n = Make(http);
         await n.StartAsync(default);
@@ -338,6 +455,7 @@ public sealed class NotifierQueueTests : IDisposable
 
         await Wait.Until(() =>
             http.Requests.Count(r => r.Uri.Host == "ntfy.example.org") == 2 &&
+            http.Requests.Count(r => r.Uri.Host == "gotify.example.org") == 2 &&
             http.Requests.Count(r => r.Uri.Host == "discord.com") == 2 &&
             http.Requests.Count(r => r.Uri.Host == "api.telegram.org") == 1);
 
