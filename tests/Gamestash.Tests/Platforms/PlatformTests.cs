@@ -296,19 +296,22 @@ public sealed class PlatformTests : IAsyncLifetime
         // Immediately after enqueue, Loaded must NOT be set yet
         Assert.Null(store.Game("wargaming", "game1")!.Loaded);
 
-        var finished = await _app.WaitFor(jobId, j => !JobStates.Open(j.State));
+        // The engine commits the job state before notifying the watcher. Wait for both.
+        var watcher = _app.Service<PlatformWatcher>();
+        var finished = await _app.WaitFor(jobId, j => !JobStates.Open(j.State) && watcher.HasPendingRetry("wargaming", "game1"));
         Assert.True(finished.ItemsFailed > 0 || finished.State == JobStates.Failed);
         // Because ItemsFailed > 0 / Failed, Loaded must still be null and backoff retry must be scheduled
         Assert.Null(store.Game("wargaming", "game1")!.Loaded);
-        Assert.True(_app.Service<PlatformWatcher>().HasPendingRetry("wargaming", "game1"));
+        Assert.True(watcher.HasPendingRetry("wargaming", "game1"));
 
         // Now fix the file and load again: once Done with ItemsFailed == 0, Loaded IS set
         _platform.Files = [new(FakePlatform.Host, "/file/2000", 2000)];
         var okLoad = await (await _admin.Post("/api/platforms/wargaming/games/game1/load", new { follow = true })).Json();
-        var okJob = await _app.WaitFor(okLoad.GetProperty("job").GetInt64(), j => j.State == JobStates.Done);
+        var okJob = await _app.WaitFor(okLoad.GetProperty("job").GetInt64(),
+            j => j.State == JobStates.Done && !watcher.HasPendingRetry("wargaming", "game1"));
         Assert.Equal(0, okJob.ItemsFailed);
         Assert.Equal("v1", store.Game("wargaming", "game1")!.Loaded);
-        Assert.False(_app.Service<PlatformWatcher>().HasPendingRetry("wargaming", "game1"));
+        Assert.False(watcher.HasPendingRetry("wargaming", "game1"));
     }
 
     [Fact]
