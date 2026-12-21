@@ -3,6 +3,18 @@
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
 candidates (`-rc.N`) and every change on `main` are published with the `testing` image tag.
 
+## 0.3.6 (2026-12-21)
+
+### Fixed
+- Gamestash retries session checks after temporary connection or server errors and keeps you on
+  the page you requested. These errors could previously send you back to the login screen.
+- Steam downloads now respect package licenses for depots from other apps. This prevents an
+  unlicensed extra, such as the Elite Dangerous VR demo, from blocking the whole download.
+- Gamestash uses the manifest version specified by the game and the account that owns the game
+  or DLC. Cache cleanup skips depots when games require different versions of the same files.
+- If a Steam manifest request fails, the log now includes the game ID and branch alongside the
+  depot and manifest IDs.
+
 ## 0.3.5 (2026-12-21)
 
 ### Fixed
