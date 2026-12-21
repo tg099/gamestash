@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Gamestash.Data;
 
-/// <summary>Offline index repair. Never migrate, replace the database, or change table rows.</summary>
+/// <summary>Offline repair. Test the same operation on a separate snapshot before committing any changes.</summary>
 internal static class DatabaseRepair
 {
     public static int Run(string[] args, string dataDir, TextWriter output, TextWriter error)
@@ -41,11 +41,19 @@ internal static class DatabaseRepair
         // A clean marker is consumed before migrations. Older releases, crashes and detected
         // corruption leave no marker, so the next start does a full check.
         var clean = path + ".clean";
+        if (!File.Exists(path))
+        {
+            if (File.Exists(clean) || File.Exists(path + ".repair-failed") || File.Exists(path + "-wal") || File.Exists(path + "-shm"))
+                throw new InvalidDataException("gamestash.db is missing but database side files exist. Check the data mount and restore a complete backup.");
+            return;
+        }
+        if (new FileInfo(path).Length == 0)
+            throw new InvalidDataException("gamestash.db is empty. Check the data mount and restore a complete backup.");
         var skip = File.Exists(clean) && !File.Exists(path + ".repair-failed")
             && File.GetLastWriteTimeUtc(clean) >= File.GetLastWriteTimeUtc(path)
             && File.GetLastWriteTimeUtc(clean) >= File.GetLastWriteTimeUtc(path + "-wal");
         File.Delete(clean);
-        if (!File.Exists(path) || skip) return;
+        if (skip) return;
         output.WriteLine("Checking the Gamestash database before startup. Large caches can take a while.");
         Check(path, output, automatic: true);
     }
@@ -84,18 +92,14 @@ internal static class DatabaseRepair
             return;
         }
 
-        // Record the attempt BEFORE allocating a backup. Even a crash or a full disk must not
-        // lead to another snapshot on every container restart. Manual retries remain possible.
-        if (File.Exists(failed))
-        {
-            if (automatic)
-                throw new InvalidDataException("Previous repair failed or was interrupted. Automatic retry blocked.");
-        }
-        else CreatePrivateFile(failed);
-        output.WriteLine("Database damage detected. Testing index repair on a separate copy.");
+        var retryDuplicates = BeginAttempt(failed, automatic, reader);
+        output.WriteLine(retryDuplicates
+            ? "Duplicate cache keys found after a previous failed repair. Testing recovery on a separate copy."
+            : "Database damage detected. Testing repair on a separate copy.");
         var backup = Path.Combine(Path.GetDirectoryName(path)!, $"gamestash-before-repair-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.db");
         var partial = backup + ".partial";
         var trial = backup + ".trial";
+        CacheKeyRepair.Result? expected;
         try
         {
             CreatePrivateFile(partial);
@@ -105,16 +109,17 @@ internal static class DatabaseRepair
                 reader.BackupDatabase(snapshot);
             }
 
-            // Never experiment on the backup. Prove a plain REINDEX is sufficient on a disposable
-            // copy first, including when corruption makes integrity_check itself throw.
+            // Never experiment on the backup. Even when integrity_check itself throws, test all
+            // operations on a disposable copy before touching the original.
             File.Copy(partial, trial);
             using var copy = Open(trial, SqliteOpenMode.ReadWrite);
             if (copy.ExecuteScalar<long>("PRAGMA page_count") != reader.ExecuteScalar<long>("PRAGMA page_count") || Healthy(copy))
                 throw new InvalidDataException("Could not verify the snapshot.");
             File.Move(partial, backup);
             output.WriteLine($"Pre-repair snapshot (contains the original damage): {backup}");
+            var duplicates = retryDuplicates || CacheKeyRepair.HasDuplicates(copy);
             using var test = copy.BeginTransaction();
-            Rebuild(copy, test);
+            expected = Rebuild(copy, test, duplicates);
             test.Commit();
         }
         finally
@@ -123,10 +128,35 @@ internal static class DatabaseRepair
             File.Delete(partial);
         }
 
-        Rebuild(db, tx);
+        var actual = Rebuild(db, tx, expected is not null);
+        if (actual != expected)
+            throw new InvalidDataException("Repair results differed from the verified copy.");
         tx.Commit();
         File.Delete(failed);
+        if (actual is not null)
+            output.WriteLine($"Removed {actual.Objects} conflicting objects and {actual.Slices} slice mappings from the active cache. Files were left on disk. Affected URLs will be downloaded again on demand.");
         output.WriteLine("Indexes rebuilt. Integrity and foreign key checks passed.");
+    }
+
+    private static bool BeginAttempt(string path, bool automatic, SqliteConnection reader)
+    {
+        // 0.3.3 left an empty marker on failure. Allow one upgrade retry only when a table scan
+        // proves this is the newly supported case. Manual retries are always explicit.
+        var marker = new FileInfo(path);
+        var retry = automatic && marker.Exists && marker.Length == 0 && CacheKeyRepair.HasDuplicates(reader);
+        if (automatic && marker.Exists && !retry)
+            throw new InvalidDataException("Previous repair failed or was interrupted. Automatic retry blocked.");
+
+        // Record this attempt before allocating a snapshot, including on an upgrade or manual retry.
+        // A killed process or full disk must not cause another backup on every restart.
+        if (!marker.Exists) CreatePrivateFile(path);
+        using var attempt = File.Open(path, FileMode.Append, FileAccess.Write, FileShare.None);
+        if (attempt.Length == 0)
+        {
+            attempt.Write("cache-keys-v1"u8);
+            attempt.Flush(flushToDisk: true);
+        }
+        return retry;
     }
 
     private static void CreatePrivateFile(string path)
@@ -140,7 +170,9 @@ internal static class DatabaseRepair
     {
         var db = new SqliteConnection(new SqliteConnectionStringBuilder
         {
-            DataSource = path, Mode = mode, Pooling = false, ForeignKeys = true, DefaultTimeout = 5
+            // Private, unpooled repair connections only. A cache reload must not cascade to
+            // cache_slices. Rebuild explicitly checks all foreign keys before BOTH commits.
+            DataSource = path, Mode = mode, Pooling = false, ForeignKeys = false, DefaultTimeout = 5
         }.ToString());
         db.Open();
         return db;
@@ -159,10 +191,23 @@ internal static class DatabaseRepair
         }
     }
 
-    private static void Rebuild(SqliteConnection db, SqliteTransaction tx)
+    private static CacheKeyRepair.Result? Rebuild(SqliteConnection db, SqliteTransaction tx, bool duplicates)
     {
+        var result = duplicates ? CacheKeyRepair.Rebuild(db, tx) : null;
         db.Execute("REINDEX", transaction: tx, commandType: System.Data.CommandType.Text);
-        if (!Healthy(db, tx))
-            throw new InvalidDataException("Rebuilding indexes alone cannot fix this database.");
+        if (result is not null)
+        {
+            // Invalidate saved game completeness checks, just like a normal cache eviction.
+            db.Execute("""
+                INSERT INTO settings(key, value) VALUES (@key, unixepoch())
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """, new { key = Proxy.CacheStore.RemovedKey }, tx);
+        }
+        if (db.Query<string>("PRAGMA integrity_check", transaction: tx).AsList() is not ["ok"])
+            throw new InvalidDataException("Database integrity checks still fail after repair.");
+        var broken = db.QueryFirstOrDefault<string>("PRAGMA foreign_key_check", transaction: tx);
+        if (broken is not null)
+            throw new InvalidDataException($"A foreign key in {broken} is still broken after repair.");
+        return result;
     }
 }

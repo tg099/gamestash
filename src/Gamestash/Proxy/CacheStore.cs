@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Dapper;
 using Gamestash.Data;
 using Gamestash.Notify;
+using Microsoft.Data.Sqlite;
 
 namespace Gamestash.Proxy;
 
@@ -198,11 +199,19 @@ public sealed class CacheStore : BackgroundService
     /// writable), as long as nothing was stored since; null while storing works. Meanwhile PCs download
     /// past the cache (see <see cref="SliceFetcher"/>).
     /// </summary>
-    public string? WriteProblem => _writeProblem;
+    public string? WriteProblem => DatabaseCorrupt ? "SQLite database corruption detected" : _writeProblem;
+
+    internal bool DatabaseCorrupt => _db.Corrupt;
+
+    internal void CheckForCorruption(Exception error)
+    {
+        if (error is SqliteException e && Db.IsCorruption(e)) _db.ReportCorruption(e, _log);
+    }
 
     /// <summary>A download could not be stored.</summary>
     public void WriteFailed(Exception e)
     {
+        CheckForCorruption(e);
         _writeProblem = e.Message;
         var now = Now;
         // said once in a while, not for every slice; of several downloads failing at the same moment, one says it
@@ -225,7 +234,7 @@ public sealed class CacheStore : BackgroundService
     /// <summary>A download was stored: storing works (again).</summary>
     public void WriteWorked()
     {
-        if (_writeProblem is null) return;
+        if (_writeProblem is null || DatabaseCorrupt) return;
         _writeProblem = null;
         _log.LogInformation("The cache stores downloads again");
     }
@@ -623,6 +632,7 @@ public sealed class CacheStore : BackgroundService
         var tick = 0;
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
+            if (DatabaseCorrupt) continue;
             try
             {
                 FlushTouched();
@@ -632,6 +642,7 @@ public sealed class CacheStore : BackgroundService
             catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
                 // the disk away for a moment, the database busy: the next round tries again
+                CheckForCorruption(e);
                 _log.LogWarning(e, "Cache maintenance failed");
             }
         }
@@ -640,12 +651,14 @@ public sealed class CacheStore : BackgroundService
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
+        if (DatabaseCorrupt) return;
         try
         {
             FlushTouched();
         }
         catch (Exception e)
         {
+            CheckForCorruption(e);
             _log.LogWarning(e, "Could not flush access times on shutdown");
         }
     }

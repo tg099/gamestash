@@ -47,8 +47,9 @@ public sealed class HealthProbe(GamestashConfig config, Db db, TimeProvider time
             c.ExecuteScalar<long>("SELECT COUNT(*) FROM schema_migrations");
             return "ok";
         }
-        catch (Microsoft.Data.Sqlite.SqliteException)
+        catch (Microsoft.Data.Sqlite.SqliteException e)
         {
+            store?.CheckForCorruption(e);
             return "error";
         }
     }

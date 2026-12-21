@@ -282,27 +282,32 @@ Index und Platte wieder in Einklang.
 
 ## Datenbankreparatur
 
-Nach einem unsauberen Stopp, einem erkannten Datenbankschaden oder dem ersten Update von 0.3.2 prüft
-Gamestash die Datenbank vor dem Start. Bei großen Caches kann das mehrere Minuten dauern. Den Fortschritt
-siehst du im Containerprotokoll. Erscheint im laufenden Betrieb eine Datenbankwarnung, stoppe den
-Container, [sichere den Datenordner](#sicherung) und starte ihn wieder.
+Nach einem unsauberen Stopp, einem erkannten Datenbankschaden oder dem Update von 0.3.2 prüft
+Gamestash die Datenbank vor dem Start. Bei großen Datenbanken kann das mehrere Minuten dauern.
+Den Fortschritt siehst du im Containerprotokoll. Meldet der laufende Server einen Datenbankschaden,
+lädt er neue Client-Anfragen am Cache vorbei. Stoppe den Container, [sichere den Datenordner](#sicherung)
+und starte ihn wieder.
 
-Erkennt die Prüfung einen Schaden, legt Gamestash unter `/data/gamestash-before-repair-*.db` eine
-Sicherung an und testet den Neuaufbau der SQLite-Indizes an einer separaten Kopie. Plane Platz für
-zwei Datenbankkopien und temporäre SQLite-Dateien ein. Die Sicherung **enthält den ursprünglichen
-Schaden**. Bewahre sie wie den übrigen Datenordner geschützt auf. Erst wenn Kopie und Original die
-Integritäts- und Fremdschlüsselprüfungen bestehen, übernimmt Gamestash die Änderung. Die Cache-Dateien
-bleiben unberührt.
+**Falls 0.3.3 mit `UNIQUE constraint failed: cache_objects.ident, cache_objects.uri` abgebrochen ist**,
+stoppe den Container, sichere `/data` und aktualisiere auf 0.3.4. Lass die Datei `gamestash.db.repair-failed`
+liegen. Findet Gamestash doppelte Cache-Schlüssel in der Tabelle, versucht es die neue Reparatur
+einmal automatisch.
 
-Scheitert die Reparatur oder wird sie unterbrochen, bricht der Start ab. Gamestash prüft beim nächsten
-Start erneut, wiederholt die Reparatur aber nicht automatisch. Prüfe Datenträger, freien Platz und
-Schreibrechte. Sobald die Ursache behoben ist, kannst du die Reparatur bei gestopptem Server manuell
-wiederholen. Ersetze bei den Standardpfaden in Docker `gamestash` durch deinen Containernamen und
-verwende die installierte Image-Version.
+Gamestash legt unter `/data/gamestash-before-repair-*.db` eine Sicherung an und testet die Reparatur
+an einer separaten Kopie. Plane Platz für beide Kopien und temporäre SQLite-Dateien ein. Die Sicherung
+**enthält den ursprünglichen Schaden**. Bewahre sie geschützt auf. Haben mehrere Einträge denselben
+Cache-Schlüssel, entfernt Gamestash alle betroffenen Einträge und deren Dateizuordnungen aus der aktiven
+Datenbank. Die Dateien bleiben auf der Platte. Gamestash lädt die betroffenen Inhalte bei Bedarf neu.
+Erst wenn Kopie und Original die Integritäts- und Fremdschlüsselprüfungen bestehen, übernimmt es die Änderung.
+
+Scheitert die Reparatur oder wird sie unterbrochen, bricht der Start ab. Prüfe Datenträger, freien Platz
+und Schreibrechte vor einem manuellen Versuch. Ersetze im Unraid-Terminal oder auf dem Docker-Host
+`gamestash` durch deinen Containernamen und verwende die installierte Image-Version. Die Befehle setzen
+den Standardpfad `/data` voraus.
 
 ```sh
 docker stop gamestash
-docker run --rm --volumes-from gamestash ghcr.io/tg099/gamestash:0.3.3 repair-db
+docker run --rm --volumes-from gamestash ghcr.io/tg099/gamestash:0.3.4 repair-db
 ```
 
 Starte den Container nach erfolgreicher Reparatur mit `docker start gamestash`. Bleibt der Schaden

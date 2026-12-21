@@ -174,7 +174,7 @@ try
 }
 catch (Exception e) when (DatabaseRepair.IsFailure(e))
 {
-    app.Logger.LogCritical(e, "Database startup failed. Check free space and permissions. Stop Gamestash, back up the data folder and run repair-db. If damage persists, restore a known-good backup.");
+    app.Logger.LogCritical(e, "Database startup failed. Stop Gamestash and back up the data folder. Check free space and permissions before retrying with repair-db. See https://github.com/tg099/gamestash#database-repair");
     Environment.ExitCode = 1;
     return;
 }

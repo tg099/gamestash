@@ -78,7 +78,7 @@ public sealed class Tidy : BackgroundService
         {
             try
             {
-                if (Due(started)) Start(null);
+                if (!_db.Corrupt && Due(started)) Start(null);
             }
             catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {

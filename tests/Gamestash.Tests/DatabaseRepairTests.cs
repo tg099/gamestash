@@ -1,6 +1,9 @@
 using System.Net;
+using System.Text;
 using Dapper;
 using Gamestash.Data;
+using Gamestash.Proxy;
+using Gamestash.Tests.Manage;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -242,6 +245,249 @@ public sealed class DatabaseRepairTests : IDisposable
     [InlineData(778, false)] // write error
     public void Reports_corruption_separately_from_operational_failures(int code, bool corrupt) =>
         Assert.Equal(corrupt, Db.IsCorruption(new SqliteException("test", code)));
+
+    // Simulate table/index disagreement without weakening the schema. Touch just the table leaf,
+    // leaving the UNIQUE index convinced that these requests have distinct paths.
+    private void OverwriteLeaf(string table, string from, string to)
+    {
+        var oldBytes = Encoding.UTF8.GetBytes(from);
+        var newBytes = Encoding.UTF8.GetBytes(to);
+        Assert.Equal(oldBytes.Length, newBytes.Length);
+        int pageSize;
+        long offset;
+        using (var c = Open())
+        {
+            pageSize = c.ExecuteScalar<int>("PRAGMA page_size");
+            offset = (c.ExecuteScalar<long>("SELECT rootpage FROM sqlite_schema WHERE name=@table", new { table }) - 1) * pageSize;
+        }
+        using var f = File.Open(_db.Path, FileMode.Open, FileAccess.ReadWrite);
+        var page = new byte[pageSize];
+        f.Position = offset;
+        f.ReadExactly(page);
+        Assert.Equal(13, page[0]);
+        var at = page.AsSpan().IndexOf(oldBytes);
+        Assert.True(at >= 0);
+        f.Position = offset + at;
+        f.Write(newBytes);
+    }
+
+    private void SeedConflicts()
+    {
+        _db.Migrate();
+        _db.ClosePool();
+        using (var c = Open())
+        {
+            c.Execute("""
+                INSERT INTO cache_objects (id,ident,uri,service,host,total,stored_bytes,slice_count,created_at,last_access,grp,etag)
+                VALUES (1,'blizzard','/file/1024','blizzard','cdn',1024,1024,1,1,1,'g','old'),
+                       (2,'blizzard','/file/2048','blizzard','cdn',2048,2048,1,1,2,'g','new'),
+                       (3,'steam','/file/1024','steam','steam',4,4,1,1,3,'depot','keep'),
+                       (4,'blizzard','/File/1024','blizzard','cdn',5,5,1,1,4,'g','case'),
+                       (5,'blizzard','/file/4096','blizzard','cdn',4096,0,0,1,5,'g',NULL);
+                INSERT INTO cache_slices(object_id,idx,size,file,data_offset)
+                VALUES (1,0,1024,NULL,0),(2,0,2048,NULL,0),(3,0,4,'imported',123),(4,0,5,NULL,0);
+                INSERT INTO settings VALUES ('unrelated','42'),('cache.removed_at','1');
+                INSERT INTO traffic_daily VALUES('2026-01-01','steam',1234,5678);
+                """);
+        }
+        OverwriteLeaf("cache_objects", "/file/2048", "/file/1024");
+        OverwriteLeaf("cache_objects", "/file/4096", "/file/1024");
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void Recovers_conflicting_keys_both_before_and_after_a_failed_033_attempt(bool legacy, bool mixed)
+    {
+        SeedConflicts();
+        if (mixed)
+        {
+            Damage("cache_objects_service");
+            Damage("cache_objects_group");
+        }
+        using (var c = Open())
+        {
+            var error = Assert.Throws<SqliteException>(() => c.Execute("REINDEX", commandType: System.Data.CommandType.Text));
+            Assert.Equal(19, error.SqliteErrorCode);
+            Assert.Contains("cache_objects.ident, cache_objects.uri", error.Message);
+        }
+        var failed = _db.Path + ".repair-failed";
+        if (legacy) File.WriteAllText(failed, "");
+        DatabaseRepair.BeforeStartup(_db.Path, _output);
+        Assert.False(File.Exists(failed));
+        Assert.Contains("3 conflicting objects and 2 slice mappings", _output.ToString());
+        using (var snapshot = Open(Assert.Single(Backups())))
+        {
+            Assert.True(CacheKeyRepair.HasDuplicates(snapshot));
+            Assert.Equal(4, snapshot.ExecuteScalar<int>("SELECT COUNT(*) FROM cache_slices"));
+        }
+        Assert.Equal("ok", ReadIntegrity());
+        using (var db = Open())
+        {
+            Assert.Empty(db.Query("PRAGMA foreign_key_check"));
+            Assert.Equal(new long[] { 3, 4 }, db.Query<long>("SELECT id FROM cache_objects ORDER BY id"));
+            Assert.Equal(("steam", "/file/1024", "keep", "depot"), db.QuerySingle<(string, string, string, string)>(
+                "SELECT ident,uri,etag,grp FROM cache_objects WHERE id=3"));
+            Assert.Equal("/File/1024", db.QuerySingle<string>("SELECT uri FROM cache_objects WHERE id=4"));
+            Assert.Equal(("imported", 123L), db.QuerySingle<(string, long)>("SELECT file,data_offset FROM cache_slices WHERE object_id=3"));
+            Assert.Equal(2, db.ExecuteScalar<int>("SELECT COUNT(*) FROM cache_slices"));
+            Assert.Equal("42", db.QuerySingle<string>("SELECT value FROM settings WHERE key='unrelated'"));
+            Assert.Equal(1234, db.QuerySingle<int>("SELECT hit_bytes FROM traffic_daily"));
+            Assert.True(db.QuerySingle<long>("SELECT CAST(value AS INTEGER) FROM settings WHERE key='cache.removed_at'") > 1);
+            Assert.Equal(5, db.QuerySingle<long>("SELECT seq FROM sqlite_sequence WHERE name='cache_objects'"));
+        }
+        DatabaseRepair.BeforeStartup(_db.Path, _output);
+        Assert.Single(Backups());
+    }
+
+    [Fact]
+    public async Task Repaired_cache_misses_once_then_serves_fresh_bytes_without_overwriting_old_files()
+    {
+        SeedConflicts();
+        var data = Directory.CreateDirectory(Path.Combine(_app.DataDir, "data")).FullName;
+        File.Copy(_db.Path, Path.Combine(data, "gamestash.db"));
+        File.WriteAllText(Path.Combine(data, "gamestash.db.repair-failed"), "");
+        var oldDir = Directory.CreateDirectory(Path.Combine(_app.DataDir, "cache", "blizzard", "01", "00"));
+        var oldFile = Path.Combine(oldDir.FullName, "1.0");
+        File.WriteAllBytes(oldFile, new byte[1024]);
+
+        await using var cdn = await FakeCdn.StartAsync();
+        using var server = new ManageApp(cdn.Port, _app.DataDir);
+        using var client = await server.Admin();
+        var store = server.Service<CacheStore>();
+        Assert.Null(store.Find("blizzard", "/file/1024"));
+        Assert.Equal(9, store.UsedBytes);
+        Assert.Equal(5, store.OwnUsedBytes);
+        Assert.True(store.RemovedAt > 1);
+        await (await client.GetAsync("/api/health")).Json();
+        await (await client.GetAsync("/api/cache/summary")).Json();
+        await (await client.GetAsync("/api/manage/storage")).Json();
+
+        Assert.Equal(1024, await server.Get("level3.blizzard.com", "/file/1024"));
+        Assert.Equal(1024, await server.Get("level3.blizzard.com", "/file/1024"));
+        Assert.Equal(1, cdn.Requests["/file/1024"]);
+        Assert.True(store.Find("blizzard", "/file/1024")!.Id > 5);
+        Assert.Equal(FakeCdn.Content(0, 1024), server.Service<CacheFiles>().TryCached("blizzard", "/file/1024", 1024));
+        Assert.Equal(new byte[1024], File.ReadAllBytes(oldFile));
+    }
+
+    [Fact]
+    public void Repair_command_handles_wal_changes_and_all_objects_conflicting()
+    {
+        SeedConflicts();
+        using var writer = Open();
+        writer.Execute("""
+            DELETE FROM cache_objects WHERE id IN (3,4);
+            DELETE FROM cache_slices WHERE object_id IN (3,4);
+            INSERT INTO settings VALUES ('last_write','from-wal');
+            UPDATE sqlite_sequence SET seq=200 WHERE name='cache_objects';
+            """);
+        Assert.True(Repair() == 0, _output.ToString());
+        Assert.Empty(writer.Query("SELECT * FROM cache_objects"));
+        Assert.Empty(writer.Query("SELECT * FROM cache_slices"));
+        Assert.Equal(200, writer.QuerySingle<long>("SELECT seq FROM sqlite_sequence WHERE name='cache_objects'"));
+        using var before = Open(Assert.Single(Backups()));
+        Assert.True(CacheKeyRepair.HasDuplicates(before));
+        Assert.Equal("from-wal", before.ExecuteScalar<string>("SELECT value FROM settings WHERE key='last_write'"));
+        Assert.Equal("from-wal", writer.ExecuteScalar<string>("SELECT value FROM settings WHERE key='last_write'"));
+    }
+
+    [Fact]
+    public void Failing_trial_leaves_original_unchanged_and_never_retries_an_old_marker_twice()
+    {
+        SeedConflicts();
+        using (var db = Open())
+            db.Execute("PRAGMA foreign_keys=OFF; INSERT INTO sessions VALUES('test',999,1,1,2)");
+        File.WriteAllText(_db.Path + ".repair-failed", "");
+        var before = File.ReadAllBytes(_db.Path);
+        var first = Assert.Throws<InvalidDataException>(() => DatabaseRepair.BeforeStartup(_db.Path, _output));
+        Assert.Contains("foreign key in sessions", first.Message);
+        Assert.NotEmpty(File.ReadAllBytes(_db.Path + ".repair-failed"));
+        var next = Assert.Throws<InvalidDataException>(() => DatabaseRepair.BeforeStartup(_db.Path, _output));
+        Assert.Contains("retry blocked", next.Message);
+        Assert.Single(Backups());
+        Assert.Equal(before, File.ReadAllBytes(_db.Path));
+        using var original = Open();
+        Assert.True(CacheKeyRepair.HasDuplicates(original));
+        Assert.Equal(999, original.QuerySingle<long>("SELECT user_id FROM sessions"));
+    }
+
+    [Fact]
+    public void A_second_unique_violation_outside_the_cache_is_never_resolved_by_dropping_data()
+    {
+        SeedConflicts();
+        using (var c = Open())
+            c.Execute("INSERT INTO settings VALUES ('configA','1'),('configB','2')");
+        OverwriteLeaf("settings", "configB", "configA");
+        var before = File.ReadAllBytes(_db.Path);
+        Assert.Equal(1, Repair());
+        Assert.Equal(before, File.ReadAllBytes(_db.Path));
+        Assert.Contains("settings.key", _output.ToString());
+        using var db = Open();
+        Assert.Equal(2, db.ExecuteScalar<int>("SELECT COUNT(*) FROM settings NOT INDEXED WHERE key='configA'"));
+        Assert.True(CacheKeyRepair.HasDuplicates(db));
+    }
+
+    [Theory]
+    [InlineData("-wal")]
+    [InlineData("-shm")]
+    [InlineData(".clean")]
+    [InlineData(".repair-failed")]
+    public void Missing_database_with_side_files_cannot_silently_restart_setup(string suffix)
+    {
+        File.WriteAllText(_db.Path + suffix, "");
+        Assert.Throws<InvalidDataException>(() => DatabaseRepair.BeforeStartup(_db.Path, _output));
+        Assert.True(File.Exists(_db.Path + suffix));
+        Assert.False(File.Exists(_db.Path));
+    }
+
+    [Fact]
+    public async Task A_runtime_database_error_bypasses_cached_bytes_and_stays_unhealthy_until_restart()
+    {
+        await using var cdn = await FakeCdn.StartAsync();
+        using var server = new ProxyApp(cdn.Port);
+        var store = server.Service<CacheStore>();
+        const string host = "level3.blizzard.com";
+        const string path = "/file/1024";
+        await server.Get(host, path);
+        var meta = store.Find("blizzard", path)!;
+        Assert.Single(cdn.Requests);
+        using var client = server.CreateClient();
+        await (await client.GetAsync("/api/health")).Json();
+        store.WriteFailed(new SqliteException("malformed", 11));
+        store.WriteWorked();
+        Assert.True(server.Service<Db>().Corrupt);
+        Assert.Equal(503, (await server.Get(host, "/lancache-heartbeat")).Status);
+        await (await client.GetAsync("/api/health")).Json(HttpStatusCode.ServiceUnavailable);
+        var req = new UpstreamRequest(new ObjectKey("blizzard", path, "blizzard", host), path, []);
+        Assert.IsType<UnstorableSlice>(await server.Service<SliceFetcher>().GetAsync(req, meta, 0));
+        Assert.Equal(FakeCdn.Content(0, 1024), (await server.Get(host, path)).Body);
+        Assert.Equal(2, cdn.Requests[path]);
+    }
+
+    [Fact]
+    public void A_clean_marker_cannot_hide_a_truncated_database()
+    {
+        File.WriteAllBytes(_db.Path, []);
+        File.WriteAllText(_db.Path + ".clean", "");
+        Assert.Throws<InvalidDataException>(() => DatabaseRepair.BeforeStartup(_db.Path, _output));
+        Assert.Empty(File.ReadAllBytes(_db.Path));
+        Assert.Empty(Backups());
+    }
+
+    [Fact]
+    public void Unexpected_cache_triggers_prevent_reloading_the_table()
+    {
+        SeedConflicts();
+        using (var c = Open())
+            c.Execute("CREATE TRIGGER unexpected AFTER DELETE ON cache_objects BEGIN DELETE FROM settings; END");
+        var before = File.ReadAllBytes(_db.Path);
+        Assert.Equal(1, Repair());
+        Assert.Contains("schema", _output.ToString());
+        Assert.Equal(before, File.ReadAllBytes(_db.Path));
+    }
 
     private string ReadIntegrity()
     {

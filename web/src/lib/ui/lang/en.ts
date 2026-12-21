@@ -231,7 +231,7 @@ export const en: Record<keyof typeof de, string | ((v: V) => string)> = {
 
 	// errors (codes from the server and the app)
 	'err.database_corrupt': 'Gamestash detected database corruption.',
-	'storage.repair': 'Stop Gamestash and back up the data folder. Gamestash will try to repair damaged indexes automatically on the next start. Check the log for the result.',
+	'storage.repair': 'Stop Gamestash and back up the data folder. Gamestash will attempt repair on the next start. Files with duplicate cache keys will be downloaded again on demand. Check the log for the result.',
 	'storage.guide': 'Database repair instructions',
 	'storage.contact': 'Contact your Gamestash administrator.',
 	'storage.loadFailed': 'Some storage information could not be loaded.',

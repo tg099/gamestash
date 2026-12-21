@@ -103,23 +103,23 @@ public sealed partial class CacheProxy(
         var key = new ObjectKey(ident, uri, service, host);
 
         using var scope = traffic.Begin(client, service, host, uri);
-        if (!isRead || NeverCache().IsMatch(uri) || fetcher.KnownUncacheable(key))
+        if (store.DatabaseCorrupt || !isRead || NeverCache().IsMatch(uri) || fetcher.KnownUncacheable(key))
         {
             await passthrough.ForwardAsync(ctx, host, rawTarget, scope.Miss, port);
             return;
         }
 
-        // a file Gamestash put together itself that this PC asks for again right away: the PC didn't
-        // take it. It is dropped and comes from the internet like any miss.
-        if (guard.Refetch(key, client) && store.Find(key.Ident, key.Uri) is { } doubted)
-        {
-            log.LogWarning("{Client} asked again for {Uri}, which was rebuilt from a PC's files: loading it from the internet", client, uri);
-            store.Delete([doubted.Id]);
-        }
-
-        var upstream = new UpstreamRequest(key, rawTarget, ForwardHeaders(req), port);
         try
         {
+            // a file Gamestash put together itself that this PC asks for again right away: the PC didn't
+            // take it. It is dropped and comes from the internet like any miss.
+            if (guard.Refetch(key, client) && store.Find(key.Ident, key.Uri) is { } doubted)
+            {
+                log.LogWarning("{Client} asked again for {Uri}, which was rebuilt from a PC's files: loading it from the internet", client, uri);
+                store.Delete([doubted.Id]);
+            }
+
+            var upstream = new UpstreamRequest(key, rawTarget, ForwardHeaders(req), port);
             await ServeAsync(ctx, key, upstream, scope);
         }
         catch (Exception e) when (e is OperationCanceledException or IOException && ctx.RequestAborted.IsCancellationRequested)
@@ -128,6 +128,7 @@ public sealed partial class CacheProxy(
         }
         catch (Exception e)
         {
+            store.CheckForCorruption(e);
             // the cache itself in trouble (index, disk): the PC still gets its file, past the cache
             if (Environment.TickCount64 - Interlocked.Read(ref _warnedAt) > 60_000)
             {

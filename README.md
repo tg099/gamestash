@@ -273,29 +273,33 @@ back in line.
 
 ## Database repair
 
-After an unclean shutdown, a detected SQLite error indicating corruption or the first update from
-0.3.2, Gamestash checks the database before serving requests. This can take several minutes for a large
-cache. Check the container log for progress. If you see a database warning while Gamestash is running,
-stop the container, [back up the data folder](#backup) and start it again.
+After an unclean shutdown, detected corruption or an upgrade from 0.3.2, Gamestash checks SQLite
+before serving requests. A large database can take several minutes. Check the container log for progress.
+If a running server reports database corruption, new client downloads bypass the cache. Stop the
+container, [back up the data folder](#backup) and start it again.
 
-If the check finds damage, Gamestash saves a private snapshot in
-`/data/gamestash-before-repair-*.db` and tests rebuilding SQLite indexes on a separate copy. Allow
-space for two database copies and SQLite working files. The snapshot **contains the original damage**.
-Keep it private along with the rest of the data folder. Gamestash commits the index rebuild only if
-both the copy and the original pass integrity and foreign key checks. It leaves cache files alone.
+**If 0.3.3 failed with `UNIQUE constraint failed: cache_objects.ident, cache_objects.uri`**, stop
+the container, back up `/data` and update to 0.3.4. Leave the failure marker in place. If Gamestash
+confirms duplicate keys in the table, it automatically tries the new repair once.
 
-If the repair fails or is interrupted, startup stops. Gamestash will check again but will not keep
-attempting repairs. Check disk health, space and permissions. After fixing the cause, you can retry
-manually with the server stopped. For the standard Docker paths, replace `gamestash` with your container
-name and use the same image version you installed.
+Gamestash saves a private snapshot in `/data/gamestash-before-repair-*.db` and tests the repair
+on a separate copy. Allow space for both copies and SQLite working files. The snapshot **contains
+the original damage**. Keep it private. When multiple entries claim the same cache key, Gamestash
+removes all conflicting entries and their slice mappings from the active database. The files stay
+on disk. The affected downloads are fetched again on demand. The repair commits only if both the
+test copy and the original pass integrity and foreign key checks.
+
+If repair fails or is interrupted, startup stops. Check disk health, space and permissions before
+retrying manually. In the Unraid terminal or Docker host shell, replace `gamestash` with the container
+name and use the same image version you installed. The commands assume the standard `/data` mount.
 
 ```sh
 docker stop gamestash
-docker run --rm --volumes-from gamestash ghcr.io/tg099/gamestash:0.3.3 repair-db
+docker run --rm --volumes-from gamestash ghcr.io/tg099/gamestash:0.3.4 repair-db
 ```
 
-On success, run `docker start gamestash`. If the damage persists, restore a known-good data backup
-while the container is stopped. Keep the database and its WAL files from the same backup together.
+On success, run `docker start gamestash`. If damage persists, restore a known-good data backup while
+the container is stopped. Keep the database and WAL files from the same backup together.
 The storage page's cache integrity check cannot repair SQLite tables.
 
 ## Monitoring

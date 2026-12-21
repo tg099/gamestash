@@ -110,19 +110,7 @@ jobs:
       - name: Smoke test
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          docker run -d --name smoke -p 8080:8080 gamestash:smoke
-          for i in $(seq 1 30); do
-            if body=$(curl -fsS http://127.0.0.1:8080/api/health 2>/dev/null); then break; fi
-            sleep 2
-          done
-          docker logs smoke
-          echo "health: ${body:-<no answer>}"
-          [ -n "$body" ] || { echo "::error::Container did not become healthy"; exit 1; }
-          got=$(echo "$body" | jq -r .version)
-          [ "$got" = "$VERSION" ] || { echo "::error::Image reports version '$got', expected '$VERSION'"; exit 1; }
-          curl -fsS http://127.0.0.1:8080/ | grep -qi "<html" || { echo "::error::Web UI is not served"; exit 1; }
-          docker rm -f smoke
+        run: bash tests/smoke.sh
 
       - name: Vulnerability scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0

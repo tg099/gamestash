@@ -3,6 +3,17 @@
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
 candidates (`-rc.N`) and every change on `main` are published with the `testing` image tag.
 
+## 0.3.4 (2026-12-21)
+
+### Fixed
+- Fixed startup when duplicate cache keys prevented SQLite from rebuilding the unique index (#6).
+  After a failed 0.3.3 repair, Gamestash retries once if it confirms duplicates. It saves a snapshot,
+  tests recovery on a copy and excludes conflicting entries from the active cache. Affected files
+  are downloaded again on demand. See [database repair](README.md#database-repair).
+- Client downloads now bypass the cache when the running server detects SQLite corruption.
+  Startup refuses to create a fresh database if the original is missing and side files remain.
+- The release smoke test now checks recovery from duplicate keys and the offline `repair-db` command.
+
 ## 0.3.3 (2026-12-20)
 
 ### Fixed

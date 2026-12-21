@@ -172,6 +172,7 @@ public sealed class SliceFetcher(CacheStore store, Traffic traffic, IHttpClientF
     /// </summary>
     public Task<SliceResult> GetAsync(UpstreamRequest req, ObjectMeta? meta, long idx, IByteThrottle? throttle = null)
     {
+        if (store.DatabaseCorrupt) return Task.FromResult<SliceResult>(new UnstorableSlice(store.WriteProblem!));
         if (meta is not null && store.FindSlice(meta.Id, idx, ident: req.Key.Ident, uri: req.Key.Uri) is { } loc)
             return Task.FromResult<SliceResult>(new StoredSlice(meta.Id, loc, meta.Total, FromCache: true));
 

@@ -229,7 +229,7 @@ export const de = {
 
 	// errors (codes from the server and the app)
 	'err.database_corrupt': 'Gamestash hat einen Datenbankschaden erkannt.',
-	'storage.repair': 'Stoppe Gamestash und sichere den Datenordner. Beim nächsten Start versucht Gamestash, beschädigte Indizes automatisch zu reparieren. Prüfe danach das Protokoll.',
+	'storage.repair': 'Stoppe Gamestash und sichere den Datenordner. Beim nächsten Start versucht Gamestash die Reparatur. Bei doppelten Cache-Schlüsseln lädt es die betroffenen Dateien bei Bedarf neu. Prüfe danach das Protokoll.',
 	'storage.guide': 'Anleitung zur Datenbankreparatur',
 	'storage.contact': 'Wende dich an den Administrator von Gamestash.',
 	'storage.loadFailed': 'Ein Teil der Speicherdaten konnte nicht geladen werden.',

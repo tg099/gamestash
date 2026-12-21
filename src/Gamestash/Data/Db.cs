@@ -39,7 +39,7 @@ public sealed class Db
     public void ReportCorruption(SqliteException e, ILogger log)
     {
         if (Interlocked.Exchange(ref _corrupt, 1) == 0)
-            log.LogError(e, "SQLite corruption detected. Stop Gamestash and back up the data folder. The next startup will check the database and attempt index repair.");
+            log.LogError(e, "SQLite corruption detected. Stop Gamestash and back up the data folder. The next startup will check the database and attempt repair.");
     }
 
     // Closing the last idle handle may checkpoint WAL pages and update the database timestamp.
