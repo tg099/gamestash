@@ -921,6 +921,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
             await PrepareRequestAsync();
             using var scope = _traffic.Begin(Client, job.Service, usedHost, item.Uri, daily: false);
             var meta = _cache.Find(job.Ident, item.Uri);
+            var objectId = meta?.Id;
             var have = meta is null ? new Dictionary<long, long>() : _store.CachedSlices(meta.Id);
             var total = meta?.Total;
             // parts of the file only (Battle.net archives): the rest is never asked for by a PC
@@ -953,6 +954,8 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                     (outcome, status) = Judge(first);
                     return;
                 }
+                if (objectId != s0.ObjectId) have.Clear();
+                objectId = s0.ObjectId;
                 Got(s0);
                 have[probe] = s0.Location.Size;
                 total = s0.Total ?? _cache.Find(job.Ident, item.Uri)?.Total;
@@ -976,6 +979,7 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 : wanted.Where(i => i < count).Sum(i => Math.Min(CacheStore.SliceSize, total.Value - i * CacheStore.SliceSize));
             _store.LearnSize(item, size, have.Values.Sum());
 
+            var restarted = false;
             for (long idx = 0; idx < count; idx++)
             {
                 if (have.ContainsKey(idx) || (wanted is not null && !wanted.Contains(idx))) continue;
@@ -987,6 +991,24 @@ public sealed class PrefillEngine : BackgroundService, IPrefillQueue
                 {
                     (outcome, status) = Judge(r);
                     return;
+                }
+                if (s.ObjectId != objectId)
+                {
+                    // A changed ETag or Last-Modified can replace the object between ranges.
+                    // Only slices of the new object count. Keep the actual traffic in fetched.
+                    if (restarted || s.Total != total)
+                    {
+                        outcome = Outcome.Retry;
+                        return;
+                    }
+                    restarted = true;
+                    objectId = s.ObjectId;
+                    have.Clear();
+                    have[idx] = s.Location.Size;
+                    _partial.AddOrUpdate(job.Id, 0, (_, v) => Math.Max(0, v - partial));
+                    partial = 0;
+                    fetchedWhole = false;
+                    idx = -1; // scan again from zero, including any earlier slices that were discarded
                 }
                 Got(s);
             }

@@ -323,6 +323,10 @@ public sealed class SteamStore(Db db, Settings settings, TimeProvider time, Web.
     public void SetLoaded(uint appId, IReadOnlyDictionary<uint, ulong> manifests) =>
         Upsert(appId, "loaded = @l, pending = NULL", new { l = JsonSerializer.Serialize(manifests) });
 
+    /// <summary>A skipped version has no download to repair, even if automatic updates are enabled later.</summary>
+    public void SkipUpdate(uint appId, IReadOnlyDictionary<uint, ulong> manifests) =>
+        Upsert(appId, "loaded = @l, pending = NULL, last_job = NULL, last_job_at = NULL", new { l = JsonSerializer.Serialize(manifests) });
+
     /// <summary>No longer kept: nothing counts as loaded or waiting, so following it again loads it anew.</summary>
     public void Unfollowed(uint appId) => Upsert(appId, "follow = 0, loaded = NULL, pending = NULL, last_job = NULL, last_job_at = NULL", new { });
 

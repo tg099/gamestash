@@ -74,7 +74,8 @@ public sealed class SteamWatcher : BackgroundService
                             _ => (1, _time.GetUtcNow() + BackoffDelay(1)),
                             (_, prev) => (prev.Failures + 1, _time.GetUtcNow() + BackoffDelay(prev.Failures + 1)));
                     }
-                    return false;
+                    // Even a partial download may have added chunks from shared depots.
+                    return job.State == JobStates.Done;
                 default:
                     return false;
             }
@@ -424,12 +425,14 @@ public sealed class SteamWatcher : BackgroundService
         {
             var row = _store.Game(appId);
             if (row is not { Follow: true } || _library.Current.App(appId) is not { } app) return;
-            if (row.LastJob is { } lj && _jobs?.Get(lj) is { } lastJob && lastJob.State is JobStates.Done or JobStates.Failed)
+            var lastJob = row.LastJob is { } lj ? _jobs?.Get(lj) : null;
+            if (lastJob is { State: JobStates.Done or JobStates.Failed })
             {
                 // PrefillEngine persists State = Done/Failed in SQLite before Task.Run(HandleJobFinishedAsync) completes.
                 // Apply the finished-job outcome idempotently here so ReconcileAsync never treats a completed install
                 // as unloaded and re-queues PrefillReason.Install instead of Update.
-                ApplyJobFinished(new FinishedJob(lastJob.Id, lastJob.Service, lastJob.GameId, lastJob.State, lastJob.Reason, (int)lastJob.ItemsFailed), appId, requireQueued: true);
+                var finished = new FinishedJob(lastJob.Id, lastJob.Service, lastJob.GameId, lastJob.State, lastJob.Reason, (int)lastJob.ItemsFailed);
+                if (ApplyJobFinished(finished, appId, requireQueued: true)) await RecountAsync(appId);
                 row = _store.Game(appId);
                 if (row is not { Follow: true }) return;
             }
@@ -438,7 +441,8 @@ public sealed class SteamWatcher : BackgroundService
             if (sel.Count == 0) return;
             var version = GameLoader.VersionMap(sel);
             var loaded = SteamStore.LoadedOf(row);
-            if (loaded is not null && Same(loaded, version))
+            if (loaded is not null && Same(loaded, version)
+                && !(settings.UpdateMode == UpdateModes.Auto && lastJob is not null && _loader.NeedsRepair(row, lastJob, sel)))
             {
                 _retryState.TryRemove(appId, out _);
                 return;

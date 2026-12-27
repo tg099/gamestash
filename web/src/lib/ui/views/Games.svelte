@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { cache } from '#lib/cache.svelte.ts';
-	import { bytes, num } from '#lib/format.ts';
+	import { bytes } from '#lib/format.ts';
 	import { app } from '#lib/state.svelte.ts';
 	import EmptyState from '../EmptyState.svelte';
 	import Glyph from '../Glyph.svelte';
 	import Page from '../Page.svelte';
 	import PlatformBars from '../PlatformBars.svelte';
-	import { t, type Key } from '../i18n.svelte.ts';
+	import { t } from '../i18n.svelte.ts';
+	import LibraryTools, { filteredGames, type Filter } from '../game/LibraryTools.svelte';
 	import { nav, ui } from '../ui.svelte.ts';
 	import Cover from '../steam/Cover.svelte';
 	import GameSheet from '../steam/GameSheet.svelte';
@@ -41,7 +42,6 @@
 	const running = $derived(!!prefill.data?.jobs.some((j) => j.state === 'running'));
 	$effect(() => prefill.use(nav.tab === 'games' && running));
 
-	type Filter = 'all' | 'cache' | 'follow' | 'new' | 'requests';
 	let filter = $state<Filter>('all');
 	let query = $state('');
 	let layout = $state<'grid' | 'list'>(readLayout());
@@ -92,14 +92,6 @@
 	const lib = $derived(steam.library);
 	const games = $derived(lib?.games ?? []);
 	const admin = $derived(!!app.user?.is_admin);
-	const isNew = (g: Game) => g.mark === 'new' || g.mark === 'suggested';
-	const counts = $derived({
-		all: games.length,
-		cache: games.filter((g) => g.cached > 0).length,
-		follow: games.filter((g) => g.follow).length,
-		new: games.filter(isNew).length,
-		requests: games.filter((g) => g.requested && !g.follow).length
-	});
 	const pending = $derived(games.filter((g) => g.pending));
 
 	// No Steam connection: only worth a word when it lasts (a reconnect takes seconds) or needs someone
@@ -139,32 +131,7 @@
 		}
 	}
 
-	const shown = $derived.by(() => {
-		const q = query.trim().toLowerCase();
-		return games.filter((g) => {
-			if (q && !g.name.toLowerCase().includes(q)) return false;
-			switch (filter) {
-				case 'cache':
-					return g.cached > 0;
-				case 'follow':
-					return g.follow;
-				case 'new':
-					return isNew(g);
-				case 'requests':
-					return !!g.requested && !g.follow;
-				default:
-					return true;
-			}
-		});
-	});
-
-	const FILTERS: { id: Filter; label: Key }[] = [
-		{ id: 'all', label: 'steam.f.all' },
-		{ id: 'cache', label: 'steam.f.cache' },
-		{ id: 'follow', label: 'steam.f.follow' },
-		{ id: 'new', label: 'steam.f.new' },
-		{ id: 'requests', label: 'steam.f.requests' }
-	];
+	const shown = $derived(filteredGames(games, filter, query));
 
 	function badge(g: Game): { text: string; cls: string } | null {
 		if (g.blocking) return { text: t('steam.b.playing'), cls: 'accent' };
@@ -262,25 +229,7 @@
 			</div>
 		{/if}
 
-		<div class="section tools" class:wide={viewLayout === 'grid'}>
-			<label class="field search">
-				<Glyph name="search" size={18} weight={2.2} />
-				<input type="search" bind:value={query} placeholder={t('steam.search')} aria-label={t('steam.search')} />
-			</label>
-			<div class="chips" role="radiogroup" aria-label={t('steam.f.label')}>
-				{#each FILTERS as f (f.id)}
-					{#if f.id === 'all' || counts[f.id] > 0 || filter === f.id}
-						<button class="chip" role="radio" aria-checked={filter === f.id} onclick={() => (filter = f.id)}>
-							{t(f.label)} <span class="n">{num(counts[f.id])}</span>
-						</button>
-					{/if}
-				{/each}
-			</div>
-			<div class="layout" role="radiogroup" aria-label={t('steam.layout')}>
-				<button class="icon-btn" role="radio" aria-checked={layout === 'grid'} onclick={() => setLayout('grid')} aria-label={t('steam.layout.grid')} title={t('steam.layout.grid')}><Glyph name="grid" size={19} weight={2} /></button>
-				<button class="icon-btn" role="radio" aria-checked={layout === 'list'} onclick={() => setLayout('list')} aria-label={t('steam.layout.list')} title={t('steam.layout.list')}><Glyph name="list" size={19} weight={2} /></button>
-			</div>
-		</div>
+		<LibraryTools {games} bind:query bind:filter {layout} onlayout={setLayout} />
 
 		{#if shown.length === 0}
 			<div class="section"><p class="t-sub t-2 nothing">{query.trim() ? t('steam.noMatch', { q: query.trim() }) : t('steam.noneHere')}</p></div>
@@ -408,80 +357,6 @@
 		outline-offset: -3px;
 		border-radius: calc(var(--r-group) - 4px);
 	}
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 12px;
-	}
-	.search {
-		flex: 0 1 300px;
-		min-width: 200px;
-	}
-	.chips {
-		display: flex;
-		gap: 6px;
-		overflow-x: auto;
-		scrollbar-width: none;
-		flex: 1 1 auto;
-		min-width: 0;
-	}
-	.chips::-webkit-scrollbar {
-		display: none;
-	}
-	.chip {
-		flex: none;
-		height: 34px;
-		padding: 0 16px;
-		border-radius: 999px;
-		background: var(--ctl);
-		box-shadow: var(--ctl-shadow);
-		font-size: var(--f-sub);
-		font-weight: 500;
-		color: var(--label);
-	}
-	.chip .n {
-		margin-left: 2px;
-		color: var(--label-2);
-		font-weight: 500;
-		font-variant-numeric: tabular-nums;
-	}
-	.chip[aria-checked='true'] {
-		background: var(--tint-fill);
-		color: var(--on-tint);
-		box-shadow: var(--fill-shadow);
-	}
-	.chip[aria-checked='true'] .n {
-		color: inherit;
-		opacity: 0.7;
-	}
-	.layout {
-		display: flex;
-		margin-left: auto;
-	}
-	.layout .icon-btn {
-		width: 38px;
-		height: 38px;
-		color: var(--label-3);
-	}
-	.layout .icon-btn[aria-checked='true'] {
-		color: var(--label);
-		background: var(--fill-3);
-	}
-	@media (max-width: 720px) {
-		.search {
-			flex: 1 1 100%;
-		}
-		.chips {
-			margin: 0 -16px;
-			padding: 0 16px;
-			flex: 1 1 0;
-		}
-		.layout {
-			display: none;
-		}
-	}
-
 	/* ---------------------------------------------------------------- grid */
 	.grid {
 		display: grid;

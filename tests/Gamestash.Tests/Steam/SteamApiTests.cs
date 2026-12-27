@@ -365,6 +365,66 @@ public sealed class SteamApiTests : IDisposable
         Assert.False(Cached($"/depot/441/chunk/{stray.Sha}"));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_followed_game_at_99_percent_repairs_only_the_missing_chunk_once(bool eventFirst)
+    {
+        await Linked();
+        var watcher = _app.Get<SteamWatcher>();
+        var store = _app.Get<SteamStore>();
+        var jobs = _app.Get<PrefillStore>();
+        _app.Get<GameMode>().Set("test", "Test", true, null, null);
+        var loader = _app.Get<GameLoader>();
+        var (_, chunks, selection) = await loader.CheckAsync(730, default);
+        var first = chunks.First(m => m.DepotId == 228990);
+        var manifests = _app.Get<ManifestStore>();
+        var gid = selection.Single(d => d.DepotId == first.DepotId).Manifest.Gid;
+        var manifest = manifests.Load(first.DepotId, gid)!;
+        // One small chunk is missing from an otherwise complete game.
+        manifests.Save(new DownloadedManifest(manifest with
+        {
+            Chunks = manifest.Chunks.Select(c => c.Sha == first.Chunk.Sha ? c with { Compressed = 10 } : c).ToList()
+        }, null));
+        store.SetFollow(730, true);
+        await watcher.ReconcileAsync(730, default);
+        var job = Assert.Single(_app.Queue.Jobs);
+        var id = jobs.Insert(job);
+        foreach (var item in jobs.NextItems(id, 0, 1000))
+        {
+            if (item.Path != first.Path) CacheUri(uint.Parse(item.Path.Split('/')[2]), item.Path, item.Size);
+            jobs.FinishItem(item, true, item.Size, item.Size, null);
+        }
+        Assert.Equal(JobStates.Done, jobs.Complete(id));
+        store.SetOverride(730, new GameOverride { UpdateMode = UpdateModes.Ask });
+        var finished = new FinishedJob(id, "steam", "730", "done", "install");
+        if (eventFirst) await watcher.HandleJobFinishedAsync(finished, 730);
+        await watcher.ReconcileAsync(730, default);
+        if (!eventFirst) await watcher.HandleJobFinishedAsync(finished, 730);
+        Assert.Single(_app.Queue.Jobs);
+        var state = SteamStore.CheckedOf(store.Game(730))!;
+        Assert.Equal(99, 100 * state.Cached / state.Total);
+        Assert.Equal(10, state.Missing);
+
+        store.SetOverride(730, null);
+        await watcher.ReconcileAsync(730, default);
+        Assert.Equal(2, _app.Queue.Jobs.Count);
+        var repair = _app.Queue.Jobs[1];
+        Assert.Equal(first.Path, Assert.Single(repair.Items).Path);
+        await watcher.ReconcileAsync(730, default);
+        Assert.Equal(2, _app.Queue.Jobs.Count);
+        var repairId = jobs.Insert(repair);
+        var missing = Assert.Single(jobs.NextItems(repairId, 0, 10));
+        if (eventFirst) CacheUri(first.DepotId, first.Path, 10);
+        jobs.FinishItem(missing, true, missing.Size, missing.Size, null);
+        jobs.Complete(repairId);
+        await watcher.HandleJobFinishedAsync(new FinishedJob(repairId, "steam", "730", "done", "update"), 730);
+        Assert.Equal(eventFirst, SteamStore.CheckedOf(store.Game(730))!.Complete);
+        // A persistent gap must not start a loop of identical one-chunk jobs.
+        await watcher.ReconcileAsync(730, default);
+        Assert.Equal(2, _app.Queue.Jobs.Count);
+    }
+
     [Fact]
     public async Task What_comes_in_after_an_exact_check_shows_without_checking_again()
     {

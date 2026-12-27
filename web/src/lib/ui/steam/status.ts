@@ -3,9 +3,16 @@ import { i18n, t } from '../i18n.svelte.ts';
 import type { Game } from './steam.svelte.ts';
 
 export type Tone = 'good' | 'part' | 'empty';
+type CacheInfo = Pick<Game, 'size' | 'cached' | 'complete' | 'exact'>;
+
+/** A small but real gap can disappear when both sizes round to the same GB value. */
+export function missingSize(size: number, cached: number): string {
+	const missing = size - cached;
+	return missing < 1000 ? `${missing.toLocaleString(i18n.locale)} B` : bytes(missing);
+}
 
 /** "Vollständig" / "87 %" / "Nicht im Cache", with the tone of the little meter */
-export function cacheStatus(g: Pick<Game, 'size' | 'cached' | 'complete' | 'exact'>): { text: string; tone: Tone } {
+export function cacheStatus(g: CacheInfo): { text: string; tone: Tone } {
 	if (g.complete || (g.size > 0 && g.cached >= g.size)) return { text: t('steam.st.complete'), tone: 'good' };
 	if (g.cached <= 0) return { text: t('steam.st.none'), tone: 'empty' };
 	// size not known yet (never checked): how much is there, not a made-up share
@@ -16,8 +23,10 @@ export function cacheStatus(g: Pick<Game, 'size' | 'cached' | 'complete' | 'exac
 }
 
 /** one line under a cover: status and size */
-export function statusLine(g: Game): string {
+export function statusLine(g: CacheInfo): string {
 	const s = cacheStatus(g);
+	if (s.tone === 'part' && g.exact && g.size > 0 && g.cached / g.size >= 0.99)
+		return t('steam.st.missing', { missing: missingSize(g.size, g.cached) });
 	return g.size > 0 ? `${s.text} · ${bytes(g.size)}` : s.text;
 }
 

@@ -98,6 +98,30 @@ public sealed class PrefillEngineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Replaced_slices_are_fetched_again_before_a_Steam_chunk_is_done()
+    {
+        const int size = CacheStore.SliceSize + 288;
+        const string path = "/file/1048864";
+        // A different CDN node serves the tail with a new validator. Committing it
+        // replaces the cache object and discards the first slice.
+        _cdn.CustomHandler = ctx =>
+        {
+            ctx.Response.Headers.ETag = _cdn.Requests[path] == 1 ? "\"old\"" : "\"new\"";
+            return Task.FromResult(false);
+        };
+        var id = await Enqueue(new PrefillJob("steam", "steam", "730", "Test", PrefillReason.Install, 0, null,
+            [new("User-Agent", SteamAgent)], [new PrefillItem(SteamHost, path, size)]));
+        var job = await _app.WaitFor(id, j => !JobStates.Open(j.State));
+        Assert.Equal(JobStates.Done, job.State);
+        Assert.Equal(size, job.BytesDone);
+        var cache = _app.Service<CacheStore>();
+        var obj = cache.Find("steam", path)!;
+        Assert.NotNull(cache.FindSlice(obj.Id, 0));
+        Assert.NotNull(cache.FindSlice(obj.Id, 1));
+        Assert.Equal(3, _cdn.Requests[path]);
+    }
+
+    [Fact]
     public async Task Steam_chunks_slightly_over_1_MiB_without_ranges_succeed_in_prefill_and_serve_PCs_from_cache()
     {
         const int chunkA = 1_061_168;

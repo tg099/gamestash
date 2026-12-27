@@ -311,7 +311,7 @@ public static class SteamEndpoints
         {
             var appId = AppId(id);
             var row = store.Game(appId);
-            if (SteamStore.PendingOf(row) is { } p) store.SetLoaded(appId, p.Manifests);
+            if (SteamStore.PendingOf(row) is { } p) store.SkipUpdate(appId, p.Manifests);
             return Results.NoContent();
         });
 

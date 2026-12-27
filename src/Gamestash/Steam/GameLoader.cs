@@ -57,6 +57,19 @@ public sealed class GameLoader(
 
     internal bool HasQueuedPriorVersion(uint appId) => _activeVersions.ContainsKey(appId);
 
+    // A job can finish successfully even though a chunk was replaced during the download.
+    // Only repair a verified gap in that download. Never undo a subsequent cache deletion,
+    // and stop if a repeat download didn't reduce the number of missing chunks.
+    internal bool NeedsRepair(GameRow row, JobRow job, IReadOnlyList<SelectedDepot> selection)
+    {
+        if (job.Id != row.LastJob || job.State != JobStates.Done || job.FinishedAt is not { } finished || finished <= cache.RemovedAt
+            || job.Service != "steam" || job.GameId != row.AppId.ToString()) return false;
+        var state = SteamStore.CheckedOf(row);
+        return state is { Exact: true, Cached: > 0, Missing: > 0 } && state.CheckedAt >= finished
+            && state.Chunks > state.CachedChunks && state.Chunks - state.CachedChunks < job.ItemsDone
+            && state.Version == CacheCheck.VersionOf(selection);
+    }
+
     internal bool OnJobFinished(FinishedJob job) => FinishJob(job, requireQueued: false) == FinishOutcome.Succeeded;
 
     internal FinishOutcome FinishJob(FinishedJob job, bool requireQueued)

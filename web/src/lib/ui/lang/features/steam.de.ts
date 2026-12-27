@@ -10,7 +10,9 @@ export const steamDe = {
 	'steam.f.label': 'Filter',
 	'steam.f.all': 'Alle',
 	'steam.f.cache': 'Im Cache',
+	'steam.f.uncached': 'Nicht im Cache',
 	'steam.f.follow': 'Aktuell gehalten',
+	'steam.f.unfollowed': 'Nicht aktuell gehalten',
 	'steam.f.new': 'Neu',
 	'steam.f.requests': 'Anfragen',
 	'steam.layout': 'Darstellung',
@@ -26,6 +28,7 @@ export const steamDe = {
 
 	// state of a game
 	'steam.st.complete': 'Vollständig',
+	'steam.st.missing': 'Es fehlen {missing}',
 	'steam.st.none': 'Nicht im Cache',
 	'steam.st.some': '{size} im Cache',
 	'steam.st.about': (v: V) => `etwa ${v.p}`,
@@ -43,6 +46,8 @@ export const steamDe = {
 	'steam.g.family': (v: V) => `${v.name} (Familie)`,
 	'steam.g.full': 'Vollständig im Cache',
 	'steam.g.ofSize': (v: V) => `${v.cached} von ${v.size} im Cache`,
+	'steam.g.missing': 'Es fehlen {missing} von {size}',
+	'steam.g.aboutMissing': 'Es fehlen etwa {missing} von {size}',
 	'steam.g.aboutOf': (v: V) => `Etwa ${v.cached} von ${v.size} im Cache`,
 	'steam.g.played': (v: V) => `gespielt ${v.ago}`,
 	'steam.g.load': 'In den Cache laden',

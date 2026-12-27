@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { bytes, percent } from '#lib/format.ts';
+	import { bytes } from '#lib/format.ts';
 	import Glyph from '../Glyph.svelte';
 	import { t } from '../i18n.svelte.ts';
 	import { jobLine, progress, when, type Job } from '../prefill/prefill.svelte.ts';
@@ -58,7 +58,7 @@
 		<div class="state">
 			<p class="status {status.tone}">{status.text}</p>
 			{#if size > 0 && status.tone !== 'empty'}
-				<span class="meter {status.tone}" role="meter" aria-valuemin="0" aria-valuemax={size} aria-valuenow={cached} aria-label={t('steam.g.inCache')} title={percent(cached, size)}>
+				<span class="meter {status.tone}" role="meter" aria-valuemin="0" aria-valuemax={size} aria-valuenow={cached} aria-valuetext={status.text} aria-label={t('steam.g.inCache')} title={status.text}>
 					<span style:transform="scaleX({Math.min(1, cached / size)})"></span>
 				</span>
 			{/if}
