@@ -3,6 +3,21 @@
 All notable changes to Gamestash. Versions follow [semantic versioning](https://semver.org); release
 candidates (`-rc.N`) and every change on `main` are published with the `testing` image tag.
 
+## 0.3.8 (2026-12-28)
+
+### Added
+- Two new library filters show games with no cached data and games that Gamestash isn't
+  keeping up to date. Both work across all platforms and include game counts.
+
+### Fixed
+- Downloads could finish with missing data if a server changed a file between requests.
+  Gamestash now checks which parts are still cached and fetches discarded parts again.
+- Steam games with automatic updates could stay at 99% after a download. Gamestash now
+  checks for missing chunks even when the version hasn't changed and stops retrying if
+  the gap doesn't shrink.
+- When a game is almost complete, the library shows how much data is missing. This also
+  makes small gaps visible when the cached and total sizes round to the same value.
+
 ## 0.3.7 (2026-12-21)
 
 ### Added
